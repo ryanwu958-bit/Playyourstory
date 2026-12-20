@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Turn three memories into a personalized pixel adventure. Choose your world, play the games, and share a letter hidden at the end.">
+<title>PlayYourStory — Personalized game gifts</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header><nav><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a>
+<div id="menu"><a href="#how">How it works</a><a href="#games">Preview games</a><a href="#faq">FAQ</a></div>
+<a class="btn navbtn" href="#create">Create a gift <span>↗</span></a>
+<button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
+<div id="app"></div>
+<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#faq">Help</a><a href="#privacy">Privacy</a></div></footer>
+<dialog id="popup"><div class="line"><strong id="popname"></strong><button aria-label="Close preview" onclick="closePop()">✕</button></div><div id="inside"></div></dialog>
+<template id="landing">
+<section class="intro"><div class="wrap split">
+<div class="copy"><h1>Turn your<br>memories into<br><em>a little game.</em></h1>
+<p>Pick three moments you shared. Turn them into a pixel adventure with a personal letter waiting at the end.</p>
+<div class="buttons"><a class="btn" href="#create">Create your gift <span>→</span></a><button class="soft" onclick="demo()"><i class="tri"></i>Play demo</button></div>
+</div><button class="heroPic" aria-label="Play the sample gift" onclick="demo()"><img src="console.png" alt="A tabby cat peeks over a pink handheld game wrapped with a red bow" fetchpriority="high"></button>
+</div></section>
+<section class="wrap worlds"><div class="line"><h2>Choose your world</h2><a class="more" href="#create">Personalize yours →</a></div><div class="three" id="worlds"></div></section>
+<section class="steps" id="how"><div class="wrap"><h2>How it works</h2><div class="three"><div><b>01</b><h3>Set the scene</h3><p>Choose a place, a little sidekick and something only the two of you would think to collect.</p></div><div><b>02</b><h3>Tell your story</h3><p>Write three memories. We suggest a mini-game for each one, and you can swap any of them.</p></div><div><b>03</b><h3>Send the surprise</h3><p>Share one link. They’ll play through your memories to open a letter written by you.</p></div></div></div></section>
+<section class="wrap pick"><div class="line"><h2>Try a mini-game</h2><a class="more" href="#games">All 228 games →</a></div><div id="picks" class="three"></div></section>
+<section id="faq" class="wrap faq"><h2>Good to know</h2>
+<details><summary>Can I make a gift for a friend?</summary><p>Yes. Make it for a birthday, a graduation, a friendship or a Tuesday. You write the memories and the sign-off.</p></details>
+<details><summary>Is there a charge?</summary><p>Creating, sharing and playing a gift are free during this preview. No account or payment details needed.</p></details>
+<details><summary>How does my person open it?</summary><p>Send the whole gift link in a private message. It opens in a browser on a phone or computer. You can also download a standalone HTML file for offline play.</p></details>
+<details><summary>Who can read my letter?</summary><p>Anyone with the complete link or file can read it. The letter is hidden during gameplay, but it isn’t password protected. Share only with the intended recipient.</p></details>
+<details><summary>Can I change a gift after sending?</summary><p>Edit your draft on the original browser and share a new link. Earlier links still open their original version.</p></details>
+</section></template>
+<script src="catalog.js"></script><script src="shop.js"></script>
+</body></html>
