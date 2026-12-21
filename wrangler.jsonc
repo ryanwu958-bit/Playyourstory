@@ -1,0 +1,34 @@
+{
+  "name": "playyourstory",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "keep_vars": true,
+  "routes": [
+    {
+      "pattern": "playyourstory.org",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.playyourstory.org",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "playyourstory-orders",
+      "database_id": "93eef7a6-65de-42f5-8372-14b68fd8d0a4"
+    }
+  ],
+  "vars": {
+    "STRIPE_MODE": "test",
+    "STRIPE_PAYMENT_LINK": "https://buy.stripe.com/test_5kQ6oIcRibFJ8NQfke2wU00",
+    "STRIPE_PAYMENT_LINK_ID": "plink_1UpE5CIP7Wt1uSMKEXRVyxmE"
+  }
+}

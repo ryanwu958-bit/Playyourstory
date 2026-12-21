@@ -1,0 +1,9 @@
+{
+  "name": "playyourstory",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-checkout.mjs && node test-flight.cjs && node test-vault.cjs",
+    "deploy": "wrangler deploy"
+  }
+}

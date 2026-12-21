@@ -1,32 +1,17 @@
 # PlayYourStory
 
-A gift maker with a standalone pixel-art game. The storefront, builder and recipient player run in the browser. No account, backend, package install or API key is needed.
+[playyourstory.org](https://playyourstory.org) runs on the playyourstory Cloudflare Worker. GitHub main is the production source. Cloudflare builds with `npx wrangler deploy` at the repository root. Both domain names use the same Worker. The www hostname redirects to the root so a buyer returns to the same browser storage after checkout.
 
-## Run locally
+## Files
 
-Run `python3 -m http.server 8000 --directory dist` from the project folder and open http://localhost:8000/. Use a local web server for development so the live preview and offline export can load their files. Localhost links only work on your own machine.
+The storefront, Lantern Flight editor and 106 games are in dist. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
 
-## Deploy
+## Checkout
 
-Use the contents of `dist/` as the site's public root. Keep the file names and the fonts subfolder intact. On a static host set the output directory to `dist`. If using a repository with index.html at the root, copy the contents of dist into the root in a new branch and preview before merging. Use the final HTTPS domain when generating links for other people. Preserve game.html and the gift format on future releases to keep sent links working.
+One game costs $11.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
 
-## Edit
+The D1 binding is DB. The schema in orders.sql has already been applied to the production database. Use a separate D1 database for local development. Run npm test on Node 24 for local verification without payment credentials. Keep signing secrets in the Worker’s encrypted secret settings. Never commit a credential.
 
-- dist/index.html and dist/style.css contain the storefront, navigation and FAQ.
-- dist/shop.js handles the catalog, editor, draft, gift link and offline export.
-- dist/catalog.js contains the 228 variations, 34 gameplay types, examples and local keyword matcher.
-- arcade.js powers the ten arcade games and the catalog thumbnails. journey.js handles the map, effects, postcards and finale. Run `node test-arcade.cjs` for the game logic checks.
-- game-source.html contains the game template and mechanics. recipient.js handles gifts, scenes and companions. recipient.css styles the opening and map. After changing any of those or the catalog, run `python3 build.py` to regenerate dist/game.html. The generated file is already included.
-- dist/Gift-Studio.html remains available for old bookmarks. It is the earlier standalone editor.
+Use Stripe snapshot events checkout.session.completed and checkout.session.async_payment_succeeded for https://playyourstory.org/api/stripe/webhook. Set the matching signing secret as STRIPE_WEBHOOK_SECRET. In test mode, visit /?sandbox=1#create to exercise checkout. Ordinary visitors only see the preview. Use /?sandbox=0 to leave test mode. The link should redirect to https://playyourstory.org/#return. Only distribute links made by the editor, never the bare Stripe URL.
 
-## Routes and testing
-
-Open /, /#games, /#create and /game.html#demo. Test selecting a scene, naming a collectible, writing memories, overriding a game, entering a letter, copying a link and opening it in another browser. Check progress and the letter at the end. Keep the included font license files with the fonts.
-
-## Before selling
-
-The preview is free. There is no checkout, text messaging, order storage or customer account. Drafts use local browser storage. Gift text is encoded in the URL fragment or embedded in the downloaded file. Anyone with a copy can read it. Existing copies cannot be revoked. Long links can be truncated by messaging services. For paid orders, add server-side payment verification and access controls before relying on a paywall.
-
-## Winter edition
-
-The animated landing page is in dist/holiday.js and dist/holiday.css. winter.png and phone.png are its wide and portrait illustrations. Snowfall Village uses village.png and world ID 3. IDs 0 through 2 are unchanged. The holiday demo opens at game.html#christmas while game.html#demo preserves the original sample.
+After merchant activation and sandbox verification, replace the payment link URL, payment link ID, mode and signing secret with a matching live set. Verify pricing, tax treatment, and business details before accepting sales. Use one item with a fixed quantity of one. Keep discounts and shipping disabled.
