@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test-checkout.mjs && node test-flight.cjs && node test-vault.cjs",
+    "test": "node test-checkout.mjs && node test-flight.cjs && node test-moment.cjs && node test-pixel.cjs && node test-vault.cjs && node test-route.cjs && node test-player.cjs",
     "deploy": "wrangler deploy"
   }
 }

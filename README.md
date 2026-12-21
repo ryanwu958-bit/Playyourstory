@@ -4,7 +4,7 @@
 
 ## Files
 
-The storefront, Lantern Flight editor and 106 games are in dist. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
+The storefront, Lantern Flight editor and 206 games are in dist. The current player is pixel-flight.js. The 65 WebP backdrops and the licensed handwriting font are in dist/pixel. Each memory stays editable until Lock & match reveals one game. Change game offers a new draw or a manual selection. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
 
 ## Checkout
 
@@ -15,3 +15,9 @@ The D1 binding is DB. The schema in orders.sql has already been applied to the p
 Use Stripe snapshot events checkout.session.completed and checkout.session.async_payment_succeeded for https://playyourstory.org/api/stripe/webhook. Set the matching signing secret as STRIPE_WEBHOOK_SECRET. In test mode, visit /?sandbox=1#create to exercise checkout. Ordinary visitors only see the preview. Use /?sandbox=0 to leave test mode. The link should redirect to https://playyourstory.org/#return. Only distribute links made by the editor, never the bare Stripe URL.
 
 After merchant activation and sandbox verification, replace the payment link URL, payment link ID, mode and signing secret with a matching live set. Verify pricing, tax treatment, and business details before accepting sales. Use one item with a fixed quantity of one. Keep discounts and shipping disabled.
+
+## Player checks
+
+Run `npm test` on Node 24. The suite uses the distributed player and needs no API keys. The arcade checks drive the games with synthetic taps, releases, drag paths and a simulated clock. Some legacy tests exercise the old alternative timing mode internally. That mode is absent from the player controls. The route tests exercise touch and keyboard input, both balloon flights, the score on the landing and letter, skipping, and replay. The gift tests include the new games and original game IDs, all six destinations, the encrypted order snapshot and self-contained offline player.
+
+Before publishing a player change, try a sample gift on a phone and a desktop. Watch a tutorial before playing. A basketball attempt should be possible at any point while aiming, a missed note should travel below the piano keys, and flying again should start with an empty score. Keep old stop IDs stable when adding games.

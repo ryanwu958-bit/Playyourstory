@@ -1,0 +1,81 @@
+// Exercise the actual flight screens with a controlled clock and synthetic pointer/keyboard events.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const source=fs.readFileSync(process.env.PLAYER||'dist/pixel-flight.js','utf8')
+const noop=()=>{}, gradient={addColorStop:noop}
+const context=new Proxy({createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,measureText:t=>({width:10*String(t).length})},{get:(o,k)=>o[k]||noop})
+function testTrip(reduced,touch){
+ const width=touch?351:740,height=width*.6
+ let time=100,frame,markup='',nodes={},listeners={},press
+ const element=()=>({
+  setAttribute:noop,style:{},textContent:'',getContext:()=>context,
+  getBoundingClientRect:()=>({left:13,top:70,width,height}),
+  get clientWidth(){return width},get clientHeight(){return height},width:600,height:360,
+  setPointerCapture:noop,focus:noop,querySelector:()=>null,querySelectorAll:()=>[]
+ })
+ const root={...element(),addEventListener(k,f){if(k==='click')press=f},set innerHTML(html){
+  markup=html.split('</style>').pop()
+  nodes={}
+  for(const [,id] of markup.matchAll(/id="lf-([\w-]+)"/g))nodes['lf-'+id]=element()
+ },querySelector:s=>s.includes('data-run')&&markup.includes(s.slice(1,-1))}
+ const doc={getElementById:id=>id==='lantern'?root:nodes[id],addEventListener:(k,f)=>listeners[k]=f,body:{classList:{contains:()=>false}}}
+ const inspect=source.replace('if(payload){\n d=payload;',`
+  if(!payload&&site)return {sample};
+  if(payload){
+ d=payload;`)
+ const player=new Function('document','requestAnimationFrame','window','matchMedia','return ('+inspect.slice(inspect.indexOf('function lantern('))+')')(doc,fn=>frame=fn,{scrollTo:noop},()=>({matches:reduced}))
+ const sample=player(null,{}).sample();sample.item=touch?6:0;sample.to='Jun'
+ player(sample)
+ function draw(n=1){for(let i=0;i<n;i++)frame(time+=50)}
+ function click(name){
+  const el=[...markup.matchAll(/<button [^>]*?data-run="([^"]+)"[^>]*>(.*?)<\/button>/gs)].find(([,_,t])=>t===name)
+  assert(el,'Expected '+name+' on '+markup.replace(/<[^>]*>/g,' ').slice(0,160))
+  press({target:{closest:()=>({dataset:{run:el[1]}})}})
+ }
+ function sky(y){
+  const plane=nodes['lf-world']
+  const input={pointerId:9,preventDefault:noop,button:0,clientY:70+y*height/360,clientX:13+width*.5}
+  plane.onpointerdown(input);plane.onpointerup(input)
+ }
+ const key=k=>listeners.keydown({key:k,preventDefault:noop})
+ const status=()=>nodes['lf-sky-score']?.textContent||''
+ draw();click('Open my gift');draw(3);click('Land at stop 1')
+ assert.doesNotMatch(markup,/Gentle pace|Slower/)
+ click('Start game');draw(2)
+ assert.match(markup,/>Reset</)
+ click('Reset');draw(2);click('Story only')
+ for(const flight of [1,2]){
+  click('Take off again');draw(165)
+  assert.match(status(),/begin/,'Flight waits for player input')
+  if(!touch){key('ArrowUp');draw(2);click('Pause');draw(70);assert.match(status(),/paused/);click('Pause')}
+  if(reduced&&flight===1){click('Skip flight');click('Story only');continue}
+  if(!touch)click('Reset')
+  draw(2)
+  const heights=flight===1?[112,230,143,82,240]:[233,92,187,257,121]
+  const times=flight===1?[2.8,5.1,7.1,9.2,11.5]:[2.5,4.56,6.36,8.18,10.26]
+  let heightNow=174,seconds=0
+  heights.forEach((y,i)=>{
+   if(touch)sky(y)
+   else while(Math.abs(heightNow-y)>18){
+    const way=Math.sign(y-heightNow);heightNow+=way*36;key(way>0?'ArrowDown':'ArrowUp')
+   }
+   let next=times[i]+.1
+   draw(Math.round((next-seconds)*20));seconds=next
+  })
+  draw(22)
+  assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land at stop '+(flight+1))
+  click('Skip flight')
+  draw();click('Story only');draw()
+ }
+ click('Fly home');draw(170)
+ const expected=reduced?'5 of 10 stars':'10 of 10 stars'
+ assert(markup.includes(expected))
+ click('Replay landing');draw();assert(markup.includes(expected))
+ click('Open the letter');draw();assert(markup.includes(expected))
+ assert(markup.includes('Jun'));assert(markup.includes(sample.note))
+ click('Fly again');draw();click('Land at stop 1');click('Story only')
+ for(let i=0;i<2;i++){click('Take off again');click('Skip flight');click('Story only')}
+ click('Fly home');assert(markup.includes('0 of 10 stars'))
+}
+for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch)
+console.log('Passed both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
