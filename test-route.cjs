@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const source=fs.readFileSync(process.env.PLAYER||'dist/pixel-flight.js','utf8')
 const noop=()=>{}, gradient={addColorStop:noop}
 const context=new Proxy({createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,measureText:t=>({width:10*String(t).length})},{get:(o,k)=>o[k]||noop})
-function testTrip(reduced,touch){
+function testTrip(reduced,touch,lowFps=false){
  const width=touch?351:740,height=width*.6
  let time=100,frame,markup='',nodes={},listeners={},press
  const element=()=>({
@@ -26,7 +26,10 @@ function testTrip(reduced,touch){
  const player=new Function('document','requestAnimationFrame','window','matchMedia','return ('+inspect.slice(inspect.indexOf('function lantern('))+')')(doc,fn=>frame=fn,{scrollTo:noop},()=>({matches:reduced}))
  const sample=player(null,{}).sample();sample.item=touch?6:0;sample.to='Jun'
  player(sample)
- function draw(n=1){for(let i=0;i<n;i++)frame(time+=50)}
+ function draw(n=1){
+  // Simulate a device that drops two of every three frames (150 ms between paints).
+  while(n>0){const group=lowFps?Math.min(n,3):1;frame(time+=50*group);n-=group}
+ }
  function click(name){
   const el=[...markup.matchAll(/<button [^>]*?data-run="([^"]+)"[^>]*>(.*?)<\/button>/gs)].find(([,_,t])=>t===name)
   assert(el,'Expected '+name+' on '+markup.replace(/<[^>]*>/g,' ').slice(0,160))
@@ -77,5 +80,5 @@ function testTrip(reduced,touch){
  for(let i=0;i<2;i++){click('Take off again');click('Skip flight');click('Story only')}
  click('Fly home');assert(markup.includes('0 of 10 stars'))
 }
-for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch)
+for(const lowFps of [false,true])for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch,lowFps)
 console.log('Passed both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
