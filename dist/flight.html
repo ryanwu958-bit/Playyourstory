@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#17182e">
+<meta name="theme-color" content="#7e3550">
 <title>A flight for you · PlayYourStory</title>
 <link rel="stylesheet" href="flight.css">
-</head>
+<link rel="preload" as="image" href="pixel/village.webp">
+<style>body.for-recipient,body.for-recipient #lantern:not(:has(.flight)){background:#b0647c url(pixel/village.webp) center/cover}.arrival-note{background:#69233c;border-radius:10px}</style></head>
 <body class="for-recipient">
 <main id="lantern"><div class="arrival-note" role="status">Lighting the lanterns…</div></main>
 <script src="flight-links.js"></script>
 <script src="gift-vault.js"></script>
-<script src="lantern.js"></script>
+<script src="pixel-flight.js"></script>
 <script>
 window.addEventListener('hashchange',()=>location.reload())
 async function openFlight(){

@@ -20,7 +20,7 @@ const FlightLinks = (() => {
       joke:str(joke,38), note:str(note,5000),
       stops:stops.map(row => {
         if (!Array.isArray(row) || row.length !== 3) throw Error('Invalid memory')
-        return {id:index(row[0],106),place:str(row[1],48),body:str(row[2],1100)}
+        return {id:index(row[0],206),place:str(row[1],48),body:str(row[2],1100)}
       })
     }
     if (![to,from,note,...gift.stops.map(m=>m.body)].every(s=>s.trim())) throw Error('Incomplete gift')

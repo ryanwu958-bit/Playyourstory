@@ -1,0 +1,103 @@
+// One studio session serves all storefront, editor and game routes.
+const $=id=>document.getElementById(id), app=$('app'), root=$('lantern')
+const art=['village','bay','paris','singapore']
+const host={
+  go(hash){
+    if(location.hash==='#'+hash) render()
+    else location.hash=hash
+  },
+  appear(mode){
+    stopWinter()
+    app.replaceChildren()
+    root.hidden=false
+    root.dataset.mode=mode
+    document.body.classList.toggle('flying',mode==='flight')
+    document.body.classList.toggle('in-studio',mode!=='flight')
+    document.title=({flight:'The Lantern Flight',library:'Preview games',choose:'Choose a stop'}[mode]||'Create your gift')+' · PlayYourStory'
+  },
+  editing(step){
+    const hash=step?'#create/'+step:'#create'
+    if(location.hash!==hash)history.replaceState(null,'',hash)
+  },
+  reset(){
+    if(!confirm('Clear the saved draft on this browser? Gifts you already sent will still open.'))return
+    studio.reset()
+    this.go('create')
+  },
+  pricing:GiftCheckout.pricing,
+  share:GiftCheckout.review
+}
+const studio=lantern(null,host)
+function demo(){studio.wake();host.go('demo')}
+function example(n) {
+  const [,title,world,pet,ids,stories,note]=albums[n]
+  return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,suit:[0,2,1,3,0][n],tone:n,
+    item:[6,1,3,0,1][n],joke:'',note,stops:ids.map((id,i)=>({place:'',body:stories[i],id,fixed:true,feel:-1}))}
+}
+function showcase(){
+  const tabs=$('occasions')
+  tabs.innerHTML=albums.map(a=>'<button>'+a[0]+'</button>').join('')
+  function open(n){
+    const gift=example(n), place=studio.places[gift.place]
+    for(const [j,el] of [...tabs.children].entries())el.setAttribute('aria-pressed',j===n)
+    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="'+art[gift.place]+'.png"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
+      const g=studio.games[id]
+      return '<button onclick="tryGame('+id+')" title="Play '+g.title+'"><canvas aria-hidden="true" width="38" height="38" data-badge="'+id+'"></canvas>'+g.title+'</button>'
+    }).join('')+'</div><div class="buttons"><button class="btn" id="playSample">Play gift</button><button class="link" id="startSample">Use this story</button></div></div>'
+    studio.cameo($('sampler').querySelector('canvas'),gift)
+    for(let el of $('sampler').querySelectorAll('canvas[data-badge]'))studio.decorate(el,+el.dataset.badge)
+    $('playSample').onclick=()=>{studio.wake();host.go('sample/'+n)}
+    $('startSample').onclick=()=>studio.adopt(gift)
+  }
+  ;[...tabs.children].forEach((el,i)=>el.onclick=()=>open(i))
+  open(0)
+}
+function tryGame(i){studio.wake();host.go('game/'+i)}
+function landing(){
+  app.replaceChildren($('landing').content.cloneNode(true))
+  $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')"><img src="'+file+'.png" loading="lazy" alt="'+studio.places[i]+' at twilight"><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
+  $('picks').innerHTML=[0,51,103].map(i=>{
+    const g=studio.games[i]
+    return '<article class="gamebox special"><button class="mini" onclick="tryGame('+i+')" aria-label="Play '+g.title+'">'+studio.cover(g)+'</button><div class="badgeName">'+studio.groups[g.group]+'</div><h3>'+g.title+'</h3><p>'+g.goal+'</p><div class="line"><button class="link" onclick="tryGame('+i+')">Play game</button><button onclick="studio.use('+i+')">Use in gift</button></div></article>'
+  }).join('')
+  GiftCheckout.pricing(app)
+  winterScene();showcase();studio.previews(app)
+}
+function render(){
+  stopWinter();studio.clear();app.replaceChildren()
+  document.body.classList.remove('in-studio','flying')
+  document.title='PlayYourStory — Personalized game gifts'
+  $('menu').classList.remove('open');$('toggle').setAttribute('aria-expanded','false')
+  window.scrollTo(0,0)
+  const path=location.hash.slice(1)
+  if(/^create(\/[0-5])?$/.test(path))studio.edit(+path.split('/')[1]||0)
+  else if(path==='games')studio.browse()
+  else if(path==='demo')studio.play()
+  else if(/^sample\/[0-4]$/.test(path))studio.play(example(+path.at(-1)))
+  else if(/^game\/\d{1,3}$/.test(path)&&studio.games[+path.split('/')[1]])studio.featured(+path.split('/')[1])
+  else if(/^(gifts|return|cancel)(\/[a-f0-9]{32})?$/.test(path)){
+    const panel=studio.gifts()
+    document.title='My gifts · PlayYourStory'
+    GiftCheckout.history(panel,...path.split('/'))
+  }
+  else if(path==='privacy'){
+    app.innerHTML=`<section class="wrap gift-privacy"><h1>Your stories</h1>
+      <h2>While you write</h2><p>The editor matches your memories to games on your device. It saves the draft in this browser if storage is available.</p>
+      <h2>At checkout</h2><p>Your browser encrypts a copy of your gift before sending it to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
+      <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can read your letter. Share it privately.</p>
+      <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save the links and offline games before clearing site data. If you lose your copies and the browser keys, we can’t recover your gifts.</p>
+      <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button></section>`
+    $('clear').onclick=()=>host.reset()
+  }else{
+    landing()
+    if(['how','faq','worldsSection'].includes(path))$(path).scrollIntoView()
+  }
+}
+$('toggle').onclick=()=>$('toggle').setAttribute('aria-expanded',$('menu').classList.toggle('open'))
+document.addEventListener('click',event=>{
+  const a=event.target.closest('a[href^="#"]')
+  if(a&&a.hash===location.hash&&!event.ctrlKey&&!event.metaKey){event.preventDefault();render()}
+})
+window.addEventListener('hashchange',render)
+window.addEventListener('pageshow',event=>{if(event.persisted)render()})
+render()

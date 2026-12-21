@@ -1,6 +1,7 @@
 // A saved order is a recovery aid. Only a matching, paid server response releases a gift.
 const GiftCheckout = (() => {
   const prefix='lantern.order.1.'
+  const returnKey='lantern.checkout.1'
   const idPattern=/^[a-f0-9]{32}$/
   const notice={
     off:'Checkout is unavailable. You can still create and preview a gift.',
@@ -79,7 +80,7 @@ const GiftCheckout = (() => {
   }
   function release(panel,entry,gift,preview){
     try{save({...entry,paid:true})}catch{}
-    const url=new URL('/flight.html#open='+entry.id+'.'+entry.key,location.href).href
+    const url='https://playyourstory.org/flight#open='+entry.id+'.'+entry.key
     panel.innerHTML='<h3></h3><label>Gift link<input readonly id="url"></label><div class="row gift-actions"><button id="copy" class="hot">Copy gift link</button><a class="open-link" target="_blank" rel="noopener noreferrer">Open gift</a></div><p class="gift-status" role="status"></p><p class="muted">Save the whole link and download a backup before clearing browser data. Anyone with either copy can read the letter. Changes to your draft won’t affect this gift.</p>'
     panel.querySelector('h3').textContent=(entry.mode==='test'?'Test gift for ':'Your gift for ')+gift.to+' is ready'
     const field=panel.querySelector('input'),row=panel.querySelector('.gift-actions'),msg=panel.querySelector('.gift-status')
@@ -124,6 +125,8 @@ const GiftCheckout = (() => {
         const to=new URL(result.url)
         if(!['https://checkout.stripe.com','https://buy.stripe.com'].includes(to.origin) || to.username || to.password)throw Error('Checkout unavailable')
         save({...order,started:true})
+        // Stripe Payment Links use the same #return for every order. Keep this tab's ID.
+        try{sessionStorage.setItem(returnKey,order.id)}catch{}
         view.status.textContent='Opening Stripe…'
         location.assign(to.href)
       }catch{
@@ -193,8 +196,13 @@ const GiftCheckout = (() => {
   }
   async function history(panel,route,id){
     const saved=orders()
-    if(route==='gifts'&&!id){
+    if(!id && route!=='gifts'){
+      try{id=sessionStorage.getItem(returnKey)}catch{}
+      if(!id && saved.length===1 && saved[0].started)id=saved[0].id
+    }
+    if(!id && (route==='gifts' || saved.length)){
       panel.innerHTML='<p>Check a payment or reopen a gift made in this browser.</p><div class="stack gift-list"></div><p class="muted">Save your links and offline copies before clearing site data. We can’t replace a lost gift key.</p><a class="open-link" href="#create">Back to your draft</a>'
+      if(route!=='gifts')panel.querySelector('p').textContent='Choose the gift you just checked out to verify its payment. If you’ve paid, don’t pay again.'
       const list=panel.querySelector('.gift-list')
       if(!saved.length)list.textContent='No checkouts saved in this browser yet.'
       for(const order of saved){
@@ -205,7 +213,7 @@ const GiftCheckout = (() => {
       }
       return
     }
-    const entry=id?saved.find(item=>item.id===id):saved.find(item=>!item.paid)||saved[0]
+    const entry=saved.find(item=>item.id===id)
     if(!entry){
       panel.innerHTML='<h3>Gift key missing</h3><p>Open My gifts in the original browser and device you used at checkout. If you’ve paid, don’t pay again.</p><a class="open-link" href="#gifts">My gifts</a>'
       return

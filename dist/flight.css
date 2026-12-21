@@ -113,3 +113,51 @@ body #lantern #lf-sharing .open-link{justify-self:start}
  .headline .price-note{margin-top:13px;max-width:84%;padding:4px 10px}
  body #lantern .gift-actions>*{flex:1 1 100%;text-align:center}
 }
+
+/* A single illustrated postcard sits beside each memory. */
+body #lantern .moments{align-items:center;gap:clamp(24px,4cqw,50px)}
+body #lantern .moment-text{gap:13px}
+body #lantern .moment-text h2{font-size:clamp(29px,4cqw,42px);text-wrap:pretty}
+body #lantern .moments .moment-meta{min-height:36px;margin-top:-8px;font-size:14px}
+body #lantern .moment-meta .muted{font-size:14px}
+body #lantern .moments .moment-link{font-size:14px;color:#92223d;text-decoration:underline;text-underline-offset:4px;padding:6px 2px;min-height:36px}
+body #lantern .moments :is(input,textarea)[readonly]{border-color:#edd9c8;cursor:default;color:#604451}
+body #lantern .moments .notice:empty{display:none}
+body #lantern .moments #lf-panel{min-width:0;scroll-margin-top:96px}
+body #lantern .moments :is(.postcard-scene,.match-ticket){
+ position:relative;isolation:isolate;min-width:0;border-radius:14px;background:#fffdf6;
+ padding:clamp(14px,2cqw,22px);border:1px solid #e6c7a9;
+ box-shadow:0 3px 0 #e3b998,0 15px 25px -11px #68324235;
+}
+body #lantern .postcard-scene{transform:rotate(2deg);align-self:center;margin:10px 3%}
+body #lantern .postcard-scene canvas{border-radius:5px;background:#f4af83}
+body #lantern .postcard-scene:before{
+ content:'';position:absolute;top:-12px;left:calc(50% - 49px);width:98px;height:30px;
+ background:repeating-linear-gradient(115deg,#efb37eab 0 9px,#ffe3afbd 9px 18px);transform:rotate(-7deg)
+}
+body #lantern .postcard-scene #lf-draw-label{margin-top:14px;font:700 clamp(24px,3cqw,32px)/1.1 Postscript,Georgia,serif;text-align:center;color:#852844;overflow-wrap:anywhere}
+body #lantern .match-ticket{display:grid;gap:14px;padding-top:26px!important}
+body #lantern .match-ticket:before{
+ content:'';position:absolute;left:9px;right:9px;top:7px;height:7px;border-radius:6px;
+ background:repeating-linear-gradient(-50deg,#c44d5e 0 10px,transparent 10px 18px,#54998d 18px 28px,transparent 28px 36px)
+}
+body #lantern .match-title{display:flex;align-items:center;gap:13px}
+body #lantern .match-title canvas{width:53px;flex:none}
+body #lantern .match-title .label{font-size:12px;color:#196157;margin-bottom:3px}
+body #lantern .match-title h3{font-size:clamp(23px,2.65cqw,30px)}
+body #lantern .moments button.try-match{position:relative;width:100%;min-width:0;padding:0;overflow:hidden;border:0;border-radius:9px;background:#853753}
+body #lantern .try-match span{position:absolute;bottom:12px;left:12px;color:#fffef4;background:#411932eb;border:1px solid #fff6;padding:9px 15px;border-radius:32px;font-size:14px}
+body #lantern .try-match:hover span{background:#a42041}
+body #lantern .match-ticket p.muted{font-size:15px;line-height:1.45}
+body #lantern .match-ticket .row{row-gap:8px}
+body #lantern .just-drawn{animation:matchArrival .5s cubic-bezier(.16,.87,.33,1.23) both}
+@keyframes matchArrival{from{opacity:.4;transform:translateY(-12px) rotate(-4deg) scale(.92)}to{opacity:1;transform:none}}
+@container(max-width:740px){
+ body #lantern .moments{gap:23px}
+ body #lantern .moments #lf-panel{width:100%;max-width:470px;justify-self:center}
+ body #lantern .moments .postcard-scene{margin:9px 5%}
+ body #lantern .match-ticket .row .hot{padding-inline:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ body #lantern .just-drawn,body #lantern .enter:has(.moments){animation:none}
+}
