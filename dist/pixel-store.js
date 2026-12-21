@@ -40,7 +40,7 @@ function showcase(){
   function open(n){
     const gift=example(n), place=studio.places[gift.place]
     for(const [j,el] of [...tabs.children].entries())el.setAttribute('aria-pressed',j===n)
-    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="'+art[gift.place]+'.png"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
+    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="pixel/'+art[gift.place]+'.webp" loading="lazy"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
       const g=studio.games[id]
       return '<button onclick="tryGame('+id+')" title="Play '+g.title+'"><canvas aria-hidden="true" width="38" height="38" data-badge="'+id+'"></canvas>'+g.title+'</button>'
     }).join('')+'</div><div class="buttons"><button class="btn" id="playSample">Play gift</button><button class="link" id="startSample">Use this story</button></div></div>'
@@ -55,7 +55,7 @@ function showcase(){
 function tryGame(i){studio.wake();host.go('game/'+i)}
 function landing(){
   app.replaceChildren($('landing').content.cloneNode(true))
-  $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')"><img src="'+file+'.png" loading="lazy" alt="'+studio.places[i]+' at twilight"><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
+  $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')"><img src="pixel/'+file+'.webp" loading="lazy" alt="'+studio.places[i]+' at twilight"><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
   $('picks').innerHTML=[0,51,103].map(i=>{
     const g=studio.games[i]
     return '<article class="gamebox special"><button class="mini" onclick="tryGame('+i+')" aria-label="Play '+g.title+'">'+studio.cover(g)+'</button><div class="badgeName">'+studio.groups[g.group]+'</div><h3>'+g.title+'</h3><p>'+g.goal+'</p><div class="line"><button class="link" onclick="tryGame('+i+')">Play game</button><button onclick="studio.use('+i+')">Use in gift</button></div></article>'

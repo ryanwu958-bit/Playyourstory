@@ -5513,7 +5513,7 @@ function warmScenes(value){
  for(let i of new Set([value.place,...value.stops.filter(m=>m.id>=0).map(m=>venues[m.id]),26,27]))plate(i)
 }
 const normalBounds={x:0,y:0,w:600,h:360},wideTypes=['voyage','arrival','memory','letterview'];
-let view=normalBounds,cine='',inset=false,narrow=false,screenKey='';
+let view=normalBounds,cine='',inTransit=false,inset=false,narrow=false,screenKey='';
 function camera(){
  if(!cv)return;
  let wide=wideTypes.includes(cine),w=600,h=360,x=0,y=0;
@@ -16087,6 +16087,7 @@ function shell(html,mode,paint,ttl){
  root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
  cv=$('world');c=cv?.getContext('2d');view=normalBounds;
  cine=html.match(/class="flight ([a-z]+)"/)?.[1]||'';
+ inTransit=html.includes('id="lf-sky-score"');
  fillTokens();
  if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your pilot on the lantern route')}
  if((site||giftOnly)&&typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);else if(shown&&root.getBoundingClientRect().top<-12)root.scrollIntoView({block:'start',behavior:'instant'});shown=true
@@ -16094,7 +16095,9 @@ function shell(html,mode,paint,ttl){
 }
 function canvas(){return '<canvas id="lf-world" width="600" height="360" role="img"></canvas>'}
 function frameLoop(ms){
- let dt=last?cap((ms-last)/1000,0,wideTypes.includes(cine)||cine==='intro'?.17:.055):0;last=ms;
+ // Keep the flights on pace on slower phones. Action games keep their own tighter frame cap.
+ const frameCap=inTransit ? .18 : wideTypes.includes(cine)||cine==='intro' ? .17 : .055;
+ let dt=last?cap((ms-last)/1000,0,frameCap):0;last=ms;
  now+=dt;showAt+=dt;
  if(painting&&cv){camera();c.save();painting(showAt,dt);c.restore();spray(dt)}
  if(update)update(showAt,dt);
@@ -16630,11 +16633,12 @@ function crossing(n){
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
  function pause(){
   if(done)return
-  paused=!paused;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
+  paused=!paused;last=0;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
  }
  function steer(e){
   const box=cv.getBoundingClientRect()
   if(paused)pause()
+  if(!f.started)last=0
   f.steer(360*(e.clientY-box.top)/box.height)
  }
  cv.onpointerdown=e=>{
@@ -16649,7 +16653,7 @@ function crossing(n){
   if(done||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.key==='Escape'&&!e.repeat){pause();return}
   const way=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0
-  if(way){e.preventDefault();if(paused)pause();f.steer(f.goal+way*(e.repeat?14:36))}
+  if(way){e.preventDefault();if(paused)pause();if(!f.started)last=0;f.steer(f.goal+way*(e.repeat?14:36))}
  }
  function finish(){
   done=true;recordFlight(n,f.score)
@@ -16664,7 +16668,9 @@ function crossing(n){
   if(t<introTime&&!f.started){departure(t,n);return}
   const clock=instant?0:t
   if(!done&&!paused){
-   f.step(min(dt,.055))
+   // Sample the path in small increments so a dropped frame cannot skip a ring.
+   const steps=Math.max(1,Math.ceil(dt/.035))
+   for(let j=0;j<steps;j++)f.step(dt/steps)
    if(f.score>seen){
     seen=f.score;fx(f.x+19,f.y,gold);tone(62+seen*3,.49);tone(74+seen*3,.29,.09)
     recordFlight(n,seen)
