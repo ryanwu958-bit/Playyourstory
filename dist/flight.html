@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#17182e">
+<title>A flight for you · PlayYourStory</title>
+<link rel="stylesheet" href="flight.css">
+</head>
+<body class="for-recipient">
+<main id="lantern"><div class="arrival-note" role="status">Lighting the lanterns…</div></main>
+<script src="flight-links.js"></script>
+<script src="gift-vault.js"></script>
+<script src="lantern.js"></script>
+<script>
+window.addEventListener('hashchange',()=>location.reload())
+async function openFlight(){
+  const old=location.hash.match(/^#gift=(.+)$/)
+  if(old)return FlightLinks.decode(old[1])
+  const parts=location.hash.match(/^#open=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/)
+  if(!parts)throw Error('Incomplete')
+  const [,id,key]=parts
+  let response
+  try {
+    response=await fetch('/api/gift',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id}),cache:'no-store',referrerPolicy:'strict-origin',signal:AbortSignal.timeout?.(15000)})
+  }catch{throw Error('Offline')}
+  if(!response.ok)throw Error(response.status===404?'Missing':'Offline')
+  const {paid,box}=await response.json()
+  if(!paid)throw Error('Missing')
+  return FlightLinks.decode(await GiftVault.open(id,box,key))
+}
+openFlight().then(gift=>lantern(gift)).catch(error=>{
+ const el=document.querySelector('#lantern')
+ el.innerHTML='<div class="arrival-note" role="alert"><h1>This flight needs a little help</h1><p></p><a href="./">Visit PlayYourStory</a></div>'
+ const copy={
+   'Update browser':'Open this gift in an up-to-date browser or ask the sender for the offline copy.',
+   Offline:'We couldn’t reach your gift. Check your connection and reload this page.',
+   Missing:'This gift isn’t available yet. Ask the sender to check the purchase and send you the full link.'
+ }
+ el.querySelector('p').textContent=copy[error.message]||'The gift link looks incomplete. Ask your sender to copy the entire link again, including everything after the #.'
+})
+</script>
+</body>
+</html>

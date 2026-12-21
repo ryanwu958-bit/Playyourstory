@@ -320,11 +320,11 @@ function lineUp(ids,pinned=[]){
 
 // Every mechanic is registered exactly once, including automatic substitutions.
 const shelves={
- Arcade:['#141837','#573960','#ff9fa8','rally arc glide aim catch target pick'],
+ Arcade:['#141837','#573960','#ff9fa8','rally arc glide aim catch target pick stack'],
  Puzzles:['#10263e','#205367','#8fecd9','starscape railway rescue slideTin maze path lights slide code'],
  Memory:['#341d46','#6c436a','#ffbade','pairs trace match order odd count words'],
  Music:['#211646','#383b81','#c7c0ff','melody tune rhythm'],
- Workshop:['#342036','#744135','#ffcf80','bloom measure recipe sort balance stack pour align']
+ Workshop:['#342036','#744135','#ffcf80','bloom measure recipe sort balance pour align']
 }
 const family={}
 for(let [key,v] of Object.entries(shelves))for(let kind of v[3].split(' ')){
@@ -348,3 +348,23 @@ const remixes={
 }
 for(let [key,[name]] of Object.entries(remixes))labels[key]=name
 function sceneInfo(kind){return originals[kind]||remixes[kind]}
+
+Object.assign(remixes,{
+ stack:['Sky courier','Jump from island to island. Collect three parcels and bring them to the flag.'],
+ catch:['Orchard rush','Move the basket to catch six falling items. Avoid the red crosses.'],
+ aim:['Sunset swing','Watch the pitch. Swing when the ball reaches the striped zone.'],
+ pairs:['Lost luggage','Open suitcases two at a time to match the four pairs.'],
+ align:['Starlight lenses','Tune the three linked lenses until each star rests inside its ring.'],
+ trace:['Echo path','Watch the glowing steps. Guide your pilot back along the same path.'],
+ words:['Lost letters','Pick up the missing letters from your memory in order.'],
+ tune:['Moonlit piano','Listen to each phrase, then play the same keys.'],
+ rhythm:['Drum parade','Play the drum as the gold notes cross the star.'],
+ lights:['Lamplighter','Light all nine lamps. Each switch also changes the neighboring lamps.'],
+ slide:['Mosaic station','Move tiles into the empty space. Restore the map in order from 1 to 8.'],
+ pour:['Barista shift','Press and hold to fill each cup. Allow for the last drops before letting go.']
+})
+originals.arc[0]='Sunset shootout'
+originals.arc[2]='Line up three shots, from the free throw line to a moving hoop.'
+originals.melody[0]='Moonlight duet'
+originals.melody[2]='Play a four-key melody with a live piano accompaniment.'
+for(let k of Object.keys(family))labels[k]=sceneInfo(k)[0]

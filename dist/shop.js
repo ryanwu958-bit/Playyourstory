@@ -1,13 +1,13 @@
 const $=id=>document.getElementById(id),app=$('app'),pop=$('popup')
 const places=['Sakura Bay','Paris','Singapore','Snowfall Village'],art=['bay','paris','singapore','village'],pets=['Tabby','Puppy','Bunny','None'],items=['🍪','🧋','🌷','🍓','🎾','🧸'],colors=['#ffdecf','#eee2fc','#dcefe5','#ffecbe','#fde0ea']
-const blank=()=>({to:'',from:'',stories:['','',''],ids:[0,12,13],pinned:[],note:'',titles:['','',''],world:3,pet:0,item:0,joke:'',sign:'Love'})
+const blank=()=>({to:'',from:'',suit:0,tone:0,stories:['','',''],ids:[0,12,13],pinned:[],note:'',titles:['','',''],world:3,pet:0,item:0,joke:'',sign:'Love'})
 let momentIndex=0,matched=false
 let tabMode='allGames',d=blank(),step=0,query='',filter='',limit=12,returnTo=null
 try{let saved=JSON.parse(localStorage.pysDraft||localStorage.longway);if(saved&&saved.stories?.length===3)d={...d,...saved}}catch{}
 function store(){try{localStorage.pysDraft=JSON.stringify(d)}catch{if($('saving'))$('saving').textContent='Browser storage unavailable. Keep this tab open until you copy your link.'}}
 function safe(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function encodeGift(){
- let clean={...d,to:d.to.trim()||'Mia',from:d.from.trim()||'Leo',stories:d.stories.map((s,i)=>s.trim()||themes[d.ids[i]][6]),note:d.note.trim()||'Your letter will appear here.'}
+function encodeGift(draft=d){
+ let clean={...draft,to:draft.to.trim()||'Mia',from:draft.from.trim()||'Leo',stories:draft.stories.map((s,i)=>s.trim()||themes[draft.ids[i]][6]),note:draft.note.trim()||'Your letter will appear here.'}
  return btoa(Array.from(new TextEncoder().encode(JSON.stringify(clean)),v=>String.fromCharCode(v)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 function gameUrl(){return new URL('game.html#gift='+encodeGift(),location.href).href}
@@ -17,7 +17,7 @@ pop.onclose=()=>{$('inside').replaceChildren();document.body.style.overflow=''}
 function demo(){showPop('game.html#christmas','A Christmas gift for Mia')}
 function tryGame(i,slot){
  let kind=slot===undefined?themes[i][2]:lineUp(d.ids,d.pinned)[slot]
- showPop('game.html#trial='+i+'~'+kind,themes[i][0]+' · '+labels[kind])
+ showPop('game.html#trial='+i+'~'+kind+(slot===undefined?'':'~'+[d.suit,d.tone,d.pet,d.world].join('~')),themes[i][0]+' · '+labels[kind])
 }
 function preview(){showPop(gameUrl(),'Recipient preview')}
 function choosePlace(i){d.world=i;store();step=0;location.hash='create'}
@@ -34,13 +34,13 @@ function card(i){
 function boards(){
  document.querySelectorAll('canvas[data-theme]').forEach(c=>arcade(themes[+c.dataset.theme][2],c))
 }
-function landing(){app.replaceChildren($('landing').content.cloneNode(true));$('worlds').innerHTML=[3,0,1,2].map(i=>'<button class="place" onclick="choosePlace('+i+')"><img src="'+art[i]+'.png" loading="lazy" alt="'+places[i]+' at twilight"><div class=line><h3>'+places[i]+'</h3></div></button>').join('');$('picks').innerHTML=[0,12,13].map(card).join('');boards();winterScene()}
+function landing(){app.replaceChildren($('landing').content.cloneNode(true));$('worlds').innerHTML=[3,0,1,2].map(i=>'<button class="place" onclick="choosePlace('+i+')"><img src="'+art[i]+'.png" loading="lazy" alt="'+places[i]+' at twilight"><div class=line><h3>'+places[i]+'</h3></div></button>').join('');$('picks').innerHTML=[24,12,196].map(card).join('');boards();winterScene();showcase()}
 function games(){
  app.innerHTML='<div class="page wrap"><div class=gamesHead><h1>Preview <em>games</em></h1><p>Explore 228 games across five collections and 34 ways to play.</p>'+(returnTo!==null?'<a href="#create" class=link>← Return to memory '+(returnTo+1)+'</a>':'')+'</div><div class=filters><input type=search id=q placeholder="Search games or describe a memory" aria-label="Search games"><select id=kind aria-label="Filter by gameplay"><option value="">All game types</option>'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></div><div class=tabs><button id=allGames>All games</button>'+Object.keys(shelves).map(f=>'<button id="'+f+'">'+f+'</button>').join('')+'<button id=varied>One of each</button></div><div class=gamesTotal id=count></div><div id=tiles class=three></div><button id=more class="soft moreBtn">Load more ↓</button></div>'
  $('q').value=query;$('kind').value=filter
  function results(){let ranks=new Map(rankGames(query).map(x=>[x.i,x.points]));let ids=themes.map((_,i)=>i).filter(i=>{let a=themes[i];return (!shelves[tabMode]||family[a[2]]===tabMode)&&(!filter||filter===a[2])&&(!query||ranks.has(i)||[a[0],labels[a[2]],a[6]].join(' ').toLowerCase().includes(query.toLowerCase()))})
  if(query)ids.sort((a,b)=>(ranks.get(b)||0)-(ranks.get(a)||0));else {
- const lead=[0,12,13,16,23,1,140,30,196,125,191,217,32,50,66,156,80,208,105,36,120,182,43,134]
+ const lead=[24,12,196,0,13,16,23,1,140,30,196,125,191,217,32,50,66,156,80,208,105,36,120,182,43,134]
  const order=n=>lead.includes(n)?lead.indexOf(n):10+(n*83)%228
  ids.sort((a,b)=>order(a)-order(b))
  }
@@ -60,13 +60,14 @@ function options(key,title,list,icons){
  return '<fieldset><legend>'+title+'</legend><div class=options>'+list.map((v,i)=>'<button type=button class=choice aria-label="'+v+'" aria-pressed="'+(d[key]===i)+'" onclick="setStyleChoice(this,\''+key+'\','+i+')">'+(key==='world'?'<img src="'+art[i]+'.png" alt="">':'<span>'+icons[i]+'</span>')+(key==='item'?'':v)+'</button>').join('')+'</div></fieldset>'
 }
 function setStyleChoice(btn,key,i){d[key]=i;store();for(let b of btn.parentElement.children)b.setAttribute('aria-pressed',b===btn);updateScene()}
-function updateScene(){let f=$('live');if(f?.contentWindow)f.contentWindow.postMessage({type:'scene',gift:{world:d.world,pet:d.pet,item:d.item,joke:d.joke,to:d.to,from:d.from}},location.origin)}
+function updateScene(){let f=$('live');if(f?.contentWindow)f.contentWindow.postMessage({type:'scene',gift:{tone:d.tone,suit:d.suit,world:d.world,pet:d.pet,item:d.item,joke:d.joke,to:d.to,from:d.from}},location.origin)}
 function proceed(n){
  if(n===1&&step!==1){momentIndex=step===2?2:0;matched=step===2}
  step=n;editor();scrollTo(0,0)}
 function browseFor(i){returnTo=i;tabMode="allGames";filter='';query='';location.hash='games'}
 function memoryStep(i){
  const area=$('story'),next=$('nextMoment'),box=$('matchArea')
+ suggestions(area,i)
  let timer
  function choices(){
   const picked=lineUp(d.ids,d.pinned),k=picked[i]
@@ -90,12 +91,12 @@ function memoryStep(i){
   clearTimeout(timer)
   if(!d.pinned[i])d.ids[i]=plan(area.value)
   store();matched=false;next.disabled=true
-  area.readOnly=true
+  area.readOnly=true;$('ideas').open=false;$('ideas').hidden=true;next.textContent='Choosing…'
   const [pick,left,right]=choices(),[subject,icon]=themes[d.ids[i]]
   const slots=[left,pick,right].map(k=>'<div><span>'+icon+'</span>'+labels[k]+'</div>').join('')
   box.innerHTML='<div class=selecting><small>'+(d.pinned[i]?'Packing your pick…':'Finding a game for '+subject+'…')+'</small><div aria-hidden=true>'+slots+'</div></div>'
   box.scrollIntoView({block:'nearest'})
-  timer=setTimeout(()=>{if(!box.isConnected)return;area.readOnly=false;matched=true;show();next.scrollIntoView({block:'nearest'})},matchMedia('(prefers-reduced-motion: reduce)').matches?0:1750)
+  timer=setTimeout(()=>{if(!box.isConnected)return;area.readOnly=false;$('ideas').hidden=false;matched=true;show();next.scrollIntoView({block:'nearest'})},matchMedia('(prefers-reduced-motion: reduce)').matches?0:1750)
  }
  area.oninput=()=>{d.stories[i]=area.value;if(typeof d.pinned[i]==='string')d.pinned[i]=false;if(!d.pinned[i])d.ids[i]=plan(area.value);matched=false;show();store()}
  area.addEventListener('input',()=>area.setCustomValidity(''))
@@ -116,24 +117,27 @@ function editor(){
  app.innerHTML='<div class="wrap page"><div class=route>'+steps.map((v,i)=>'<button '+(i===step?'class=active':'')+(i>step?' disabled':'')+' onclick="proceed('+i+')">'+(i+1)+'. '+v+'</button>').join('')+'</div><div class=studio><div class=editor><form id=form></form></div><div class="preview '+(step===1?'miniPreview':'')+'"><iframe id=live title="Live world preview" src="game.html#scene"></iframe><div class=line><strong id=caption>Live preview</strong><button class=link onclick="preview()">Play preview ↗</button></div></div></div></div>'
  $('live').onload=updateScene
  let html=''
- if(step===0)html='<h2>Make it <em>theirs.</em></h2><p>Start with a place you know or one you dream about.</p><div class=two>'+field('to','For','Their name')+field('from','From','Your name')+'</div>'+options('world','Where does the story happen?',places)+options('pet','Who tags along?',pets,['🐈','🐶','🐇','—'])+options('item','Collect a little inside joke',['Cookie','Boba','Tulip','Strawberry','Tennis ball','Teddy'],items)+field('joke','Name your collectible (optional)','Our midnight snack',32,0,false)
+ if(step===0)html='<h2>Make it <em>theirs.</em></h2><p>Start with a place you know or one you dream about.</p><div class=two>'+field('to','For','Their name')+field('from','From','Your name')+'</div>'+options('world','Where does the story happen?',places)+pilotChooser()+options('pet','Who tags along?',pets,['🐈','🐶','🐇','—'])+options('item','Collect a little inside joke',['Cookie','Boba','Tulip','Strawberry','Tennis ball','Teddy'],items)+field('joke','Name your collectible (optional)','Our midnight snack',32,0,false)
  const i=momentIndex
  if(step===1){
  let prompts=['What did you do together?','What still makes you laugh?','Which moment would you replay?']
- html='<div class="stamps" aria-label="Memory '+(i+1)+' of 3">'+d.stories.map((_,j)=>'<span class="'+(j===i?'here':j<i?'past':'')+'">'+(j<i?'✓':j+1)+'</span>').join('')+'</div><h2>Memory <em>'+['one','two','three'][i]+'</em></h2><section class=memo><label>'+prompts[i]+'<textarea rows=4 required id=story maxlength=500 placeholder="'+['We shared the last cookie at the café…','We got lost on our bikes…','You invented a constellation…'][i]+'">'+safe(d.stories[i])+'</textarea></label><input aria-label="Stop title" id=stopTitle maxlength=32 placeholder="Optional name for this stop" value="'+safe(d.titles[i])+'"><div id=matchArea aria-live=polite></div></section>'
+ html='<div class="stamps" aria-label="Memory '+(i+1)+' of 3">'+d.stories.map((_,j)=>'<span class="'+(j===i?'here':j<i?'past':'')+'">'+(j<i?'✓':j+1)+'</span>').join('')+'</div><h2>Memory <em>'+['one','two','three'][i]+'</em></h2><section class=memo><details id=ideas></details><label>'+prompts[i]+'<textarea rows=4 required id=story maxlength=500 placeholder="'+['We shared the last cookie at the café…','We got lost on our bikes…','You invented a constellation…'][i]+'">'+safe(d.stories[i])+'</textarea></label><input aria-label="Stop title" id=stopTitle maxlength=32 placeholder="Optional name for this stop" value="'+safe(d.titles[i])+'"><div id=matchArea aria-live=polite></div></section>'
  }
  if(step===2)html='<h2>A letter for <em>'+safe(d.to)+'</em></h2><p>They’ll unlock it after the last game.</p><p>Dear '+safe(d.to)+',</p>'+field('note','Your message','The thing I never told you…',1200,8)+field('sign','Sign off','Love',35)+'<p>'+safe(d.from)+'</p>'
  if(step===3)html='<div class=ready><h2>Your gift is <em>ready.</em></h2><p>Send the complete link to '+safe(d.to)+' or keep an offline copy.</p><label>Gift link<input id=url readonly value="'+gameUrl()+'"></label><div class=buttons><button type=button id=copy class=btn>Copy link</button><a class=soft href="'+gameUrl()+'" target=_blank rel=noopener>Open gift ↗</a></div><button class=link type=button id=export>↓ Download offline game</button><div id=feedback role=status></div><p class=small>Anyone with the link or file can read the memories and letter. Share privately. Edits create a new link.</p><button class=link type=button onclick="proceed(0)">Edit this gift</button> · <button type=button onclick="clearGift()">Start over</button></div>'
  if(step<3&&step!==1)html+='<div class=buttons>'+(step?'<button class=link type=button onclick="proceed('+(step-1)+')">← Back</button>':'')+'<button class=btn>'+['Add memories','Write your letter','Make gift link'][step]+' →</button></div><p class=small id=saving>Draft auto-saves in this browser.</p>'
  if(step===1)html+='<div class=buttons><button id=prevMoment type=button class=link>← Back</button><button class=btn id=nextMoment></button></div><p class=small id=saving>Draft auto-saves in this browser.</p>'
  $('form').innerHTML=html
+ if(step===0)dress()
  for(let el of document.querySelectorAll('[data-key]'))el.oninput=()=>{d[el.dataset.key]=el.value;store();updateScene()}
  if(step===1)memoryStep(i)
  else $('form').onsubmit=e=>{e.preventDefault();for(let el of document.querySelectorAll('#form [required]'))if(!el.value.trim()){el.value='';el.reportValidity();return}if(step<3)proceed(step+1)}
  if(step<3)store()
  if(step===3){
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(gameUrl());$('feedback').textContent='Link copied.'}catch{$('url').select();$('feedback').textContent='Copy the selected link using your browser.'}}
- $('export').onclick=async()=>{let msg=$('feedback');msg.textContent='Preparing game…';try{let res=await fetch('game.html'),im=await fetch(art[d.world]+'.png');if(!im.ok||!res.ok)throw Error();let html=await res.text(),blob=await im.blob(),reader=new FileReader();let url=await new Promise((ok,err)=>{reader.onload=()=>ok(reader.result);reader.onerror=err;reader.readAsDataURL(blob)});html=html.replace('<meta charset=utf-8>','<meta charset=utf-8><meta name=present content="'+encodeGift()+'">').replace('url(bay.png)','url('+url+')');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='PlayYourStory.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);msg.textContent='Open the downloaded HTML in your browser.'}catch{msg.textContent='Could not download. Try the link or check your connection.'}}
+ $('export').onclick=async()=>{let msg=$('feedback');msg.textContent='Preparing game…';try{let [res,im,scenes,sky]=await Promise.all([fetch('game.html'),fetch(art[d.world]+'.png'),fetch('scenes.webp'),fetch('horizon.webp')]);if(!im.ok||!res.ok||!scenes.ok||!sky.ok)throw Error();let html=await res.text(),blob=await im.blob(),reader=new FileReader();let url=await new Promise((ok,err)=>{reader.onload=()=>ok(reader.result);reader.onerror=err;reader.readAsDataURL(blob)});let sc=await new Promise((ok,err)=>{reader.onload=()=>ok(reader.result);reader.onerror=err;scenes.blob().then(blob=>reader.readAsDataURL(blob),err)})
+ let bg=await new Promise((ok,err)=>{reader.onload=()=>ok(reader.result);reader.onerror=err;sky.blob().then(blob=>reader.readAsDataURL(blob),err)})
+ html=html.replace('horizon.src="horizon.webp"','horizon.src="'+bg+'"').replace('atlas.src="scenes.webp"','atlas.src="'+sc+'"').replace('<meta charset=utf-8>','<meta charset=utf-8><meta name=present content="'+encodeGift()+'">').replace('url(bay.png)','url('+url+')');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='PlayYourStory.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);msg.textContent='Open the downloaded HTML in your browser.'}catch{msg.textContent='Could not download. Try the link or check your connection.'}}
  }
 }
 function clearGift(){if(confirm('Clear this browser’s saved draft? Existing links will keep working.')){d=blank();try{localStorage.removeItem('longway');localStorage.removeItem('pysDraft')}catch{}proceed(0)}}

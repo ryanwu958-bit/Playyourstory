@@ -1,53 +1,65 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Turn three memories into a personalized pixel adventure. Choose your world, play the games, and share a letter hidden at the end.">
+<link rel="canonical" href="https://playyourstory.org/">
 <title>PlayYourStory — Personalized game gifts</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="holiday.css">
+<link rel="stylesheet" href="flight.css">
 <body>
 <header><nav><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a>
 <div id="menu"><a href="#worldsSection">Gift worlds</a><a href="#how">How it works</a><a href="#games">Preview games</a><a href="#faq">FAQ</a></div>
 <a class="btn navbtn" href="#create">Create a gift</a>
 <button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
-<div id="app"></div>
-<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#faq">Help</a><a href="#privacy">Privacy</a></div></footer>
-<dialog id="popup"><div class="line"><strong id="popname"></strong><button aria-label="Close preview" onclick="closePop()">✕</button></div><div id="inside"></div></dialog>
+<main><div id="app"></div><div id="lantern" hidden></div></main>
+<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#faq">Help</a><a href="#privacy">Privacy</a></div></footer>
 <template id="landing">
 <section class="holiday">
 <picture><source media="(max-width:680px)" srcset="phone.png"><img src="winter.png" fetchpriority="high" alt="Two people and a cat sharing a snowy evening above a village lit up for Christmas"></picture>
 <div class="snow" aria-hidden="true"></div>
 <div class="string left"></div><div class="string right"></div><div data-friend="letter"></div><div data-friend="sled"></div>
 <div class="headline">
-<div class="kicker"><span>✦</span> Christmas edition <span>✦</span></div>
+<div class="kicker"><span>✦</span> The Lantern Flight <span>✦</span></div>
 <h1>Turn your memories<br>into <em>a little game.</em></h1>
 <p>Give someone three memories to play through and a personal letter to open at the end.</p>
 <div class="buttons"><a class="btn" href="#create"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C11-2-2 5 12 8C13-2 26 5 12 8Z"/></svg>Create your gift</a><button class="soft" onclick="demo()"><i class="tri"></i>Play demo</button></div>
+<div class="price-note" data-price>Free previews · $11.99 USD per gift</div>
 </div>
 <div class="drift snowbank"></div><button id="weather" aria-label="Pause motion" title="Pause motion"></button>
 </section>
 <section class="wrap worlds" id="worldsSection"><div class="worldHead"><div data-friend="bunny"></div><h2>Choose your <em>world</em></h2><div data-friend="bear"></div></div><p>Where should their adventure begin?</p><div id="worlds"></div></section>
-<section id="how"><div class="drift top"></div><div class="drift bottom"></div>
-<div class="wrap guide">
+<section id="how"><div class="drift top"></div>
+<div class="wrap guide" data-active="0">
 <div class="illustration">
-<div class="still first"><img src="village.png" loading="lazy" alt="Snowy village lit by a Christmas tree"><blockquote>“We baked cookies at midnight and forgot the sugar.”</blockquote></div>
-<div class="still second"><canvas data-theme="0" width="720" height="540" aria-label="Cookie slide board"></canvas></div>
+<div class="still first"><img src="village.png" loading="lazy" alt="Snowy village at Christmas"><blockquote>“We baked cookies at midnight and forgot the sugar.”</blockquote></div>
+<div class="still second"><canvas data-cover="68" width="900" height="540" aria-label="Golden minute, a cookie baking game"></canvas></div>
 <div class="still third"><i class="heart"></i><h3>Dear Mia,</h3><p>I still remember the look on your face after that first bite. I’d make the same mistake every December if it meant hearing you laugh like that.</p><em>Love, Leo</em></div>
 </div>
 <div class="chapters"><h2>How it <em>works</em></h2>
-<div><h3>Start with a memory.</h3><p>Tell us about three moments you shared. Pick the place, the pet, and the little things they’ll recognize.</p></div>
-<div><h3>Make it playable.</h3><p>We match each memory with a mini-game. Try the games or swap them until the story feels like yours.</p><button class="soft" onclick="tryGame(0)">Try Cookie slide</button></div>
-<div><h3>Seal it with a letter.</h3><p>Write a note for the finale and send a single link. After the last game, fireworks light up the sky and your letter opens.</p><a class="btn" href="#create">Create your gift</a></div>
-</div></div></section>
-<section class="wrap pick"><div class="gameInvite"><div><h2>Try a <em>mini-game</em></h2><p>From arcade rallies to quiet puzzles, find a game that feels like a moment you shared.</p><a class="btn" href="#games">Explore the games</a></div><button class="catGame" onclick="demo()" aria-label="Play the Christmas demo"><img src="console.png" alt="A pixel cat perched on a gift-wrapped game console" loading="lazy"></button></div><div id="picks" class="three"></div></section>
-<section id="faq" class="wrap faq"><h2>Good to know</h2>
-<details><summary>Can I make a gift for a friend?</summary><p>Yes. Make it for a birthday, a graduation, a friendship or a Tuesday. You write the memories and the sign-off.</p></details>
-<details><summary>Is there a charge?</summary><p>Creating, sharing and playing a gift are free during this preview. No account or payment details needed.</p></details>
-<details><summary>How does my person open it?</summary><p>Send the whole gift link in a private message. It opens in a browser on a phone or computer. You can also download a standalone HTML file for offline play.</p></details>
-<details><summary>Who can read my letter?</summary><p>Anyone with the complete link or file can read it. The letter is hidden during gameplay, but it isn’t password protected. Share only with the intended recipient.</p></details>
-<details><summary>Can I change a gift after sending?</summary><p>Edit your draft on the original browser and share a new link. Earlier links still open their original version.</p></details>
+<button><b>1</b><span>Start with a memory<small>Write three moments together. Choose a pilot, a place and a little keepsake.</small></span></button>
+<button><b>2</b><span>Make it playable<small>Watch each moment turn into a quest. Try the match or choose another.</small></span></button>
+<button><b>3</b><span>Seal it with a letter<small>Send a single link. They’ll fly home under fireworks and open your letter.</small></span></button>
+<div class="buttons"><a class="btn" href="#create">Create your gift</a><button class=guideDemo onclick="demo()">▶ See it in action</button></div>
+</div></div>
+<div class="market" aria-hidden="true"><div class="glints"></div><div class="drift bottom"></div></div>
 </section>
-<section class="end"><div class="drift top"></div><div class="wrap"><div data-friend="mail"></div><div><h2>Make their<br><em>Christmas.</em></h2><p>Three memories. One game made just for them.</p><a href="#create" class="btn">Create a free gift</a></div></div></section></template>
-<script src="catalog.js"></script><script src="boards.js"></script><script src="friends.js"></script><script src="holiday.js"></script><script src="shop.js"></script>
+<section class="wrap gallery"><p class=kicker>✦ &nbsp; PLAY A SAMPLE GIFT &nbsp; ✦</p><h2>Who’s on your <em>mind?</em></h2><div id=occasions class=tabs></div><div id=sampler></div></section>
+<section class="wrap pick"><div class="gameInvite"><div><h2>Try a <em>mini-game</em></h2><p>Shoot hoops at dusk, play a piano duet or share an umbrella on the walk home.</p><a class="btn" href="#games">Explore 106 games</a></div><button class="catGame" onclick="demo()" aria-label="Play The Lantern Flight"><img src="console.png" alt="A pixel cat perched on a gift-wrapped game console" loading="lazy"></button></div><div id="picks" class="three"></div></section>
+<section id="faq" class="wrap faq"><aside><h2>Good to <em>know</em></h2><p>Three stops. One link. No app to install.</p><div class=pilotLetter><canvas width="300" height="124" aria-hidden="true"></canvas><span>💌</span></div></aside><div>
+<details><summary>Can I make a gift for a friend?</summary><p>Yes. Make it for a birthday, a graduation, a friendship or a Tuesday. You write the memories and the sign-off.</p></details>
+<details><summary>Is there a charge?</summary><p>Create and play through your draft for free. A one-time payment of $11.99 USD plus any applicable tax unlocks a shareable link and an offline game for that version. Your recipient plays for free. <span data-availability></span></p></details>
+<details><summary>How does my person open it?</summary><p>Send the whole gift link in a private message. It opens in a browser on a phone or computer. You can also download a standalone HTML file for offline play.</p></details>
+<details><summary>Where can I find my gift again?</summary><p>Open <a class="gift-access" href="#gifts">My gifts</a> in the browser you used to pay. Save the full link and the offline game before clearing your browser data or switching devices. We can’t replace a lost gift key.</p></details>
+<details><summary>Who can read my letter?</summary><p>Anyone with the complete link or file can read it. The letter is hidden during gameplay, but it isn’t password protected. Share only with the intended recipient.</p></details>
+<details><summary>What if a game is too hard?</summary><p>Choose Gentle pace before a game or slow it down as you play. Story only reveals the memory and lets you keep flying.</p></details>
+<details><summary>Can I change a gift after sending?</summary><p>The link keeps the version you bought. You can edit your draft for free and purchase a new version separately.</p></details></div>
+</section>
+<section class="end"><div class="drift top"></div><div class="wrap"><div data-friend="mail"></div><div><h2>Make their<br><em>Christmas.</em></h2><p>Three memories. One game made just for them.</p><a href="#create" class="btn">Create your gift</a></div></div></section></template>
+<script src="actor.js"></script><script src="friends.js"></script><script src="holiday.js"></script>
+<script src="flight-links.js"></script><script src="lantern.js"></script>
+<script src="gift-vault.js"></script><script src="checkout.js"></script>
+<script src="flight-stories.js"></script><script src="flight-store.js"></script>
 </body></html>

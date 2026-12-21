@@ -4,7 +4,7 @@ function winterScene(){
  const hero=document.querySelector('.holiday'),weather=document.getElementById('weather'),snow=hero.querySelector('.snow')
  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,frame=0
  try{paused=paused||localStorage.pauseWinter==='yes'}catch{}
- const cards=[...document.querySelectorAll('.place')],guide=document.querySelector('.guide'),chapters=[...document.querySelectorAll('.chapters>div')]
+ const cards=[...document.querySelectorAll('.place')],guide=document.querySelector('.guide'),chapters=[...document.querySelectorAll('.chapters>button')]
  const clamp=v=>Math.max(0,Math.min(1,v))
  for(let i=0;i<81;i++){
   let flake=document.createElement('i')
@@ -13,13 +13,29 @@ function winterScene(){
   snow.append(flake)
  }
  const sections=[...document.querySelectorAll('.pick .gamebox,.faq details,.end .wrap')]
+ let selected=-1
+ function select(n){
+  guide.dataset.active=n
+  chapters.forEach((el,i)=>el.setAttribute('aria-pressed',i===n))
+ }
+ chapters.forEach((el,i)=>el.onclick=()=>{selected=i;select(i)})
+ const lights=document.querySelector('.glints')
+ for(let j=0;j<43;j++){
+  const l=document.createElement('i')
+  l.style.cssText='top:'+((j*19.92)%89)+'%;left:'+((j*27.11)%99)+'%;animation-delay:-'+(j*.77)+'s'
+  lights.append(l)
+ }
+ let ctx=document.querySelector('.pilotLetter canvas').getContext('2d')
+ aviator(ctx,122,115,4.2,1,false,1,1)
  function draw(){
   frame=0
   let h=innerHeight,y=Math.max(0,scrollY)
   document.body.classList.toggle('scrolled',y>35)
-  let current=0
-  chapters.forEach((v,i)=>{if(v.getBoundingClientRect().top<h*.60)current=i})
-  if(guide.dataset.active!==String(current))guide.dataset.active=current
+  if(selected===-1){
+   let bounds=guide.getBoundingClientRect()
+   let current=Math.min(2,Math.floor(3*clamp((h*.63-bounds.top)/bounds.height)))
+   if(guide.dataset.active!==String(current)||!chapters[0].hasAttribute('aria-pressed'))select(current)
+  }
   if(paused)return
   hero.style.setProperty('--depth',Math.min(y,hero.offsetHeight)*.16+'px')
   hero.style.setProperty('--shift',Math.min(y,hero.offsetHeight)*-.085+'px')

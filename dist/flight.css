@@ -1,0 +1,115 @@
+/* Shared by the studio shell and the private-by-link recipient player. */
+@font-face{font-family:DM;src:url(fonts/DMSans_400Regular.ttf);font-display:swap}
+@font-face{font-family:DM;src:url(fonts/DMSans_700Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Story;src:url(fonts/Fraunces_700Bold.ttf);font-weight:700;font-display:swap}
+body.flying,body.for-recipient{background:#15162f;margin:0}
+.flying header,.flying footer{display:none}
+main{display:block}
+.for-recipient #lantern,.flying #lantern{max-width:none;border-radius:0}
+.for-recipient #lantern:not(:has(.flight)){display:grid;align-content:center;min-height:100svh;background:radial-gradient(ellipse at center,#463054 0%,#13152e 77%);color:#fff8e9}
+.for-recipient #lantern .hero{width:min(1100px,100%);margin:auto;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px #110e2444}
+.arrival-note{max-width:470px;padding:2em;margin:auto;text-align:center;color:#fff5dd;font:18px DM,system-ui,sans-serif}
+.arrival-note a{color:#ffcd7a}
+.in-studio{background-color:#fff8ef;background-image:radial-gradient(ellipse at 15% 0%,#ffe2de,transparent 50%),radial-gradient(ellipse at 95% 20%,#fae6d6,transparent 45%)}
+.in-studio main{padding:clamp(18px,3.2vw,48px) 3% 60px;min-height:82svh}
+.in-studio #lantern{--paper:#fffaf3;--ink:#3c2031;--rose:#af2138;--mint:#1b6056;--muted:#6d4c54;box-shadow:0 10px 42px #632d3d10,0 2px 0 #eccabd;border-radius:24px}
+.in-studio #lantern[data-mode="library"]{box-shadow:none;background:transparent;max-width:1150px}
+body #lantern{font-family:DM,system-ui,sans-serif}
+body #lantern :is(h1,h2,h3,.brand){font-family:Story,Georgia,serif}
+body #lantern .mini{height:auto;background:none;border-radius:0;position:static;place-items:initial;font-size:inherit}
+body #lantern .mini:before,body #lantern .mini:after{content:none}
+body #lantern .mini span{box-shadow:none;display:inline;background:none;filter:none;border:none;height:auto;width:auto}
+body #lantern .studio{flex-direction:initial}
+body #lantern .studio>div{width:auto}
+body #lantern .polaroid{box-shadow:0 8px 25px #441e281f;border:1px solid #f5e6d6}
+body #lantern .proof{position:sticky;top:102px;gap:24px}
+body #lantern .station{border-bottom:1px solid #f0ded0;background:linear-gradient(100deg,#fff3ea,#fff6e1)}
+body #lantern .station button{font-size:16px;min-height:42px;padding:9px 16px}
+body #lantern :is(input,textarea,select){border-color:#e3ccc3}
+body #lantern select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#934351 50%),linear-gradient(135deg,#934351 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
+body #lantern .charms button{font-size:20px;line-height:1.1;padding:8px;width:43px;height:43px;border-radius:12px}
+body #lantern .charms .selected{background:#ffe1d8;border-color:#ad293f;box-shadow:0 0 0 1px #ad293f}
+body #lantern .room{padding:6px 4px 32px;gap:22px}
+body #lantern .room-title{text-align:center;display:grid;gap:10px}
+body #lantern .room-title h1{font-size:clamp(39px,6cqw,64px)}
+body #lantern button.bare.inline{font:inherit;border:0;text-decoration:underline;text-underline-offset:4px;min-height:0;color:var(--rose);padding:0;font-weight:bold}
+body #lantern .room input{max-width:635px;justify-self:center;border-radius:30px;padding:14px 23px;box-shadow:0 3px 0 #7c38430e}
+body #lantern .filters-lf{justify-content:center}
+body #lantern .filters-lf button{padding:8px 15px;font-size:15px}
+body #lantern .tile{border:5px solid #fffcf5;border-radius:18px;box-shadow:0 1px 3px #5627381f,0 5px 16px #5421350a}
+body #lantern .tile div{padding:13px 14px;gap:5px;font:700 22px/1.1 Story,Georgia,serif;letter-spacing:-.7px}
+body #lantern .tile span{font:15px/1.4 DM,Arial,sans-serif}
+body #lantern .tile canvas{border-radius:12px;background:#262142}
+body #lantern .tile:hover{border-color:#fffcf5;box-shadow:0 3px 1px #dec0ad,0 7px 15px #68302c20;transform:translateY(-4px)}
+body #lantern .tile:hover span{color:var(--rose)}
+body #lantern .tiles{gap:22px}
+body #lantern #lf-panel{scroll-margin:90px}
+body #lantern #lf-sharing{background:#f1f7ec;border:1px solid #d1e4ce}
+body #lantern #lf-sharing .open-link{font-weight:bold;color:#155041;text-decoration:underline;text-underline-offset:3px}
+body #lantern #lf-sharing .open-link[hidden]{display:none!important}
+body #lantern #feedback:empty{display:none}
+body #lantern .flight{min-height:100svh;display:grid;align-items:center;background:radial-gradient(ellipse at 50% 12%,#3b2a4b 0%,#15162f 70%)}
+body #lantern .flight .playbox{width:min(100%,max(600px,calc((100svh - 305px)*1.6667)),1020px);padding-top:6px}
+body #lantern .flight .frame{border-radius:16px;box-shadow:0 0 0 1px #fff2dc30,0 16px 50px #12052138}
+body #lantern .flight .frame:has(+.hud){border-bottom-left-radius:0;border-bottom-right-radius:0}
+body #lantern .flight .hud{border-radius:0 0 16px 16px}
+body #lantern .flight .cap{padding:14px 6px}
+body #lantern .flight .writing{font-size:19px;line-height:1.4}
+body #lantern .flight .letter{transform:none}
+body #lantern .flight .letter .muted{color:#6d4c54}
+body #lantern .flight .stack.cap{gap:11px}
+body #lantern .flight h2{font-size:clamp(24px,3.1cqw,36px)}
+body #lantern .flight button.bare{border-color:transparent}
+body #lantern .flight button:hover{border-color:#f5ba80}
+body #lantern .flight .gold{color:#ffda8b}
+#picks .gamebox{--tone:#ffe2d7;--dark:#812e43;gap:12px}
+#picks .gamebox.special .mini{aspect-ratio:5/3}
+#picks .gamebox .badgeName{align-self:start;margin:0}
+#picks .gamebox:nth-child(2){--tone:#e8e1ff;--dark:#4c327a}
+#picks .gamebox:nth-child(3){--tone:#cfede7;--dark:#164f48}
+@media(max-width:800px){
+ body #lantern .station button{font-size:14px;padding:8px 12px}
+ body #lantern .tiles{gap:14px}
+ body #lantern .proof{position:static}
+ body #lantern .flight .cap{padding:14px}
+ body #lantern .flight .frame{border-radius:0}
+ body #lantern .flight .hud{border-radius:0}
+ body #lantern .flight .playbox{padding-top:0}
+}
+@media(max-width:600px){
+ .in-studio main{padding:16px 8px 38px}
+ body #lantern .room{padding:9px 6px 30px;gap:16px}
+ body #lantern .tiles{gap:10px}
+ body #lantern .tile div{font-size:18px;padding:9px 6px}
+ body #lantern .tile span{font-size:14px}
+ body #lantern .filters-lf{gap:6px}
+ body #lantern .filters-lf button{font-size:14px;padding:6px 10px}
+ body #lantern .station{display:grid;grid-template-columns:repeat(3,1fr)}
+ body #lantern .station button{padding:6px 3px}
+ body #lantern .flight .cap{padding:12px}
+ body #lantern .flight .writing{font-size:18px}
+ body #lantern .flight .row.cap .label{max-width:80vw}
+ body #lantern .flight .row.cap>.mini{margin-left:auto}
+ body #lantern .flight .row.cap button{min-height:38px;padding:7px 8px}
+ body #lantern .flight .row.cap>.stack{flex:1 1 148px}
+ body #lantern .flight .trail{gap:4px}
+ .for-recipient #lantern .hero{border-radius:0}
+}
+/* The storefront, order history and checkout share the same ticket styling. */
+.headline .price-note{display:inline-block;margin:16px auto 0;padding:5px 12px;max-width:92%;border-radius:16px;background:#fff8eae8;color:#53213a;font-size:14px;line-height:1.35;font-weight:700;text-wrap:balance}
+.gift-access{color:#8c1f39;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
+.gift-privacy{max-width:720px;padding-block:clamp(30px,6vw,75px)}
+.gift-privacy h2{font-size:clamp(25px,3vw,32px);margin-top:1em}
+.gift-privacy p{line-height:1.65;margin:1em 0}
+body #lantern[data-mode="orders"]{max-width:810px}
+body #lantern .gift-status:empty,body #lantern .gift-hint:empty,body #lantern #lf-export:empty{display:none}
+body #lantern .gift-status{font-weight:700;color:#664028}
+body #lantern .gift-list button{text-align:left;overflow-wrap:anywhere;border-radius:14px}
+body #lantern #lf-sharing :is(.gift-actions,.gift-list,label){min-width:0}
+body #lantern #lf-sharing input{background:#fffcf5}
+body #lantern #lf-sharing .gift-hint{line-height:1.45}
+body #lantern #lf-sharing .open-link{justify-self:start}
+@media(max-width:560px){
+ .headline .price-note{margin-top:13px;max-width:84%;padding:4px 10px}
+ body #lantern .gift-actions>*{flex:1 1 100%;text-align:center}
+}
