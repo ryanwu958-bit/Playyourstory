@@ -1,15 +1,55 @@
 // Draw tiny original pixel sprites from horizontal color runs.
 function winterFriends(){
  const colors={k:'#43253a',b:'#a8593e',c:'#dd8c52',o:'#f9ad5d',w:'#fff6dd',s:'#ffda9d',r:'#cf2b44',p:'#ff7983',g:'#206354',t:'#4a9a7e',y:'#ffd458',l:'#e3bdd1'}
+// Reconstruct the original hand-authored stamps on a four-times finer grid.
+// Match touching contour colors across a diagonal without rounding corners
+// of a solitary pixel, scoring dot or an animal's eye.
+const inkwell=new Map()
+function fineGrid(rows,id){
+ const cached=inkwell.get(id)
+ if(cached)return cached
+ let a=rows
+ for(let round=0;round<2;round++){
+  const cols=Math.max(...a.map(r=>r.length)),newGrid=[]
+  for(let y=0;y<a.length;y++){
+   let top='',bottom=''
+   for(let x=0;x<cols;x++){
+    const n=a[y-1]?.[x]||'.',s=a[y+1]?.[x]||'.',w=a[y][x-1]||'.',e=a[y][x+1]||'.'
+    const mid=a[y][x]||'.'
+    if(n!==s&&w!==e){
+     top+=(n===w?n:mid)+(n===e?n:mid);bottom+=(s===w?s:mid)+(s===e?s:mid)
+    }else top+=mid+mid,bottom+=mid+mid
+   }
+   newGrid.push(top,bottom)
+  }
+  a=newGrid
+ }
+ if(inkwell.size>480)inkwell.delete(inkwell.keys().next().value)
+ inkwell.set(id,a);return a
+}
+
  function art(rows,x=0,y=0,cl=''){
-  let out=''
-  rows.trim().split('/').forEach((row,j)=>{
-   for(let m of row.matchAll(/([a-z])\1*/g))out+='<rect x="'+(x+m.index)+'" y="'+(y+j)+'" width="'+m[0].length+'" height="1" fill="'+colors[m[1]]+'"/>'
+  const paths={}
+  const art=fineGrid(rows.trim().split('/'),rows)
+  art.forEach((r,j)=>{
+   for(let m of r.matchAll(/([a-z])\1*/g)){
+    const color=colors[m[1]]
+    if(!color)continue
+    const u=x+m.index*.25,v=y+j*.25,w=m[0].length*.25
+    paths[color]=(paths[color]||'')+'M'+u+' '+v+'h'+w+'v.25h-'+w+'Z'
+   }
   })
-  return '<g class="'+cl+'">'+out+'</g>'
+  return '<g class="'+cl+'">'+Object.entries(paths).map(([ink,d])=>'<path fill="'+ink+'" d="'+d+'"/>').join('')+'</g>'
  }
  function sprite(name,size,content){
   let e=document.querySelector('[data-friend="'+name+'"]')
+  if(name==='bear'||name==='bunny'){
+  if(name==='sled')content+='<path fill="#43253a" d="M12 9.15h1v1.5h-1zM16 9.15h1v1.5h-1z"/>'
+   const fur=name==='bear'
+   content+='<path fill="#fffdf4" d="M6.25 15.2h.42v.55h-.42zM14.2 15.2h.42v.55h-.42zM5 17.2h1.2v.28H5zM15 17.2h1.2v.28H15z"/>'
+   if(fur)content+='<path fill="#ffc879" d="M7 7h1v.5H7zM9 6h2v.25H9zM4 12h1.4v.5H4zM5.4 11.5H7v.3H5.4z"/>'
+   else content+='<path fill="#ec7b86" d="M13 3h.6v3H13zM6 3h.6v3H6z"/>'
+  }
   e.innerHTML='<svg viewBox="0 0 '+size+'" aria-hidden="true" shape-rendering="crispEdges">'+content+'</svg>'
  }
  const parcel=art('..kk..kk../.kyykkyyk./.kkyyyyk../kkkkkkkkkk/krpryyrprk/krrryyrrrk/kkkkkkkkkk/.kpkyyrk../.krkyyrk../.krkyyrk../.kkkkkkk..',11,20)
