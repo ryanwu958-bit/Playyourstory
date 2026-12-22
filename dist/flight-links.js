@@ -4,7 +4,7 @@ const FlightLinks = (() => {
   const maxBytes = 65536
   const prefix = 'data:image/jpeg;base64,'
   const photoBytes = 110000
-  // The compact envelope holds an unchanged v1 token and four JPEGs, in
+  // The compact envelope holds a story token and four JPEGs, in
   // stop order followed by the letter. Don't deflate or JSON-wrap JPEG bytes.
   const photoTokenLimit = 680000
   function validPhoto(url) {
@@ -77,7 +77,10 @@ const FlightLinks = (() => {
     return n
   }
   function unpack(data) {
-    if (!Array.isArray(data) || data.length !== 11 || data[0] !== 1) throw Error('Unknown version')
+    // v1 keeps its exact wire format. v2 appends a two-person wardrobe
+    // after the same eleven slots. Both versions use the same photo wrapper.
+    if (!Array.isArray(data) ||
+        !(data[0]===1 && data.length===11 || data[0]===2 && data.length===12)) throw Error('Unknown version')
     const [,to,from,place,pet,suit,tone,item,joke,note,stops] = data
     if (!Array.isArray(stops) || stops.length !== 3) throw Error('Incomplete trip')
     const gift = {
@@ -88,6 +91,14 @@ const FlightLinks = (() => {
         if (!Array.isArray(row) || row.length !== 3) throw Error('Invalid memory')
         return {id:index(row[0],206),place:str(row[1],48),body:str(row[2],1100)}
       })
+    }
+    if (data[0]===2) {
+      // Cap, hair style, hair color, glasses, scarf. The second character
+      // also has a coat and a skin tone, before those same five fields. The last
+      // slot chooses a travel buddy fur pattern.
+      const limits=[5,8,7,4,6, 5,5, 5,8,7,4,6, 6], crew=data[11]
+      if (!Array.isArray(crew) || crew.length!==limits.length) throw Error('Invalid characters')
+      gift.crew=limits.map((limit,i)=>index(crew[i],limit))
     }
     if (![to,from,note,...gift.stops.map(m=>m.body)].every(s=>s.trim())) throw Error('Incomplete gift')
     return gift
@@ -106,6 +117,7 @@ const FlightLinks = (() => {
   }
   async function encode(d) {
     const data = [1,d.to,d.from,d.place,d.pet,d.suit,d.tone,d.item??0,d.joke,d.note,d.stops.map(m=>[m.id,m.place,m.body])]
+    if (d.crew!=null) { data[0]=2; data.push(d.crew) }
     unpack(data)
     const photos = [...d.stops,d].map(m=>packPhoto(m.photo))
     let bytes = new TextEncoder().encode(JSON.stringify(data)), tag='p'

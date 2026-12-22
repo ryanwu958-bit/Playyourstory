@@ -28,15 +28,57 @@
 #how .still img[hidden],#sampler .miniWorld img[hidden]{display:none}
 .gallery .fiction{font:14px/1.4 DM,system-ui,sans-serif;margin:22px 0 0;color:#785264}
 @media(max-width:680px){.miniWorld .sample-print{right:-3%}.sampleCopy{padding-top:10px}}
+.gift-help{overflow-wrap:anywhere}
+.gift-help h1{font-size:clamp(35px,5vw,54px)}
+.gift-help aside{padding:clamp(18px,4vw,28px);border:1px solid #e9c6b4;border-radius:18px;background:#fff1e5;margin:26px 0;box-shadow:0 3px #edd6bc}
+.gift-help aside h2{margin:0;font-size:clamp(22px,3vw,27px);letter-spacing:-.8px}
+.gift-help aside p:last-child{margin:0;color:#694351;font-size:15px}
+.gift-help details{border-bottom:1px solid #e9d6cf}
+.gift-help summary{font-weight:bold;cursor:pointer;padding:18px 0;line-height:1.4}
+.gift-help details p{margin-top:0}
+body #lantern #lf-sharing{overflow-wrap:anywhere}
+body #lantern #lf-sharing .gift-actions .open-link{padding:10px 6px}
+body #lantern #lf-sharing .gift-keep{border-top:1px dashed #a8bea6;padding-top:14px}
+body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
+@media(min-width:1001px) and (max-width:1120px){#menu{gap:18px}}
+@media(min-width:801px) and (max-width:880px){#menu{gap:11px}}
+@media(max-width:800px){#menu.open{gap:4px}#menu.open a{display:flex;align-items:center;min-height:42px}}
 </style>
 </head>
 <body>
 <header><nav><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a>
-<div id="menu"><a href="#worldsSection">Gift worlds</a><a href="#how">How it works</a><a href="#games">Preview games</a><a href="#faq">FAQ</a></div>
+<div id="menu"><a href="#worldsSection">Gift worlds</a><a href="#how">How it works</a><a href="#games">Preview games</a><a href="#faq">FAQ</a><a href="#gifts">My gifts</a></div>
 <a class="btn navbtn" href="#create">Create a gift</a>
 <button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
 <main><div id="app"><noscript><section class="wrap"><h1>PlayYourStory</h1><p>Turn three memories into a game. Enable JavaScript to play or create your gift.</p></section></noscript></div><div id="lantern" hidden></div></main>
-<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#faq">Help</a><a href="#privacy">Privacy</a></div></footer>
+<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#privacy">Privacy</a></div></footer>
+<template id="gift-help">
+<section class="wrap gift-privacy gift-help">
+  <h1>Help with a <em>gift</em></h1>
+  <p>On the device you used to pay, open <a class="gift-access" href="#gifts">My gifts</a>. If you’ve switched devices, <a class="gift-access" href="#restore">restore a saved link</a>.</p>
+  <aside>
+    <h2>Contact PlayYourStory</h2>
+    <p>Send a private message to <a class="gift-access" href="https://www.instagram.com/goplayyourstory/" target="_blank" rel="noopener noreferrer">@goplayyourstory on Instagram</a>. Tell us what happened and which browser you used.</p>
+    <p>Keep your full link, backup file, photos, letter and card details private. Support doesn’t need them.</p>
+  </aside>
+  <details><summary>I paid but can’t find the link</summary>
+    <p>Go to <a class="gift-access" href="#gifts">My gifts</a> in the same browser profile and select your order to check payment. If it’s still waiting, try Check payment again in a few minutes. Keep your browser data and don’t pay again.</p>
+  </details>
+  <details><summary>I need a refund or I was charged twice</summary>
+    <p>Check your receipt for a support option or contact PlayYourStory above. Include the date, amount and currency of the charge and explain the issue. Keep your receipt private.</p>
+  </details>
+  <details><summary>Can I fix a mistake?</summary>
+    <p>Use Preview full gift to check the names, photos and letter before paying. The link and offline game keep the version you bought. You can edit your draft for free. A new gift link for a revised version requires a separate purchase.</p>
+  </details>
+  <details><summary>My recipient can’t open the gift</summary>
+    <p>Open the order in My gifts, choose Copy gift link and send it in a private message. Include everything after the #. Try opening the link in an up-to-date browser outside the messaging app, or use Download offline game and share that file privately.</p>
+  </details>
+  <details><summary>I lost my backup</summary>
+    <p>Check your sent messages, the original browser and your Downloads folder. Look for PlayYourStory-private-link.txt or Your-Lantern-Flight.html. An offline game opens directly in a browser. If all copies and browser keys are gone, we can’t recover the gift from a receipt.</p>
+  </details>
+  <p><a class="gift-access" href="#privacy">How your stories are stored</a></p>
+</section>
+</template>
 <template id="landing">
 <section class="holiday">
 <picture><source media="(max-width:680px)" srcset="phone.webp"><img src="winter.webp" fetchpriority="high" alt="Two people and a cat sharing a snowy evening above a village lit up for Christmas"></picture>
@@ -69,26 +111,31 @@
 </section>
 <section class="wrap gallery"><p class=kicker>✦ &nbsp; PLAY A SAMPLE GIFT &nbsp; ✦</p><h2>Who’s on your <em>mind?</em></h2><div id=occasions class=tabs></div><div id=sampler></div><p class="fiction">Sample stories feature fictional people and AI-generated photos.</p></section>
 <section class="wrap pick"><div class="gameInvite"><div><h2>Try a <em>mini-game</em></h2><p>Shoot hoops at dusk, play a piano duet or share an umbrella on the walk home.</p><a class="btn" href="#games">Explore 206 games</a></div><button class="catGame" onclick="demo()" aria-label="Play The Lantern Flight"><img src="console.webp" alt="A pixel cat perched on a gift-wrapped game console" loading="lazy"></button></div><div id="picks" class="three"></div></section>
-<section id="faq" class="wrap faq"><aside><h2>Good to <em>know</em></h2><p>Three stops. One link. No app to install.</p><div class=pilotLetter><canvas width="300" height="124" aria-hidden="true"></canvas></div></aside><div>
+<section id="faq" class="wrap faq"><aside><h2>Good to <em>know</em></h2><p>Three stops. One link. No app to install.</p><p><a class="gift-access" href="#help">Payment and gift help</a></p><div class=pilotLetter><canvas width="300" height="124" aria-hidden="true"></canvas></div></aside><div>
 <details><summary>Can I make a gift for a friend?</summary><p>Yes. Make it for a birthday, a graduation, a friendship or a Tuesday. You write the memories and the sign-off.</p></details>
 <details><summary>Is there a charge?</summary><p>Create and play through your draft for free. A one-time payment of $11.99 USD plus any applicable tax unlocks a shareable link and an offline game for that version. Your recipient plays for free. <span data-availability></span></p></details>
 <details><summary>How does my person open it?</summary><p>Send the whole gift link in a private message. It opens in a browser on a phone or computer. You can also download a standalone HTML file for offline play.</p></details>
-<details><summary>Where can I find my gift again?</summary><p>Open <a class="gift-access" href="#gifts">My gifts</a> in the browser you used to pay. Save the full link and the offline game before clearing your browser data or switching devices. We can’t replace a lost gift key.</p></details>
+<details><summary>Where can I find my gift again?</summary><p>Open <a class="gift-access" href="#gifts">My gifts</a> in the browser you used to pay. On a new device, <a class="gift-access" href="#restore">restore your saved link</a> or open the offline game. Keep these copies private. If every copy and browser key is lost, we can’t recover the gift.</p></details>
 <details><summary>Can I add photos?</summary><p>Yes. Pick one photo for each memory and one for the final letter. The player can tap any photo to see it full size. Photos are optional and included in the offline game.</p></details>
 <details><summary>Who can see my photos and letter?</summary><p>Your draft stays in this browser until checkout. Anyone with the complete gift link or offline game can see the photos and read the letter. Share privately and choose photos you have permission to use.</p></details>
 <details><summary>What if a game is too hard?</summary><p>Use Reset for a fresh try. In a gift, choose Story only to read the memory and keep flying.</p></details>
-<details><summary>Can I change a gift after sending?</summary><p>The link keeps the version you bought. You can edit your draft for free and purchase a new version separately.</p></details></div>
+<details><summary>Can I change a gift after sending?</summary><p>The link keeps the version you bought. You can edit your draft for free and purchase a new version separately.</p></details>
+<details><summary>What if I have a payment or refund question?</summary><p>If you’ve paid, check <a class="gift-access" href="#gifts">My gifts</a> before paying again. For a duplicate charge, refund request or a link that won’t open, <a class="gift-access" href="#help">contact PlayYourStory</a>. Keep your gift link and card details private.</p></details></div>
 </section>
 <section class="end"><div class="drift top"></div><div class="wrap"><div data-friend="mail"></div><div><h2>Make their<br><em>Christmas.</em></h2><p>Three memories. One game made just for them.</p><a href="#create" class="btn">Create your gift</a></div></div></section></template>
 <script>
 // Show the artwork immediately, even before the game engine finishes downloading.
 (()=>{
  const area=document.getElementById('app')
+ if(location.hash==='#help'){
+   area.replaceChildren(document.getElementById('gift-help').content.cloneNode(true))
+   return
+ }
  const first=document.getElementById('landing').content.firstElementChild.cloneNode(true)
  first.querySelector('#weather')?.remove()
  first.querySelector('.buttons').remove()
  const status=first.querySelector('.price-note')
- if(location.hash.startsWith('#return')||location.hash.startsWith('#gifts')){
+ if(/^#(return|gifts|restore|cancel)(\/|$)/.test(location.hash)){
    first.querySelector('h1').textContent='Your gifts'
    first.querySelector('.headline p').textContent='Checking this browser for saved gifts.'
  }

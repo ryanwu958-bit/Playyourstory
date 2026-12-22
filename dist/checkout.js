@@ -61,9 +61,25 @@ const GiftCheckout = (() => {
   }
   const unpack=async entry=>FlightLinks.decode(await GiftVault.open(entry.id,entry.box,entry.key))
   async function find(token,state){
+    // Browsers can deflate the same story differently or leave it uncompressed.
+    // Compare the unchanged photo slots byte for byte before decoding just the story.
+    function split(value){
+      if(value[0]!=='j')return [value,'']
+      const dot=value.indexOf('.')
+      return [value.slice(1,dot),value.slice(dot)]
+    }
+    const [story,photos]=split(token)
+    let expected
     for(const entry of orders()){
       if(entry.mode!==state && !(state==='off' && entry.mode==='live'))continue
-      try{if(await GiftVault.open(entry.id,entry.box,entry.key)===token)return entry}catch{}
+      try{
+        const saved=await GiftVault.open(entry.id,entry.box,entry.key)
+        if(saved===token)return entry
+        const [other,images]=split(saved)
+        if((story[0]!=='z' && other[0]!=='z') || photos!==images)continue
+        expected??=JSON.stringify(await FlightLinks.decode(story))
+        if(JSON.stringify(await FlightLinks.decode(other))===expected)return entry
+      }catch{}
     }
   }
   function action(parent,label,click,style=''){
@@ -72,16 +88,150 @@ const GiftCheckout = (() => {
     parent.append(el)
     return el
   }
+  // A backup is exactly one private link. Never send the saved key or file to the server.
+  const linkFor=({id,key})=>'https://playyourstory.org/flight#open='+id+'.'+key
+  function parseLink(text){
+    if(typeof text!=='string'||text.length>512)return null
+    const match=text.trim().match(/^https:\/\/(?:www\.)?playyourstory\.org\/flight(?:\.html)?#open=([a-f0-9]{32})\.([A-Za-z0-9_-]{43})$/)
+    return match?{id:match[1],key:match[2]}:null
+  }
+  function backup(url,field,msg){
+    try{
+      const a=document.createElement('a')
+      const blob=URL.createObjectURL(new Blob([url+'\n'],{type:'text/plain;charset=utf-8'}))
+      try {
+        a.href=blob
+        a.download='PlayYourStory-private-link.txt'
+        document.body.append(a)
+        a.click()
+      } finally {
+        a.remove()
+        setTimeout(()=>URL.revokeObjectURL(blob),30000)
+      }
+      msg.textContent='Look for PlayYourStory-private-link.txt in Downloads. Keep it private. Use My gifts to restore it on another device.'
+    }catch{
+      field.focus()
+      field.select()
+      msg.textContent='The file couldn’t download. Copy the selected link and save it somewhere private.'
+    }
+  }
+  function restore(panel){
+    panel.innerHTML=`<h3>Restore a gift link</h3>
+      <p>On your own device, paste your full link or choose the .txt file you saved. Anyone using this browser profile can open a saved gift.</p>
+      <label>Gift link<input id="gift-link" type="text" maxlength="512" dir="ltr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://playyourstory.org/flight#open=…"></label>
+      <input id="gift-file" type="file" hidden accept=".txt,text/plain" aria-label="Link backup file">
+      <div class="row gift-actions"><button type="button" id="gift-pick">Choose .txt file</button><button type="button" id="gift-restore" class="green">Save in My gifts</button></div>
+      <p class="gift-status" role="status"></p>
+      <a id="gift-direct" target="_blank" rel="noopener noreferrer" class="open-link" hidden>Open without saving</a>
+      <p class="muted">Only the order number goes to PlayYourStory to check the gift. The key stays in your browser. If you have an offline HTML game, open that file directly.</p>
+      <div class="row spread"><a class="open-link" href="#gifts">All my gifts</a><a class="open-link" href="#help">Get help</a></div>`
+    const field=panel.querySelector('#gift-link'),file=panel.querySelector('#gift-file')
+    const pick=panel.querySelector('#gift-pick'),restoreButton=panel.querySelector('#gift-restore')
+    const msg=panel.querySelector('.gift-status'),direct=panel.querySelector('#gift-direct')
+    const incomplete='Use the entire gift link, including #open= and everything after it.'
+    function busy(active){
+      field.readOnly=active
+      pick.disabled=restoreButton.disabled=active
+    }
+    function reset(){
+      msg.textContent=''
+      direct.hidden=true
+      direct.removeAttribute('href')
+    }
+    field.oninput=reset
+    field.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing){e.preventDefault();restoreButton.click()}
+    }
+    pick.onclick=()=>file.click()
+    file.onchange=async()=>{
+      const item=file.files[0]
+      file.value=''
+      if(!item||pick.disabled)return
+      reset()
+      field.value=''
+      if(!/\.txt$/i.test(item.name)||!item.size||item.size>512){
+        msg.textContent='Choose your small .txt link backup. The offline HTML game plays separately in your browser.'
+        return
+      }
+      busy(true)
+      try{
+        const parts=parseLink(await item.text())
+        if(!parts){msg.textContent=incomplete;return}
+        field.value=linkFor(parts)
+        msg.textContent='Link loaded. Choose Save in My gifts to check it and keep it on this device.'
+      }catch{msg.textContent='That file couldn’t open. Paste your link instead.'}
+      finally{busy(false)}
+    }
+    restoreButton.onclick=async()=>{
+      if(restoreButton.disabled)return
+      reset()
+      const parts=parseLink(field.value)
+      if(!parts){
+        msg.textContent=field.value.includes('#gift=')?'Older links with #gift= open directly in your browser. Keep the original link.':incomplete
+        field.focus()
+        return
+      }
+      const {id,key}=parts
+      busy(true)
+      msg.textContent='Checking your gift…'
+      try{
+        let data
+        try{data=await request('gift',{id})}
+        catch(error){
+          if(error.status!==404)throw error
+        }
+        if(!panel.isConnected)return
+        if(data?.paid!==true||typeof data.box!=='string'){
+          msg.textContent='This gift isn’t available. If you paid, check My gifts in the original browser before trying another payment.'
+          return
+        }
+        const {box}=data
+        try{await unpack({id,key,box})}
+        catch{
+          msg.textContent='The gift couldn’t open with this key. Check the full link or try the offline game in an up-to-date browser.'
+          return
+        }
+        if(!panel.isConnected)return
+        function openOnly(message){
+          msg.textContent=message
+          direct.href=linkFor(parts)
+          direct.hidden=false
+        }
+        const state=await mode()
+        if(!panel.isConnected)return
+        try{
+          // Keep the original checkout date and mode, and never replace a different local record.
+          if(localStorage.getItem(prefix+id)!==null){
+            const earlier=orders().find(item=>item.id===id)
+            if(!earlier||earlier.box!==box||earlier.key!==key){
+              return openOnly('Another entry is saved here. We left it unchanged. You can open this link directly.')
+            }
+          }else{
+            if(state==='off'){
+              return openOnly('The link works, but saving is unavailable right now. Keep your backup and open the gift directly.')
+            }
+            save({id,key,box,mode:state,time:Date.now(),paid:true,restored:true})
+          }
+        }catch{
+          return openOnly('The link works, but this browser couldn’t save it. Keep the backup and open it directly.')
+        }
+        field.value=''
+        host.go('gifts/'+id)
+      }catch{
+        msg.textContent='We couldn’t check this gift. Keep your backup, check your connection and try again.'
+      }finally{busy(false)}
+    }
+  }
   function card(panel,preview){
-    panel.innerHTML='<h3></h3><p class="gift-info"></p><div class="row gift-actions"></div><p class="muted gift-hint"></p><p class="gift-status" role="status"></p>'
+    panel.innerHTML='<h3></h3><p class="gift-info"></p><div class="row gift-actions"></div><p class="muted gift-hint"></p><p class="gift-status" role="status"></p><a class="open-link" href="#help">Payment and gift help</a>'
     const row=panel.querySelector('.gift-actions')
     if(preview)action(row,'Preview full gift',preview,'green')
     return {title:panel.querySelector('h3'),info:panel.querySelector('.gift-info'),status:panel.querySelector('.gift-status'),hint:panel.querySelector('.gift-hint'),row}
   }
   function release(panel,entry,gift,preview){
     try{save({...entry,paid:true})}catch{}
-    const url='https://playyourstory.org/flight#open='+entry.id+'.'+entry.key
-    panel.innerHTML='<h3></h3><label>Gift link<input readonly id="url"></label><div class="row gift-actions"><button id="copy" class="hot">Copy gift link</button><a class="open-link" target="_blank" rel="noopener noreferrer">Open gift</a></div><p class="gift-status" role="status"></p><p class="muted">Save the whole link and download a backup before clearing browser data. Anyone with either copy can read the letter. Changes to your draft won’t affect this gift.</p>'
+    const url=linkFor(entry)
+    panel.innerHTML='<h3></h3><label>Gift link<input readonly id="url" spellcheck="false" autocomplete="off"></label><div class="row gift-actions"><button id="copy" class="hot">Copy gift link</button><a class="open-link" target="_blank" rel="noopener noreferrer">Open gift</a></div><p class="gift-status" role="status"></p><div class="gift-keep"><p class="muted">Keep a private copy before switching devices. The .txt file lets you restore this link in My gifts. The offline game plays on its own. Anyone with either file can read the letter.</p><div class="row gift-actions gift-backups"></div></div><a class="open-link" href="#help">Payment and gift help</a>'
     panel.querySelector('h3').textContent=(entry.mode==='test'?'Test gift for ':'Your gift for ')+gift.to+' is ready'
     const field=panel.querySelector('input'),row=panel.querySelector('.gift-actions'),msg=panel.querySelector('.gift-status')
     field.value=url;field.onclick=()=>field.select()
@@ -90,8 +240,10 @@ const GiftCheckout = (() => {
       try{await navigator.clipboard.writeText(url);msg.textContent='Link copied. Send it privately to '+gift.to+'.'}
       catch{field.focus();field.select();msg.textContent='Copy the selected link using your browser.'}
     }
-    action(row,'Download offline game',()=>studio.exportFile(gift),'green')
     action(row,'Preview full gift',preview,'bare')
+    const backups=panel.querySelector('.gift-backups')
+    action(backups,'Save link (.txt)',()=>backup(url,field,msg))
+    action(backups,'Download offline game',()=>studio.exportFile(gift),'green')
   }
   function checkoutButton(panel,view,token,state,entry,replace=false){
     if(state==='off' || (entry && state!==entry.mode))return
@@ -137,7 +289,7 @@ const GiftCheckout = (() => {
   function offer(panel,view,token,state,entry,expired=false){
     view.title.textContent=state==='off'?'Preview your gift':expired?'This checkout has expired':entry?'Finish your gift':'Ready to send?'
     view.info.textContent='Preview for free. Pay $11.99 USD once, plus any applicable tax, to unlock this version’s gift link and offline game. Your recipient plays for free.'
-    view.hint.textContent=state==='off'?notice.off:'Stripe calculates any tax at checkout. Keep this browser’s site data until you’ve saved your link. Your letter stays encrypted on our server.'
+    view.hint.textContent=state==='off'?notice.off:'Check the names, photos and letter. A revised link requires a new purchase. Your gift is encrypted. Keep this browser’s data until you save the link.'
     if(state==='test')view.status.textContent=notice.test
     if(state==='off')action(view.row,'Check availability',render)
     else checkoutButton(panel,view,token,state,entry,expired)
@@ -201,21 +353,24 @@ const GiftCheckout = (() => {
       if(!id && saved.length===1 && saved[0].started)id=saved[0].id
     }
     if(!id && (route==='gifts' || saved.length)){
-      panel.innerHTML='<p>Check a payment or reopen a gift made in this browser.</p><div class="stack gift-list"></div><p class="muted">Save your links and offline copies before clearing site data. We can’t replace a lost gift key.</p><a class="open-link" href="#create">Back to your draft</a>'
+      panel.innerHTML='<p>Choose a gift to check payment, copy its link or save a backup.</p><div class="stack gift-list"></div><a class="open-link" href="#restore">Restore a link or .txt backup</a><p class="muted">This list stays in this browser. Save your links and offline games before clearing site data.</p><div class="row spread"><a class="open-link" href="#create">Back to your draft</a><a class="open-link" href="#help">Get help</a></div>'
       if(route!=='gifts')panel.querySelector('p').textContent='Choose the gift you just checked out to verify its payment. If you’ve paid, don’t pay again.'
       const list=panel.querySelector('.gift-list')
-      if(!saved.length)list.textContent='No checkouts saved in this browser yet.'
+      if(!saved.length){
+        panel.querySelector('p').textContent='No gifts are saved in this browser yet.'
+        list.textContent='If you already paid, check the browser you used at checkout before making another payment.'
+      }
       for(const order of saved){
         const name=await unpack(order).then(g=>'Gift for '+g.to,()=>'Saved order')
         const when=new Date(order.time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
-        const label=(order.mode==='test'?'Test · ':'')+name+' · '+when+(order.paid?' · Open gift':' · Check payment')
+        const label=(order.mode==='test'?'Test · ':'')+name+(order.restored?' · Restored ':' · ')+when+(order.paid?' · Open gift':' · Check payment')
         action(list,label,()=>host.go('gifts/'+order.id))
       }
       return
     }
     const entry=saved.find(item=>item.id===id)
     if(!entry){
-      panel.innerHTML='<h3>Gift key missing</h3><p>Open My gifts in the original browser and device you used at checkout. If you’ve paid, don’t pay again.</p><a class="open-link" href="#gifts">My gifts</a>'
+      panel.innerHTML='<h3>Gift key missing</h3><p>Open My gifts in the original browser and device you used at checkout. If you’ve paid, don’t pay again.</p><a class="open-link" href="#gifts">My gifts</a><a class="open-link" href="#restore">Restore a link or .txt backup</a><a class="open-link" href="#help">Get help</a>'
       return
     }
     try{
@@ -225,10 +380,10 @@ const GiftCheckout = (() => {
       const view=card(panel,preview)
       await verify(panel,view,entry,state,preview,route)
     }catch{
-      panel.innerHTML='<p>This browser couldn’t open your gift. Try the original browser or an offline copy.</p>'
+      panel.innerHTML='<p>This browser couldn’t open your gift. Try the original browser or an offline copy.</p><a class="open-link" href="#restore">Restore a saved link</a><a class="open-link" href="#help">Get help</a>'
     }
     const back=document.createElement('a')
     back.textContent='All my gifts';back.href='#gifts';back.className='open-link';panel.append(back)
   }
-  return {review,history,pricing}
+  return {review,history,pricing,restore}
 })()

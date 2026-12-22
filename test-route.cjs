@@ -43,19 +43,30 @@ function testTrip(reduced,touch,lowFps=false){
  const key=k=>listeners.keydown({key:k,preventDefault:noop})
  const status=()=>nodes['lf-sky-score']?.textContent||''
  draw();click('Open my gift')
- if(!reduced){
-  assert.match(markup,/id="lf-touchdown" disabled/)
-  draw(142);click('Land at stop 1')
-  assert.match(markup,/Three stops before home/,'Early clicks cannot skip the takeoff')
+ assert.doesNotMatch(markup,/id="lf-touchdown" disabled/)
+ // The short read-through, including the offline player, works without waiting for a frame.
+ click('Read the story')
+ for(let i=0;i<3;i++){
+  assert(markup.includes(sample.stops[i].body))
+  assert.equal((markup.match(/<li class="lit"/g)||[]).length,i+1)
+  assert(!markup.includes('lf-sky-score'))
+  if(i<2)click('Next memory')
  }
- draw(187)
- assert.equal(nodes['lf-touchdown'].disabled,false)
+ click('Open the letter')
+ assert(markup.includes(sample.note))
+ assert.doesNotMatch(markup,/of 10 stars|class="flight-score"/)
+ click('Fly again');click('Read the story');click('Next memory');click('Play this stop')
+ assert.match(markup,/Stop 2 of 3/)
+ click('Story only');click('Take off again');click('Skip flight')
+ assert.match(markup,/Stop 3 of 3/)
+ click('Story only');click('Fly home');click('Open the letter')
+ click('Fly again');draw(187)
  assert.match(markup,/Three stops before home/)
  assert.equal((markup.match(/<li class=/g)||[]).length,3)
  assert.equal((markup.match(/aria-current="step"/g)||[]).length,1)
  for(const m of sample.stops)assert(markup.includes(m.place))
  assert(nodes['lf-world'].width>=800,'Adaptive canvas should use a finer grid')
- click('Land at stop 1')
+ click('Start playing')
  assert.match(markup,/Stop 1 of 3/)
  assert.doesNotMatch(markup,/Gentle pace|Slower/)
  click('Start game');draw(2)
@@ -65,10 +76,8 @@ function testTrip(reduced,touch,lowFps=false){
   assert(markup.includes('Next · Stop '+(flight+1)+' of 3'))
   assert.equal((markup.match(/<li class="lit"/g)||[]).length,flight)
   click('Take off again')
-  if(!reduced){
-   draw(23);click('Skip flight')
-   assert.match(markup,/skyline-route enroute/,'Do not skip the moving map')
-  }
+  draw(23);assert.equal(nodes['lf-flyon'].disabled,false)
+  assert.match(markup,/skyline-route enroute/)
   draw(155)
   assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(markup,/skyline-route enroute/)
@@ -86,20 +95,12 @@ function testTrip(reduced,touch,lowFps=false){
    else while(Math.abs(heightNow-y)>18){
     const way=Math.sign(y-heightNow);heightNow+=way*36;key(way>0?'ArrowDown':'ArrowUp')
    }
-   if(!i){
-    assert.equal(nodes['lf-flyon'].disabled,true)
-    click('Skip flight')
-    assert(nodes['lf-sky-score'],'The skip handler must not land a player mid-flight')
-   }
+   if(!i)assert.equal(nodes['lf-flyon'].disabled,false)
    let next=times[i]+.1
    draw(Math.round((next-seconds)*20));seconds=next
   })
   draw(28)
-  if(!reduced){
-   assert.equal(nodes['lf-flyon'].disabled,true)
-   click('Skip flight')
-   assert(nodes['lf-sky-score'],'Wait through the map return')
-  }
+  assert.equal(nodes['lf-flyon'].disabled,false)
   draw(125)
   assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land at stop '+(flight+1))
@@ -113,14 +114,21 @@ function testTrip(reduced,touch,lowFps=false){
  const expected=reduced?'5 of 10 stars':'10 of 10 stars'
  assert(markup.includes(expected))
  click('Replay landing');draw();assert(markup.includes(expected))
- click('Open the letter');draw();assert(markup.includes(expected))
+ click('Open the letter');draw();assert(markup.includes(expected.split(' ')[0]+' stars came home with you'))
  assert(markup.includes('Jun'));assert(markup.includes(sample.note))
- click('Fly again');draw(177);click('Land at stop 1');click('Story only')
- for(let i=0;i<2;i++){click('Take off again');draw(144);click('Skip flight');click('Story only')}
- click('Fly home');assert(markup.includes('0 of 10 stars'))
+ click('Fly again');draw(177);click('Start playing');click('Story only')
+ for(let i=0;i<2;i++){
+  click('Take off again')
+  if(i===0){draw(100);sky(73);draw(2);click('Pause');click('Skip flight')}
+  else click('Skip flight')
+  assert.match(markup,/Start game/);click('Story only')
+ }
+ click('Fly home');assert(!markup.includes('of 10 stars'))
+ click('Open the letter');assert(!markup.includes('came home with you'))
+
 }
 for(const lowFps of [false,true])for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch,lowFps)
-console.log('Passed boarding, landing locks, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
+console.log('Passed immediate boarding, story path, switching modes, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
 // Keep the flight score out of the moment games, even in an
 // offline gift. Use a real PCM buffer and a lightweight Web Audio stand-in.
 function checkMusic(){

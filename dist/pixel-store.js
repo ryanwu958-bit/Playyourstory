@@ -117,13 +117,22 @@ function render(){
     document.title='My gifts · PlayYourStory'
     GiftCheckout.history(panel,...path.split('/'))
   }
+  else if(path==='help'){
+    document.title='Gift help · PlayYourStory'
+    app.replaceChildren($('gift-help').content.cloneNode(true))
+  }
+  else if(path==='restore'){
+    const panel=studio.gifts()
+    document.title='Restore a gift link · PlayYourStory'
+    GiftCheckout.restore(panel)
+  }
   else if(path==='privacy'){
     app.innerHTML=`<section class="wrap gift-privacy"><h1>Your stories</h1>
       <h2>While you write</h2><p>Your browser resizes each photo and removes its file metadata. Your draft, including photos, stays in this browser while you edit. Anyone using this browser profile can see it. If storage is full, the draft may last only until you close this tab.</p>
       <h2>At checkout</h2><p>Your browser encrypts your story, photos and letter together before sending them to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
       <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can see your photos and read your letter. Share it privately.</p>
-      <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save the links and offline games before clearing site data. If you lose your copies and the browser keys, we can’t recover your gifts.</p>
-      <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button></section>`
+      <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save your links and offline games before clearing site data. A .txt backup contains the full private link. <a class="gift-access" href="#restore">Restoring a link</a> checks the order number with our server, then opens the gift on your device and saves its key and encrypted copy in this browser. If you lose every copy and browser key, we can’t recover your gift.</p>
+      <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button><p><a class="gift-access" href="#help">Payment and gift help</a></p></section>`
     $('clear').onclick=()=>host.reset()
   }else{
     landing()
