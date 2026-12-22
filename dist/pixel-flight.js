@@ -4604,109 +4604,154 @@ function save(){if(!payload)try{localStorage.setItem(storeKey,JSON.stringify(dra
  if(site&&$('saved'))$('saved').textContent=saved?'Draft saved in this browser':'Draft in this tab'
 }
 let page='',index=0,showAt=0,now=0,frame=0,c,cv,painting,update=null,track=[],audio=null,master=null,muted=false,volume=.063;
-// Music-box carols. Render a seamless loop once, locally, including inside
-// the offline gift. The strings, celesta, triangle and bells share a clock.
+// "Window Seats" — an original 32-bar winter miniature, in a gentle
+// three. Leave space between phrases for the sounds of the journey.
 function winterScore(ctx){
- const rate=24000,beat=.48,bar=4*beat,cache=new Map()
- // Quarter beats, with dotted notes written as "pitch:duration".
- const chorus=[
-  '64 64 64:2','64 64 64:2','64 67 60:1.5 62:.5','64:4',
-  '65 65 65:1.5 65:.5','65 64 64 64:.5 64:.5','64 62 62 64','62:2 67:2',
-  '64 64 64:2','64 64 64:2','64 67 60:1.5 62:.5','64:4',
-  '65 65 65:1.5 65:.5','65 64 64 64:.5 64:.5','67 67 65 62','60:4'
+ const rate=24000,beat=.828,bar=beat*3
+ const chords=[
+  [38,57,61,64,66],[37,57,59,64,68],[35,54,57,62,66],[33,55,59,62,64],
+  [31,54,57,59,62],[42,57,61,62,66],[40,55,59,62,66],[33,55,59,61,64],
+  [35,54,57,62,66],[42,57,61,64,69],[31,54,57,59,62],[38,54,57,61,64],
+  [40,55,59,62,66],[37,52,57,59,64],[31,54,57,59,62],[33,52,55,59,62]
  ]
- const deck=[
-  '67:1.5 65:.5 64 62','60 62 64 60','62:.5 64:.5 65:.5 62:.5 64:1.5 62:.5','60 59 60:2',
-  '67:1.5 65:.5 64 62','60 62 64 60','62:.5 64:.5 65:.5 62:.5 64:1.5 62:.5','60 59 60:2',
-  '62:1.5 64:.5 65 62','64:1.5 65:.5 67 62','64:.5 66:.5 67 69:.5 71:.5 72','71 69 67:2',
-  '67:1.5 65:.5 64 62','60 62 64 60','69:.5 69:.5 69:.5 69:.5 67:1.5 65:.5','64 62 60:2'
+ // Events are in eighth notes. Tiny delays give answering phrases room.
+ const melody=[
+  [[0,69],[3,76],[5,73]],[[2,71]],[[1,66],[3,69],[4.5,74]],[],
+  [[0,71],[4,69]],[[1,66],[3,64]],[[0,62],[2.5,66],[5,71]],[[1,69]],
+  [[0,74],[3,73]],[[1,69],[4,64]],[[.5,66],[3,71],[5,69]],[],
+  [[1,67],[4,66]],[[0,64],[3.5,61]],[[1,62],[3,69]],[[2,64]],
+  [[1,66],[3,69],[5,76]],[[1,80],[3.5,76]],[[0,74],[4,69]],[[2,71]],
+  [[.5,69],[2,71],[4,74]],[[1,73],[4,69]],[[1,67],[2.5,66]],[[0,64]],
+  [[0,66],[4,62]],[[2,64],[4.5,69]],[[0,71],[3,74]],[[1,69]],
+  [[0,67],[3,71],[5,66]],[[1,64]],[[1,62],[4,66]],[]
  ]
- const verse=[
-  '55 64 62 60','55:3 55:.5 55:.5','55 64 62 60','57:4',
-  '57 65 64 62','59:3 59','67 67 65 62','64:3 55',
-  '55 64 62 60','55:3 55','55 64 62 60','57:3 57',
-  '57 65 64 62','67 67 67 67','69 67 65 62','60:4'
- ]
- const chords={C:[48,55,60,64],G:[43,55,59,62],F:[41,53,57,60],A:[45,52,57,60],D:[50,53,57,62],V:[50,54,57,60]}
- const harmony='CCCCFCDGCCCCFCGC'+'CCGCCCGCDFVGCFGC'+'CCCFFGGCCCCFFGGC'
- const lines=[...chorus,...deck,...verse]
- const buffer=ctx.createBuffer(1,Math.round(lines.length*bar*rate),rate)
- const samples=buffer.getChannelData(0)
- function play(instrument,n,when,level,beats=1){
-  const id=instrument+'/'+n+'/'+beats
-  let voice=cache.get(id)
+ const buffer=ctx.createBuffer(1,round(32*bar*rate),rate),out=buffer.getChannelData(0)
+ const notes=new Map()
+ function play(kind,n,t,gain){
+  const key=kind*128+n
+  let voice=notes.get(key)
   if(!voice){
-   const bell=instrument==='bell',chime=instrument==='chime',bass=instrument==='bass',shake=instrument==='bells'
-   const length=bell?.74+min(1,beats*.32):chime?1.44:bass?.66:shake?.16:.43
-   voice=new Float32Array(Math.ceil(rate*length))
-   const freq=2*PI*440*2**((n-69)/12)
-   let seed=9132,last=0
-   for(let i=0;i<voice.length;i++){
-    const t=i/rate,x=freq*t,v=t/length,ramp=min(1,t/(shake?.012:bass?.019:.005))*(1-v)*(1-v)
-    if(shake){
-     seed=seed*16807%2147483647
-     const noise=seed/2147483647-.5
-     voice[i]=ramp*(noise-last+.38*sin(x)+.34*sin(x*1.349)+.26*sin(x*1.675))
-     last=noise
-    }else if(bell||chime){
-     voice[i]=ramp*(.79*sin(x)+.105*sin(x*1.002)+(.27*sin(x*2.01)+.125*sin(x*3.986)+.047*sin(x*5.45))*Math.exp(-t*11))
-    }else voice[i]=ramp*(sin(x)+.3*sin(2*x)+.114*sin(x*3)+.05*sin(4*x))
+   const dur=[3.7,2.3,3.2,1.23][kind],attack=[.26,.016,.021,.05][kind]
+   voice=new Float32Array(round(dur*rate))
+   const step=440*2**((n-69)/12)*2*PI/rate
+   for(let j=0;j<voice.length;j++){
+    const sec=j/rate,x=step*j,u=sec/dur
+    const env=min(1,sec/attack)*(1-u)**3
+    // Felt keys, a low bowed fifth, suspended glass and brushed jingles.
+    if(kind===0)voice[j]=env*(.64*sin(x)+.36*sin(x*1.004)+.16*sin(x*2))
+    if(kind===1)voice[j]=env*(.81*sin(x)+.15*sin(x*1.003)+(.24*sin(2.002*x)+.063*sin(3.01*x))*(1-u)**6)
+    if(kind===2)voice[j]=env*(.72*sin(x)+.19*sin(2.014*x)+.09*sin(3.94*x))
+    if(kind===3)voice[j]=env*(sin(x)+sin(1.27*x)+sin(1.642*x))*(.5+.5*sin(sec*56))
    }
-   cache.set(id,voice)
+   notes.set(key,voice)
   }
-  const k=round(when*rate)
-  for(let j=0;j<voice.length;j++)samples[(k+j)%samples.length]+=voice[j]*level
+  const start=round(rate*t)
+  for(let j=0;j<voice.length;j++)out[(start+j)%out.length]+=voice[j]*gain
  }
- lines.forEach((notes,i)=>{
-  const base=i*bar,chord=chords[harmony[i]],soft=i>=32
-  let u=0
-  for(const name of notes.split(' ')){
-   const [n,dur=1]=name.split(':').map(Number)
-   play('bell',n+12,base+u*beat,(soft?.109:.132)*(u===0?1:.9),dur)
-   if(dur>=1.5||soft)play('chime',n,base+u*beat+.016,.049)
-   if(dur>=2)play('bell',n+12,base+u*beat+.26,.021,dur)
-   u+=dur
+ melody.forEach((phrase,i)=>{
+  const [bass,a,b,d,e]=chords[i%16],t=i*bar
+  play(0,bass,t,.049);play(0,d,t+.12,.014)
+  play(1,a,t+.024,.024)
+  play(1,i%2?d:b,t+beat*(i%3?.55:1.03),.021)
+  if(i%4!==3)play(1,e,t+beat*1.97,.017)
+  for(const [count,n] of phrase){
+   const at=t+count*beat*.5+.028*sin(n+i)+.04
+   play(1,n,at,.058+.006*cos(i+n))
+   play(1,n,at+beat*.74,.007)
   }
-  for(let j=0;j<4;j++){
-   const time=base+j*beat
-   if(j%2===0)play('bass',chord[0]-(j?5:12),time,.091)
-   else for(let k=1;k<=3;k++)play('strings',chord[k],time+.011*k,.032)
-   if(!soft||j%2)play('bells',100,time,j%2?.014:.008)
-   if(!soft&&j%2)play('bells',105,time+.5*beat,.006)
-   if(i%4===3&&j>0)play('chime',chord[j]+12,time+.03,.034)
-  }
+  if(i%4===2){play(2,e+12,t+beat*2.49,.016);play(3,99,t+beat*2.27,.0023)}
+  if(i%8===3)play(2,b+12,t+beat*.56,.012)
  })
  return buffer
 }
-let carol=null,scoreBus=null,scoreSource=null,scoreAt=0,scoreStart=0,scoreLive=false
+// Short original arrangements for the seven shelves. The game number selects
+// a key, an answering phrase and a rhythmic variation within the arrangement.
+function momentScore(ctx,g){
+ const id=g.id,k=g.group
+ const [tempo,root,pattern,steps]=[
+  [112,48,[0,3,5,8,10,13,15],[0,4,2,5,4,1,2]],
+  [98,50,[0,2,6,9,12,14],[0,2,4,6,5,2]],
+  [86,48,[0,4,7,10,14],[2,4,3,1,2]],
+  [104,45,[0,3,6,8,11,14],[0,2,3,5,4,2]],
+  [108,50,[0,2,4,7,10,12,15],[2,1,2,4,2,0,1]],
+  [78,48,[0,5,8,12],[4,3,1,2]],
+  [91,47,[0,4,6,10,13],[0,2,4,3,2]]
+ ][k]
+ const rate=24000,unit=15/(tempo+(id%5-2)*2),bar=16*unit
+ const buffer=ctx.createBuffer(1,round(rate*bar*8),rate),out=buffer.getChannelData(0)
+ const scale=[0,2,4,5,7,9,11],key=root+id%4
+ const phrase=[[0,4,5,3,0,2,3,4],[0,3,2,5,1,3,4,4],[5,3,0,4,5,1,3,4]][id%3]
+ const waves=new Map()
+ function note(degree,at,dur,level,kind){
+  const midi=key+scale[degree%7]+12*floor(degree/7)
+  const name=midi+'/'+kind+'/'+dur
+  let wave=waves.get(name)
+  if(!wave){
+   wave=new Float32Array(round(dur*rate))
+   const h=2*PI*440*2**((midi-69)/12)/rate
+   for(let j=0;j<wave.length;j++){
+    const x=h*j,v=j/wave.length
+    const env=min(1,j/(kind===1?1040:218))*(1-v)**2
+    wave[j]=env*(sin(x)+(.18+.13*cos(k))*sin(2.003*x)*(1-v)+.095*sin(3*x)*(1-v)**4)
+   }
+   waves.set(name,wave)
+  }
+  const start=round(at*rate)
+  for(let j=0;j<wave.length;j++)out[(start+j)%out.length]+=wave[j]*level
+ }
+ phrase.forEach((chord,i)=>{
+  const t=i*bar
+  note(chord,t,bar*.78,.038,1)
+  note(chord+4,t+8*unit,bar*.52,.023,1)
+  note(chord+9,t+unit*.18,bar*.71,.012,1)
+  pattern.forEach((pulse,j)=>{
+   if((i===7||i===3)&&pulse>10)return
+   const d=steps[(j+(i%2?1:0))%steps.length]
+   const pitch=chord+7+d+(i>3&&j===2?id%3:0)
+   note(pitch,t+unit*pulse,unit*(k===5?7:4),j===0?.032:.023,2)
+   if((id+i+j)%4===1)note(pitch,t+unit*(pulse+3),unit*3,.006,2)
+  })
+ })
+ return buffer
+}
+// These scores are performed by the player or are part of the puzzle.
+// A second beat would obscure the cues that carry the game.
+function performsMusic(id){return (id>=51&&id<=56)||(id>=186&&id<=190)}
+let winter=null,moment=null,momentID=-1,scoreBus=null,scoreSource=null
+let scoreAt=0,scoreStart=0,scoreLive=false,musicPaused=false,playingTrack='',momentAt=0
 function stopScore(){
  if(scoreSource){
-  scoreAt=(scoreAt+max(0,audio.currentTime-scoreStart))%carol.duration
+  const elapsed=max(0,audio.currentTime-scoreStart)
+  if(playingTrack==='winter')scoreAt=(scoreAt+elapsed)%winter.duration
+  else if(moment)momentAt=(momentAt+elapsed)%moment.duration
   try{scoreSource.stop()}catch{}
   scoreSource.disconnect();scoreSource=null
  }
  if(scoreBus){scoreBus.disconnect();scoreBus=null}
- scoreLive=false
+ scoreLive=false;playingTrack=''
 }
 function syncScore(){
- // Only story scenes may own the soundtrack. That keeps every game and
- // demonstration (including future listening games) free of backing music.
- const allowed=audio&&route&&!route.solo&&page==='flight'&&!inTransit&&
-  ['voyage','memory','arrival','letterview'].includes(cine)&&!muted&&!document.hidden
- if(!allowed){stopScore();return}
- if(scoreLive)return
+ const available=audio&&route&&page==='flight'&&!muted&&!musicPaused&&!document.hidden
+ const scene=available&&!route.solo&&(inTransit||['voyage','arrival','letterview'].includes(cine))
+ const game=available&&!scene&&cine==='playing'?current():null
+ const next=scene?'winter':game&&!performsMusic(game.id)?'game'+game.id:''
+ if(next===playingTrack)return
+ stopScore()
+ if(!next)return
  try{
-  carol??=winterScore(audio)
+  if(scene)winter??=winterScore(audio)
+  else if(momentID!==game.id){
+   moment=momentScore(audio,game);momentID=game.id;momentAt=0
+  }
   scoreBus=audio.createGain();scoreBus.connect(audio.destination)
-  scoreSource=audio.createBufferSource();scoreSource.buffer=carol
+  scoreSource=audio.createBufferSource();scoreSource.buffer=scene?winter:moment
   scoreSource.loop=true;scoreSource.connect(scoreBus)
-  scoreStart=audio.currentTime
+  scoreStart=audio.currentTime;playingTrack=next
   scoreBus.gain.setValueAtTime(0,scoreStart)
-  scoreBus.gain.linearRampToValueAtTime(.61,scoreStart+.27)
-  scoreSource.start(scoreStart,scoreAt);scoreLive=true
+  scoreBus.gain.linearRampToValueAtTime(scene?.62:.56,scoreStart+.27)
+  scoreSource.start(scoreStart,scene?scoreAt:momentAt);scoreLive=true
  }catch{stopScore()}
 }
-
 function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});syncScore()}catch{}}
 function tone(n=66,dur=.4,delay=0){
  if(!audio||muted||!Number.isFinite(n))return;try{
@@ -4837,7 +4882,8 @@ const paperCuts=(()=>{
   }
   c.save();c.translate(x,y);if(angle)c.rotate(angle);c.scale(s*side,s)
   if(sheet.surface){
-   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium'
+   const m=c.getTransform?.()
+   c.imageSmoothingEnabled=!m||Math.hypot(m.a,m.b)<sheet.factor*.86
    c.drawImage(sheet.surface,-ox,-oy,w,h)
   }else{
    const f=sheet.factor
@@ -4848,18 +4894,63 @@ const paperCuts=(()=>{
  return stamp
 })()
 
+// Fixed palette steps and ordered ink dots. Sample once in the local
+// coordinates of each piece so the texture travels with it as it moves.
+const weave=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
+function stipple(art,step,sprite=false){
+ if(!art.getImageData||!art.canvas)return
+ const {width:w,height:h}=art.canvas
+ const frame=art.getImageData(0,0,w,h)
+ if(!frame)return
+ const p=frame.data
+ for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j+=4){
+  if(p[j+3]===0)continue
+  const bias=(weave[(y&3)*4+(x&3)]-7.5)/16
+  if(sprite){
+   if(p[j+3]<104){p[j+3]=0;continue}
+   p[j+3]=255
+   if(p[j]<66&&p[j+1]<47)continue
+  }
+  const noise=bias*(sprite?.77:.64)
+  for(let k=j;k<j+3;k++)p[k]=round(p[k]/step+noise)*step
+ }
+ art.save();art.resetTransform();art.putImageData(frame,0,0);art.restore()
+}
+// A bounded cache keeps large plates off the animation's hot path.
+const prints=new Map()
+function blockPrint(im){
+ if(!im||typeof document.createElement!=='function')return im
+ if(prints.has(im))return prints.get(im)
+ let tile=im
+ try{
+  const sheet=document.createElement('canvas')
+  sheet.width=min(im.width,1440)
+  sheet.height=round(sheet.width*im.height/im.width)
+  const art=sheet.getContext('2d')
+  if(art?.canvas===sheet&&art!==c){
+   art.imageSmoothingQuality='high'
+   art.drawImage(im,0,0,sheet.width,sheet.height)
+   stipple(art,15)
+   tile=sheet
+  }
+ }catch{}
+ if(prints.size>=5)prints.delete(prints.keys().next().value)
+ prints.set(im,tile)
+ return tile
+}
+
 const castSprites=(()=>{
  const thread={k:'#28162f',b:'#623047',a:'#954544',h:'#c96c41',o:'#e49243',y:'#ffd463',l:'#fff2a2',w:'#fff8e8',v:'#eed5aa',j:'#9f7782',n:'#2d345c',q:'#484c76',u:'#8ba0b3',e:'#a4f9fc',f:'#4fc3e8',g:'#3376a9',r:'#df3351',i:'#a82145',p:'#ff7f79',t:'#218684',z:'#65cfbe'}
  // Left side in shadow. Jacket colors correspond to the coat selectors.
  const colors=[
-   {R:'#f94c52',D:'#b52348',H:'#ff9586',F:'#1e9394',G:'#206074',V:'#82ead5'},
+   {R:'#ec5a7b',D:'#b52348',H:'#ff93a1',F:'#1e9394',G:'#206074',V:'#82ead5'},
    {R:'#26b3a6',D:'#176278',H:'#83f0ce',F:'#ef4951',G:'#a32249',V:'#ff9981'},
    {R:'#ae78f1',D:'#6a3889',H:'#f8befc',F:'#ef556f',G:'#a8225d',V:'#ffb1a3'},
    {R:'#f8a43a',D:'#be4a29',H:'#ffdf81',F:'#268677',G:'#244957',V:'#9adec4'},
    {R:'#4481d5',D:'#31428c',H:'#8de4ff',F:'#ef5d4c',G:'#a32846',V:'#ffb27e'}
  ]
  const tint=[
-   {s:'#ffdeb1',d:'#ee936d',x:'#fa8980'},
+   {s:'#ffcb99',d:'#ef986f',x:'#ff93a1'},
    {s:'#f8b37c',d:'#d77352',x:'#f57064'},
    {s:'#d7895e',d:'#ad5442',x:'#ee6358'},
    {s:'#ad6547',d:'#814042',x:'#ef7056'},
@@ -4867,14 +4958,14 @@ const castSprites=(()=>{
  ]
  // Draw the whole costume on a fine, independent grid. Curved silhouettes
  // keep diagonals clean at every camera angle. The facets stay hand drawn.
- const BR='#c67546',K='#301933',W='#fff9e6',Y='#ffc85a',B='#643044',N='#283355'
+ const BR='#c67546',K='#291a40',W='#fff2cf',Y='#ffc85a',B='#54334c',N='#48477a'
  const library=new Map()
  function trim(key,x,y,w,h,ox,oy,draw,angle=0,side=1){
   const dest=c
   c.save();c.translate(x,y);c.rotate(angle);c.scale(side,1)
   c.lineJoin='round';c.lineCap='round'
   const tx=c.getTransform?.(),size=tx?Math.hypot(tx.a,tx.b):0
-  const res=size>2.6?5:size>1.14?3:1.75
+  const res=size>4?1.5:size>2.6?1.125:size>1.5?.875:.75
   const id=key+'@'+res
   let sheet=library.get(id)
   if(!sheet&&typeof document.createElement==='function'&&size>0){
@@ -4884,14 +4975,13 @@ const castSprites=(()=>{
    if(art&&art.canvas===tile&&art!==c){
     art.scale(tile.width/w,tile.height/h);art.translate(ox,oy)
     art.lineCap='round';art.lineJoin='round'
-    try{c=art;draw()}finally{c=dest}
+    try{c=art;draw();stipple(art,24,true)}finally{c=dest}
     if(library.size>=84)library.delete(library.keys().next().value)
     sheet=tile;library.set(id,sheet)
    }
   }
   if(sheet){
-   c.imageSmoothingEnabled=true
-   c.imageSmoothingQuality='medium'
+   c.imageSmoothingEnabled=size<res*.86
    c.drawImage(sheet,-ox,-oy,w,h)
   }else draw()
   c.restore()
@@ -4950,7 +5040,7 @@ const castSprites=(()=>{
   for(let j of [-1,1])disc(8+j*2,-9,.78,.78,W)
  }
  function headpiece(m,tone,alt){
-  const {R,H,D}=colors[m],skin=tint[tone],hair='#6a3032',lock='#974630'
+  const {R,H,D}=colors[m],skin=tint[tone],hair='#54334c',lock='#855265'
   if(alt){
    shape(hair,K,2.4,-30,-9,[-41,4,-24,16,-38,32],[-32,32,-29,30],[-35,37],[-20,37,-13,31],[-14,39],[-2,34,0,25],[14,27],[31,34],[28,28],[39,29],[32,21,38,4,28,-11])
    sew(lock,2,-31,5,[-26,21,-31,27]);sew('#e08b47',1.2,-26,15,[-22,22,-24,27])
@@ -5623,7 +5713,7 @@ const cloudArt = (() => {
       if(R>0&&R<12)pixels[b]*=.12+.88*smooth(R/12)
      }
     }
-    p.putImageData(a,0,0);bitmap=tile
+    p.putImageData(a,0,0);stipple(p,12);bitmap=tile
    }
   }catch{}
   return {bitmap,height,layout,edges}
@@ -5642,7 +5732,11 @@ const cloudArt = (() => {
   c.save();c.globalAlpha*=cap(opacity);c.imageSmoothingEnabled=true
   c.translate(x-width*.5,y-height*s*.5);c.scale(s,s)
   c.imageSmoothingQuality="medium"
-  if(bitmap)c.drawImage(bitmap,0,-8)
+  if(bitmap){
+   const m=c.getTransform?.()
+   c.imageSmoothingEnabled=!m||Math.hypot(m.a,m.b)<.86
+   c.drawImage(bitmap,0,-8)
+  }
   else for(let i=0;i<1200;i+=6){
    if(edges[0][i]<edges[3][i])rect(i,edges[0][i],6.5,edges[3][i]-edges[0][i],colors[theme][3])
   }
@@ -5751,7 +5845,9 @@ function backdrop(i,t=0,pan=.5,scale=1,lift=0){
   // Compute motion in subpixels rather than jumping one old pixel per frame.
   const L=x-(W-w)*pan,T=y-(H-h)*.5+lift
   c.save();c.imageSmoothingEnabled=true
-  c.drawImage(im,L-.5,T-.5,W+1,H+1)
+  const print=c.canvas===cv?blockPrint(im):im
+  c.imageSmoothingEnabled=print===im||W*(cv?.width||600)/view.w<print.width*.9
+  c.drawImage(print,L-.5,T-.5,W+1,H+1)
   c.restore()
  }else{
   rect(x,y,w,h,grad(y,y+h,'#654794','#fc8f95','#ffdba4'));
@@ -16383,6 +16479,9 @@ body #lantern .flight-score span{display:inline-flex;gap:2px;flex-wrap:nowrap}
 body #lantern .flight-score i{display:inline-block;font:normal 18px/1.15 Arial,sans-serif;color:#dcc9ae}
 body #lantern .flight-score i.lit{color:#ffc043;text-shadow:1px 1px #873e20,0 -1px #c46c20,-1px 0 #b05b14}
 body #lantern #lf-flyon{align-self:center}
+body #lantern .frame canvas,body #lantern .hero canvas{
+ mask-image:repeating-conic-gradient(#fff 0 25%,#fffffff6 0 50%);mask-size:4px 4px
+}
 body #lantern :is(#lf-flyon,#lf-touchdown):disabled{visibility:hidden!important;pointer-events:none!important}
 body #lantern .departed :is(.hot,.bare,button){pointer-events:none!important}
 body #lantern .flight .frame:has(canvas[tabindex]){touch-action:none}
@@ -16395,7 +16494,9 @@ function shell(html,mode,paint,ttl){
  root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
  cv=$('world');c=cv?.getContext('2d');view=normalBounds;
  cine=html.match(/class="flight ([a-z]+)"/)?.[1]||'';
- inTransit=html.includes('id="lf-sky-score"');syncScore()
+ inTransit=html.includes('id="lf-sky-score"');musicPaused=false
+ if(cine==='playing'&&!inTransit){stopScore();momentAt=0}
+ syncScore()
  fillTokens();
  if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your pilot on the lantern route')}
  transition?.()
@@ -16993,7 +17094,7 @@ function crossing(n){
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
  function pause(){
   if(done)return
-  paused=!paused;last=0;held=null;if(paused)offer('closed');$('flightpause').textContent=paused?'Resume':'Pause'
+  paused=!paused;musicPaused=paused;syncScore();last=0;held=null;if(paused)offer('closed');$('flightpause').textContent=paused?'Resume':'Pause'
  }
  function steer(e){
   const box=cv.getBoundingClientRect()
@@ -17569,7 +17670,7 @@ function play(easy=false){
  const g=current(),checkpoint=route.n;
  let time=0,freeze=0,over=false,paused=false,pressed=null,lastPoint=null,bonus=0,fingers=[],handler,painted=false;
  function status(s){let el=$('hud');if(el&&el.textContent!==str(s)&&!over)el.textContent=str(s)}
- function win(){if(over)return;over=true;fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You did it! Your lantern is ready.'}
+ function win(){if(over)return;over=true;musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You did it! Your lantern is ready.'}
  function draw(t,dt){
  const step=paused||over?0:dt;
  if(!paused&&!over)time+=step;
@@ -17587,7 +17688,7 @@ function play(easy=false){
  const pauseGame=()=>{
   if(over||!timed)return
   if(!paused&&pressed!==null)release()
-  paused=!paused
+  paused=!paused;musicPaused=paused;syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
  }
  onBackground=()=>{if(timed&&!paused&&!over)pauseGame()}
@@ -17621,7 +17722,7 @@ function arrive(){
  tune([48,55,60,64,67,72],.32);let beat=0,capN=-1;
  update=t=>{let i=instant?3:t<5.6?0:t<9.4?1:t<14.8?2:3;
  if(i!==capN){capN=i;$('caption').textContent=msg[i]}
- if(!scoreLive&&!instant&&t>4.8+beat*.9&&beat<15){tone([60,64,67,72,74,69,65,60,62,67,71,74,72,67,60][beat++],1);if(beat%4===1)tone(48+beat%8,1.8)}}
+ if(!scoreLive&&!muted&&!document.hidden&&!instant&&t>4.8+beat*.9&&beat<15){tone([60,64,67,72,74,69,65,60,62,67,71,74,72,67,60][beat++],1);if(beat%4===1)tone(48+beat%8,1.8)}}
 }
 function readLetter(){
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
@@ -17652,6 +17753,22 @@ async function exportFile(value){
 }
 // Host adapters never run for downloaded gifts or the dedicated recipient page.
 function storefront(){
+ // The shop keeps native lettering and controls. Print the large illustrations
+ // on the same fine grid as the world paintings, once per source image.
+ if(typeof document.createElement==='function'&&document.head?.appendChild){
+  const style=document.createElement('style')
+  style.textContent=`
+  .holiday picture img,.place img,.still img,canvas[data-cover],.pilotLetter canvas{image-rendering:pixelated}
+  .holiday picture img,.place img,.still img,.sampleCard img,canvas[data-cover]{
+   mask-image:conic-gradient(from 90deg,#000 25%,#000e 25% 50%,#000 50% 75%,#000e 75%);mask-size:3px 3px
+  }
+  .holiday picture img{mask-image:conic-gradient(from 90deg,#000 25%,#000000f0 25% 50%,#000 50% 75%,#000000f0 75%)}
+  body header,body footer,#app .faq details,#app .gamebox,#app .btn,#lantern .paper,#lantern button{
+   background-image:repeating-conic-gradient(#7a34370b 0 25%,#fff9da0b 0 50%);
+   background-size:4px 4px
+  }`
+  document.head.appendChild(style)
+ }
  plate(0);
  function clear(){
   turn++;thumbs=[];particles=[];update=painting=onKey=onBackground=cv=c=route=null;handlers={};d=draft;
