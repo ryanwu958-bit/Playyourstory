@@ -27,8 +27,8 @@
     }
   ],
   "vars": {
-    "STRIPE_MODE": "test",
-    "STRIPE_PAYMENT_LINK": "https://buy.stripe.com/test_5kQ6oIcRibFJ8NQfke2wU00",
-    "STRIPE_PAYMENT_LINK_ID": "plink_1UpE5CIP7Wt1uSMKEXRVyxmE"
+    "STRIPE_MODE": "live",
+    "STRIPE_PAYMENT_LINK": "https://buy.stripe.com/4gM7sL9Redh21Qn4fgbMQ00",
+    "STRIPE_PAYMENT_LINK_ID": "plink_1UpLj8EtExWkYZm9GsJ4u6Gn"
   }
 }
