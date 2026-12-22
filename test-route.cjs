@@ -42,13 +42,24 @@ function testTrip(reduced,touch,lowFps=false){
  }
  const key=k=>listeners.keydown({key:k,preventDefault:noop})
  const status=()=>nodes['lf-sky-score']?.textContent||''
- draw();click('Open my gift');draw(3);click('Land at stop 1')
+ draw();click('Open my gift');draw(125)
+ assert.match(markup,/Three stops before home/)
+ assert.equal((markup.match(/<li class=/g)||[]).length,3)
+ assert.equal((markup.match(/aria-current="step"/g)||[]).length,1)
+ for(const m of sample.stops)assert(markup.includes(m.place))
+ assert(nodes['lf-world'].width>=800,'Adaptive canvas should use a finer grid')
+ click('Land at stop 1')
+ assert.match(markup,/Stop 1 of 3/)
  assert.doesNotMatch(markup,/Gentle pace|Slower/)
  click('Start game');draw(2)
  assert.match(markup,/>Reset</)
  click('Reset');draw(2);click('Story only')
  for(const flight of [1,2]){
+  assert(markup.includes('Next · Stop '+(flight+1)+' of 3'))
+  assert.equal((markup.match(/<li class="lit"/g)||[]).length,flight)
   click('Take off again');draw(165)
+  assert.match(markup,/skyline-route enroute/)
+  assert(markup.includes('Flying to stop '+(flight+1)+' of 3'))
   assert.match(status(),/begin/,'Flight waits for player input')
   if(!touch){key('ArrowUp');draw(2);click('Pause');draw(70);assert.match(status(),/paused/);click('Pause')}
   if(reduced&&flight===1){click('Skip flight');click('Story only');continue}
@@ -65,12 +76,15 @@ function testTrip(reduced,touch,lowFps=false){
    let next=times[i]+.1
    draw(Math.round((next-seconds)*20));seconds=next
   })
-  draw(22)
+  draw(87)
   assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land at stop '+(flight+1))
   click('Skip flight')
   draw();click('Story only');draw()
  }
+ assert.match(markup,/All three lanterns lit/)
  click('Fly home');draw(170)
+ assert.equal((markup.match(/<li class="lit"/g)||[]).length,3)
+ assert.match(markup,/All three stops complete/)
  const expected=reduced?'5 of 10 stars':'10 of 10 stars'
  assert(markup.includes(expected))
  click('Replay landing');draw();assert(markup.includes(expected))

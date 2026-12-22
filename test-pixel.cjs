@@ -12,7 +12,7 @@ const build=new Function('document','URL','FileReader','fetch','setTimeout','req
  player.replace('if(payload){\n d=payload;', 'return {sample,plateNames,venues,games,exportFile,charmDesign,badgeSymbol};if(payload){\n d=payload;')+'\nreturn lantern(null,{})')
 const app=build(fakeDoc,fakeURL,Reader,get,()=>{},()=>{})
 assert.equal(app.venues.length,206)
-assert.equal(new Set(app.plateNames).size,65)
+assert.equal(new Set(app.plateNames).size,66)
 for(let id of app.venues)assert(app.plateNames[id])
 for(let g of app.games)assert(app.charmDesign(app.badgeSymbol(g.id)),g.title)
 for(let p of app.plateNames)assert.equal(fs.readFileSync('dist/pixel/'+p+'.webp').toString('ascii',8,12),'WEBP',p)
@@ -23,7 +23,7 @@ async function main(){
   gift.to='Mia </script> & 星'
   gift.stops[0].id=[205,106,126,146,166,186][place]
   gift.stops[2].id=[102,105,32,51,103,0][place]
-  const unique=new Set([26,27,place,...gift.stops.map(m=>app.venues[m.id])])
+  const unique=new Set([26,27,65,place,...gift.stops.map(m=>app.venues[m.id])])
   saved=null
   await app.exportFile(gift)
   assert(saved,root.textContent)
@@ -41,6 +41,6 @@ async function main(){
   assert(seen.every(src=>src.startsWith('data:image/webp;base64,')))
   assert.equal(seen.length,unique.size)
  }
- console.log('All 65 paintings, 206 badges and six offline destinations passed. Only the selected backdrops are included per gift.')
+ console.log('All 66 paintings, 206 badges and six offline destinations passed. Only the selected backdrops are included per gift.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

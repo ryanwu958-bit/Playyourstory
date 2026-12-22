@@ -4,7 +4,11 @@
 
 ## Files
 
-The storefront, Lantern Flight editor and 206 games are in dist. The current player is pixel-flight.js. The 65 WebP backdrops and the licensed handwriting font are in dist/pixel. Each memory stays editable until Lock & match reveals one game. Change game offers a new draw or a manual selection. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
+The storefront, Lantern Flight editor and 206 games are in dist. The current player is pixel-flight.js. The 66 WebP backdrops and the licensed handwriting font are in dist/pixel. Each memory stays editable until Lock & match reveals one game. Change game offers a new draw or a manual selection. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
+
+## Flight artwork
+
+The player keeps the 600 × 360 game coordinates independent of the canvas buffer. The buffer follows the display density with a pixel limit for mobile devices. The same pilot, companion and badge artwork runs in the game, previews and new downloads. The three-stop map uses crosswind.webp at scenery index 65. Keep this file in the preloader and the offline export alongside both flight backgrounds. Test the map on narrow displays, with long stop names and with reduced motion enabled.
 
 ## Checkout
 
