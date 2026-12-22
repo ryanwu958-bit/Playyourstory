@@ -658,6 +658,7 @@ F=D=>{
 }
 ;break}
 case 4:{
+const sport=g.look?.key,bird=sport==='bird',pickle=sport==='pickle'
 let target=300,streak=0,rally=0,opponent=300,goal=E?3:5,ready=true
 const range=()=>E?94:65
 let pointer=false
@@ -672,15 +673,21 @@ let player=300
 F=D=>{
  r(14,5,572,332,'#193d46',8)
  r(18,9,564,324,'#297e70',7)
- r(24,30,552,268,'#225e82')
+ r(24,30,552,268,bird?'#14715b':pickle?'#51488b':sport==='padel'?'#2185af':'#225e82')
+ if(bird||pickle){
+  for(let i of [45,271])r(73,i,454,15,'#e7bc553b')
+  for(let i of [97,503])L(i,43,i,287,'#ffdf9e')
+  for(let i of [113,202])L(73,i,527,i,'#ffdf9e')
+  L(300,43,300,113);L(300,202,300,287)
+ }
  for(let i=0;i<9;i++)r(24+i*62,30,31,268,'#3988954a')
  for(let j=0;j<70;j++){
   const X=38+(j*113)%528,Yc=49+(j*43)%229
   r(X,Yc,4,2,'#b4d7cc24')
  }
  for(let j of [73,527])L(j,34,j,292)
- for(let j of [43,96,211,287])L(73,j,527,j)
- L(300,96,300,211)
+ for(let j of (bird||pickle?[43,287]:[43,96,211,287]))L(73,j,527,j)
+ if(!bird&&!pickle)L(300,96,300,211)
  r(18,153,564,27,'#12365166')
  for(let j=30;j<=570;j+=11)l(j,146,j,169,'#f9fee59e',2)
  for(let j=147;j<=171;j+=8)l(22,j,578,j,'#fbffed9e',2)
@@ -712,12 +719,19 @@ F=D=>{
   d(target,255,11,'#ffe89dcb');d(target,255,5,I)
  }
  p(player,336,1.09,pointer?'run':'idle');p(opponent,58,.93,'throw',-1,true)
+ if(sport){
+  studioPaint(c,{kind:'bat',key:sport},player+(player>480?-41:41),304,64,(player>480?-1:1)*(.56+.32*sin(t*4)))
+  studioPaint(c,{kind:'bat',key:sport},opponent+(opponent<120?36:-36),36,55,-.57)
+ }
  bar(opponent,59,117,19,R);bar(player,277,range()*2,22,Y)
  r(player-18,270,36,6,W)
  oval(x+3,y+8+21*sin(PI*(y-68)/191),15,5,'#0b233e69')
  if(u)glow(x,y,8,A)
+ if(bird)studioPaint(c,{kind:'shuttle'},x,y,38,u?(b<0?PI:0)+.42*sin(PI*(y-68)/191):.28)
+ else if(pickle){ball(x,y,14,'#ffe244');for(let j=0;j<6;j++)d(x+8*sin(t*4+j),y+8*cos(t*4+j),2.4,I)}
+ else{
  ball(x,y,13,'#cfef5c')
- at(x,y,1,()=>{l(-9,-8,-4,0,W,2);l(-4,0,-9,8,W,2);l(9,-8,4,0,W,2);l(4,0,9,8,W,2)},u?t*5:0)
+ at(x,y,1,()=>{l(-9,-8,-4,0,W,2);l(-4,0,-9,8,W,2);l(9,-8,4,0,W,2);l(4,0,9,8,W,2)},u?t*5:0)}
  if(ready)tag('Touch to serve',300,115,211)
  lanternCount(opponent<300?481:119,23,min(n,goal),goal)
 }
@@ -2645,7 +2659,7 @@ function scene(title,icon,tags,example,story,ending,goal,init){
  key=(a,x,y,b,h,col=milk,f=27)=>{box(x-b/2,y-h/2,b,h,col);w(a,x,y,f,ink)},
  label=(a,x=300,y=39,b=330)=>{box(x-b/2,y-21,b,42);w(a,x,y,23,gold)},
  pad=(j,m,b=420)=>300+b*((j+.5)/m-.5)
- const play=init({c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
+ const play=init({look:g.look,c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
  return {draw(t,dt){time=t;c.save();play.draw(t,dt);c.restore()
  let v=lit>t-.36
  py+=((t-lit<1.85?vy:336)-py)*min(1,dt*9)
@@ -2665,8 +2679,9 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
 'The piano in the station was missing a key. You leaned over my left shoulder and sang that one note every time I got to it. We missed our train by exactly one chorus.',
 'The station piano needs a second pair of hands.','That last chord follows us all the way to the platform.',
 'Tap to start. Tap the matching key as each tile crosses the gold line. Hit six of eight notes in each phrase. A missed phrase repeats.',
-({c,r,d,l,w,n,s,hit,win,box,label,easy})=>{
- const song='0121321023123102',x=i=>144+104*i
+({look,c,r,d,l,w,n,s,hit,win,box,label,easy})=>{
+ const voiced=look&&look.key!=='piano'
+ const song=studioSong(look),x=i=>144+104*i
  const patterns=[[0,1,2,3,4,5,6,7],[0,1,2,3.25,4,5,5.8,7]]
  const results=Array(16).fill(0),needed=easy?4:6
  let phrase=0,i=0,clock=-2.3,flash=-1,t=0,glow=0,hits=0,combo=0,bass=0
@@ -2720,6 +2735,9 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
    px(x,y,a,a,pal[j]);if(a>2&&k===3)star(x,y,4,gilt)
   })
  })
+ if(voiced&&playing){
+  d(560,110,33,dark);d(560,110,30,t<glow?gold:milk);studioPaint(c,look,560,110,58,t<glow?.09:0)
+ }
  // Art deco progress strip, every four notes divided by pearl studs.
  notch(77,4,446,23,dark);px(83,6,434,2,privateGold);px(83,23,434,2,privateGold)
  for(let k=0;k<16;k++){
@@ -2751,6 +2769,15 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
  each(4,j=>{
   let X=x(j),on=flash===j&&t<glow,top=on?242:235,end=on?326:318
   let waiting=on&&t<glow
+  if(voiced){
+   const color=tones[j]
+   notch(X-49,top,98,92,dark);notch(X-46,top+2,92,82,on?pal[j]:color)
+   px(X-40,top+5,80,4,pal[j])
+   d(X,top+40,29,dark);d(X,top+40,26,on?milk:pal[j]);d(X,top+40,23,milk)
+   w('ASDF'[j],X,top+41,27,ink)
+   px(X-22,top+74,44,3,pal[j])
+   return
+  }
   // Chamfered ivory, colored inlay and polished wood underneath.
   notch(X-50,top,100,331-top,'#875266')
   px(X-46,top+4,92,326-top,on?tones[j]:'#bd8d78')
@@ -2767,7 +2794,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
    for(let a of [-1,1])star(X+31*a,top+48+dy,7,tones[j])
   }
  })
- each(3,j=>{
+ if(!voiced)each(3,j=>{
   let X=196+j*104
   notch(X-18,229,36,45,dark);px(X-14,231,28,34,'#4d3a5a')
   px(X-11,234,22,25,'#302037');px(X-14,231,4,28,'#947182')
@@ -2789,9 +2816,20 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   }
  }
  if(!playing){
-  label(retry?'Tap to retry phrase '+(phrase+1):'Tap to begin',300,116,296)
-  box(143,149,314,36,ink)
-  w((retry?hits+' / 8   ·   ':'')+'Aim for '+needed+' of 8',300,166,20,milk)
+  if(voiced){
+   const y=121+2*sin(t*2)
+   d(181,y+4,76,dark);d(181,y,74,privateGold);d(181,y,71,gilt);d(181,y,69,mahogany);d(181,y,65,milk)
+   for(let j=0;j<12;j++)star(181+67*cos(j*PI/6),y+67*sin(j*PI/6),2,gold)
+   studioPaint(c,look,181,y,128,.065*sin(t*1.7))
+   for(let j=0;j<3;j++){const phase=j*2+t*1.6;star(326+j*60,69+8*sin(phase),5+sin(phase),j===1?mint:gold)}
+   label(retry?'Retry phrase '+(phrase+1):'Tap to begin',384,115,226)
+   box(271,149,226,36,ink)
+   w(retry?hits+' / 8   ·   Try again':'Aim for '+needed+' of 8',384,166,20,milk)
+  }else{
+   label(retry?'Tap to retry phrase '+(phrase+1):'Tap to begin',300,116,296)
+   box(143,149,314,36,ink)
+   w((retry?hits+' / 8   ·   ':'')+'Aim for '+needed+' of 8',300,166,20,milk)
+  }
   return
  }
  for(let k=8*phrase;k<8*(phrase+1);k++){
@@ -2835,7 +2873,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   }
   if(j!==+song[i]){missed('Other lane');return}
   if(delta>tolerance()){missed('Late');return}
-  hit(x(j),222,notes[j]);flash=j;glow=t+.19
+  hit(x(j),222,notes[j]+(!voiced?0:['bass','cello','trombone'].includes(look.key)?-12:['flute','recorder'].includes(look.key)?12:0));flash=j;glow=t+.19
   feedback=abs(delta)<.078?'Perfect':'On beat';until=t+.32
   played=j;litUntil=t+.21
   results[i++]=1;hits++;combo++
@@ -3590,7 +3628,7 @@ function button(x,y,label,color=W,width=94){
  else w(label,x,y,25,I)
 }
 function animal(x,y,j,z=1){pixelCharm(['🧸','🐈','🐰'][j],x,y,84*z,T+j)}
-let [draw,tap,move,up]=start({r,o,l,w,c,E,s,a,button,animal})
+let [draw,tap,move,up]=start({look:g.look,r,o,l,w,c,E,s,a,button,animal})
 function input(f,x,y){if(D)return;if(Number.isFinite(x)&&Number.isFinite(y)){touch=[x,y];F=.3}if(f)f(Number.isFinite(x)?x:touch?.[0]??0,Number.isFinite(y)?y:touch?.[1]??0)}
 return {draw(t,d){
 T+=d; F=max(0,F-d);bench(-12,309,624,57)
@@ -3613,7 +3651,7 @@ make('🍪','Golden minute','cookies oven bake baking chocolate chips',
 'The first snow is falling and six cookies are almost ready.',
 'Two warm cookies disappear into the pilot’s coat.',
 'Tap the tray to begin. Watch the rims. Tap when a cookie turns gold. An early tap cools it down. Save all six.',
-({r,o,w,E,s,a,button})=>{
+({look,r,o,w,E,s,a,button})=>{
 let v=[0,-2,-1,-4,-3,-5],n=0,bake=false,cooling=0
 return [(t,d)=>{
 rim(90,16,466,282,I);rim(96,21,454,268,'#88526a');rim(97,20,452,258,'#cca191')
@@ -3625,11 +3663,11 @@ if(bake&&u<9)v[i]=u>(E?3.5:3.05)?-.6:u+d*(E?.78:1)
 let h=cl((u+3)/5,0,1)
 disc(x,y+2,55,54,'#d98760');disc(x,y,55,54,u>=2?O:'#663849')
 disc(x,y-2,48,47,'#844655');flecks(x,y,44,18,['#d68557','#ba6861','#f8ac69'])
-if(u<10){c.save();c.translate(x,y);c.scale(i%2?-1:1,1);pixelCharm('🍪',0,0,72+26*h,u>=2?t:0);c.restore()}
+if(u<10){c.save();c.translate(x,y);c.scale(i%2?-1:1,1);if(!studioPaint(c,look,0,0,79+23*h,(i-2)*.09))pixelCharm('🍪',0,0,72+26*h,u>=2?t:0);c.restore()}
 each(11,j=>{if(j<h*11)chip(x+50*sin(j*Q/11)-3,y-50*cos(j*Q/11)-3,6,6,O)})
 if(u>=2){if(u===10){disc(x,y,22,22,M);stamp('✓',x,y,36,I)}else{pixelCharm('⭐',x,y,51+sin(t*7)*4,t);glint(x+25,y-23+4*sin(t*7))}}
 
-});if(!bake)button(314,159,'Start baking',M,195);cooling-=d;s(cooling>0?'Too soon! Wait for the gold rim.':n+' of 6 baked')
+});if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping':'Start baking',M,195);cooling-=d;s(cooling>0?'Too soon! Wait for the gold rim.':n+(look?' of 6 ready':' of 6 baked'))
 },(x,y)=>{if(!bake){bake=true;return}each(6,i=>{
 if(near(x,y,183+i%3*137,95+125*floor(i/3),61)&&v[i]<9){
  if(v[i]>=2){v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.78}}
@@ -3672,21 +3710,22 @@ make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
 'Three neighbors are waiting for their usual coffees.',
 'Three hands wave goodbye through the misted glass.',
 'Hold to pour and release inside the mint band. Leave a little room for the last drops. Fill all three.',
-({r,l,o,w,E,a,s})=>{
+({look,r,l,o,w,E,a,s})=>{
+const palette=flavorBook[look?.flavor]
 let n=0,u=0,v=0,h=0,b=0
 return [(t,d)=>{
 let goal=[120,170,87][n]||87,y=276-goal
 v=cl(v+(h?440:-355)*d,0,E?70:95);u+=v*d
-r(201,8,194,42,I,10);r(279,39,38,29,O,7);if(v)r(292,62,12,24,'#773627')
+r(201,8,194,42,I,10);r(279,39,38,29,O,7);if(v)r(292,62,12,24,palette?.[2]||'#773627')
 r(379,121,83,112,W,27);r(390,142,49,73,I,14);chip(449,147,8,65,'#eeb99b');chip(414,128,29,6,'#ffe3c4')
 r(195,74,212,221,W,29);r(210,84,182,192,'#dbb991',17)
 chip(199,94,7,167,'#fed4be');chip(394,98,8,164,'#e6998b')
 chip(216,282,169,7,'#dfa094');chip(215,89,170,8,'#b88b74')
 each(8,i=>{chip(368,104+i*22,i%2?10:18,4,'#b4836a')})
-r(210,276-min(u,192),182,min(u,192),'#9f5034')
-if(u>15)chip(212,285-u,177,u-10,'#833c34')
+r(210,276-min(u,192),182,min(u,192),palette?.[1]||'#9f5034')
+if(u>15)chip(212,285-u,177,u-10,palette?.[2]||'#833c34')
 chip(220,100,8,153,'#fff8e24d');chip(232,103,5,55,'#fff8e252')
-pixelCharm('♥',301,239,42,t);if(v)r(292,82,12,max(1,194-u),'#773627')
+if(!studioPaint(c,look,301,231,75))pixelCharm('♥',301,239,42,t);if(v)r(292,82,12,max(1,194-u),palette?.[2]||'#773627')
 if(u>23){
 r(210,276-min(u,192),182,16,'#ffddb3',7)
 each(8,i=>{let k=(i*.117+.4*t)%1;o(223+i*22+3*sin(8*k),274-u-k*58,5+4*k,'rgba(255,255,255,'+(.72-k*.7)+')')})
@@ -3724,19 +3763,29 @@ make('🍨','Sundae express','ice cream sundae recipe dessert scoop gelato mint'
 'The ferry is leaving soon and there are three orders left.',
 'The pilot carries three sundaes onto the ferry.',
 'Build each sundae in ticket order from the left. Tap a flavor as it rolls past on the belt.',
-({r,w,s,o,a})=>{
+({look,r,w,s,o,a})=>{
 let n=0,k=0,cool=0,mistake=0,f=['🍓','🍋','🍫','🫐'],b=[P,O,'#a46543',B],p=[[0,2,1],[3,0,0],[1,3,2]],z=[]
+const scoops=look?[look.flavor,...['strawberry','lemon','cocoa','blueberry','mint'].filter(q=>q!==look.flavor&&flavorBook[q][2]!==flavorBook[look.flavor][2]).slice(0,3)]:null
+if(look){
+ p=[[0,2,1],[3,0,0],[1,3,0]]
+ b=scoops.map(q=>flavorBook[q][1]);f=scoops.map(q=>flavorBook[q][0])
+}
+function scoop(i,x,y,size,t){
+ if(!look)return food(f[i],x,y,size,t)
+ studioPaint(c,{kind:'topping',flavor:scoops[i]},x,y,size)
+}
 return [(t,d)=>{
 mistake=max(0,mistake-d);if(cool>0&&(cool-=d)<=0){k=0;n++}
-rim(109,11,372,67,I);rim(114,16,362,56,W);w(n+1,161,43,28,I);p[n].forEach((j,i)=>{let x=231+i*91;if(i<k)stamp('✓',x,42,31,I);else food(f[j],x,43,41,t)})
+rim(109,11,372,67,I);rim(114,16,362,56,W);w(n+1,161,43,28,I);p[n].forEach((j,i)=>{let x=231+i*91;if(i<k)stamp('✓',x,42,31,I);else scoop(j,x,43,45,t)})
 r(223,190,141,41,'#b2ebfa',23)
 r(228,194,131,12,W,6);r(274,219,40,17,B,8)
-each(k,i=>{let y=181-i*34;pearl(292,y,33,b[p[n][i]],'#bd6671');flecks(292,y,21,12,[W,'#ff8182',O])})
-each(n,i=>pixelCharm('🍨',146+284*i,164+3*sin(t*3+i),70,t))
+each(k,i=>{let y=181-i*34;pearl(292,y,33,b[p[n][i]],'#bd6671');flecks(292,y,21,12,[W,'#ff8182',O]);if(look)scoop(p[n][i],292,y,36,t)})
+each(n,i=>{if(!studioPaint(c,look,146+284*i,164+3*sin(t*3+i),85))pixelCharm('🍨',146+284*i,164+3*sin(t*3+i),70,t)})
+if(look&&!n)studioPaint(c,look,453,152+3*sin(t*2),119,.1)
 r(0,244,600,87,I,9)
-each(8,i=>{let x=(t*75+i*101)%808-95;z[i]=x;rim(x-42,247,84,78,'#6b3f5e');pearl(x,285,37,b[i%4],'#a6595a');food(f[i%4],x,285,43,t)})
+each(8,i=>{let x=(t*75+i*101)%808-95;z[i]=x;rim(x-42,247,84,78,'#6b3f5e');pearl(x,285,37,b[i%4],'#a6595a');scoop(i%4,x,285,47,t)})
 
-s(mistake?'Wrong flavor. Rebuild this sundae.':k===3?'Ready for the ferry!':'Order '+(n+1)+' of 3 • Next '+f[p[n][k]])
+s(mistake?'Wrong flavor. Rebuild this sundae.':k===3?(look?'Order ready!':'Ready for the ferry!'):'Order '+(n+1)+' of 3 • Next '+f[p[n][k]])
 },(x,y)=>{
 if(mistake||cool>0||k===3)return
 let i=z.findIndex(v=>near(x,y,v,286,48))
@@ -3751,42 +3800,42 @@ make('🎂','Birthday piping','cake birthday icing frosting decorate party',
 'The cake needs a border before the candles go on.',
 'The pilot saves the slice with the most icing for you.',
 'Pipe a spiral of frosting. Trace the glowing tip, then tap six spots to add cherries.',
-({o,w,a,s})=>{
-let k=0,fruit=[],cnt=0,spot=i=>[285+119*cos(Q*i/6),178+119*sin(Q*i/6)],pt=i=>[285+cos(i*.24)*(130-i*2.2),178+sin(i*.24)*(130-i*2.2)]
+({look,o,w,a,s})=>{
+const palette=flavorBook[look?.flavor];let k=0,fruit=[],cnt=0,spot=i=>[285+119*cos(Q*i/6),178+119*sin(Q*i/6)],pt=i=>[285+cos(i*.24)*(130-i*2.2),178+sin(i*.24)*(130-i*2.2)]
 function pipe(x,y){if(k<46&&near(x,y,...pt(k),41)){if(++k%8===0||k===46)a(x,y)}}
 return [(t)=>{
-for(let [y,d,k] of [[184,166,I],[181,162,'#ffbd79'],[177,160,W],[187,149,'#b13a57'],[178,149,'#f15b81'],[168,148,'#ff96ab'],[168,136,'#ffbfca']])disc(285,y,d,d,k)
+for(let [y,d,k] of [[184,166,I],[181,162,'#ffbd79'],[177,160,W],[187,149,'#b13a57'],[178,149,palette?.[2]||'#f15b81'],[168,148,palette?.[1]||'#ff96ab'],[168,136,'#ffbfca']])disc(285,y,d,d,k)
 each(36,j=>{let x=285+141*cos(Q*j/36),y=169+141*sin(Q*j/36);disc(x,y+4,14,14,'#db637e',3);disc(x,y,14,14,'#fff0dc',3);disc(x-2,y-3,7,7,W,3);chip(x-3,y-3,6,6,j%2?'#ff7387':'#ffbe66')})
 flecks(285,167,125,106,['#f99baa','#ffdee0','#ff879f',W,O])
 each(46,i=>{let [x,y]=pt(i)
 if(i<k){disc(x,y+4,16,16,'#bd5473',3);disc(x,y,16,16,'#ffe1ac',3);disc(x-2,y-4,12,12,W,3);chip(x-5,y-3,7,7,P)}
 else o(x,y,5,I)})
 if(k<46){o(...pt(k),21+sin(t*6)*3,O);pixelCharm('⭐',...pt(k),46,t)}
-else each(6,i=>{let [x,y]=spot(i);o(x,y,26,I);if(fruit[i])food('🍒',x,y,42);else w('+',x,y,34,W)})
-w('🎂',508,157+6*sin(t*3),62);s(k<46?round(k/46*100)+'% frosted':cnt+' / 6 • Tap to add cherries')
+else each(6,i=>{let [x,y]=spot(i);o(x,y,26,I);if(fruit[i]){if(!look)food('🍒',x,y,42);else studioPaint(c,{...look,kind:'topping'},x,y,51)}else w('+',x,y,34,W)})
+if(!studioPaint(c,look,514,157+6*sin(t*3),75))w('🎂',508,157+6*sin(t*3),62);s(k<46?round(k/46*100)+'% frosted':cnt+(look?' / 6 • Tap to decorate':' / 6 • Tap to add cherries'))
 },(x,y)=>{if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe]})
 make('🍜','The night counter','ramen noodles soup dinner diner spicy order',
 'After the last bus went by we sat shoulder to shoulder at the noodle counter. You fished the egg out of your bowl and dropped it into mine without interrupting your story. I still remember which seat we had.',
 'The night shift is hungry and the pilot has one soup pot.',
 'Every bowl gets a little extra egg.',
 'Tap a broth below, then tap a matching diner to serve. Keep an eye on all three seats.',
-({r,w,button,s,a,l,o,animal})=>{
-let f=['🍅','🌽','🥬'],seat=[1,0,2],n=0,k=-1,u=-1,h=0
+({look,r,w,button,s,a,l,o,animal})=>{
+let served=0,f=['🍅','🌽','🥬'],seat=[1,0,2],n=0,k=-1,u=-1,h=0
 return [(t,d)=>{
 bench(95,155,466,64)
 each(3,i=>{let x=161+162*i;r(x-53,9,106,55,W,18)
-food(f[seat[i]],x,35,42,t);animal(x,113+4*sin(t*4+i),[1,2,0][i],.92)
+if(!studioPaint(c,look,x,35,57,0,seat[i]))food(f[seat[i]],x,35,42,t);animal(x,113+4*sin(t*4+i),[1,2,0][i],.92)
 r(x-53,201,106,7,'#844539',3)
 if(i===u&&h>0)each(5,j=>o(x-17+j*8,145-((j+4)*9+t*66)%44,3,W))
-if(i===u&&h>0)pixelCharm('🍜',x,173,56,t);else {rim(x-25,162,50,26,'#eba285');chip(x-20,164,40,15,W);disc(x,162,26,8,'#9b6473');disc(x,162,20,4,'#ffc884')}
-button(x,276,f[i],i===k?M:W,119)})
+if(i===u&&h>0){if(!studioPaint(c,look,x,173,65,0,served))pixelCharm('🍜',x,173,56,t)}else {rim(x-25,162,50,26,'#eba285');chip(x-20,164,40,15,W);disc(x,162,26,8,'#9b6473');disc(x,162,20,4,'#ffc884')}
+button(x,276,look?'':f[i],i===k?M:W,119);if(look)studioPaint(c,look,x,274,61,0,i)})
 h-=d;if(k>=0)l(81,292,131+162*k,259,O,9)
-s(n+'/7 bowls • '+(k<0?'Pick broth':'Serve '+f[k]))
+s(look?n+'/7 orders • '+(k<0?'Choose a dish':'Serve the matching customer'):n+'/7 bowls • '+(k<0?'Pick broth':'Serve '+f[k]))
 },(x,y)=>{
 let i=cl(round((x-161)/162),0,2)
 if(abs(x-161-162*i)>67||y>322||y<4)return
 if(y>=227)k=i
-else if(k===seat[i]){u=i;h=.55;seat[i]=(k+1+n%2)%3;k=-1;a(x,y,++n===7)}else k=-1
+else if(k===seat[i]){u=i;h=.55;served=k;seat[i]=(k+1+n%2)%3;k=-1;a(x,y,++n===7)}else k=-1
 }]})
 make('🍲','Stir the stars','stew soup stir cooking recipe curry pot',
 'The power cut out in the middle of dinner. We ate curry by the light of your camping lantern and you showed me how to make little galaxies in the coconut milk with the back of my spoon.',
@@ -4224,7 +4273,13 @@ u=>{
  m.forEach((v,i)=>{let x=i*200+100,y=256-v*32
  l(x,273,x,y,A,10);N(v,j=>l(x,251-j*25,x+(j%2?21:-21),237-j*25,L,12))
  cel(x,284,6.4,'kkkkkkkkkkkkkkkkkkk/khhhffffhhhhhhhhhsk/ksssssssssssssssbsk/.kkkkkkkkkkkkkkkkk/..kshhsssssssssbek/..kshssssysssssbk/...khsssyyysssbk/...ksssssyssssbk/...kbssssssssbbk/....kkkkkkkkkkk')
- if(v===4)bloom(x,y,[W,P,C][i],1.27)
+ if(u.g.look){
+  if(v===4)studioPaint(u.g.c,u.g.look,x,y+4,89,.085*s(t*2+i))
+  else{
+   studioPaint(u.g.c,u.g.look,x,284,39,0)
+   weather(x,y-26+4*s(t*4),(i+v)%2)
+  }
+ }else if(v===4)bloom(x,y,[W,P,C][i],1.27)
  else weather(x,y-26+4*s(t*4),(i+v)%2)
  });clouds=clouds.filter(a=>(a.t+=dt)<.74);clouds.forEach(({x,y,w,t})=>N(9,i=>d(x+(w?34:50)*s(i*4),y+(w?118*t-106:58*k(i*4)*t),5-4*t,w?C:Y)))}}})
 wild('A bath for Mochi','🐶','dog puppy muddy pet bath grooming bubbles puppy',
@@ -4753,10 +4808,10 @@ function syncScore(){
  }catch{stopScore()}
 }
 function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});syncScore()}catch{}}
-function tone(n=66,dur=.4,delay=0){
+function tone(n=66,dur=.4,delay=0,voice=''){
  if(!audio||muted||!Number.isFinite(n))return;try{
  const start=audio.currentTime+delay,f=440*2**((n-69)/12);
- for(let k of [1,2.001,3.004]){let osc=audio.createOscillator(),amp=audio.createGain();osc.frequency.value=f*k;osc.type='sine';osc.connect(amp);if(!master){master=audio.createGain();master.connect(audio.destination)}amp.connect(master);let vol=volume/(k*k);amp.gain.setValueAtTime(.0001,start);amp.gain.linearRampToValueAtTime(vol,start+.009);amp.gain.exponentialRampToValueAtTime(.00005,start+dur);osc.start(start);osc.stop(start+dur+.03)}}catch{}}
+ for(let k of (voice==='clarinet'?[1,3,5,7]:voice==='flute'?[1,2]:voice?[1,2,3,4,5]:[1,2.001,3.004])){let osc=audio.createOscillator(),amp=audio.createGain();osc.frequency.value=f*k;osc.type='sine';osc.connect(amp);if(!master){master=audio.createGain();master.connect(audio.destination)}amp.connect(master);let vol=volume/(voice?Math.pow(k,voice==='clarinet'?1.1:1.6):k*k);amp.gain.setValueAtTime(.0001,start);amp.gain.linearRampToValueAtTime(vol,start+.009);amp.gain.exponentialRampToValueAtTime(.00005,start+dur);osc.start(start);osc.stop(start+dur+.03)}}catch{}}
 function tune(ns,pace=.14){if(scoreLive)return;ns.forEach((n,i)=>tone(n,.69,pace*i))}
 // Keep square seams for tiles and signed spans for meters. Let the actual
 // display resolution determine the outline of shaped pieces.
@@ -6365,7 +6420,7 @@ function game(details,total,make){
    rect(11,10,w+58,40,I,10);rect(15,14,w+50,31,'#51375b',8)
    block(18,14,w+44,2,'#865379')
    for(let a of [15,w+61]){block(a,22,4,14,'#a46966');block(a,23,4,4,Y)}
-   pixelCharm(badgeSymbol(stamp),36,29,30,t)
+   pixelCharm(api.look?.badge||badgeSymbol(stamp),36,29,30,t)
    text(score+' / '+total,55+w/2,30,20,W)
    for(let j=0;j<total;j++)block(55+j*w/total,44,w/total-2,4,j<score?Y:'#896888')
    if(mark){
@@ -7090,7 +7145,7 @@ game({
    if(last>0)glow(wall(),y,55,W)
    target(wall(),y,t,17,M);block(wall()-5,y-2,10,4,W)
    const [x,v]=path(travel)
-   bead(clamp(x,80,520),v,9,I);dot(clamp(x,80,520)+3,v,2,Y)
+   bead(clamp(x,80,520),v,9,I);dot(clamp(x,80,520)+3,v,1.65,Y);dot(clamp(x,80,520)-1,v+3,1.65,Y)
    badge(active&&ok?'Release!':travel?'Rebound':side()<0?'Slide on the left wall':'Slide on the right wall',300,334,279,active&&ok?G:I)
   }}
 })
@@ -11992,7 +12047,7 @@ function wild(meta,create){
   function paint(x,y,size,t=0,dir=1){
    at(x,y,dir,()=>pixelCharm(badgeSymbol(idx),0,0,size,t),0,1)
   }
-  const game=create({easy:api.easy,say,yes,no,win,paint,sound:(n,d=.12)=>api.tone(n,d,0),get time(){return time}})
+  const game=create({look:api.look,easy:api.easy,say,yes,no,win,paint,sound:(n,d=.12)=>api.tone(n,d,0),get time(){return time}})
   const out={draw(t,dt){
    if(dt>0)time+=dt
    game.draw(time,wait<0?dt:0)
@@ -12743,11 +12798,12 @@ wild({
     }
     if(fruit){
      const Y=y-(goal?5:0)
+     if(!studioPaint(c,u.look,x,Y,52)){
      oval(x,Y,18,19,K);oval(x,Y-4,21,13,K);oval(x,Y-3,18,13,R)
      poly(R,x-16,Y+3,x+16,Y+3,x,Y+19)
      poly(G,x-17,Y-18,x-5,Y-16,x+1,Y-24,x+7,Y-15,x+16,Y-18,x,Y-8)
      for(let k=0;k<3;k++)dot(x-9+k*9,Y-3,2,S)
-     dot(x-5,Y+6,2,W);dot(x+5,Y+6,2,W)
+     dot(x-5,Y+6,2,W);dot(x+5,Y+6,2,W)}
     }
     if((!fruit||u.easy)&&!goal&&dist(x,y,...pt(snail))<=62&&i!==snail)dot(x,y,4,W)
    }
@@ -15328,7 +15384,458 @@ for(const [id,topics] of Object.entries({
 }))if(games[id])clues[id]=(clues[id]||'')+'|'+topics
 const idx=games.map(g=>({keys:[...new Set((clues[g.id]||'').split('|').map(norms).filter(Boolean))],tags:give(g.tags),memo:give(g.example)}));
 let freq={};for(let m of idx)for(let k of new Set([...m.tags,...m.keys]))freq[k]=(freq[k]||0)+1;
+// Resolve from the two fields already carried in every link. No mutable shared game definitions.
+const studioLooks=new Map(), studioMemo=new Map()
+const flavorBook={
+ strawberry:['Strawberry','#ff5570','#b31845','strawberr(?:y|ies)|strawbery|草莓'],
+ blueberry:['Blueberry','#7983e5','#36316b','blueberr(?:y|ies)|蓝莓'],
+ raspberry:['Raspberry','#e63773','#881644','raspberr(?:y|ies)|覆盆子'],
+ cherry:['Cherry','#ed2344','#8d0a33','cherr(?:y|ies)|樱桃'],
+ peach:['Peach','#ffac78','#e6535f','peach(?:es)?|桃子'],
+ mango:['Mango','#ffc441','#eb7216','mango(?:es|s)?|芒果'],
+ lemon:['Lemon','#ffe955','#db8c16','lemons?|柠檬'],
+ orange:['Orange','#ff9f21','#cc4b10','oranges?|mandarins?|橙子'],
+ apple:['Apple','#f64a43','#9e1b38','apples?|苹果'],
+ banana:['Banana','#ffe577','#db9122','bananas?|香蕉'],
+ grape:['Grape','#ae77e5','#572d88','grapes?|葡萄'],
+ watermelon:['Watermelon','#ff6862','#d43047','watermelons?|西瓜'],
+ pear:['Pear','#c0da4d','#639740','pears?|梨子'],
+ kiwi:['Kiwi','#abda52','#66943a','kiwis?|猕猴桃'],
+ cocoa:['Chocolate','#99503c','#492031','chocolates?|choc(?:o)?|choclate|chocola(?:t|te)y|cocoa|巧克力'],
+ matcha:['Matcha','#a6cc65','#537635','matcha|green tea|抹茶'],
+ pistachio:['Pistachio','#c4db89','#79923e','pistachios?|开心果'],
+ vanilla:['Vanilla','#fff1c9','#dfaa72','vanilla|香草'],
+ mint:['Mint','#81e1bd','#2d907e','mint(?:y)?|薄荷'],
+ caramel:['Caramel','#e29440','#9b411b','(?:salted )?caramel|toffee|焦糖'],
+ coffee:['Coffee','#b66d46','#70321d','coffee|espresso|cappuccino|拿铁|咖啡'],
+ taro:['Taro','#c79ae4','#8257b8','taro|ube|芋泥'],
+ oreo:['Cookies & cream','#ddd2c6','#463644','oreos?|cookies (?:and )?cream'],
+ peanut:['Peanut butter','#d49451','#92541d','peanut butter|花生酱'],
+ coconut:['Coconut','#fff9ea','#c9996d','coconuts?|椰子']
+}
+const playersBook={
+ clarinet:['Clarinet','clarinets?|clarinett?ist|clarinette|单簧管|黑管'],
+ flute:['Flute','flutes?|flutist|flautist|长笛'],
+ oboe:['Oboe','oboes?|oboist|双簧管'],
+ recorder:['Recorder','(?:play|playing|played|learned) (?:a |the |my )?recorder|recorder (?:lesson|recital)|竖笛'],
+ sax:['Saxophone','(?:alto |tenor |baritone )?sax(?:ophone|ophonist)?|萨克斯'],
+ trumpet:['Trumpet','trumpets?|trumpeter|小号'],
+ trombone:['Trombone','trombones?|trombonist|长号'],
+ violin:['Violin','violins?|violinist|fiddle|小提琴'],
+ viola:['Viola','violas?|violist|中提琴'],
+ cello:['Cello','cellos?|cellist|大提琴'],
+ electric:['Electric guitar','electric guitar|电吉他'],
+ bass:['Bass guitar','bass guitar|electric bass|playing bass|贝斯'],
+ guitar:['Guitar','(?:acoustic )?guitars?|guitarist|吉他'],
+ ukulele:['Ukulele','ukuleles?|ukelele|尤克里里'],
+ harp:['Harp','harps?|harpist|竖琴'],
+ piano:['Piano','pianos?|pianist|钢琴']
+}
+function studioRead(m){
+ const body=normalize(m.body||''),place=normalize(m.place||''),memo=body+'|'+place
+ if(studioMemo.has(memo))return studioMemo.get(memo)
+ let src=(body+' '+place).replace(/\b(?:playnig|playign|palying)\b/g,'playing').replace(/\b(?:icecream|icecreams|ice creem)\b/g,'ice cream').replace(/\bten+n+i+s+\b/g,'tennis')
+ const pos=rx=>{
+  let out=-1
+  for(const a of src.matchAll(new RegExp('(?:^| )('+rx.split('|').filter(v=>!/[一-龥]/.test(v)).join('|')+')(?= |$)','g'))){
+   const i=a.index+(a[0].startsWith(' ')?1:0)
+   if(/(?:^| )(?:no|not|never|skipped|hate|hated|without|instead of|didnt|dont|couldnt|wasnt|allergic to)(?: (?:play|playing|eat|eating|like|have|a|the|any|want|some|try|our|my)){0,4} $/.test(src.slice(0,i)))continue
+   out=i;break
+  }
+  for(const v of rx.split('|'))if(/[一-龥]/.test(v)&&src.includes(v))out=src.indexOf(v)
+  return out
+ }
+ const list=[]
+ function addLook(id,kind,key,label,at,base,flavor='',title,story,ending,goal){
+  if(at<0)return
+  const code=kind+'_'+key+'_'+flavor
+  const look={id,kind,key,label,flavor,code,title,story,ending,goal,badge:'@'+code}
+  const verb=/\b(?:play(?:ing|ed)?|practice[d]?|practicing|learned|taught|baking|baked|making|made|eat|ate|ordered|shared|bought|picked|picking|drank|tried|cooked|played with)(?: (?:a|the|our|my|your|some|first|favorite|warm|fresh|hot|cold|dark|two)){0,3} $/.test(src.slice(0,at))
+  list.push({look,priority:base+(verb?10:0)+(at<body.length?2:0)-at*.0001})
+  studioLooks.set(code,look)
+ }
+ const court=(id,key,name,rx,title,story,ending)=>addLook(id,'court',key,name,pos(rx),31,'',title,story,ending)
+ court(108,'pong','Ping-pong','ping ?pong|table ?tennis|乒乓球','Ping-pong after hours','One white ball, two paddles and a table all to ourselves.','Five points later, we’re still laughing about that last bounce.')
+ if(!/\b(?:butternut|acorn|spaghetti|summer|roasted|pumpkin|zucchini) squash\b|\bsquash (?:soup|juice|recipe|salad|pie)\b/.test(src))
+ court(114,'squash','Squash','squash|sqaush|sqush|壁球','Squash · Nick the corner','The court is quiet enough to hear the double yellow dot hit the wall.','One last boast, then we sit against the glass to cool down.')
+ court(4,'bird','Badminton','bad ?mint[oa]n|badmitton|badm[i]?ton|shuttlecocks?|羽毛球','Badminton at dusk','A feather catches the light above the net. Can you keep the shuttle up?','We leave with a frayed shuttle and a new record.')
+ court(4,'pickle','Pickleball','pickle ?ball|匹克球','Pickleball doubles','Two paddles and a ball bright as a lemon.','One last paddle tap before we leave the court.')
+ court(4,'padel','Padel','padel|paddle tennis|板式网球','Padel under glass','Our reflections are playing doubles on the glass.','The lights click off one court at a time.')
+ if(!/\b(?:table|paddle) tennis\b|\btennis (?:shoes|bracelet|sneakers)\b/.test(src))
+ court(4,'tennis','Tennis','tennis|tenis|网球','Tennis · One more rally','The new balls still smell like the inside of the can.','The last rally outlasted the sunset.')
+ for(const [key,[name,rx]] of Object.entries(playersBook)){
+  const i=pos(rx)
+  if(i<0)continue
+  if(key==='guitar'&&/\b(?:bass|electric) guitar/.test(src))continue
+  addLook(51,'music',key,name,i,30,'',name+' · Our duet','I’ll play the accompaniment. Take the melody on '+name.toLowerCase()+'.','The last note fades. I can still hear your part.','Tap to begin. Play the matching pad as each note crosses gold. Hit six of eight in both phrases.')
+ }
+ const tastes=Object.entries(flavorBook).map(([k,v])=>[k,pos(v[3])]).filter(([,i])=>i>=0)
+ const fruit=tastes.filter(([k])=>Object.keys(flavorBook).indexOf(k)<14)
+ for(const [k,i] of fruit){
+  if(k==='cherry'&&/cherry blossoms?/.test(src))continue
+  if(k==='apple'&&/\bapple (?:store|music|watch|pay|pencil|tv)\b/.test(src)||k==='orange'&&!/\boranges\b|橙子|\b(?:peel|picked|ate|fruit|slice|eating|orange juice|orange grove)\b/.test(src))continue
+  const label=flavorBook[k][0]
+  addLook(174,'fruit',k,label,i,/\b(?:orchard|patch|picking|picked)\b/.test(src)?27:16,k,label+' garden','A little snail is helping us bring in the '+label.toLowerCase()+' harvest.','The last saucer is for the two of us.','Tap next to the snail to move. Push each '+label.toLowerCase()+' onto a saucer. Clear three gardens.')
+ }
+ const flavor=(i,def)=>tastes.filter(([,j])=>j>=i-31&&j<=i+22&&!/\b(?:then|after|before|while|also|with my|but)\b/.test(src.slice(Math.min(i,j),Math.max(i,j)))).sort((a,b)=>Math.abs(a[1]-i)-Math.abs(b[1]-i))[0]?.[0]||def
+ const choc=pos(flavorBook.cocoa[3])
+ if(choc>=0&&!/\b(?:hot chocolate|hot cocoa|chocolate (?:milk|latte|chip cookies?))\b|热巧克力/.test(src)){
+  const dipped=/\b(?:covered|dipped|dipping|fondue)\b/.test(src)&&fruit.length
+  addLook(68,'bake',dipped?'dip':'bonbon','Chocolate',choc,dipped?32:18,dipped?fruit[0][0]:'cocoa',dipped?'Chocolate & '+flavorBook[fruit[0][0]][0].toLowerCase():'The chocolate box','Six little treats need a glossy chocolate coat.','One for you, one for me. Somehow there’s only one left.','Tap to begin. Tap each treat when its rim turns gold. An early tap resets that piece.')
+ }
+ for(const [key,label,rx,def] of [
+ ['cookie','cookie','cookies?|cookiess|biscuits?|曲奇|饼干','butter'],['brownie','brownie','brownies?|布朗尼','cocoa'],['donut','donut','doughnuts?|donuts?|甜甜圈','strawberry'],['macaron','macaron','macarons?|马卡龙','raspberry'],['cupcake','cupcake','cupcakes?|muffins?|纸杯蛋糕','vanilla'],['waffle','waffle','waffles?|华夫饼','caramel'],['croissant','croissant','croissants?|可颂','caramel'],['pretzel','pretzel','pretzels?|椒盐卷饼','caramel'],['ginger','gingerbread','gingerbread|姜饼','caramel']]){
+  const i=pos(rx);if(i<0||key==='cookie'&&/cookies (?:and )?cream|gingerbread cookies?/.test(src))continue
+  let f=flavor(i,def)
+  if(key==='cookie'&&/choc(?:olate)? chips?/.test(src))f='chip'
+  const name=(f==='chip'?'Chocolate chip ':f===def?'':flavorBook[f][0]+' ')+label
+  addLook(68,'bake',key,label,i,30,f,name[0].toUpperCase()+name.slice(1)+' kitchen','Six '+label+(key==='ginger'?' figures':'s')+' on the tray. Save the best one for me.','We share the warmest one on the walk home.','Tap to begin. Tap each treat when its rim turns gold. An early tap cools it down.')
+ }
+ for(const [id,key,rx] of [[72,'scoop','ice creams?|icecream|gelato|sundaes?|sorbet|froyo|frozen yogurt|soft serve|冰淇淋|冰激凌'],[73,'cake','cakes?|cheesecakes?|蛋糕']]){
+  const i=pos(rx);if(i<0||key==='cake'&&/ice cream cake|cupcake|纸杯蛋糕/.test(src))continue
+  const f=flavor(i,key==='cake'?'strawberry':'vanilla'),label=flavorBook[f][0]
+  addLook(id,key,key,label,i,34,f,(!tastes.length?(id===72?'The ice cream counter':'One more slice'):label+(id===72?' ice cream':' cake')),id===72?'Your favorite scoop goes into every order. Watch the ticket from left to right.':'The cake is cool enough to decorate.',id===72?'Two spoons disappear into the last sundae.':'We cut a slice and share the frosting on the knife.',id===72?games[id].goal:'Trace the spiral, then tap the six circles to add the finishing touches.')
+ }
+ for(const [k,name,rx,f] of [['cocoa','Hot chocolate','hot chocolate|hot cocoa|chocolate milk|热巧克力','cocoa'],['matcha','Matcha','matcha|green tea|抹茶','matcha'],['latte','Latte','latte[s]?|cappuccinos?|拿铁','vanilla'],['coffee','Coffee','coffee[s]?|americano|espresso|咖啡','coffee'],['chai','Chai','chai|milk tea latte|masala tea','caramel'],['tea','Tea','tea|earl grey|茶','lemon'],['juice','Juice','juice|lemonade|果汁','orange']]){
+  let i=pos(rx);if(i<0||/boba|bubble tea|milk tea|奶茶/.test(src)||k==='tea'&&/bubble tea|milk tea|boba|抹茶|奶茶|green tea/.test(src))continue
+  const v=flavor(i,k==='juice'&&/lemonade/.test(src)?'lemon':f)
+  addLook(70,'drink',k,name,i,k==='cocoa'?33:k==='tea'?15:k==='latte'||k==='juice'?26:19,v,(v!==f?flavorBook[v][0]+' '+name.toLowerCase():name)+' for two','We’ve got the window seat. Can you pour three cups of '+name.toLowerCase()+'?','I drew a heart in the mist on the window.')
+ }
+ for(const [key,name,rx] of [['sushi','Sushi','sushi|nigiri|maki|sashimi|寿司'],['burger','Burger','(?:cheese)?burgers?|hamburgers?|汉堡'],['taco','Taco','tacos?|墨西哥卷饼'],['dumpling','Dumpling','dumplings?|gyoza|包子|饺子'],['sandwich','Sandwich','sandwich(?:es)?|subs|三明治'],['fries','Fries','(?:french )?fries|薯条']]){
+  addLook(74,'diner',key,name,pos(rx),28,'',name+' rush','Three hungry friends are waiting at our counter.','We split the last order on the way home.','Choose the picture below that matches an order above, then tap its customer. Serve seven orders.')
+ }
+ for(const [key,name,rx] of [['rose','Rose','roses?|玫瑰'],['tulip','Tulip','tulips?|郁金香'],['sunflower','Sunflower','sunflowers?|向日葵'],['daisy','Daisy','daisy|daisies|雏菊'],['lily','Lily','lily|lilies|百合花'],['sakura','Cherry blossom','cherry blossoms?|sakura|樱花'],['lavender','Lavender','lavender|薰衣草'],['peony','Peony','peony|peonies|牡丹'],['lotus','Lotus','lotus|荷花']]){
+  const i=pos(rx)
+  if(i<0||key==='rose'&&/\b(?:we|i|he|she|sun|moon|water|it|you|they) rose\b|rose (?:up|above|from|to|out|early|again|gold|wine)/.test(src))continue
+  const color=src.slice(0,i).match(/\b(red|pink|white|yellow|purple|blue) $/)?.[1]||''
+  const title=color?color[0].toUpperCase()+color.slice(1)+' '+name.toLowerCase():name
+  addLook(86,'flower',key,name,i,key==='sakura'?34:24,color,title+' window','The first '+name.toLowerCase()+' bud is just about to open.','Three blooms lean toward your side of the window.')
+ }
+ list.sort((a,b)=>b.priority-a.priority)
+ const by=new Map()
+ for(const {look} of list)if(!by.has(look.id))by.set(look.id,look)
+ if(studioMemo.size>=100)studioMemo.clear()
+ studioMemo.set(memo,by);return by
+}
+function studioSong(look){
+ const n=Object.keys(playersBook).indexOf(look?.key)
+ return n<0||look.key==='piano'?'0121321023123102':['0212321021303210','1021232032102310','2312010213202120','0123201321023210'][n%4]
+}
+function styledGame(g,v){
+ if(!g||!v)return g
+ if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
+ return {...g,title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
+  build(api){return g.build({...api,look:v})}}
+}
+function storyGame(m){
+ const variants=studioRead(m),g=styledGame(games[m.id],variants.get(m.id))
+ if(!g)return g
+ // Let a second, separate detail follow the player onto the memory card.
+ // Flavor ingredients already depicted on the first stamp are not repeated.
+ for(const v of variants.values()){
+  if(v===g.look||v.flavor&&v.flavor===g.look?.flavor)continue
+  if(g.look&&['fruit','drink','scoop','cake','bake'].includes(v.kind)&&['fruit','drink','scoop','cake','bake'].includes(g.look.kind))continue
+  if(g.look?.kind==='flower'&&v.key==='cherry')continue
+  return {...g,kept:v}
+ }
+ return g
+}
+function emblem(g){return g.look?.badge||badgeSymbol(g.id)}
+// Each stamp is inked once at sprite resolution. The game can swing or rotate
+// it at subpixel positions without regenerating the art or touching the hit boxes.
+const studioSheets=new Map()
+function studioPaint(ctx,v,x,y,size,angle=0,index=0){
+ if(!v||size<=0||typeof Path2D==='undefined'||typeof document.createElement!=='function'||!ctx.drawImage)return false
+ const {key:k,kind,flavor:f}=v,cache=kind+'_'+k+'_'+f+'_'+index
+ let sheet=studioSheets.get(cache)
+ if(!sheet){
+  sheet=document.createElement('canvas');sheet.width=sheet.height=88
+  const p=sheet.getContext('2d');if(!p?.getImageData||p.canvas!==sheet)return false
+  p.scale(.88,.88);p.lineJoin=p.lineCap='round'
+  const I='#3c1934',W='#fff8dc',G='#ffc450',H='#fff3a1',D='#ac5026',R='#e93650',M='#53c775',B='#4cbbdf',K='#26213f',S='#add2df'
+  const [,C,T]=flavorBook[f]||['','#f6ac4c','#b55b25']
+  function paint(path,col,edge=I,r=3){
+   if(col){p.fillStyle=col;p.fill(path)}
+   if(edge){p.lineWidth=r;p.strokeStyle=edge;p.stroke(path)}
+  }
+  function q(s,...args){paint(new Path2D(s),...args)}
+  function l(s,col=I,r=3){q(s,null,col,r)}
+  function dot(a,b,r,col,h=r,edge=null,w=3){let t=new Path2D();t.ellipse(a,b,r,h,0,0,7);paint(t,col,edge,w)}
+  function box(x,y,w,h,c,r=0,e=null,d=3){let t=new Path2D();t.roundRect(x,y,w,h,r);paint(t,c,e,d)}
+  function at(a,b,z,rot,fn){p.save();p.translate(a,b);p.rotate(rot);p.scale(z,z);p.translate(-50,-50);fn();p.restore()}
+  function shine(x,y){l('M'+x+' '+y+'l3 -5 6 -3',W,4);dot(x-2,y+6,1.7,W)}
+  function leaf(){q('M48 25Q49 2 80 8Q75 30 48 25',M);l('M50 23L69 13','#207052',2)}
+  function fruit(a){
+   if(a==='strawberry'){
+    q('M50 90C30 84 1 42 21 26Q49 6 79 26C99 45 69 85 50 90',T)
+    q('M48 82C31 71 9 42 26 28Q49 15 76 29Q88 58 48 82',C,null)
+    for(let [x,y] of [[29,47],[39,60],[50,72],[61,60],[71,47],[50,48],[57,35],[40,35]])dot(x,y,2,H,3)
+    q('M49 23L26 13L34 28L22 33L43 32L48 41L56 31L79 33L67 24L73 13L55 21L48 7Z',M,'#22513f',2.5);shine(25,40)
+   }else if(a==='watermelon'){
+    q('M7 65L53 8L94 68Q54 108 7 65','#389961')
+    q('M11 62L53 12L90 65Q55 96 11 62',W,null);q('M15 57L53 12L86 60Q54 90 15 57',C,null)
+    for(let i=0;i<5;i++)dot(30+i*10,53-i%2*16,2,I,4)
+   }else if(a==='banana'){
+    q('M10 61Q63 77 66 22L64 9L76 8L77 21C99 57 57 116 10 68Z',T)
+    q('M13 65Q62 74 70 27Q67 91 13 65',C,null);l('M17 66Q55 76 68 41',H,4);l('M65 10L76 9',I,5)
+   }else if(a==='cherry'){
+    l('M26 64Q52 40 54 13Q71 28 72 63',I,6);l('M26 64Q52 40 54 13Q71 28 72 63','#759137',3);leaf()
+    for(let x of [28,69]){dot(x,68,21,T,22,I);dot(x-3,63,16,C);shine(x-12,62)}
+   }else if(['grape','blueberry','raspberry'].includes(a)){
+    const r=a==='raspberry'?10:a==='grape'?14:21
+    for(let j=0;j<(r===10?4:r===14?3:2);j++)for(let i=0,n=(r===10?4:r===14?3:2)-j;i<n;i++){
+     let x=50+(i-(n-1)/2)*r*1.75,y=37+j*r*1.5
+     dot(x,y,r,T,r,I,2);dot(x-2,y-2,r*.83,C);dot(x-r*.4,y-r*.4,r*.18,W)
+     if(r===21)dot(x+4,y-2,6,T,5,I,2)
+    }leaf()
+   }else if(a==='kiwi'||a==='lemon'||a==='orange'){
+    dot(50,52,39,a==='kiwi'?'#8c582e':T,39,I);dot(50,52,34,W);dot(50,52,31,C)
+    for(let i=0;i<12;i++)at(50,52,1,i*Math.PI/6,()=>a==='kiwi'?dot(50,32,1.5,I,3):l('M50 45L50 20',W,2))
+    dot(50,52,a==='kiwi'?11:6,H);shine(24,41)
+   }else{
+    let s=a==='apple'?'M50 29C3 6 0 79 38 90L51 86C86 105 108 8 50 29':a==='pear'?'M50 16C27 16 39 36 19 55C-8 113 111 101 81 52C61 33 77 18 50 16':a==='mango'?'M63 20C26 16 48 54 12 62C16 108 91 94 87 44Q85 23 63 20':'M50 25C-9 9 7 77 51 92C102 73 98 8 50 25'
+    q(s,T);at(47,49,.89,0,()=>q(s,C,null));l('M50 30L43 9',I,5);leaf()
+    if(a==='peach')l('M49 26Q66 44 54 59',T,3)
+    shine(a==='pear'||a==='mango'?39:26,43)
+   }
+  }
+  function sweet(){
+   if(k==='dip'){
+    fruit(f);q('M19 51Q35 64 51 53T80 55Q65 92 49 91Q30 84 19 51','#67302b');l('M31 64L53 79M48 62L64 73M59 57L71 64',W,3)
+   }else if(k==='bonbon'){
+    q('M9 56L17 84Q51 100 84 83L92 55Z','#ba3a54');for(let j=0;j<7;j++)box(20+10*j,67,4,16,'#ff99a4')
+    dot(50,56,41,G,19,I);q('M16 56C14 1 85 0 84 56Q51 83 16 56',T)
+    dot(47,41,26,C,21);shine(27,38);l('M18 48L50 20M23 58L66 24M38 65L77 32M55 65L82 46','#ffd5a0',4)
+    q('M50 25C29 12 46 2 50 12C58 2 70 12 50 25',R)
+   }else if(k==='waffle'||k==='brownie'){
+    q('M8 34L61 12L92 29L91 70L39 91L8 70Z',T);q('M8 34L60 10L92 29L40 54Z',C);l('M40 55V89',I)
+    if(k==='waffle'){for(let j=0;j<4;j++){l('M'+(17+j*11)+' '+(31-j*5)+'l31 18',D,4);l('M'+(16+j*7)+' '+(39+j*4)+'l49 -23',D,4)}q('M33 29L55 19L67 25L45 36Z',H,D,2)}
+    else for(let j=0;j<12;j++)box(20+j*17%52,32+j*23%11,6,4,j%3?T:H,1)
+    l('M14 46L32 57M49 60L84 45','#fff3d255',3)
+   }else if(k==='macaron'){
+    for(let side of [1,-1])at(50,50,1,side<0?Math.PI:0,()=>{q('M10 45C12 4 88 4 90 45Z',C);box(9,40,82,10,T,4,I);for(let i=0;i<9;i++)dot(16+i*8,44,2,C)})
+    box(9,46,82,10,W,5,I,2);shine(25,33)
+   }else if(k==='croissant'){
+    for(let z of [0,Math.PI]){p.save();if(z){p.translate(100,0);p.scale(-1,1)}
+     q('M27 32Q-1 52 14 83Q29 66 47 60',T);q('M40 22Q16 20 13 52L36 69L51 60Z',G);l('M21 46L28 34',H,5);p.restore()}
+    q('M28 20Q50 9 72 20L62 63Q49 70 38 63Z',C);l('M36 26L55 22',H,6);l('M37 52Q50 59 64 52',D,5)
+   }else if(k==='ginger'){
+    q('M35 37C9 -3 92 -1 65 37C105 23 95 63 67 54C104 98 61 105 50 69C39 105 -3 98 33 54C5 63 -5 23 35 37',C)
+    for(let x of [43,57])dot(x,21,3,I);l('M42 29Q50 37 58 29M16 38L21 52M80 52L85 38M25 72L40 82M60 82L75 72',W,3)
+    dot(50,47,4,R);dot(50,59,4,M)
+   }else if(k==='pretzel'){
+    let s='M25 78C86 33 89 3 60 26C49 33 28 87 14 57C6 32 24 7 45 30L78 78M14 59Q50 98 86 59Q96 35 76 22'
+    l(s,I,19);l(s,C,13);l(s,G,5);for(let i=0;i<8;i++)dot(22+i*8,65+i%3*6,2,W)
+   }else if(k==='cupcake'){
+    q('M14 48H86L75 89Q50 98 25 89Z',R)
+    for(let j=0;j<6;j++)box(28+8*j,59,4,28,'#ff9982')
+    q('M14 55Q4 42 25 38Q14 27 43 23Q58 19 47 7Q77 11 69 30Q90 30 78 41Q104 57 68 57Z',C)
+    l('M26 39Q54 46 79 39M36 27Q50 32 68 29',T,3);dot(56,11,7,R,7,I);dot(54,9,2,W)
+   }else{
+    let donut=k==='donut'
+    dot(50,54,42,D,40,I);dot(50,48,42,donut?'#f1a24b':C,39,I)
+    if(donut){q('M11 48C12 0 91 -1 89 48Q84 79 77 62Q66 84 50 74Q37 86 31 67Q15 78 11 48',C,T);dot(50,47,14,D,13,I);dot(50,49,10,I,9)}
+    else {l('M18 65Q46 96 83 64',T,5);l('M19 35Q29 14 58 16','#fff1be99',4)}
+    for(let j=0;j<14;j++){
+     const a=j*2.4,r=donut?27+j%6:7+j*2.1,x=49+r*Math.cos(a),y=46+r*.89*Math.sin(a)
+     if(f==='butter'){dot(x,y,2.3,j%2?'#ffedaa':'#c26d24')}else if(donut)at(x,y,1,a,()=>box(48,45,3,8,[W,G,R,B][j%4],1))
+     else {dot(x,y,4+j%3,f==='cocoa'?'#46202c':'#763b28',4+j%3,I,1.5);dot(x-1,y-2,1.5,'#e19a65')}
+    }
+   }
+  }
+  function instrument(){
+   if(k==='piano'){
+    box(6,20,88,62,I,6);box(9,24,82,11,D,2);box(10,28,80,4,G)
+    for(let j=0;j<7;j++)box(10+j*11.5,37,10,40,W,1)
+    for(let j of [1,2,4,5,6])box(5+j*11.5,36,8,26,K,1)
+   }else if(k==='sax'){
+    let tube='M20 15Q43 8 44 34L45 67C46 92 77 89 77 61'
+    l(tube,I,19);l(tube,G,13);l(tube,H,5)
+    l('M20 14L11 21',K,8)
+    q('M68 65L55 38L92 35L84 66Z',G);dot(73,36,20,D,8,I);dot(72,37,13,I,4)
+    for(let i=0;i<5;i++)dot(37,32+9*i,4,W,4,D,2)
+   }else if(k==='trumpet'||k==='trombone'){
+    for(let a of [[I,13],[G,8],[H,3]]){
+     l(k==='trumpet'?'M11 43H56Q74 43 65 66H29Q16 66 23 53H70':'M10 39H79Q97 41 83 63H22Q9 60 17 48H66',...a)
+    }
+    if(k==='trumpet')for(let i=0;i<3;i++){box(28+11*i,28,8,45,G,3,I,2);box(26+11*i,23,12,6,W,2,I,2)}
+    q('M57 43Q74 43 82 21V77Q74 56 57 56Z',G)
+    dot(83,49,9,D,28,I);dot(84,49,4,I,18);box(6,32,7,19,W,2,I,2)
+   }else if(k==='harp'){
+    for(let j=0;j<8;j++)box(20+8*j,26,2,10+6*j,H,0,D,1)
+    l('M14 25C40 10 48 45 78 14L73 88L14 25',I,14)
+    l('M14 25C40 10 48 45 78 14L73 88L14 25',G,9);box(59,86,29,8,G,2,I)
+   }else if(['clarinet','oboe','flute','recorder'].includes(k)){
+    let flute=k==='flute',wood=k==='recorder',body=wood?'#e9a965':flute?S:K
+    box(41,15,18,64,body,4,I)
+    q(flute?'M40 23V6H60V23Z':'M42 20L45 4H54L58 20Z',body)
+    q(flute||wood?'M41 72H59V93H41Z':k==='oboe'?'M42 72H58L63 94H37Z':'M42 72H58Q59 86 69 92H31Q41 86 42 72',body)
+    box(43,21,3,53,'#ffffff77')
+    for(let y of [18,24,48,72,90])box(y===90&&!flute&&!wood?34:40,y,y===90&&!flute&&!wood?32:20,4,flute?'#5685a0':wood?D:W,1,I,1.3)
+    if(!wood)l('M59 29L62 32V68L54 69',S,3)
+    for(let j=0;j<6;j++){let y=31+j*7+(j>2?4:0);dot(50,y,3.5,wood?I:flute?'#517395':S,3.5,I,1);if(!wood){dot(49,y-1,1.5,W);dot(59,y+1,2.5,G)}}
+    if(flute)dot(50,13,4,K);else l('M49 6L48 13',H,2)
+   }else{
+    const bowed=['violin','cello','viola'].includes(k),electric=k==='electric'||k==='bass',color=bowed?(k==='violin'?'#ec7728':k==='viola'?'#b25539':'#923327'):electric?k==='bass'?B:R:k==='ukulele'?'#e08749':'#ecad50'
+    if(bowed){l('M78 7L78 87',I,6);l('M76 8L76 80',W,2);box(71,78,8,9,G)}
+    box(44,15,12,51,D,2,I);box(42,4,16,16,color,4,I)
+    for(let i=0;i<(k==='guitar'?3:2);i++)for(let a of [-1,1])dot(50+a*11,8+5*i,3,G,2,I,1.5)
+    const s=bowed?'M50 40C26 32 24 56 33 53Q43 61 28 68C17 100 83 100 72 68Q57 61 67 53C76 56 74 32 50 40':electric?'M45 43Q34 57 26 36Q35 57 21 72C10 99 84 102 74 70Q62 57 77 40Q55 60 56 44Z':'M50 41Q23 37 32 59C-10 106 110 106 68 59Q76 36 50 41'
+    q(s,color);l('M32 72L30 78L34 83',H,3)
+    if(bowed){for(let x of [36,60])l('M'+x+' 74q6 0 2 -7t2 -6',I,2);q('M44 72H56L53 90H47Z',K)}
+    else if(electric)box(41,54,20,21,W,4,I)
+    else dot(50,61,10,I,10,H)
+    box(44,19,12,34,K);box(39,76,22,6,K)
+    for(let i=0;i<4;i++)box(45+i*3,11,1.4,68,W)
+    if(!bowed)for(let j=0;j<7;j++)box(43,22+j*4,14,1,G)
+   }
+  }
+  function racket(){
+   const pong=k==='pong',flat=pong||k==='pickle',bird=k==='bird'
+   box(44,43,12,52,pong?'#eda460':K,4,I);for(let i=0;i<4;i++)box(44,75+i*5,12,2,pong?D:S)
+   if(flat){box(19,8,62,60,pong?R:B,pong?28:13,I);box(24,13,51,47,pong?'#ff5665':'#7de5db',24);shine(31,34);l('M28 48L65 58M30 41L70 51',pong?'#ba203e':'#226388',4)}
+   else{
+    let rx=bird||k==='squash'?21:26
+    if(!bird)q('M30 53L50 76L70 53Z',R)
+    dot(50,35,rx+4, k==='squash'?G:bird?B:R,31,I)
+    dot(50,35,rx,'#243c58',26,I,2)
+    for(let i=-3;i<=3;i++){
+     let y=25*Math.sqrt(1-i*i/16),x=(rx-1)*Math.sqrt(1-i*i/16)
+     box(49+i*rx/4,35-y,1.7,y*2,W);box(50-x,34+i*6.5,x*2,1.7,W)
+    }
+    shine(35,19)
+   }
+  }
+  function shuttle(){
+   q('M9 15Q48 0 91 15L64 69H36Z',W)
+   for(let i=-2;i<=2;i++)l('M'+(50+15*i)+' 14L'+(50+i*6)+' 62','#7896b5',3)
+   l('M21 35Q50 25 79 35M28 46Q50 39 72 46','#85c9e5',4)
+   q('M31 63H69V76C69 99 31 99 31 76Z',W);box(30,59,40,12,'#238474',3,I);box(33,61,19,3,M)
+  }
+  function dish(){
+   let a=[R,G,M][index],b=['#ba2142','#cf641f','#238856'][index]
+   if(k==='sushi'){
+    box(14,41,72,44,W,20,I);for(let i=0;i<12;i++)box(20+i*13%55,52+i*19%26,5,3,'#e3bf9a')
+    q('M7 54Q5 13 41 17H69Q92 16 94 58Q47 40 7 54',a)
+    for(let i=0;i<4;i++)l('M'+(17+14*i)+' 41l13 -18',W,4)
+    box(44,18,15,64,'#244135',1,I);box(48,21,4,53,'#567956')
+   }else if(k==='burger'||k==='sandwich'){
+    box(10,59,80,27,G,13,I);box(7,54,86,15,'#793625',7,I)
+    q('M9 47H91L66 68L31 56L13 63Z',a)
+    box(7,39,86,12,a,6,I);box(11,14,78,29,k==='burger'?G:W,k==='burger'?[22,22,3,3]:6,I)
+    for(let i=0;i<9;i++)box(23+i*17%53,21+i*7%15,5,2,W)
+   }else if(k==='fries'){
+    for(let j=0;j<6;j++)at(21+j*11,38,1,(j-2)*.1,()=>box(45,20-j%3*6,10,50,G,1,D,2))
+    q('M11 38Q50 65 89 38L81 89H21Z',a);dot(50,68,11,H)
+   }else if(k==='taco'){
+    q('M7 72Q23 -22 89 56L86 76Z',G)
+    for(let j=0;j<6;j++)dot(17+j*12,45-j%2*8,10,a,10,I,2)
+    q('M11 78Q47 3 94 67L91 79Z',G)
+    for(let j=0;j<9;j++)dot(36+j*11%46,60+j*5%16,2,D)
+   }else{
+    q('M6 73Q9 50 30 33L40 19L53 24L66 17L73 33Q92 46 94 71Q53 92 6 73',a)
+    for(let j=0;j<5;j++)l('M'+(24+12*j)+' 67Q'+(24+j*11)+' 47 51 28',b,4)
+    l('M25 70Q50 80 81 68',H,4)
+   }
+   if(index===0)dot(73,73,11,R,11,I)
+   if(index===1)q('M72 59L86 73L72 87L58 73Z',G)
+   if(index===2)q('M73 57L88 85H58Z',M)
+  }
+  function topping(){
+   if(Object.keys(flavorBook).indexOf(f)<14)return fruit(f)
+   if(f==='cocoa'){box(15,17,70,66,T,5,I);for(let i=0;i<4;i++){let x=20+i%2*32,y=21+(i>>1)*30;box(x,y,28,25,C,3,I);box(x+3,y+3,18,3,'#efa780')}}
+   else if(f==='matcha'||f==='mint'||f==='pistachio'){q('M14 83Q10 12 89 11Q89 92 14 83',C);l('M13 84L74 24M34 64L33 42M53 46L72 48',T,5)}
+   else if(f==='oreo'){dot(50,50,37,T,37,I);dot(50,54,31,W);dot(50,45,31,K,30,I);dot(50,45,18,T,18,S)}
+   else if(f==='coffee'){dot(50,51,30,C,40,I);l('M46 12C14 48 92 59 50 91',T,8)}
+   else{for(let i=0;i<5;i++)at(50,50,1,i*1.257,()=>dot(50,28,14,C,22,T));dot(50,50,11,G,11,I)}
+  }
+  function flower(){
+   const tint=({white:W,red:R,blue:'#67bef7',pink:'#ffaac2',yellow:G,purple:'#c597ed'})[f]||({lily:W,rose:'#ed244c',daisy:W,sakura:'#ffb7c9',peony:'#ff83a6',lotus:'#ffbcd9',sunflower:G,tulip:'#ff4869',lavender:'#ae87ec'})[k]
+   const shadow=k==='sunflower'?'#9a4b23':tint===W?'#c97969':k==='lavender'?'#502a70':'#972744'
+   l('M50 92V46','#1f533f',7)
+   q('M50 89Q21 91 14 61Q45 61 50 89M51 82Q57 57 85 57Q82 84 51 82',M,'#225039')
+   l('M25 70L41 82M60 74L77 63','#a3e460',2)
+   if(k==='lavender'){
+    for(let j=0;j<3;j++)at(50,55,1,(j-1)*.49,()=>{
+     l('M50 82V29','#25583c',4)
+     for(let z=0;z<6;z++)dot(50+(z%2?4:-4),54-z*8,7,z%3===1?'#d8adff':tint,9,shadow,2)
+    })
+   }else if(k==='rose'){
+    q('M18 22Q45 -9 82 23Q88 66 49 72Q11 66 18 22',tint)
+    dot(50,26,25,'#b41843',17,shadow);l('M38 31Q22 12 58 16Q78 26 53 33Q34 31 48 24L55 24',tint,6)
+    q('M17 23Q53 46 78 41Q76 66 48 70Q9 63 17 23',tint,shadow)
+    q('M83 21Q79 38 46 45Q30 52 33 65Q84 83 83 21',tint,I)
+    l('M39 56Q46 48 59 47M26 38L29 48','#fff5dc',3)
+   }else if(k==='tulip'){
+    q('M22 37L49 5L79 41V52H22Z',tint)
+    q('M14 13Q64 35 67 64C45 82 9 63 14 13',tint)
+    q('M86 12C91 70 52 81 34 65Q43 27 86 12',tint)
+    l('M48 55Q55 37 73 28M24 30L28 42',W,4)
+   }else if(k==='lotus'){
+    for(let j of [-2,2,-1,1,0])at(50,69,1,j*.51,()=>q('M50 70Q23 50 50 12Q77 50 50 70',tint,shadow))
+    l('M48 55L47 40',W,4)
+   }else{
+    const n=({daisy:12,lily:6,sakura:5,sunflower:15,peony:9})[k]||8
+    for(let j=0;j<n;j++)at(50,41,1,j*6.283/n,()=>{
+     if(k==='sakura')q('M50 43Q19 9 43 6L50 13L57 6Q81 9 50 43',tint,shadow,2)
+     else if(k==='lily'||k==='sunflower')q('M50 43Q28 30 50 4Q72 32 50 43',tint,shadow,2)
+     else dot(50,22,k==='daisy'?8:13,tint,17,shadow,2)
+     l('M50 36L48 23',k==='sakura'?'#ff768b':'#ffc270',2)
+    })
+    if(k==='peony')for(let j=0;j<7;j++)at(50,41,1,j*.9,()=>dot(50,26,9,'#ffadc4',12,shadow,2))
+    dot(50,41,k==='sunflower'?19:10,k==='sunflower'?'#662737':G,k==='sunflower'?19:10,shadow)
+    for(let j=0;j<8;j++)dot(50+Math.cos(j*2.4)*(j+2),41+Math.sin(j*2.4)*(j+2),1.8,H)
+   }
+  }
+  if(kind==='flower')flower()
+  else if(kind==='music')at(50,50,.97,k==='flute'?1.18:k==='piano'||k==='sax'?0:k==='trumpet'||k==='trombone'?-.41:.46,instrument)
+  else if(kind==='court'){
+   at(44,46,.95,.63,racket)
+   if(k==='bird')at(76,72,.48,-.44,shuttle)
+   else{dot(75,73,18,k==='squash'?K:k==='pong'?W:'#dcf951',18,I);shine(64,71)
+    if(k==='pickle')for(let i=0;i<6;i++)dot(75+11*Math.cos(i),73+11*Math.sin(i),3,I)
+    if(k==='squash'){dot(81,75,3,G);dot(75,81,3,G)}
+   }
+  }else if(kind==='bat')racket()
+  else if(kind==='shuttle')shuttle()
+  else if(kind==='fruit')fruit(k)
+  else if(kind==='bake')sweet()
+  else if(kind==='topping')topping()
+  else if(kind==='diner')dish()
+  else if(kind==='drink'){
+   box(58,39,35,36,W,15,I);box(64,47,21,19,T,7,I)
+   box(11,29,65,58,C,15,I);dot(43,32,32,T,12,I);dot(43,32,24,C,8);l('M20 48V63',W,4)
+   for(let i of [25,42,59])l('M'+i+' 19q8 -6 0 -13',W,4)
+   at(48,61,.38,0,topping)
+  }else if(kind==='cake'){
+   box(12,32,76,53,C,12,I);box(13,61,74,8,W);dot(50,34,38,W,14,I);at(50,24,.48,0,topping)
+  }else{
+   q('M18 44L48 95H53L82 44Z',G);for(let j=0;j<3;j++){l('M'+(22+j*6)+' '+(51+j*10)+'l'+(39-j*6)+' -9',D,2);l('M'+(34+j*12)+' 53l12 17',D,2)}
+   dot(50,34,31,C,28,I);for(let j=0;j<4;j++)dot(24+j*17,48,12,C,10,I,2)
+   box(20,38,60,11,C);shine(29,30);at(58,29,.44,.18,topping)
+  }
+  const img=p.getImageData(0,0,88,88)
+  for(let i=3;i<img.data.length;i+=4)img.data[i]=img.data[i]>104?255:0
+  p.resetTransform();p.clearRect(0,0,88,88);p.putImageData(img,0,0)
+  if(studioSheets.size>=180)studioSheets.clear()
+  studioSheets.set(cache,sheet)
+ }
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y);ctx.rotate(angle);ctx.drawImage(sheet,-size/2,-size/2,size,size);ctx.restore();return true
+}
+
+function studioExample(v,q){
+ const topic=q.trim().slice(0,140)||v.label
+ const notes={flower:'You kept one bloom pressed inside the book we were reading. I still turn to that page first.',court:'We were supposed to leave at six. You kept saying one more point, and I kept serving.',music:'You played the same four bars until I could hum them in my sleep. Now I do.',drink:'You drew a tiny heart in the mist on the window while I warmed my hands on the cup.',fruit:'We ate half of what we picked on the walk home. I still have a stain on my shirt.',bake:'You set aside the prettiest one for me. I broke it down the middle so we could share.',cake:'There was icing on your nose. I let you make a wish before I told you.',scoop:'You always ask for one little taste. This time I brought two spoons.',diner:'We ordered the exact same thing, then took a bite of each other’s just to check.'}
+ return topic[0].toUpperCase()+topic.slice(1)+(/[.!?]$/.test(topic)?' ':'. ')+notes[v.kind]
+}
+function sameScene(p,id,looks){
+ if(p.id!==id)return false
+ const other=studioRead(p).get(id),look=looks.get(id)
+ return !look||other?.code===look.code
+}
 function rank(m,slot=0,stops=draft.stops){
+ const looks=studioRead(m),best=looks.keys().next().value
+ const activity=normalize(m.body).match(/\b(?:played|playing|practicing|play|went|watching|practiced|learning|learned|learnt) (?:the )?(basketball|soccer|baseball|volleyball|football|skiing|swimming|bowling|golf|hockey|karaoke|hiking|skating|surfing|fishing)\b/)?.[1]
  const src=m.body+' '+m.place,joined=' '+norms(src)+' ',tokens=give(src);
  let ranked=games.map(g=>{
  let {tags,memo,keys}=idx[g.id],hits=[],score=0,why=[],n=g.id;
@@ -15346,19 +15853,27 @@ function rank(m,slot=0,stops=draft.stops){
  record(v,key)}
  for(let w of tokens)if(!keys.includes(w)&&tags.has(w)&&!['year','fell','new','thing','got','kind','sleeping','felt','ever','old','used','turn','class','some','dark','walking','talking','her','asked','won','more','lost','blue','picnic','friends','home','room','full','hand','school','life','people','first','love','call','held','need','trying','time','late'].includes(w)&&!['game','first','love','night','team','gift','memory','date','time','late','play','day','city','trip','holiday','summer','travel','postcard','dream','morning','shot','winter'].includes(w))record(1.9+2.4/(freq[w]||1),w);
  let related=[...tokens].filter(x=>memo.has(x)&&!tags.has(x)&&x.length>=4);score+=min(2.3,related.length*.66);
- if(normalize(m.body)===normalize(g.example))record(80,'example');
+ if(n===best){
+  score+=38;hits.push([looks.get(n).label,38])
+ }
+ // Give the stated activity precedence over a snack or souvenir in the same sentence.
+ if(activity&&keys.includes(activity)&&!negated(activity))record(52,activity)
+ if(n===114&&!looks.has(n)&&/squash/.test(joined))score=0
+ if(n===75&&/squash soup|butternut squash/.test(joined))record(20,'soup')
+ if(n===4&&!looks.has(n)&&/(table tennis|tennis (shoes?|sneakers?|bracelet))/.test(joined))score=0
+ if(normalize(m.body)===normalize(g.example))record(130,'example');
  if([35,44,60].includes(n)&&!/\b(stamp|postcard|nonogram|jigsaw|grid|mosaic|puzzle|pen pal)\b/.test(joined))score=0;
  hits.sort((a,b)=>b[1]-a[1]);let evidence=score>=3.5&&hits[0]?.[1]>2.5;
  if(m.feel>=0&&g.group===m.feel){score+=32}
  let used=stops.filter((p,i)=>i!==slot&&p.id>=0);
  if(used.some(p=>games[p.id]?.group===g.group))score-=1.35;
- if(used.some(p=>p.id===n))score-=60;
+ if(used.some(p=>sameScene(p,n,looks)))score-=60;
  let h=hits.filter(q=>q[1]>=2.5).map(q=>q[0]);
  let whyText=h.length&&evidence?(h[0]==='example'?'Paired with this example':'Picked up “'+h.slice(0,2).join('” and “')+'”'):m.feel===g.group?moods[g.group]:'A different way to play';
  if(!evidence){score+=rnd(n,[...src].reduce((h,c)=>(h*31+c.charCodeAt(0))%8913,slot+2))*1.25;if([35,44,60].includes(n))score-=20}
  return {g,score,why:whyText,evidence}
  }).sort((a,b)=>b.score-a.score);
- for(let x of ranked){if(stops.some((other,j)=>j!==slot&&other.id===x.g.id))x.score=-99;if([35,44,60].includes(x.g.id)&&!x.evidence)x.score=-99}ranked.sort((a,b)=>b.score-a.score);const main=ranked.find(v=>v.evidence&&v.score>0);
+ for(let x of ranked){if(stops.some((other,j)=>j!==slot&&sameScene(other,x.g.id,looks)))x.score=-99;if([35,44,60].includes(x.g.id)&&!x.evidence)x.score=-99}ranked.sort((a,b)=>b.score-a.score);const main=ranked.find(v=>v.evidence&&v.score>0);
  if(!main){
  const prev=stops.find((u,i)=>slot!==i&&u.id!==-1&&idx[u.id]&&idx[u.id].keys.some(k=>joined.includes(' '+k+' ')));
  if(prev){let kin=ranked.find(v=>v.score>=0&&v.g.group===games[prev.id].group&&![35,44,60].includes(v.g.id));if(kin){kin.score+=4;kin.why='A new game in '+groups[kin.g.group];kin.evidence=true;ranked.sort((a,b)=>b.score-a.score)}}
@@ -16351,6 +16866,7 @@ function charmDesign(symbol){
  return sprite
 }
 function paintCharm(ctx,symbol,x,y,size,t){
+ if(typeof symbol==='string'&&symbol[0]==='@')return studioPaint(ctx,studioLooks.get(symbol.slice(1)),x,y,size,instant?0:.05*sin(t*2))
  const item=charmDesign(symbol)
  if(!item)return false
  if(size<=0)return true
@@ -16429,8 +16945,8 @@ for (const g of games.slice(106)){
  charmBadges[g.id]=g.art?'stamp'+g.id:badge
 }
 
-function token(id,small=false){return '<canvas aria-hidden="true" data-token="'+id+'" width="112" height="112"'+(small?'':' class="token"')+'></canvas>'}
-function stamp(g,title){return '<div class="stamp">'+token(g.id)+' '+title+'</div>'}
+function token(g,small=false){return '<canvas aria-hidden="true" data-ink="'+(g.look?.code||'')+'" data-token="'+g.id+'" width="112" height="112"'+(small?'':' class="token"')+'></canvas>'}
+function stamp(g,title){return '<div class="stamp">'+token(g)+' '+title+'</div>'}
 function fillTokens(){
  if(!root.querySelectorAll)return
  let active=c;
@@ -16440,7 +16956,7 @@ function fillTokens(){
   lamp(22,34,1.38,node.dataset.signal==='1')
  }
  c=active;
- for(const node of root.querySelectorAll('canvas[data-token]'))charmCanvas(node,badgeSymbol(+node.dataset.token))
+ for(const node of root.querySelectorAll('canvas[data-token]'))charmCanvas(node,node.dataset.ink?'@'+node.dataset.ink:badgeSymbol(+node.dataset.token))
 }
 // Small pixel stamps for the stationery. Rasterize once, including in offline gifts.
 let stamps
@@ -16626,8 +17142,8 @@ function thumbnail(el,id,t,game){
  stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');
  const obj=game||games[id].build(gameAPI());c.save();obj.draw(instant?0:t,instant?0:.04);c.restore();c.restore();c=C;view=prevView
 }
-function previews(container=root){thumbs=[];let C=c;for(let el of container.querySelectorAll('canvas[data-cover]')){let id=+el.dataset.cover;c=el.getContext('2d');let game=games[id].build(gameAPI());thumbnail(el,id,0,game);if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})}c=C}
-function cover(g){return '<canvas width="600" height="360" data-cover="'+g.id+'" aria-label="'+esc(g.title)+'" role="img"></canvas>'}
+function previews(container=root){thumbs=[];let C=c;for(let el of container.querySelectorAll('canvas[data-cover]')){let id=+el.dataset.cover;c=el.getContext('2d');let game=styledGame(games[id],studioLooks.get(el.dataset.ink)).build(gameAPI());thumbnail(el,id,0,game);if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})}c=C}
+function cover(g){return '<canvas width="600" height="360" data-cover="'+g.id+'" data-ink="'+(g.look?.code||'')+'" aria-label="'+esc(g.title)+'" role="img"></canvas>'}
 function cards(ls,fn){return '<div class="tiles">'+ls.map(g=>btn(cover(g)+'<div>'+esc(g.title)+'<span>'+groups[g.group]+' · Play</span></div>',()=>fn(g),'tile','aria-label="Play '+esc(g.title)+'"')).join('')+'</div>'}
 function home(){
  if(site)return site.go('home');
@@ -16639,29 +17155,32 @@ function home(){
  })
  previews()
 }
-function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0){
+function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
  d=draft;
  const featured=[0,51,103,106,126,146,166,186,102,68,32,47,25,82,93,104,5].filter(id=>games[id]);
  const order=games.map((_,i)=>(i*37+3)%games.length);
  const pool=[...new Set([...featured,...order])].map(id=>games[id]);
- const back=()=>shelf(returnTo,choose,filter,q,offset);
+ const back=()=>shelf(returnTo,choose,filter,q,offset,memory);
  const pageSize=9;
  let output=()=>{
   const terms=words(q).filter(k=>!common.has(k)), full=norms(q);
-  let shown=pool.filter(g=>filter===groups.length?g.id>=106:filter<0||g.group===filter).map(g=>{
+  const picks=studioRead({body:q}),best=picks.keys().next().value;let shown=pool.filter(g=>filter===groups.length?g.id>=106:filter<0||g.group===filter).map(g=>{
    const title=norms(g.title), keywords=norms([g.tags,groups[g.group],clues[g.id]].join(' '));
    const context=norms([g.goal,g.example].join(' '));
    const score=terms.reduce((a,k)=>a+(title.includes(k)?9:0)+(keywords.includes(k)?5:0)+(idx[g.id].keys.includes(k)?8:0)+(context.includes(k)?1:0),0);
-   return {g,n:score+(full&&title.includes(full)?30:0)}
+   if(memory)g=styledGame(g,studioRead(memory).get(g.id))
+   const v=picks.get(g.id)
+   if(g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
+   return {g,n:score+(full&&title.includes(full)?30:0)+(g.id===best?80:0)}
   }).filter(z=>!full||z.n).sort((a,b)=>b.n-a.n).map(z=>z.g);
   const end=Math.min(shown.length,offset+pageSize);
   const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
   $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
   previews()
  };
- const header=choose?'<div class="row spread"><h2>Choose a game</h2>'+btn('Back to memory',returnTo)+'</div><p>Try a game or pick it for this stop. Your memory stays the same.</p>':
+ const header=choose?'<div class="row spread"><h2>Choose a game</h2>'+btn('Back to memory',returnTo)+'</div><p>Try a game or pick it for this stop. Your memory stays the same. Name the detail in your memory to customize the artwork.</p>':
  '<div class="room-title"><div class="label">The Lantern Flight</div><h1>Find your <em>game.</em></h1><p>Try one of '+games.length+' games or '+btn('play the three-stop demo',()=>start(sample(),back),'bare inline')+'.</p></div>';
- shell('<div class="pad stack room">'+header+'<input type="search" placeholder="Search by game, activity or memory" aria-label="Search games" id="lf-q" value="'+esc(q)+'"><div class="mini filters-lf">'+['All',...groups,'New games'].map((s,i)=>btn(s,()=>shelf(returnTo,choose,i-1,q,0),filter===i-1?'selected':'','aria-pressed="'+(filter===i-1)+'"')).join('')+'</div><div class="stack" id="lf-hits"></div></div>','library');
+ shell('<div class="pad stack room">'+header+'<input type="search" placeholder="Search by game, activity or memory" aria-label="Search games" id="lf-q" value="'+esc(q)+'"><div class="mini filters-lf">'+['All',...groups,'New games'].map((s,i)=>btn(s,()=>shelf(returnTo,choose,i-1,q,0,memory),filter===i-1?'selected':'','aria-pressed="'+(filter===i-1)+'"')).join('')+'</div><div class="stack" id="lf-hits"></div></div>','library');
  $('q').oninput=e=>{q=e.target.value;offset=0;output()};output()
 }
 function sample(){
@@ -16744,7 +17263,7 @@ function edit(step=0){
    rect(xx-5,yy-5,s+10,s+17,'#56233f',12)
    rect(xx,yy,s,s,weight>.5?'#ffdf87':'#fff2d8',8)
    rect(xx+7,yy+7,s-14,s-14,'#fff9e7',6)
-   pixelCharm(badgeSymbol(reel[j].id),x,y,s*.76,t)
+   pixelCharm(emblem(reel[j]),x,y,s*.76,t)
    for(let k=1;k<6;k++){
     rect(xx-1,yy+round(s*k/6)-3,5,6,'#56233f')
     rect(xx+s-4,yy+round(s*k/6)-3,5,6,'#56233f')
@@ -16756,7 +17275,7 @@ function edit(step=0){
  }
  function shortlist(){
   const r=rank({...m,feel:-1},of)
-  const free=id=>games[id]&&!d.stops.some((p,i)=>i!==of&&p.id===id)
+  const looks=studioRead(m),free=id=>games[id]&&!d.stops.some((p,i)=>i!==of&&sameScene(p,id,looks))
   // For an abstract memory, pick a gentle scene even without an activity keyword.
   const words=norms(m.body+' '+m.place)
   const gentle=/\b(laugh|funny|joke|silly|smile)\b/.test(words)?[77,59,102]:
@@ -16765,7 +17284,7 @@ function edit(step=0){
     /\b(date|met|stranger|crush|together)\b/.test(words)?[70,186,103,93]:
     [[32,93,188],[77,194,59],[105,203,103]][of]
   const relevant=r.options.filter(a=>a.evidence||a.why!=='A different way to play').map(a=>a.g.id)
-  return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>games[i])
+  return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>styledGame(games[i],looks.get(i)))
  }
  function draw(another){
   if(drawing)return
@@ -16775,7 +17294,7 @@ function edit(step=0){
   if(another){
    let i=choices.findIndex(g=>g.id===m.id)
    winner=choices[(i+1)%choices.length]
-  }else winner=handpicked()&&games[m.id]?games[m.id]:choices[0]
+  }else winner=handpicked()&&games[m.id]?storyGame(m):choices[0]
   const manual=!!(another||handpicked())
   const others=choices.filter(g=>g.id!==winner.id)
   reel=[...others.slice(0,9).reverse(),winner,others[0]]
@@ -16800,9 +17319,9 @@ function edit(step=0){
  }
  function reveal(fresh=false){
   painting=null;cv=null;thumbs=[]
-  const g=games[m.id]
-  const play=()=>trial(g,back,()=>set(g))
-  box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g.id,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
+  const g=storyGame(m)
+  const play=()=>trial({...g,example:m.body},back,()=>set(g))
+  box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
    btn(cover(g)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
    '<p class="muted">'+esc(g.goal)+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
   fillTokens();previews(box)
@@ -16810,7 +17329,7 @@ function edit(step=0){
  }
  function change(){
   const target=box.querySelector('.match-ticket .row')
-  target.innerHTML=btn('Try another',()=>draw(true),'green')+btn('Browse games',()=>shelf(back,g=>set(g)))+btn('Cancel',()=>reveal(),'bare')
+  target.innerHTML=btn('Try another',()=>draw(true),'green')+btn('Browse games',()=>shelf(back,g=>set(g),-1,'',0,m))+btn('Cancel',()=>reveal(),'bare')
   target.querySelector('button').focus({preventScroll:true})
  }
  let pending=0,searchTerm='',offset=0
@@ -16824,6 +17343,10 @@ function edit(step=0){
  function draw(){
  let query=norms(searchTerm);let rows=games.filter(g=>!query||norms([g.example,g.tags,g.title,clues[g.id]].join(' ')).includes(query));
  if(!query)rows=Array.from({length:games.length},(_,i)=>games[(i*37+of*23+51)%games.length]);
+ if(query){
+  const best=studioRead({body:searchTerm}).values().next().value
+  if(best)rows=[{...styledGame(games[best.id],best),example:studioExample(best,searchTerm)},...rows.filter(g=>g.id!==best.id)]
+ }
  let g=rows[offset%rows.length],el=$('inspire');
  if(!g){el.innerHTML='<p>Try a single detail like rain, ramen, or dog.</p>';return}
  el.innerHTML='<div class="paper stack"><div class="label">'+g.icon+' '+esc(g.title)+'</div><p class="writing">“'+esc(g.example)+'”</p><div class="row">'+btn(m.body.trim()?'Replace with example':'Use this example',()=>{if(m.body.trim()&&m.body!==g.example){el.innerHTML='<p>Replace your current draft for this stop?</p><div class="row">'+btn('Replace',()=>set(g,true),'green')+btn('Keep draft',draw)+'</div>'}else set(g,true)},'green')+btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))+'</div></div><div class="row spread">'+btn('Previous',()=>{offset=(offset+rows.length-1)%rows.length;draw()})+'<span class="muted">'+(offset%rows.length+1)+' / '+rows.length+'</span>'+btn('Another',()=>{offset++;draw()})+'</div>'
@@ -16847,7 +17370,7 @@ function edit(step=0){
  shell(top+'<div class="studio wide"><div class="stack"><div class="label">Waiting at the door</div><h2>A letter for '+esc(d.to||'them')+'</h2><label>Write what you want them to take home<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label></div><div class="stack paper"><h3>Need a first line?</h3><p class="muted">Tap to add one. Finish it in your own words.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');$('letter').oninput=e=>{d.note=e.target.value;save()};return
  }
  const missing=!d.to.trim()||!d.from.trim()?0:d.stops.some(m=>!validMoment(m))?1+d.stops.findIndex(m=>!validMoment(m)):!d.note.trim()?4:-1;
- shell(top+'<h2>Your flight plan</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||games[m.id]?.title||'Add a memory')+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div><p>'+esc(m.body)+'</p><b>'+esc(games[m.id]?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div><p class="writing">'+esc(d.note)+'</p></div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">The downloaded file plays in a browser without an account. Anyone with the file can read the memories and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
+ shell(top+'<h2>Your flight plan</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||storyGame(m)?.title||'Add a memory')+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div><p>'+esc(m.body)+'</p><b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div><p class="writing">'+esc(d.note)+'</p></div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">The downloaded file plays in a browser without an account. Anyone with the file can read the memories and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
  if(site&&missing<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
 }
 
@@ -17012,7 +17535,7 @@ function vignette(g,elapsed,finish=false){
  let i=venues[g.id],k=g.group;
  backdrop(i,t,.5,1);
  weather(i,instant?0:elapsed,.96);
- const badge=badgeSymbol(g.id);
+ const badge=emblem(g);
  if(finish){
   const into=ease(t/1.6),cx=297,ground=narrow?252:283;
   let Y=ground-61-into*126+sin(t*2)*5;
@@ -17020,6 +17543,12 @@ function vignette(g,elapsed,finish=false){
   lamp(cx,Y,1.73,true);
   let P=cap(t*.88);
   if(P<1)pixelCharm(badge,cx-40+40*P,Y-32*sin(PI*P),47*(1-P),t);
+  if(g.kept&&P>.25){
+   const a=smooth((P-.25)/.75),x=cx+86*a,y=Y-15+4*sin(t*2)
+   c.save();c.globalAlpha*=a
+   glow(x,y,38,'#ffd657');dot(x,y,31,'#481a38');dot(x,y,29,'#ffc65a');dot(x,y,26,'#fff2d7')
+   studioPaint(c,g.kept,x,y,47,.08*sin(t*2));c.restore()
+  }
   for(let j=0;j<12;j++){
    let v=(t*.21+j/12)%1;
    let a=cx+(j%2?-1:1)*(90+125*rnd(j,3))+12*sin(t+j);
@@ -17046,7 +17575,7 @@ function vignette(g,elapsed,finish=false){
  pilot(X,Y-dance,1.83,run?'run':k===0||k===4?'throw':'cheer');
  pet(122+q*46,Y-2-abs(sin(t*5))*4,1.52,1,run?'run':'sit');
  glow(bx,by,47,'#ffbd53');stardust(bx,by,t,14,48,46);
- pixelCharm(badge,bx,by,53+6*sin(t*4),t);
+ pixelCharm(badge,bx,by,(g.look?86:53)+6*sin(t*4),t);
  if(!instant&&t<.72)fogPass(t,.5+t/.72*.5,!!(route&&route.n!==1))
 }
 function landing(elapsed,letter=false){
@@ -17444,6 +17973,10 @@ function coach(g){
  [[.67,476,52],[1.47,476,297]],
  [[.51,98,89],[3.57,98,89]],[[.5,410,247,316,238,.64],[3.78,310,215,212,257,.65]],[[.45,300,126,400,126,1.13],[1.9,404,120,280,124,1.56]],[[.81,249,171],[1.95,363,217],[3.55,111,251],[4.53,535,171]],[[.52,100,207],[1.28,100,210],[2.1,304,210],[2.77,304,210]]
  ];
+ // Demonstrate the same lane sequence, flavors and orders as the actual stop.
+ if(g.id===51)stage2[0]=[[.55,144,280],...Array.from(studioSong(g.look).slice(0,8),(j,i)=>[1.89+i*.58,144+104*j,280])]
+ if(g.id===72)stage2[21]=[0,2,1].map((j,i)=>{const t=1.93+i*1.15;return [t,t*75+j*101-95,285]})
+ if(g.id===74)stage2[23]=[[.58,323,276],[1.31,161,114],[2.24,161,276],[3.17,323,113],[4.1,485,276],[4.95,485,113]]
  const events=g.demo||(g.id<34?plans[g.id]:g.id>=51?stage2[g.id-51]:[[.6,516,194],[1.63,-1,-1],[2.54,-1,-1]]);
  const hints={28:'Try to land the rope on the next platform.',58:'Watch the lanterns. A second blink counts twice.',59:'Keep your eyes on the cup with the sugar cube.',60:'Scan the two albums row by row.',66:'MOON ends with N. Look for an N next.'};
  const init=()=>{lab=[];T=0;count=0;pending=false;glowT=-1;marker=null;point=null;let api=gameAPI({fx,tone:()=>{}});api.showHint=(x,y)=>{marker=[x,y]};state=g.build(api)};
@@ -17456,9 +17989,14 @@ function coach(g){
  c.save();state.draw(T,dt);c.restore();
  if(t<5.96){c.save();c.globalAlpha=1-smooth((t-4.7)/1.26);vignette(g,t);c.restore()}
  if(g.id===73||g.id===75){
- let k=cap((T-.53)*.51),a=k*7.24,h=g.id===73?130-65*k:105;
+ let k=cap((T-.53)*(g.id===73?.31:.51)),a=k*(g.id===73?11.04:7.24),h=g.id===73?130-101*k:105;
  point=[(g.id===73?285:284)+cos(a)*h,177+sin(a)*h];
  if(k>0&&k<1){if(count++===0)state.tap(...point);else state.move?.(...point);glowT=T}
+ else if(g.id===73&&T>=4&&count){
+  const j=floor((T-4)/.42)
+  if(j<5){point=[285+119*cos(j*PI/3),178+119*sin(j*PI/3)]
+   if(pending!==j){state.tap(...point);glowT=T;pending=j}}
+ }
  }else if(events?.length){
  let v=events[count];if(v){
  let [tm,x,y,a,b,dur,via]=v;
@@ -17493,12 +18031,12 @@ function start(gift,back){
 }
 function trial(g,back,use=null){
  let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:g.example,place:''};
- d=ex;plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use};intro()
+ d=ex;plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,preview:g};intro()
 }
-function current(){return games[d.stops[route.n].id]}
+function current(){return route.preview||storyGame(d.stops[route.n])}
 // One itinerary follows the player from the boarding scene to the last letter.
 // A name supplied by the sender takes priority over the game title.
-const stopName=i=>d.stops[i].place?.trim()||games[d.stops[i].id].title
+const stopName=i=>d.stops[i].place?.trim()||storyGame(d.stops[i]).title
 function itinerary(kind,lit,between){
  if(route.solo)return ''
  const n=route.n,complete=kind==='arrival'||kind==='letterview',booking=kind==='voyage'
@@ -17756,7 +18294,7 @@ function flightAtlas(t,leg,progress,full){
   dot(0,0,r-6*s,'#883349')
   dot(0,0,r-6.85*s,grad(-r,r,...(isDone?['#252045','#853043']:chosen?['#fff9e4','#ffdc81']:['#fff5ef','#ffd1b2'])))
   if(isDone)lamp(0,0,r/31,true)
-  else pixelCharm(badgeSymbol(d.stops[i].id),0,0,1.21*r,offset)
+  else pixelCharm(emblem(storyGame(d.stops[i])),0,0,1.21*r,offset)
   const gleam=1.15+.75*sin(offset*2.2+i)
   star(-r*.79,-r*.58,2.24*gleam*s,'#fffde0')
   const xx=r*.793,yy=-r*.758
@@ -17886,7 +18424,8 @@ function play(easy=false){
  onBackground=()=>{if(timed&&!paused&&!over)pauseGame()}
  shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':'')+'</p>',
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>winScene(true),'bare'))),'flight',draw,g.title+' · '+g.goal);
- handler=g.build(gameAPI({tone,fx,win,say:status,easy}));
+ const voice=g.look?.kind==='music'&&g.look.key!=='piano'?g.look.key:''
+ handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
  update=()=>{if(over&&freeze>.71)winScene(false)};
  cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';
  function pos(e){let r=cv.getBoundingClientRect();return [cap(600*(e.clientX-r.left)/r.width,0,599.99),cap(360*(e.clientY-r.top)/r.height,0,359.99)]}
@@ -17902,10 +18441,10 @@ function play(easy=false){
 document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
 document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden)onBackground?.()});
 function winScene(skip){
- let m=d.stops[route.n],g=games[m.id],n=route.n+1;route.passes[n-1]=skip;
+ let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
  const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
  let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn('Replay',intro)+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
- shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?'We carried this light together.':g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g.id)+'<span class="label">'+esc(route.solo?'Example memory':'A memory from '+d.from)+'</span></div><p class="writing">'+esc(m.body)+'</p></article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
+ shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?'We carried this light together.':g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.solo?'Example memory':'A memory from '+d.from)+'</span></div><p class="writing">'+esc(m.body)+'</p></article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
  tune([55,62,67,71,74,76+route.n],.14)
 }
 function arrive(){
@@ -17918,7 +18457,7 @@ function arrive(){
 }
 function readLetter(){
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
- shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div><p class="writing">'+esc(d.note)+'</p><h3>'+esc(d.from)+'</h3>'+starStrip()+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(m.id,true)+' '+esc(m.place||games[m.id].title)+'</summary><p class="writing" style="padding-top:10px">'+esc(m.body)+'</p></details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
+ shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div><p class="writing">'+esc(d.note)+'</p><h3>'+esc(d.from)+'</h3>'+starStrip()+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary><p class="writing" style="padding-top:10px">'+esc(m.body)+'</p></details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
