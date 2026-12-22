@@ -2712,14 +2712,15 @@ const ink='#392039',wax='#ff8390',lemon='#ffdb74',foam='#fff4da',jade='#70e0bd',
 A=(n,f)=>Array.from({length:n},(_,i)=>f(i)),sum=a=>a.reduce((i,v)=>i+Number(v),0),change=(s,i,v)=>s.slice(0,i)+v+s.slice(i+1),swap=(s,i,j)=>change(change(s,i,s[j]),j,s[i]),
 near=(i,j,n)=>Math.abs(i%n-j%n)+Math.abs(Math.floor(i/n)-Math.floor(j/n))===1,xy=(i,w=3,d=99,x=217,y=180,h=d)=>[x+(i%w-(w-1)/2)*d,y+(Math.floor(i/w)-1)*h],pairs=(n,fn)=>A(n,i=>A(i,j=>fn(i,j))).flat().filter(Boolean),
 bits=(s,i)=>change(s,i,1-s[i]),fix=t=>s=>[t.split('').findIndex((v,i)=>v!==s[i])];
-function solve(s,next,ok){
- let q=[[s,null]],seen=new Set([s]);
+function solve(s,next,ok,limit=Infinity){
+ let q=[[s,null,0]],seen=new Set([s]);
  for(let i=0;i<q.length&&i<9500;i++){
-  let [v,head]=q[i];
+  let [v,head,depth]=q[i];
+  if(depth>=limit)break;
   for(let [action,n] of next(v))if(!seen.has(n)){
    let path=head||[].concat(action);
    if(ok(n))return path;
-   seen.add(n);q.push([n,path])
+   seen.add(n);q.push([n,path,depth+1])
   }
  }
  return []
@@ -2728,15 +2729,22 @@ let index=0;
 function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,suggest){
  let level=index++;
  add({title,icon,tags,example,story,ending,goal,build(g){
- let {rect:r,dot:d,line:l,text:write}=g,done=false,s=initial,sel=-1,h=[],undo=[],hits=[],age=1,last={},at={},pulse=1,bad=false,spot=[515,65];
- const hint=()=>suggest?suggest(s):solve(s,next,ok);
+ let {rect:r,dot:d,line:l,text:write}=g,done=false,s=initial,sel=-1,h=[],undo=[],hits=[],age=1,before=s,last={},at={},pulse=1,bad=false,spot=[515,65];
+ const hint=()=>suggest?suggest(s):solve(s,next,ok,level===12?8-undo.length:Infinity);
  function note(m){g.say(m)}
- function ping(){h=hint();sel=-1;if(!h.length){h=[-3];note('That path is blocked. Tap Undo.')}else note('Follow the gold ring.')}
+ function ping(){h=hint();sel=-1;if(!h.length){h=[-3];note(level===12?'Too few pours left. Tap Undo.':'That path is blocked. Tap Undo.')}else note('Follow the gold ring.')}
  function hit(i,x,y,u=78,v=u){hits.push({i,x,y,u,v})}
- function motion(id,x,y){
-  let [a,b]=last[id]||[x,y],f=instant?0:(1-Math.min(1,age*4))**3;
+ function motion(id,x,y,source=id){
+  let [a,b]=last[source]||[x,y],f=instant?0:(1-Math.min(1,age*4))**3;
   at[id]=[x,y];
-  return [x+(a-x)*f,y+(b-y)*f-18*f*(1-f)*4]
+  if(level===16&&source!==id&&!instant){
+   // Lift the top button clear of the glass before crossing to the next jar.
+   const phase=Math.min(1,age/.42),across=Math.max(0,Math.min(1,(phase-.27)/.46));
+   return [a+(x-a)*across*across*(3-2*across),phase<.27?49+(b-49)*(1-phase/.27)**2:49+(y-49)*Math.max(0,(phase-.73)/.27)**2]
+  }
+  // Slide the postcard flat and keep water levels inside their pails.
+  const arc=level===1||level===6?0:Math.min(18,Math.hypot(x-a,y-b)*.17);
+  return [x+(a-x)*f,y+(b-y)*f-arc*f*(1-f)*4]
  }
  // Each board sits inside a brass-bound picture frame beside a pilot's field notebook.
  const ruby='#913f47',edge='#733b45',paper='#ffe3b1',white='#fff9e8';
@@ -2834,7 +2842,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    if(u>0)glint(32+j*47,55+(j*191)%240,1+3*u,'#fff9df8c')
   }
   journal(t,bg);
-  board({tile,glint,s,sel,t,r,d,l,w,pad,orb,hit,motion,age,prev:undo.at(-1)||s});
+  board({tile,glint,s,sel,t,r,d,l,w,pad,orb,hit,motion,age:instant?1:age,prev:before});
   if(!instant&&pulse<.4){
    let q=pulse/.4;
    for(let j=0;j<15;j++){
@@ -2871,7 +2879,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  'Only smaller rings can go on top', 'Pick a connected star along an unused line','Pick two different badges',
  'Check for an empty source or a full pail','Keep the hen safe with a pilot aboard','A queen already covers that square',
  'Hop over one pearl into a free spot','Tap a square to paint it','The middle number stays fixed',
- 'Choose a different color','Tap a mirror to turn it','Use each digit at most once',
+ 'Choose a color touching the gold patch','Tap a mirror to turn it','Use each digit at most once',
  'Alternate numbers with operations','Use an empty jar or match the top color'
  ]
  if(g.easy)ping();else note(goals[level]);
@@ -2883,9 +2891,9 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   if(i===-2){ping();return}
   if(i===-3){
    sel=-1;h=[];if(!undo.length){note(goals[level]);return}
-   last=at;at={};age=0;s=undo.pop();note('One move back.');g.tone(52);if(g.easy)ping();return
+   before=s;last=at;at={};age=0;s=undo.pop();note('One move back.');g.tone(52);if(g.easy)ping();return
   }
-  if(level===12&&undo.length>=8){note('Eight pours used. Undo a pour to try another route.');g.tone(48);return}
+  if(level===12&&undo.length>=8){h=[-3];note('Eight pours used. Undo a pour to try another route.');g.tone(48);return}
   let choices=next(s),legal=choices.find(([a])=>Array.isArray(a)?a[0]===sel&&a[1]===i:a===i);
   if(!legal){
    let good=choices.some(([a])=>Array.isArray(a)&&a[0]===i);
@@ -2895,7 +2903,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    note(sel>=0?(level===5||level===11?'Now tap the second piece.':'Now choose a destination.'):level===4&&s[0]==='x'?goals[level]:errors[level]||goals[level]);
    g.tone(good?62:45);return
   }
-  last=at;at={};age=0;undo.push(s);s=legal[1];sel=-1;h=[];
+  before=s;last=at;at={};age=0;undo.push(s);s=legal[1];sel=-1;h=[];
   g.fx(k.x,k.y,jade);g.tone(60+[0,4,7,12,9][undo.length%5]);
   if(ok(s)){done=true;g.win();return}
   if(!next(s).length){h=[-3];note('No moves left. Undo and try another route.')}
@@ -3203,14 +3211,27 @@ puzzle('Sea glass','🟦','sea glass beach colors museum beachcombing rainbow',
  return A(4,k=>[k,[...s].map((v,i)=>a.includes(i)?k:v).join('')]).filter(([k,v])=>flood(v).length>a.length)
 },s=>[...s].every(v=>v===s[0]),
 ({tile,glint,s,t,w,pad,d,r})=>{
- let a=flood(s),sign=['●','◆','▲','✿'];
+ let a=flood(s);
+ // Each piece and its paint key use the same inset, even without a symbol font.
+ const cuts=[[2,3,4,4,4,4,4,3,2],[0,1,2,3,4,3,2,1,0],[0,0,1,1,2,2,3,3,4],[1,1,1,4,4,4,1,1,1]];
+ function inset(k,x,y,size){
+  const cut=cuts[k];
+  cut.forEach((n,j)=>{
+   const u=x-size*(n+.5),v=y+(j-4.5)*size;
+   r(u,v,(2*n+1)*size,size,ink)
+   if(j>0&&j<8&&n&&cut[j-1]&&cut[j+1]){
+    const m=Math.min(n-1,cut[j-1],cut[j+1]);
+    r(x-size*(m+.5),v,(2*m+1)*size,size,j<4?foam:paint[k])
+   }
+  })
+ }
  A(25,i=>{
   let x=95+61*(i%5),y=47+47*(i/5|0);
   if(a.includes(i))r(x-30,y-23,60,46,lemon,10);
   tile(x,y,55,41,paint[s[i]]);
-  w(i?sign[s[i]]:'★',x,y+2*Math.sin(t*4+i),24,ink)
+  if(i)inset(s[i],x,y-1,2);else w('★',x,y,24,ink)
  });
- A(4,i=>pad(i,76+94*i,293,sign[i],paint[i],86,66,28))
+ A(4,i=>{let x=76+94*i;pad(i,x,293,'',paint[i],86,66,28);inset(i,x,291,3)})
 })
 const plates=[13,9,11,7,4,0,14,8],shine=s=>{
  let x=-1,y=3,u=1,v=0,p=[[-1,3]];
@@ -3296,16 +3317,22 @@ puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grand
   let b=a.slice();b[i]=u.slice(0,-1);b[j]+=u.at(-1);return [[i,j],b.join(',')]
  })).flat().filter(Boolean)
 },s=>s.split(',').every(neat),
-({tile,glint,s,t,r,d,l,w,hit,sel,motion})=>{
- let count=[0,0,0];
- s.split(',').forEach((v,i)=>{
+({tile,glint,s,t,r,d,l,w,hit,sel,motion,prev})=>{
+ // Track slots, not the order in which identical colors happen to be drawn.
+ const old=prev.split(','),jars=s.split(','),from=jars.findIndex((v,i)=>v.length<old[i].length);
+ const pieces=[];
+ jars.forEach((v,i)=>{
  let x=61+78*i;
  hit(i,x,177,75,280);r(x-33,81,66,222,neat(v)&&v?'#548d84':pool,24);
  r(x-30,87,4,192,'#acecfa7f');r(x+25,87,4,192,'#acecfa7f');r(x-35,75,70,14,ink,4);r(x-33,77,66,9,brass,4);r(x-31,77,62,3,lemon);w(String(i+1),x,323,22,foam);
  [...v].forEach((n,j)=>{
-  let [u,y]=motion(n+'-'+count[n]++,x,266-j*70-(sel===i&&j===v.length-1?48+5*Math.sin(t*4):0));
-  d(u,y+4,29,ink);d(u,y,29,paint[n]);d(u,y,24,'#6f345977');d(u,y,22,paint[n]);d(u,y,21,'#ffffff55');glint(u-18,y-19,5);w(['♥','◆','✦'][n],u,y+1,27,ink)
+  const slot=i*3+j,moved=from>=0&&j===old[i].length;
+  const [u,y]=motion(slot,x,266-j*70-(sel===i&&j===v.length-1?48+5*Math.sin(t*4):0),moved?from*3+old[from].length-1:slot);
+  pieces.push({u,y,n,moved})
  })
+ })
+ pieces.sort((a,b)=>a.moved-b.moved).forEach(({u,y,n})=>{
+  d(u,y+4,29,ink);d(u,y,29,paint[n]);d(u,y,24,'#6f345977');d(u,y,22,paint[n]);d(u,y,21,'#ffffff55');glint(u-18,y-19,5);w(['♥','◆','✦'][n],u,y+1,27,ink)
  })
 })
 })();
@@ -3325,16 +3352,16 @@ function scene(title,icon,tags,example,story,ending,goal,init){
  const play=init({look:g.look,detail:g.detail,c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
  return {draw(t,dt){time=t;c.save();play.draw(t,dt);c.restore()
  let v=lit>t-.36
- py+=((t-lit<1.85?vy:336)-py)*min(1,dt*9)
+ if(instant)t=0;else py+=((t-lit<1.85?vy:336)-py)*min(1,dt*9)
  d(37,py-23,30,'#211837b3')
  each(3,i=>d(25+i*12,py+1+(t*44+i*9)%19,5-((t*44+i*9)%19)*.22,i===1?mint:gold))
  r(10,py-4,54,9,gold,5)
  pilot(37,py-5*sin(4*t)**2,v?1.23:1.05,v?'cheer':'idle')
  w('♫',39+9*sin(2*t),py-68+7*sin(3*t),26,v?mint:gold)
- if(v){let a=(t-lit)/.36
+ if(v&&!instant){let a=(t-lit)/.36
  each(4,i=>{let b=max(0,a-i*.12)
  d(53+(reach[0]-53)*b,py-33+(reach[1]-py+33)*b-37*sin(PI*b),5-i,pal[i])})}},
- ...(play.cancel?{cancel:()=>!done&&play.cancel()}:{}),tap(x,y){if(!done)play.tap(x,y)},move(x,y){if(!done&&play.move)play.move(x,y)},up(x,y){if(!done&&play.up)play.up(x,y)}}
+ ...(play.key?{key:k=>!done&&play.key(k)}:{}),...(play.cancel?{cancel:()=>!done&&play.cancel()}:{}),tap(x,y){if(!done)play.tap(x,y)},move(x,y){if(!done&&play.move)play.move(x,y)},up(x,y){if(!done&&play.up)play.up(x,y)}}
  }})
 }
 
@@ -3394,8 +3421,8 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   if(j)px(X-53,23,2,198,'#fff2b469')
   if(flash===j&&t<glow)px(X-51,21,102,201,pal[j]+'52')
   each(5,k=>{
-   let y=211-(k*39+t*(23+j*3))%178,a=1+round(2*sin(j+k+t*2)**2)
-   let x=X+round(34*sin(k*5+j*3+t*.4))
+   let skyTime=instant?0:t,y=211-(k*39+skyTime*(23+j*3))%178,a=1+round(2*sin(j+k+skyTime*2)**2)
+   let x=X+round(34*sin(k*5+j*3+skyTime*.4))
    px(x,y,a,a,pal[j]);if(a>2&&k===3)star(x,y,4,gilt)
   })
  })
@@ -3422,7 +3449,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
     px(X-9,y,19,6,dark);px(X-7,y+1,15,4,privateGold);px(X-6,y+1,7,2,gilt)
   }
   for(let j=0;j<10;j++){
-   let lit=j<2+4*sin(t*6+j*.1+side)**2+(t<glow?4:0),y=166-j*11
+   let lit=j<2+4*sin((instant?0:t)*6+j*.1+side)**2+(t<glow?4:0),y=166-j*11
    px(X-3,y,7,7,lit?pal[j%4]:'#35223c')
    if(lit)px(X-3,y,4,2,milk)
   }
@@ -3509,11 +3536,11 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
    fitInk(trimLabel(detail.tuneName,24),mid,65,span-17,22,gold,c)
   }
   if(voiced){
-   const y=121+2*sin(t*2)
+   const y=121+(instant?0:2*sin(t*2))
    d(181,y+4,76,dark);d(181,y,74,privateGold);d(181,y,71,gilt);d(181,y,69,mahogany);d(181,y,65,milk)
    for(let j=0;j<12;j++)star(181+67*cos(j*PI/6),y+67*sin(j*PI/6),2,gold)
-   studioPaint(c,look,181,y,128,.065*sin(t*1.7))
-   if(!detail?.tuneName)for(let j=0;j<3;j++){const phase=j*2+t*1.6;star(326+j*60,69+8*sin(phase),5+sin(phase),j===1?mint:gold)}
+   studioPaint(c,look,181,y,128,instant?0:.065*sin(t*1.7))
+   if(!detail?.tuneName)for(let j=0;j<3;j++){const phase=j*2+(instant?0:t*1.6);star(326+j*60,69+8*sin(phase),5+sin(phase),j===1?mint:gold)}
    label(retry?'Retry phrase '+(phrase+1):'Tap to begin',384,115,226)
    box(271,149,226,36,ink)
    w(retry?hits+' / 8   ·   Try again':'Aim for '+needed+' of 8',384,166,20,milk)
@@ -3606,8 +3633,8 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
   }
   const i=floor(pulse),target=beats[section][i],beat=pulse-i
   if(playing&&beat>.71+(easy?.21:.155))record(false,'Late')
-  const Y=193+4*rebound
-  for(let j=0;j<14;j++){
+  const Y=193+(instant?0:4*rebound)
+  if(!instant)for(let j=0;j<14;j++){
    const X=100+(j*37+round(17*cos(t+j)))%430,A=(j*197+t*135)%368
    l(X,A,X-7,A+21,'#d1f8ff88',3)
   }
@@ -3636,11 +3663,11 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
    c.strokeStyle=mint;c.lineWidth=5;c.stroke()
   }
   for(let side of [-1,1]){
-   const X=300+side*(target?94:48),tip=Y+81-59*rebound
+   const X=300+side*(target?94:48),tip=Y+81-(instant?0:59*rebound)
    l(300+side*204,335,X,tip,ink,16);l(300+side*204,335,X,tip,gold,10)
    d(X,tip,11,ink);d(X,tip,8,milk)
   }
-  if(rebound>0){
+  if(!instant&&rebound>0){
    for(let k=0;k<12;k++){
     const a=k*PI/6,b=13+30*(1-rebound)
     d(impactX+cos(a)*b,impactY+sin(a)*b,3.5*rebound,k%2?gold:mint)
@@ -3676,7 +3703,7 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
 scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
 'We got up early to hear the old clock strike six. The birds were louder than the bells, so you hummed the whole tune on the walk home, with a very convincing pigeon at the end.',
 'The bell keeper has left three phrases for us.','The tower answers one last time, just for us.',
-'Watch and listen, then tap the bells in the same order. Echo three phrases. Replay lets you hear the current phrase again.',
+'Watch and listen, then tap the bells in the same order. Echo three phrases. Tap Replay to hear it again. Keys 1–4 also play the bells.',
 ({r,d,l,w,n,s,hit,win,key,label,easy})=>{
  const score=[[0,2,1],[1,3,2,0],[2,1,1,0,3]]
  // Later phrases vary between gifts while their replay stays faithful.
@@ -3684,8 +3711,8 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
  for(let j=1;j<score.length;j++)score[j]=score[j].map(i=>(i+offset)%4)
  if(easy){score[1].pop();score[2].pop()}
  let phrase=0,entered=0,cursor=-.72,shown=-1,ring=-2,lit=-1,time=0,wrong=-1
- function rewind(){
-  shown=-1;entered=0;cursor=-.85;lit=-1
+ function rewind(hold=false){
+  shown=-1;entered=0;cursor=-.85;if(!hold)lit=-1
  }
  function playBell(i){
   lit=i;ring=time;n(notes[i],.55);n(notes[i]+12,.28,.04)
@@ -3698,7 +3725,7 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
   label(t<wrong?'Listen again':listening?'Listen…':'Your turn   '+entered+' / '+melody.length,300,36,282)
   r(74,72,450,12,ink,4);r(77,73,444,5,gold,4)
   each(4,i=>{
-   const X=120+120*i,on=i===lit&&t-ring<.56,swing=on?sin((t-ring)*24)*.19*(1-(t-ring)/.56):0
+   const X=120+120*i,on=i===lit&&t-ring<.56,swing=on&&!instant?sin((t-ring)*24)*.19*(1-(t-ring)/.56):0
    at(X,77,1,()=>{
     l(0,2,0,41,ink,6);l(-1,4,-1,43,gold,3)
     if(on)for(let j of [-1,1])star(49*j,70,7+3*sin(17*t),milk)
@@ -3710,10 +3737,11 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
     l(-22,54,-13,47,'#fffc',4)
     r(26,66,6,33,'#58234255',3);r(12,87,16,12,'#58234233')
     r(-31,94,62,4,'#89594877')
-    if(on)each(4,k=>{let a=(t-ring)/.56;star((k%2?1:-1)*(33+19*a),46+(k>>1)*24-a*27,6*(1-a),milk)})
+    if(on&&!instant)each(4,k=>{let a=(t-ring)/.56;star((k%2?1:-1)*(33+19*a),46+(k>>1)*24-a*27,6*(1-a),milk)})
     r(-49,98,98,23,ink,8);r(-45,102,90,14,on?gold:pal[i],6)
     r(-39,102,78,3,'#fffb');r(-38,111,76,3,'#4d253d55')
-    w(on?'♫':i+1,0,74,30,ink)
+    w(i+1,0,74,30,ink)
+    if(on)r(-13,90,26,4,ink)
    },swing)
   })
   for(let k=0;k<melody.length;k++){
@@ -3722,6 +3750,9 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
   }
   key('Replay',300,302,171,59)
   s('Phrase '+(phrase+1)+' of 3 • '+(listening?'listen for '+melody.length+' bells':'repeat the phrase'))
+ },key(k){
+  if(!/^[1-4]$/.test(k))return false
+  this.tap(120+120*(Number(k)-1),151);return true
  },tap(x,y){
   if(y>262&&abs(x-300)<100){rewind();return}
   let i=floor((x-60)/120)
@@ -3730,7 +3761,7 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
   lit=i;ring=time;hit(120+i*120,148,notes[i])
   if(++entered===score[phrase].length){
    if(phrase===2){win();return}
-   phrase++;rewind()
+   phrase++;rewind(true)
   }
  }}
 })
@@ -3781,11 +3812,11 @@ scene('Radio for Two','📻','radio drive distance highway road trip car station
    each(12,k=>{const r=a*PI*2+k*PI/6;d(X+18*cos(r),230+18*sin(r),1.6,ink)})
    l(X,230,X+15*sin(a*PI*2),230-15*cos(a*PI*2),milk,4)
    r(107,261,386,12,ink,4)
-   if(h)r(110,264,h/total()*380,6,mint,4)
+   if(h)r(110,264,min(1,h/total())*380,6,mint,4)
    label(!down?'Hold the dial':tuned?'In tune':a<b?'Slide right':'Slide left',300,320,244)
    s('Station '+(i+1)+' of 3   •   '+floor(min(1,h/total())*10)*10+'% locked')
    if(h>=total()){
-    hit(300,120,64+i*3);h=0;age=0
+    hit(300,120,64+i*3);h=0;age=0;lock=false
     if(++i===3)win()
    }
   }
@@ -3835,7 +3866,7 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
    last=max(last,x)
    for(let k=a;drag&&k<=min(4,floor((x-106)/85));k++)sweep(k)
   },
-  up(){if(drag&&a<5){drag=false;a=0;s('Sweep across all five in one stroke')}},
+  up(x,y){if(drag&&Number.isFinite(x)&&Number.isFinite(y))this.move(x,y);if(drag&&a<5){drag=false;a=0;s('Sweep across all five in one stroke')}},
   draw(t){
    time=t
    label(ready()?'Sweep left to right':'Chord '+(j+1)+' / 3',300,35,287)
@@ -3846,7 +3877,7 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
     each(5,j=>{d(k+8,109+42*j,7,ink);d(k+8,109+42*j,4,gold)})
    }
    if(ready()){
-    let end=drag?min(472,last):130+(t*.58%1)*343
+    let end=drag?min(472,last):instant?469:130+(t*.58%1)*343
     l(128,200,472,200,'#fff5b43f',3)
     l(130,200,end,200,drag?mint:gold,4)
     poly(drag?mint:gold,end-7,191,end+7,200,end-7,209)
@@ -3858,7 +3889,7 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
    }
    each(5,i=>{
     let x=X(i),y=Y(z[i]),jitter=t-pluck[i]
-    const dx=jitter<.40?sin(jitter*62)*8*(1-jitter/.40):0
+    const dx=!instant&&jitter<.40?sin(jitter*62)*8*(1-jitter/.40):0
     const matched=z[i]===h[i]
     l(x,84,x+dx,y,milk,3);l(x+dx,y,x,299,milk,3)
     for(let j=0;j<3;j++)d(x,Y(j),5,'#fff7')
@@ -3868,13 +3899,13 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
     if(!matched){d(x,targetY,22,ink);d(x,targetY,19,'#743e59')}
     const corners=[]
     for(let j=0;j<10;j++){
-     const a=j*PI/5,r=(j%2?7:16)+(matched?0:1.4*sin(t*5+i))
+     const a=j*PI/5,r=(j%2?7:16)+(matched||instant?0:1.4*sin(t*5+i))
      corners.push(x+(matched?dx:0)+r*sin(a),targetY-r*cos(a))
     }
     poly(matched?ink:gold,...corners)
     if(!matched)r(x-3,targetY-6,4,5,milk)
     if(ready()&&i===a){
-     const Yc=65+3*sin(t*6)
+     const Yc=65+(instant?0:3*sin(t*6))
      poly(ink,x-14,Yc-9,x+14,Yc-9,x,Yc+10)
      poly(mint,x-9,Yc-7,x+9,Yc-7,x,Yc+6)
     }
@@ -3921,6 +3952,7 @@ scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea mark
   up(){previous=null;inside=false},
   draw(t,dt){
    if(j>=3)return
+   if(instant)t=0
    flash=max(0,flash-dt)
    const groove=radius(),dir=direction()
    r(94,13,467,337,'#361e37',19);r(99,18,457,324,'#a45d45',14)
@@ -23068,10 +23100,10 @@ function coach(g){
  // Keep the first gesture clear of the opening dissolve.
  // Tap-only illustrated previews can advance between taps on sparse displays.
  // Stop precisely at each contact. Drags and timed challenges retain small steps.
- if(g.id>=146&&g.id<=205&&g.timed===false&&!events.some(e=>e[5])){
+ if((g.id>=34&&g.id<=50)||(g.id>=146&&g.id<=205&&g.timed===false&&!events.some(e=>e[5]))){
   const next=events[count]
   dt=min(.17,dt,next&&!pending?max(0,next[0]-T):.17,max(0,t-5.57))
- }else dt=min(.049,dt,max(0,t-5.57))
+ }else dt=min(g.id>=51&&g.id<=54?.105:.049,dt,max(0,t-5.57))
  // Land both ends of each orbit hold on the recorded cue. A few extra
  // milliseconds in the first orbit change the approach to the second.
  if(g.id===185&&events[count]){
@@ -23534,7 +23566,8 @@ function play(easy=false){
  // Only non-interactive waits follow real time on slow displays.
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
- const step=paused||over?0:dt;
+ // Keep the beat through short rendering stalls without skipping a note window.
+ const step=paused||over?0:g.id>=51&&g.id<=54?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
  rect(0,0,600,360,grad(0,360,'#39143316','#29113032','#1c10312e'));
@@ -23569,7 +23602,7 @@ function play(easy=false){
  onBackground=()=>{
   if(paused||over)return
   if(timed)pauseGame()
-  else if(pressed!==null&&handler.cancel)interruptDrag()
+  else if(pressed!==null&&(handler.cancel||g.id===55||g.id===56))interruptDrag()
  }
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
  update=()=>{if(over&&freeze>.71)winScene(false)};
