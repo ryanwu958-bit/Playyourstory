@@ -42,7 +42,14 @@ function testTrip(reduced,touch,lowFps=false){
  }
  const key=k=>listeners.keydown({key:k,preventDefault:noop})
  const status=()=>nodes['lf-sky-score']?.textContent||''
- draw();click('Open my gift');draw(125)
+ draw();click('Open my gift')
+ if(!reduced){
+  assert.match(markup,/id="lf-touchdown" disabled/)
+  draw(142);click('Land at stop 1')
+  assert.match(markup,/Three stops before home/,'Early clicks cannot skip the takeoff')
+ }
+ draw(187)
+ assert.equal(nodes['lf-touchdown'].disabled,false)
  assert.match(markup,/Three stops before home/)
  assert.equal((markup.match(/<li class=/g)||[]).length,3)
  assert.equal((markup.match(/aria-current="step"/g)||[]).length,1)
@@ -57,11 +64,17 @@ function testTrip(reduced,touch,lowFps=false){
  for(const flight of [1,2]){
   assert(markup.includes('Next · Stop '+(flight+1)+' of 3'))
   assert.equal((markup.match(/<li class="lit"/g)||[]).length,flight)
-  click('Take off again');draw(165)
+  click('Take off again')
+  if(!reduced){
+   draw(23);click('Skip flight')
+   assert.match(markup,/skyline-route enroute/,'Do not skip the moving map')
+  }
+  draw(155)
+  assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(markup,/skyline-route enroute/)
   assert(markup.includes('Flying to stop '+(flight+1)+' of 3'))
   assert.match(status(),/begin/,'Flight waits for player input')
-  if(!touch){key('ArrowUp');draw(2);click('Pause');draw(70);assert.match(status(),/paused/);click('Pause')}
+  if(!touch&&!(reduced&&flight===1)){key('ArrowUp');draw(2);click('Pause');draw(70);assert.match(status(),/paused/);click('Pause')}
   if(reduced&&flight===1){click('Skip flight');click('Story only');continue}
   if(!touch)click('Reset')
   draw(2)
@@ -73,16 +86,28 @@ function testTrip(reduced,touch,lowFps=false){
    else while(Math.abs(heightNow-y)>18){
     const way=Math.sign(y-heightNow);heightNow+=way*36;key(way>0?'ArrowDown':'ArrowUp')
    }
+   if(!i){
+    assert.equal(nodes['lf-flyon'].disabled,true)
+    click('Skip flight')
+    assert(nodes['lf-sky-score'],'The skip handler must not land a player mid-flight')
+   }
    let next=times[i]+.1
    draw(Math.round((next-seconds)*20));seconds=next
   })
-  draw(87)
+  draw(28)
+  if(!reduced){
+   assert.equal(nodes['lf-flyon'].disabled,true)
+   click('Skip flight')
+   assert(nodes['lf-sky-score'],'Wait through the map return')
+  }
+  draw(125)
+  assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land at stop '+(flight+1))
   click('Skip flight')
   draw();click('Story only');draw()
  }
  assert.match(markup,/All three lanterns lit/)
- click('Fly home');draw(170)
+ click('Fly home');draw(320)
  assert.equal((markup.match(/<li class="lit"/g)||[]).length,3)
  assert.match(markup,/All three stops complete/)
  const expected=reduced?'5 of 10 stars':'10 of 10 stars'
@@ -90,9 +115,45 @@ function testTrip(reduced,touch,lowFps=false){
  click('Replay landing');draw();assert(markup.includes(expected))
  click('Open the letter');draw();assert(markup.includes(expected))
  assert(markup.includes('Jun'));assert(markup.includes(sample.note))
- click('Fly again');draw();click('Land at stop 1');click('Story only')
- for(let i=0;i<2;i++){click('Take off again');click('Skip flight');click('Story only')}
+ click('Fly again');draw(177);click('Land at stop 1');click('Story only')
+ for(let i=0;i<2;i++){click('Take off again');draw(144);click('Skip flight');click('Story only')}
  click('Fly home');assert(markup.includes('0 of 10 stars'))
 }
 for(const lowFps of [false,true])for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch,lowFps)
-console.log('Passed both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
+console.log('Passed boarding, landing locks, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
+// Soundtrack must yield to every preview / playable game, even in an
+// offline gift. Use a real PCM buffer and a lightweight Web Audio stand-in.
+function checkCarols(){
+ const inspect=source.replace('if(payload){\n d=payload;',`
+  return {syncScore,winterScore,set(mode,tr=false,solo=false,quiet=false){
+   audio=engine;route={solo};page='flight';cine=mode;inTransit=tr;muted=quiet;syncScore()
+   return scoreLive
+  },offset:()=>scoreAt};if(payload){
+ d=payload;`)
+ let active=0,wave
+ const doc={addEventListener:noop,getElementById:()=>({addEventListener:noop})}
+ const engine={currentTime:0,createBuffer:(n,len,rate)=>{
+  wave=new Float32Array(len)
+  return {duration:len/rate,getChannelData:()=>wave}
+ },createGain:()=>({connect:noop,disconnect:noop,gain:{setValueAtTime:noop,linearRampToValueAtTime:noop}}),
+ createBufferSource:()=>({connect:noop,disconnect:noop,start(){assert(this.loop);active++},stop(){active--}})}
+ const music=new Function('document','engine','return ('+inspect.slice(inspect.indexOf('function lantern('))+')(null,{})')(doc,engine)
+ assert(music.set('voyage'));assert.equal(active,1)
+ let sum=0,peak=0
+ for(let v of wave){sum+=v*v;peak=Math.max(peak,Math.abs(v))}
+ assert(sum>10&&peak<.95&&wave.length>1500000,'Audible loop with headroom')
+ engine.currentTime=4.5
+ for(const scene of ['intro','playing']){
+  assert(!music.set(scene));assert.equal(active,0)
+  assert(!music.set(scene,false,true));assert.equal(active,0)
+ }
+ assert.equal(music.offset(),4.5)
+ assert(music.set('memory'));music.syncScore();assert.equal(active,1)
+ assert(!music.set('memory',false,false,true));assert.equal(active,0)
+ assert(!music.set('playing',true));assert.equal(active,0)
+ assert(music.set('arrival'));assert(music.set('letterview'));assert.equal(active,1)
+ doc.hidden=true;music.syncScore();assert.equal(active,0)
+ doc.hidden=false;music.syncScore();assert.equal(active,1)
+ music.set('');assert.equal(active,0)
+}
+checkCarols()
