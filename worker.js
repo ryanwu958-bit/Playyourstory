@@ -1,4 +1,6 @@
 // Server-only checkout. Gift keys never leave the sender's or recipient's browser.
+// Matches the largest base64url envelope in gift-vault.js, including four photos.
+const MAX_BOX = 906704
 const AMOUNT = 1199
 const CURRENCY = 'usd'
 const ORIGIN = 'https://playyourstory.org'
@@ -140,7 +142,7 @@ async function status(env,order,config,resume=false){
 async function checkout(req,env,data,config){
   if(config.mode==='off')return unavailable()
   const {id,box}=data
-  if(typeof box!=='string'||box.length<40||box.length>120038||!/^[a-zA-Z0-9_-]+$/.test(box))return bad()
+  if(typeof box!=='string'||box.length<40||box.length>MAX_BOX||!/^[a-zA-Z0-9_-]+$/.test(box))return bad()
   if(await throttle(req,env.DB))return error('Please wait a few minutes before starting another checkout.',429)
   const db=env.DB, created=now()
   await db.prepare('INSERT OR IGNORE INTO gift_orders (id,box,mode,link_id,created_at) VALUES (?,?,?,?,?)')
@@ -184,7 +186,7 @@ async function api(req,env,path) {
   if(req.headers.get('Origin')!==(env.SITE_ORIGIN||ORIGIN) ||
       req.headers.get('content-type')?.split(';')[0].trim()!=='application/json')return error('Invalid origin or content type',403)
   let data
-  try { data=JSON.parse(await readBody(req,path==='/api/checkout'?122000:512)) }catch{return bad()}
+  try { data=JSON.parse(await readBody(req,path==='/api/checkout'?MAX_BOX+256:512)) }catch{return bad()}
   if(!validID(data?.id))return bad()
   if(path==='/api/checkout')return checkout(req,env,data,config)
   const order=await lookup(env.DB,data.id)
