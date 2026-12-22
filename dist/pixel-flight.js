@@ -5648,7 +5648,7 @@ function momentScore(ctx,g){
 // A second beat would obscure the cues that carry the game.
 function performsMusic(id){return (id>=51&&id<=56)||(id>=186&&id<=190)}
 let winter=null,moment=null,momentID=-1,scoreBus=null,scoreSource=null
-let scoreAt=0,scoreStart=0,scoreLive=false,musicPaused=false,playingTrack='',momentAt=0
+let gameFrozen=false,scoreAt=0,scoreStart=0,scoreLive=false,musicPaused=false,playingTrack='',momentAt=0
 function stopScore(){
  if(scoreSource){
   const elapsed=max(0,audio.currentTime-scoreStart)
@@ -9265,6 +9265,7 @@ function studioKit(api){
       won=true;hold=seconds
       if(!hold)api.win()
     },
+    clear(msg){ttl=0;hit=null;say(msg)},
     get done(){return won}
   }
 }
@@ -9304,19 +9305,22 @@ registerNew({
   const k=studioKit(api),order=[0,2,0,1,2,0],lanes=[[0,1,0,1,0,1,1,0],[2,0,0,2,0,2,0,2]]
   const yy=[142,272],space=110,rate=api.easy?75:97
   let n=0,p=0,grab=null,delay=0
-  function items(i){
-    return lanes[i].map((color,j)=>({color,j,x:mod(300+space*j+(i?160-p: p-58)+72,space*8)-72}))
+  const emptyUntil=new Map()
+  function items(i,travel=p){
+    return lanes[i].map((color,j)=>({color,j,x:mod(300+space*j+(i?160-travel:travel-58)+72,space*8)-72}))
   }
   function tap(x,y){
     if(k.done||grab||delay>0||y<69)return
     grab={i:y<208?0:1,u:0,bun:null}
   }
   return {tap,draw(t,dt){
-    delay=max(0,delay-dt);p+=dt*(rate+min(n,5)*(api.easy?3:7))
+    const speed=rate+min(n,5)*(api.easy?3:7)
+    delay=max(0,delay-dt);p+=dt*speed
     if(grab){
       let a=grab;a.u+=dt
       if(a.u>=.12 && a.bun===null){
-        const b=items(a.i).find(v=>Math.abs(v.x-300)<(api.easy?47:36))
+        const atClose=p-(a.u-.12)*speed
+        const b=items(a.i,atClose).find(v=>Math.abs(v.x-300)<(api.easy?47:36)&&(emptyUntil.get(8*a.i+v.j)||0)<=atClose)
         a.bun=b||false
         if(!b || b.color!==order[n]){
           const resend=b&&n%2===1
@@ -9324,6 +9328,7 @@ registerNew({
           k.no(300,yy[a.i],!b?'Catch them between the chopsticks.':resend?'Wrong filling. Try that pair again.':'Find the bun in the highlighted box.')
           a.bun=false;delay=.63
         }else{
+          emptyUntil.set(8*a.i+b.j,atClose+460)
           n++;k.ok(300,yy[a.i],n,'Caught it! '+n+' of 6')
         }
       }
@@ -9341,7 +9346,8 @@ registerNew({
         oval(x,y+14,47,22,cocoa);oval(x,y+12,44,21,'#d38c46')
         oval(x,y+3,45,23,honey);oval(x,y+3,38,17,'#a8573c')
         rect(x-22,y+25,44,4,'#ffbf65')
-        if(a?.bun?.j!==b.j)bun(x,y-7+sin(t*3+b.j)*2,1,b.color,t+b.j)
+        if((emptyUntil.get(i*8+b.j)||0)<=p)bun(x,y-7+(instant?0:sin(t*3+b.j)*2),1,b.color,t+b.j)
+        else for(let j=0;j<3;j++)rect(x-16+j*13,y+6-j%2*8,5,3,honey)
       }
       const close=a?min(1,a.u/.12)*cap((.48-a.u)*9):0,lift=a?smooth((a.u-.12)/.36):0
       const tip=y-38+32*close-57*lift
@@ -9350,9 +9356,14 @@ registerNew({
         line(300+d*32,y-65,300+d*(38-18*close),tip,'#ffca82',6)
         rect(294+d*32,y-62,12,7,redJam)
       }
-      if(a?.bun)bun(300,y-9-70*lift,1-lift*.65,a.bun.color,t)
+      if(a?.bun)bun(mix(a.bun.x,300,smooth(lift*3)),y-9-70*lift,1-lift*.65,a.bun.color,t)
       repeat(2,j=>{const x=268+j*64;rect(x,y+42,6,11,honey)})
-      if(api.easy||!n)pulse(300,y-2,t,honey,1.35)
+      if(api.easy||!n)pulse(300,y-2,instant?0:t,honey,1.35)
+      const dir=i?-1:1
+      for(let j=0;j<3;j++)for(let side of [-1,1]){
+        const u=46+dir*j*12
+        line(u,y+45+side*5,u+dir*6,y+45,milk,3)
+      }
     }
     plaque(300,34,396,51,'#ffe8b8')
     for(let i=0;i<6;i++){
@@ -9379,9 +9390,9 @@ registerNew({
   const k=studioKit(api),power=api.easy?.67:1,zone=api.easy?.202:.141
   let heat=.35,v=0,fan=false,active=false,elapsed=0,roast=0,rot=0
   return {tap(){fan=active=true},up(){fan=false},draw(t,dt){
-    const center=.53+.106*sin(elapsed*.89)
+    let center=.53+.106*sin(elapsed*.89)
     if(active && !k.done){
-      elapsed+=dt
+      elapsed+=dt;center=.53+.106*sin(elapsed*.89)
       v+=((fan?-.48:.39+.062*sin(elapsed*1.5))*power-v)*min(1,dt*6.8)
       heat=cap(heat+dt*v,.015,.985)
       if(Math.abs(heat-center)<zone){
@@ -9433,12 +9444,18 @@ registerNew({
         oval(29,-8,25,13,'#3aa5a7');oval(27,-12,25,12,fan?mint:'#86d5cd')
       },rot+j*PI/2)
       dot(472,163,12,cocoa);dot(472,163,8,honey)
-      tag(472,254,130,fan?'Fanning':'Hold to fan',fan?honey:cocoa,fan?cocoa:milk,18)
+      const cold=heat<center-zone,hot=heat>center+zone
+      tag(472,254,130,!active?'Hold to start':cold?(fan?'Let go':'Warming'):hot&&!fan?'Hold to cool':fan?'Fanning':'Warming',fan?honey:cocoa,fan?cocoa:milk,17)
     }
     plaque(300,326,500,42,cocoa)
     rect(66,316,468,20,'#e6654c',6);rect(66,316,468*center,20,'#5887d7',6)
     rect(66+(center-zone)*468,316,zone*936,20,mint)
     const needle=66+468*heat
+    if(active&&!k.done&&abs(v)>.04){
+      const coast=cap(needle+v*468/6.8,68,532)
+      line(needle,301,coast,301,cocoa,6);line(needle,301,coast,301,honey,3)
+      dot(coast,301,4,cocoa);dot(coast,301,2,milk)
+    }
     rect(needle-5,307,10,37,cocoa);rect(needle-2,306,4,37,milk)
     k.paint(dt,!active?'Hold to start the fan':heat>center+zone?'Too hot · Hold to cool':heat<center-zone?'Too cool · Let go to warm':'Just right · '+floor(roast)+' of 10 seconds')
   }}
@@ -9470,12 +9487,15 @@ registerNew({
     if(lift||k.done||ttl>.74)return
     const side=x<300
     if(Math.abs(x-300)<143){k.no(x,y,'Tap one end of the noodle at the rim.');return}
-    const i=[...live].reverse().find(j=>Math.abs(mix(py(j),py(right(j)),cap((x-88)/424))-y)<(api.easy?31:25))
+    const distance=j=>Math.abs(py(side?j:right(j))-y)
+    const i=live.slice().sort((a,b)=>distance(a)-distance(b)).find(j=>distance(j)<=(api.easy?36:30)&&abs(x-(side?88:512))<56)
     if(i===undefined)return
     const over=blockers(i)
     if(over.length){
-      flash=over.at(-1);ttl=1.05
-      k.no(side?88:512,py(side?i:right(i)),'Another noodle crosses over it. Lift that one first.')
+      flash=over.at(-1)
+      while(blockers(flash).length)flash=blockers(flash).at(-1)
+      ttl=1.05
+      k.no(side?88:512,py(side?i:right(i)),'Another noodle crosses over it. Lift a marked end first.')
     }else{
       lift={i,q:0};live.splice(live.indexOf(i),1);ttl=0
       k.ok(x,y,5-live.length,'Lifted cleanly!')
@@ -9517,7 +9537,8 @@ registerNew({
       for(const [x,h] of [[88,y],[512,Y]]){
         dot(x,h,22,cocoa);dot(x,h,18,color);dot(x,h,13,milk)
         rect(x-5,h-5,11,11,tea);rect(x-2,h-2,6,5,color)
-        if(hint)pulse(x,h,t,mint,.83)
+        if(hint)pulse(x,h,instant?0:t,mint,.83)
+        if(lift?.i===j&&!instant)for(let d=1;d<4;d++)rect(x+4*sin(d+j),h+19+d*12,4,6,milk)
       }
     }
     for(const j of live)paint(j,0)
@@ -9541,7 +9562,7 @@ registerNew({
  build(api){
   const k=studioKit(api),layers=[0,1,2,3,4,1,3,2,5]
   const stack=[300],pickY=68
-  let tick=0,fall=null,toast=0,misses=0
+  let tick=0,fall=null,toast=0,misses=0,lastMiss=null
   function piece(x,y,j,angle=0){
     at(x,y,1,()=>{
       if(j===-1||j===5||j===4){
@@ -9622,11 +9643,12 @@ registerNew({
         const y=mix(pickY,ty,min(1,f.u)**2),m=max(0,f.u-1),dir=f.x>=top()?1:-1
         piece(f.x+dir*m*190,y+m*m*350,layers[n],dir*m)
         if(f.u>=1&&!f.miss){
-          stack.push(cap(mix(top(),f.x,.65),180,420));k.ok(f.x,ty,n,'Nice and steady.');toast=.31
+          lastMiss=null;stack.push(cap(mix(top(),f.x,.65),180,420));k.ok(f.x,ty,n,'Nice and steady.');toast=.31
           tick=n%2?0:PI;fall=null;misses=0
           if(stack.length===10)k.finish(1.08,'Nine layers and a little flag!')
         }else if(f.u>1.7){
-          k.no(f.x,ty,'Aim the little triangle between the posts.')
+          lastMiss=f.x
+          k.no(f.x,ty,f.x<top()?'Left of the guide. Aim between the posts.':'Right of the guide. Aim between the posts.')
           tick=n%2?PI:0;fall=null;misses++
         }
       }else{
@@ -9634,6 +9656,12 @@ registerNew({
         poly(cocoa,moving()-13,86,moving()+13,86,moving(),102)
         poly(gate,moving()-9,88,moving()+9,88,moving(),98)
         if(hit)star(moving()+105,pickY,8,mint)
+        const dir=sin(tick)<0?-1:1
+        for(let side of [-1,1])line(moving()+dir*21,31+side*5,moving()+dir*29,31,honey,4)
+        if(lastMiss!==null){
+          const a=cap(lastMiss,24,576)
+          for(let side of [-1,1])line(a-6,ty+6*side,a+6,ty-6*side,redJam,4)
+        }
       }
     }
     k.paint(dt,'Stacked '+n+' of 9 · Tap as the pointer turns mint')
@@ -9768,8 +9796,12 @@ registerNew({
   let stageN=0,removed=[],pressed=-1,wrong=-1,warn=0,ripple=0,bake=0,activeTime=0
   const largest=()=>boards[stageN].reduce((m,item,i)=>removed.includes(i)?m:m<0||item[2]>boards[stageN][m][2]?i:m,-1)
   function tap(x,y){
-    if(k.done||bake||ripple>.23)return
-    const i=boards[stageN].findIndex(([u,v,r],j)=>!removed.includes(j)&&near(x,y,u,v,max(28,r+5)))
+    if(k.done||bake)return
+    let i=-1,best=Infinity
+    boards[stageN].forEach(([u,v,r],j)=>{
+      const distance=Math.hypot(u-x,v-y)/max(28,r+5)
+      if(!removed.includes(j)&&distance<=1&&distance<best){i=j;best=distance}
+    })
     if(i===-1)return
     if(i!==largest()){warn=.92;wrong=i;k.no(x,y,'Look for a bigger bubble first.');return}
     pressed=i;removed.push(i);ripple=.38;warn=0;activeTime=0
@@ -9810,7 +9842,7 @@ registerNew({
         oval(x,y-1,d*.75,d*.43,golden?'#e68b38':'#efb860')
         if(golden)rect(x-8,y-8,18,10,'#ffcd4b',3)
       }else{
-        const u=x+(warn&&wrong===i?4*sin(t*38):0),v=y+2*sin(t*2+i)
+        const u=x+(!instant&&warn&&wrong===i?4*sin(t*38):0),v=y+(instant?0:2*sin(t*2+i))
         oval(u,v+6,r+3,r*.9,'#a352339c')
         dot(u,v,r,'#b76b36');dot(u,v-1,r-3,'#edac57')
         dot(u-1,v-3,r-6,'#ffe9b2')
@@ -9826,8 +9858,14 @@ registerNew({
       rect(-33,-49,66,20,tea,5)
       for(let i=0;i<5;i++)rect(-29+13*i,-46,7,22,rose)
       rect(-17,-6,34,20,milk,4)
-      for(let s of [-1,1])dot(s*8,3,3,cocoa)
-      rect(-2,8,5,2,redJam)
+      for(let s of [-1,1]){
+        if(golden||ripple>.12){rect(s*8-3,2,7,3,cocoa);rect(s*8-1,0,3,2,cocoa)}
+        else dot(s*8,3,3,cocoa)
+        rect(s*12-2,7,5,3,rose)
+      }
+      if(golden){heart(1,-66,3.4,redJam);oval(0,8,4,3,redJam)}
+      else if(warn)dot(0,8,3,tea)
+      else rect(-2,8,5,2,redJam)
     })
     for(let i=0;i<3;i++){
       if(i<stageN||i===stageN&&golden)pixelCharm(badgeSymbol(id),555,113+i*70,64,t)
@@ -9859,13 +9897,19 @@ registerNew({
     drag=[x-u,y-v]
   }
   function move(u,v){if(drag){X=cap(u+drag[0],54,546);Y=cap(v+drag[1],84,286)}}
+  function deliver(){
+    const [,,tx,ty]=routes[n]
+    k.ok(x,y,n+1,'Tea and two sugars.');wait=.86;drag=null;x=X=tx;y=Y=ty;jerk=0
+  }
   function up(u,v){
     if(!drag)return
     move(u,v);drag=null
+    const [,,tx,ty]=routes[n]
+    if(near(x,y,tx,ty,33)&&near(X,Y,x,y,(api.easy?106:82)*.83))deliver()
     X=x;Y=y;jerk=0
   }
-  return {tap,move,up,draw(t,dt){
-    const [a,b,targetX,targetY]=routes[n]
+  return {tap,move,up,cancel(){drag=null;X=x;Y=y;jerk=0},draw(t,dt){
+    const [a,b]=routes[n]
     const speed=api.easy?210:163-n*12,limit=api.easy?106:82
     if(wait){
       wait=max(0,wait-dt)
@@ -9883,10 +9927,11 @@ registerNew({
       if(jerk>.22){
         k.no(x,y,'A splash! Slow down or lift to rest.')
         drag=null;spill=.65;jerk=0;X=x;Y=y
-      }else if(near(x,y,targetX,targetY,33)&&r<limit*.83){
-        k.ok(x,y,n+1,'Tea and two sugars.');wait=.86;drag=null;x=X=targetX;y=Y=targetY
+      }else if(near(x,y,routes[n][2],routes[n][3],33)&&r<limit*.83){
+        deliver()
       }
     }
+    const [,,targetX,targetY]=routes[n]
     wood(68,'#c17450','#fac886','#87404a')
     // Gingham tea cloth edged with tiny buttonhole stitches.
     for(let i=0;i<20;i++)for(let j=0;j<9;j++){
@@ -9925,6 +9970,10 @@ registerNew({
     tag(119,35,194,'Cup '+(n+1)+' of 3')
     plaque(408,36,301,45,cocoa)
     bar(278,29,260,r/limit,r>limit?redJam:r>limit*.7?honey:mint)
+    if(drag&&jerk>0){
+      const p=cap(jerk/.22)
+      rect(278,50,260,4,tea);rect(278,50,260*p,4,rose)
+    }
     k.paint(dt,wait?'Delivered!':drag?(r>limit?'Pause your hand!':'Keep the meter below red'):'Drag the trolley toward the mint star')
   }}
  }
@@ -9945,15 +9994,16 @@ registerNew({
   const grid=[0,0,0,2,1,1,1,2,1,0,2,0,0,3,2,1,1,3,3,0,3,2,0,1,3,0,3,3]
   const cx=i=>74+i%cols*75,cy=i=>81+floor(i/cols)*74
   const neighbor=(i,j)=>Math.abs(cx(i)-cx(j))+Math.abs(cy(i)-cy(j))<=75&&i!==j
-  let path=[],drag=false,count=0,fall=0,last=null,turns=0
+  let path=[],drag=false,count=0,fall=0,last=null,turns=0,rejected=-1
   const drops=grid.map(()=>0)
   function sample(x,y){
     const i=grid.findIndex((_,j)=>near(x,y,cx(j),cy(j),api.easy?38:32))
     if(i<0)return
+    rejected=-1
     if(path.length>1&&path.at(-2)===i){path.pop();api.tone(55,.09);return}
     if(!path.length||(!path.includes(i)&&grid[i]===grid[path[0]]&&neighbor(i,path.at(-1)))){
       path.push(i);api.tone(56+min(path.length,10)*2,.11)
-    }
+    }else if(i!==path.at(-1))rejected=i
   }
   function move(x,y){
     if(!drag)return
@@ -10009,7 +10059,7 @@ registerNew({
       star(-9,-12,3+sin(t*3),milk)
     },.07*sin(t*3+x))
   }
-  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,draw(t,dt){
+  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt){
     fall=max(0,fall-dt)
     plaque(300,191,530,298,'#843c57')
     for(let i=0;i<grid.length;i++){
@@ -10023,7 +10073,11 @@ registerNew({
     }
     for(let i=0;i<grid.length;i++){
       const y=cy(i)-drops[i]*smooth(fall/.41)
-      if(y>32)sweet(cx(i),y,grid[i],t+i)
+      if(y>32)sweet(cx(i),y,grid[i],instant?0:t+i)
+      if(drag&&path.length){
+        if(i===rejected)pulse(cx(i),y,0,redJam,1.12)
+        else if(!path.includes(i)&&neighbor(i,path.at(-1))&&grid[i]===grid[path[0]])pulse(cx(i),y,instant?0:t,mint,1.06)
+      }
     }
     if(k.done){
       at(300,188+94*smooth(fall/.41),1,()=>{
@@ -10039,7 +10093,7 @@ registerNew({
         sweet(-7,27,1,t)
       })
     }
-    tag(300,25,222,count+' of 24'+(path.length?'   +'+path.length:'   ·   Pick & mix'))
+    tag(300,25,222,min(count,24)+' of 24'+(path.length?'   +'+path.length:'   ·   Pick & mix'))
     k.paint(dt,count+' of 24 · Drag a chain of matching sweets')
   }}
  }
@@ -10053,7 +10107,7 @@ registerNew({
  example:'On the train to Kyoto we opened our bento boxes and traded my two salmon rolls for your egg ones. We still order sushi that way, even at home.',
  story:'Two wooden lunch boxes are waiting for the express.',
  ending:'Every compartment has both our favorites.',
- goal:'Choose a roll, then tap an empty spot. No repeats in a row, column or small box. Pack two lunches.',
+ goal:'Choose a roll, then tap a spot. No repeats in a row, column or small box. Tap your matching roll again to undo. Brass pins stay fixed.',
  demo:[[.56,470,294],[1.08,127,75],[1.75,470,144],[2.25,254,77]],
  build(api){
   const k=studioKit(api),ID=this.id
@@ -10066,6 +10120,7 @@ registerNew({
   const y=i=>77+65*floor(i/4)+(i>=8?10:0)
   const region=i=>floor(i/8)*2+floor(i%4/2)
   const conflicts=(i,v)=>b.flatMap((p,j)=>p===v&&j!==i&&(i%4===j%4||floor(i/4)===floor(j/4)||region(i)===region(j))?[j]:[])
+  function blockedCell(){return b.findIndex((value,j)=>!value&&[1,2,3,4].every(v=>conflicts(j,v).length))}
   function roll(v,X,Y,t){
     if(v===1)pixelCharm(badgeSymbol(ID),X,Y,55,t)
     else if(v===2){
@@ -10092,11 +10147,11 @@ registerNew({
     const i=b.findIndex((_,idx)=>inside(X,Y,x(idx),y(idx),69,69))
     if(i===-1)return
     if(layouts[lunch][i]){k.no(x(i),y(i),'The chef packed that roll. Try an empty spot.');return}
-    if(b[i]===pick){b[i]=0;shake=0;blocked=-1;api.tone(50,.14);return}
+    if(b[i]===pick){b[i]=0;shake=0;blocked=blockedCell();api.tone(50,.14);return}
     ouch=conflicts(i,pick)
     if(ouch.length){shake=1;k.no(x(i),y(i),'That roll is already in its row, column or box.');return}
     shake=0;b[i]=pick;k.ok(x(i),y(i),pick,'Packed!')
-    blocked=b.findIndex((value,j)=>!value&&[1,2,3,4].every(v=>conflicts(j,v).length))
+    blocked=blockedCell()
     if(b.every(Boolean))ready=.88
   }
   return {tap,draw(t,dt){
@@ -10111,8 +10166,10 @@ registerNew({
       const X=x(i),Y=y(i),bad=shake&&ouch.includes(i)
       const hint=api.easy&&!b[i]&&!conflicts(i,pick).length
       rect(X-31,Y-31,62,62,bad?'#ff8070':hint?mint:layouts[lunch][i]?'#f1b365':'#ffebb1',7)
-      if(i===blocked)pulse(X,Y,t,redJam,.91)
-      if(b[i])roll(b[i],X+(bad?sin(t*33)*4:0),Y,t)
+      if(i===blocked)pulse(X,Y,instant?0:t,redJam,.91)
+      if(layouts[lunch][i]){dot(X+23,Y-23,5,tea);dot(X+23,Y-24,3,honey)}
+      else if(b[i]){rect(X-15,Y+26,30,3,fir);rect(X-13,Y+26,26,1,mint)}
+      if(b[i])roll(b[i],X+(bad&&!instant?sin(t*33)*4:0),Y,t)
       else{dot(X,Y,8,'#c48151');dot(X,Y,5,hint?mint:milk)}
     }
     for(let j=1;j<=4;j++){
@@ -10123,7 +10180,7 @@ registerNew({
     }
     tag(229,21,168,'Box '+(lunch+1)+' of 2',cocoa,milk,17,29)
     const spaces=b.filter(a=>!a).length
-    k.paint(dt,blocked>=0?'Blocked spot · Tap your roll again to clear it':'Box '+(lunch+1)+' of 2 · '+spaces+(spaces===1?' spot left':' spots left'))
+    k.paint(dt,blocked>=0?'Blocked · Undo an underlined roll with its matching kind':'Box '+(lunch+1)+' of 2 · '+spaces+(spaces===1?' spot left':' spots left'))
   }}
  }
 })
@@ -10266,12 +10323,12 @@ registerNew({
       dot(x,y-1,15,v===2?'#d54769':v?'#da6b39':'#294156')
       if(v===1)star(x,y-2,11,milk)
       if(v===2)heart(x,y-2,3,milk)
-      if(!v&&Math.abs(mod(a+PI,p)-PI)<=gap*(api.easy?.44:.31))glow(x,y,28,mint)
+      if(!wrong&&!wait&&!v&&Math.abs(mod(a+PI,p)-PI)<=gap*(api.easy?.44:.31))glow(x,y,28,mint)
       rect(x-10,y-15,7,3,milk)
     }
     text(current?'Second':'First',300,139,22,milk)
     if(current&&!k.done){
-      const x=300+dir*8*sin(t*4)
+      const x=300+(instant?0:dir*8*sin(t*4))
       line(x-12*dir,201,x+9*dir,201,mint,4)
       poly(mint,x+17*dir,201,x+3*dir,194,x+3*dir,208)
     }
@@ -10290,7 +10347,8 @@ registerNew({
         dot(x,y,14,cocoa);dot(x,y,11,[honey,rose,mint,'#bd97ff'][(i+j)%4]);dot(x,y,4,tea);rect(x-6,y-7,4,3,milk)
       }
     }
-    k.paint(dt,'Bracelet '+(current+1)+' of 2 · Tap at an empty loop')
+    if(strikes&&thread.length)tag(518,160,143,'One miss',tea,milk,17)
+    k.paint(dt,'Bracelet '+(current+1)+' of 2 · '+(strikes&&thread.length?'Another miss drops a charm':current&&dir<0?'Moving left · Tap at the notch':'Tap at an empty loop'))
   }}
  }
 })
@@ -10319,6 +10377,7 @@ registerNew({
     return [b+mod(i-1,6),b+mod(i+1,6),...(i<6?[6+i,6+mod(i-1,6),12]:[i-6,mod(i+1,6)])]
   }
   function conflict(i,v){return neighbors(i).filter(j=>(j===12?0:panes[j])===v)}
+  const trapped=()=>panes.findIndex((v,i)=>v===-1&&colors.every((_,j)=>conflict(i,j).length))
   function symbol(x,y,index,s){
     if(index===0)star(x,y,s,cocoa)
     if(index===1)heart(x,y,s*.29,cocoa)
@@ -10333,16 +10392,16 @@ registerNew({
       return
     }
     const r=Math.hypot(X-cx,Y-cy)
-    if(r<39||r>169)return
+    if(r<41||r>156)return
     const side=(Math.atan2(Y-cy,X-cx)+PI/2)/tau,idx=r<101?mod(round(side),6):6+mod(floor(side),6)
     if(fixed(idx)){k.no(X,Y,'The two brass pins hold these pieces in place.');return}
-    if(color===panes[idx]){panes[idx]=-1;boxed=-1;api.tone(52,.1);return}
+    if(color===panes[idx]){panes[idx]=-1;boxed=trapped();flash=ttl=0;api.tone(52,.1);return}
     blocked=conflict(idx,color)
     if(blocked.length){
-      flash=.85;k.no(X,Y,'The same color touches this edge. Try another.');return
+      flash=.85;k.no(X,Y,blocked.includes(12)?'The center sun touches every inner pane.':'The same color touches this edge. Try another.');return
     }
     flash=0;ttl=.6;shine=idx;panes[idx]=color
-    boxed=panes.findIndex((v,i)=>v===-1&&colors.every((_,j)=>conflict(i,j).length))
+    boxed=trapped()
     k.ok(X,Y,color+1,'The light shines through.',colors[color])
     if(!panes.includes(-1))k.finish(1.28,'The sun shines through every pane.')
   }
@@ -10366,7 +10425,8 @@ registerNew({
       else if(api.easy&&!conflict(i,color).length){dot(x,y,13,colors[color]);symbol(x,y,color,8)}
       else{dot(x,y,7,cocoa);dot(x,y,3,'#dcc2ab')}
       if(fixed(i)){const [u,v]=point(a+.27,(lo+hi)*.5);dot(u,v,7,cocoa);dot(u,v,4,honey)}
-      if(i===boxed)pulse(x,y,t,rose,.71)
+      if(i===boxed)pulse(x,y,instant?0:t,rose,.71)
+      if(warn){dot(x,y,15,cocoa);dot(x,y,12,colors[v]);symbol(x,y,v,8);dot(x+10,y-11,4,milk)}
       if(i===shine&&ttl)star(x+17,y-10,15*ttl,milk)
       if(k.done)star(x+17,y-12,4+8*(.5+.5*sin(9*t+i)),milk)
     }
@@ -10397,7 +10457,9 @@ registerNew({
  build(api){
   const k=studioKit(api),wicks=[[60,249],[157,96],[252,230],[349,112],[449,235],[543,120]]
   const passage=api.easy?76:53
-  let n=0,x=60,y=249,pressed=false,clock=0,grace=0,start=false
+  let n=0,x=60,y=249,pressed=false,clock=0,grace=0,started=false
+  const resting=()=>!pressed&&(x!==wicks[n][0]||y!==wicks[n][1])
+  const embers=[]
   const windowY=i=>170+52*sin(clock*(.9+i*.12)+2.9*i-.29)
   function flame(X,Y,t,s){
     glow(X,Y,56*s,'#ffbf51')
@@ -10435,11 +10497,16 @@ registerNew({
   }
   function tap(X,Y){
     if(k.done||grace)return
-    if(near(x,y,X,Y,api.easy?52:42)){pressed=true;start=true}
+    if(near(x,y,X,Y,api.easy?52:42)){pressed=started=true}
     else k.no(x,y,'Start on the flame with a gold halo.')
   }
-  return {tap,move,up(X,Y){move(X,Y);pressed=false},draw(t,dt){
-    if(start)clock+=dt*(api.easy?.57:1)
+  return {tap,move,cancel(){pressed=false},up(X,Y){move(X,Y);pressed=false},draw(t,dt){
+    if(started&&!resting())clock+=dt*(api.easy?.57:1)
+    if(!instant&&dt){
+      while(embers.length&&t-embers[0].t>.36)embers.shift()
+      const prev=embers.at(-1)
+      if(pressed&&(!prev||!near(prev.x,prev.y,x,y,9)))embers.push({x,y,t})
+    }
     grace=max(0,grace-dt)
     if(pressed&&dt&&blocked(x,y))reset()
     wood(272)
@@ -10454,7 +10521,8 @@ registerNew({
           let u=minY+mod(j+clock*52,maxY-minY)
           rect(X-3,u,6,7,milk)
         }
-        rect(X-13,a-3,26,6,cocoa);rect(X-9,a-3,18,4,mint)
+        rect(X-13,a-3,26,6,cocoa);rect(X-9,a-3,18,4,i===n?mint:'#bad0d0')
+        if(i===n)for(let d of [-1,1])line(X+6*d,a-7*sign,X,a-12*sign,mint,3)
       }
     }
     for(let i=0;i<wicks.length;i++){
@@ -10468,9 +10536,13 @@ registerNew({
       if(i<=n && (x!==X||y!==Y))flame(X,Y,t+i,.81)
       else if(i===n+1){dot(X,Y,17,fir);star(X,Y,10+3*sin(5*t),mint);pulse(X,Y,t,mint,.81)}
     }
-    flame(x,y,t,1)
+    for(const e of embers){
+      const p=cap((t-e.t)/.36),size=5-3*p
+      rect(e.x-size/2,e.y-9-p*17,size,size,p<.45?milk:honey)
+    }
+    flame(x,y,instant?0:t,1)
     if(!pressed&&!k.done)pulse(x,y-5,t,honey,1.09)
-    k.paint(dt,'Lit '+n+' / 5 · Drag the gold flame to the mint star')
+    k.paint(dt,'Lit '+n+' / 5 · '+(resting()?'Resting · Pick up the flame to continue':'Drag the gold flame to the mint star'))
   }}
  }
 })
@@ -10605,25 +10677,27 @@ registerNew({
   function tap(x,y){
     if(slide||k.done)return
     if(y>257){
-      if((right()&&x>213)||(!right()&&x<387)){k.no(right()?91:509,301,'Start at the little wooden shuttle.');return}
+      if(Math.abs(x-(right()?96:504))>77||abs(y-302)>43){k.no(right()?91:509,301,'Start at the little wooden shuttle.');return}
       drag=true;from=x;progress=0;return
     }
+    if(y<67){k.no(300,42,'This is the sample. Tap the threads below it.');return}
     const j=raised.findIndex((v,i)=>Math.abs(x-X(i))<32)
     if(j<0)return
     raised[j]=1-raised[j];api.tone(57+j*3,.13);warn=-1
   }
-  function move(x,y){if(drag)progress=cap((x-from)*(right()?1:-1)/380)}
+  function move(x,y){if(drag)progress=cap((x-from)*(right()?1:-1)/408)}
   function up(x,y){
     if(!drag)return
     move(x,y);drag=false
     if(progress<(api.easy?.43:.63)){progress=0;k.no(300,299,'Sweep the shuttle farther along the arrow.');return}
     const j=raised.findIndex((v,i)=>v!==+rows[row][i])
     if(j>=0){progress=0;ttl=1;warn=j;k.no(X(j),151,'Change the marked thread to match the top row.');return}
-    progress=1;slide=.47;k.ok(300,226,row+2,'A stripe for each of us.')
+    slide=.47;k.ok(300,226,row+2,'A stripe for each of us.')
   }
-  return {tap,move,up,draw(t,dt){
+  return {tap,move,up,cancel(){drag=false;progress=0},draw(t,dt){
     ttl=max(0,ttl-dt)
     if(slide){
+      progress=instant?1:mix(progress,1,min(1,dt/slide))
       slide=max(0,slide-dt)
       if(!slide){if(row===4)k.finish();else{row++;progress=0}}
     }
@@ -10659,6 +10733,11 @@ registerNew({
     }
     const shuttleX=right()?96+408*progress:504-408*progress
     line(right()?96:504,302,shuttleX,302,mint,5)
+    if(drag){
+      const mark=(api.easy?.43:.63)*408
+      const x=right()?96+mark:504-mark
+      for(let y of [278,317])rect(x-3,y,6,9,progress*408>=mark?mint:milk)
+    }
     at(shuttleX,302,1,()=>{
       poly(cocoa,-54,0,-24,-23,24,-23,54,0,24,23,-24,23)
       poly(honey,-47,0,-23,-19,23,-19,47,0,23,19,-23,19)
@@ -10713,16 +10792,16 @@ registerNew({
   }
   function tap(X,Y){
     if(k.done||press)return
-    if(inside(X,Y,489,148,154,65)){r=(r+1)%4;spin=-PI/2;api.tone(63,.12);return}
+    if(inside(X,Y,489,148,154,65)){r=(r+1)%4;spin=instant?0:-PI/2;shine=0;api.tone(63,.12);return}
     if(inside(X,Y,489,239,154,65)){
       if(!good()){k.no(486,230,r?'Turn the little heart to the top left.':'Slide the frame to cover all four pins.');return}
       x=cx;y=cy;press=1.03;spin=0;api.tone(50,.28);return
     }
-    if(inside(X,Y,x,y,245,245))drag=[X-x,Y-y]
+    if(inside(X,Y,x,y,221,221))drag=[X-x,Y-y,x,y]
     else k.no(x,y,'Drag anywhere inside the square frame.')
   }
   function move(X,Y){if(drag){x=cap(X-drag[0],109,303);y=cap(Y-drag[1],110,251)}}
-  return {tap,move,up(X,Y){
+  return {tap,move,cancel(){if(drag){x=drag[2];y=drag[3];drag=null}},up(X,Y){
     move(X,Y)
     if(drag&&good()){x=cx;y=cy;api.tone(74,.13);shine=.5}
     drag=null
@@ -10766,7 +10845,15 @@ registerNew({
       const y0=cy-87+smooth((1.03-press)/.74)*174
       plaque(cx,y0,167,15,fir);rect(cx-61,y0+7,122,6,mint)
     }
-    if(shine)star(cx+77,cy-65,16*shine,mint)
+    if(drag&&!good()&&!r){
+      const X=cx-x,Y=cy-y
+      for(let j=1;j<=4;j++){
+        const u=j/5
+        dot(x+X*u,y+Y*u,4,cocoa);dot(x+X*u,y+Y*u,2,mint)
+      }
+      star(cx,cy,9,cocoa);star(cx,cy,6,mint)
+    }
+    if(shine&&good())star(cx+77,cy-65,16*shine,mint)
     tag(490,52,143,'Ink '+(n+1)+' of 3')
     for(let i=0;i<3;i++){dot(449+i*41,92,15,cocoa);dot(449+i*41,92,11,inkColors[i]);if(i<n||k.done)star(449+i*41,92,7,milk)}
     if(k.done){
@@ -10798,13 +10885,14 @@ registerNew({
   function tap(x,y){
     if(k.done||slide||gone)return
     const i=floor((y-54)/65)
-    if(i>=0&&i<=3&&x<390)drag={i,x}
+    if(i>=0&&i<=3&&x>=33&&x<=363)drag={i,x,y}
   }
   function move(x,y){if(drag)wave=cap(x-drag.x,-55,55)}
   function up(x,y){
     if(!drag)return
     move(x,y)
-    const {i}=drag;drag=null
+    const {i,y:originY,x:originX}=drag;drag=null
+    if(abs(y-originY)>abs(x-originX)){wave=0;k.no(188,86+65*i,'Swipe sideways along the stitches.');return}
     if(Math.abs(wave)<(api.easy?14:22)){wave=0;k.no(188,86+65*i,'Swipe a little farther across one row.');return}
     jump=i;slide=.21
     const dir=Math.sign(wave)
@@ -10826,7 +10914,7 @@ registerNew({
       if(v===4)poly(milk,0,-18,18,0,0,18,-18,0)
     })
   }
-  return {tap,move,up,draw(t,dt){
+  return {tap,move,up,cancel(){drag=null;wave=0},draw(t,dt){
     if(gone){
       gone=max(0,gone-dt)
       if(!gone){if(index===1)k.finish();else{index++;offsets=[3,1,2,4]}}
@@ -10846,11 +10934,19 @@ registerNew({
       }
     }
     ctx.restore()
+    if(drag){
+      const y=54+drag.i*65,rows=drag.i===3?1:2
+      border(36,y,324,65*rows,mint,3)
+      for(let r=0;r<rows;r++)for(let side of [-1,1]){
+        const dir=wave<0?-1:1
+        line(21-dir*6,y+32+r*65+side*6,21+dir*3,y+32+r*65,mint,3)
+      }
+    }
     const first=offsets.findIndex(a=>a!==0)
     for(let i=0;i<4;i++){
       const y=86+65*i
       if(!offsets[i]){dot(376,y,12,fir);star(376,y,7,mint)}
-      else if(i===first){
+      else if(i===first&&!drag){
         poly(honey,10,y-11,25,y,10,y+11)
         if(api.easy)text(offsets[i]>2?'→':'←',377,y,27,milk)
       }
@@ -10884,7 +10980,7 @@ registerNew({
   function tap(x,y){
     if(wait||k.done)return
     if(total()===target()){
-      if(y>166)grab=y
+      if(y>166)grab={x,y}
       else k.no(300,227,'Slide the tray up to hand over the change.')
       return
     }
@@ -10896,10 +10992,14 @@ registerNew({
     if(total()===target())k.ok(299,207,index+2,'Exact change. Swipe the tray up.',mint)
     else if(total()>target())k.no(cx(i),240,'Too much. Tap a raised coin to take it back.')
   }
-  function move(x,y){if(grab!==null)lift=cap(grab-y,0,106)}
+  function move(x,y){if(grab!==null)lift=cap(grab.y-y,0,106)}
   function up(x,y){
     if(grab===null)return
-    move(x,y);grab=null
+    move(x,y)
+    const coin=[...picked].find(i=>near(cx(i),243,grab.x,grab.y,31))
+    const still=near(grab.x,grab.y,x,y,12)
+    grab=null
+    if(still&&coin!==undefined){picked.delete(coin);lift=0;api.tone(53,.1);k.clear('Coin returned. Choose your change.');return}
     if(lift<(api.easy?28:47)){
       lift=0;k.no(299,215,'Slide the tray upward to pay the customer.')
     }else{
@@ -10912,7 +11012,7 @@ registerNew({
     text(val,X,Y,21,cocoa)
     if(chosen)star(X+13,Y-21,7,mint)
   }
-  return {tap,move,up,draw(t,dt){
+  return {tap,move,up,cancel(){grab=null;lift=0},draw(t,dt){
     if(wait){
       lift+=(94-lift)*min(1,dt*11)
       wait=max(0,wait-dt)
@@ -10943,7 +11043,7 @@ registerNew({
       if(!diff){
         border(36,213,528,60,mint,4)
         if(!wait&&!k.done)for(const x of [168,432]){
-          const y=186+7*sin(t*6)
+          const y=186+(instant?0:7*sin(t*6))
           rect(x-6,y,12,21,cocoa)
           poly(cocoa,x-18,y+1,x,y-17,x+18,y+1)
           rect(x-4,y-2,8,21,mint)
@@ -11092,7 +11192,13 @@ registerNew({
   let n=0,drag=false,dx=0,dy=0,flight=null,wait=0,miss=0,flame=0,spice=0
   const launch=()=>({u:118+dx*2.295,v:-175-dy*1.63,t:0})
   function pos(f,q){return [x0+f.u*q,y0+f.v*q+gravity*q*q*.5]}
-  function land(f,y){return (-f.v+sqrt(max(0,f.v*f.v+2*gravity*(y-y0))))/gravity}
+  function plan(){
+    const f=launch(),[tx,ty,wall]=targets[n]
+    const end=(-f.v+sqrt(max(0,f.v*f.v+2*gravity*(ty-y0))))/gravity
+    const bottleTime=(294-x0)/f.u,landing=pos(f,end)[0]
+    const blocked=bottleTime<=end&&pos(f,bottleTime)[1]>wall-13
+    return {...f,end,landing,blocked,hit:!blocked&&abs(landing-tx)<=(api.easy?57:44)}
+  }
   function tap(X,Y){
     if(flight||wait||k.done)return
     if(!inside(X,Y,133,225,242,163)){k.no(133,224,'Start your pull on the wok.');return}
@@ -11108,7 +11214,7 @@ registerNew({
     if(!drag||k.done)return
     move(X,Y);drag=false
     if(dx<9||dy<6){dx=dy=0;k.no(135,232,'Pull diagonally toward the bottom left.');return}
-    flight=launch();api.tone(59,.2);flame=.52
+    flight=plan();api.tone(59,.2);flame=.52
   }
   function stirFry(X,Y,s,a){
     at(X,Y,s,()=>{
@@ -11121,22 +11227,23 @@ registerNew({
       oval(-8,-10,17,12,milk);dot(-8,-9,7,'#ff9d40');dot(18,-9,10,'#fb6649');dot(14,-5,7,honey)
     },a)
   }
-  return {tap,move,up,draw(t,dt){
-    const [tx,ty,wall]=targets[n],margin=api.easy?57:44
+  return {tap,move,up,cancel(){drag=false;dx=dy=0},draw(t,dt){
+    const margin=api.easy?57:44
     if(wait){
       wait=max(0,wait-dt)
       if(!wait){if(n===2)k.finish();else{n++;spice=0}}
     }
+    const [tx,ty,wall]=targets[n]
     miss=max(0,miss-dt);flame=max(0,flame-dt)
     if(flight){
       const f=flight;f.t+=dt
-      const [x,y]=pos(f,f.t),end=land(f,ty)
-      if(x>=277&&pos(f,(294-x0)/f.u)[1]>wall-13){
+      const [x,y]=pos(f,f.t),end=f.end
+      if(x>=277&&f.blocked){
         k.no(295,wall,'The bottle got in the way. Pull farther down.')
         flight=null;miss=.43
       }else if(f.t>=end){
-        const X=pos(f,end)[0]
-        if(Math.abs(X-tx)<=margin){k.ok(tx,ty,n+2,'Straight into the bowl!');wait=.85;spice=1}
+        const X=f.landing
+        if(f.hit){k.ok(tx,ty,n+2,'Straight into the bowl!');wait=.85;spice=1}
         else{k.no(tx,ty,X<tx?'A little short. Pull farther left.':'A little long. Pull less to the left.');miss=.37}
         flight=null
       }
@@ -11165,16 +11272,25 @@ registerNew({
     for(let i of [-1,1])rect(tx+margin*i-2,ty-13,4,14,fir)
     if(spice){stirFry(tx,ty-14,1.17,0);steam(tx,ty-38,t)}
     if(drag){
-      const f=launch(),end=land(f,ty)
-      const fits=Math.abs(pos(f,end)[0]-tx)<=margin&&pos(f,(294-x0)/f.u)[1]<=wall-13
+      const f=plan(),end=f.blocked?(277-x0)/f.u:f.end
+      const fits=f.hit&&dx>=9&&dy>=6
+      if(f.blocked)pulse(294,wall,instant?0:t,rose,.75)
+      else if(!fits){
+        const x=cap(f.landing,15,585)
+        for(let d of [-1,1])line(x-7,ty+7*d,x+7,ty-7*d,redJam,4)
+      }
       for(let j=0;j<=22;j++){
         const [x,y]=pos(f,end*j/22)
         dot(x,y,5,cocoa);dot(x,y,3,fits?mint:honey)
       }
       if(fits)star(tx,ty-36,11,mint)
     }else if(flight){
+      if(!instant)for(let i=1;i<6&&flight.t>i*.032;i++){
+        const [a,b]=pos(flight,flight.t-i*.032)
+        rect(a,b+sin(i)*6,8-i,4,i%2?honey:mint)
+      }
       const [x,y]=pos(flight,flight.t)
-      stirFry(x,y,.72,flight.t*PI*2)
+      stirFry(x,y,.72,instant?0:flight.t*PI*2)
     }else if(!wait&&!k.done){
       const v=.5+.5*sin(t*3)
       line(113,246,76-27*v,280+31*v,cocoa,12)
@@ -19135,7 +19251,7 @@ function shell(html,mode,paint,ttl){
  root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+printStyles+giftTrim()+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
  cv=$('world');c=cv?.getContext('2d');view=normalBounds;
  cine=html.match(/class="flight ([a-z]+)"/)?.[1]||'';
- inTransit=html.includes('id="lf-sky-score"');musicPaused=false
+ inTransit=html.includes('id="lf-sky-score"');musicPaused=false;gameFrozen=false
  if(cine==='playing'&&!inTransit){stopScore();momentAt=0}
  syncScore()
  fillTokens();
@@ -19148,7 +19264,7 @@ function canvas(){return '<canvas id="lf-world" width="600" height="360" role="i
 function frameLoop(ms){
  // Story cues follow elapsed foreground time. A slow paint may drop a
  // frame but cannot stretch a shot. Physics still uses bounded steps.
- const elapsed=last&&!document.hidden&&!(inTransit&&musicPaused)?max(0,(ms-last)/1000):0
+ const elapsed=last&&!document.hidden&&!(musicPaused&&(inTransit||gameFrozen))?max(0,(ms-last)/1000):0
  last=ms
  const story=inTransit||wideTypes.includes(cine)||cine==='intro'
  const dt=min(elapsed,inTransit?.18:story?.17:.055)
@@ -19470,6 +19586,35 @@ function currents(t,night=false,alt=0){
 
 // A little wooden landing stage on stilts. The moving shoreline stays visible
 // beneath it, including on tall phones.
+function dockSprig(x,y,dir,place,t){
+ const [low,high,leaf]=[
+  ['#bf1c41','#ff6962','#25806f'],['#f05a8b','#ffd6de','#739747'],
+  ['#a3437d','#ffb3ce','#429489'],['#9947a5','#fff2eb','#38986f'],
+  ['#7350b9','#c6dffa','#478c62'],['#e3732b','#ffe479','#6eaa4b']
+ ][place]||['#c22452','#ff9285','#488168']
+ const trim='#3f213a'
+ at(x,y,1,()=>{
+  const p=(a,b,w,h,k)=>rect(dir>0?a:-a-w,b,w,h,k)
+  for(let j=0;j<14;j++){
+   const u=j*3-10,v=-3-round(7*sin(j*.81)**2)
+   p(u,v,6,-v+3,trim);p(u+1,v+1,4,-v,leaf)
+   p(u+1,v+1,2,3,place?'#ccde88':'#cdf9e6')
+  }
+  for(let j=0;j<5;j++){
+   const u=j*9-6,v=-5-round(7*abs(sin(j*4+dir)))+round(1.25*sin(t*1.45+j))
+   if(!place){
+    p(u-4,v-4,9,8,trim);p(u-3,v-5,7,10,trim)
+    p(u-3,v-3,7,6,low);p(u-2,v-4,5,5,high);p(u-2,v-3,2,2,'#fff2dd')
+   }else{
+    p(u-3,v-6,7,13,trim);p(u-6,v-3,13,7,trim)
+    p(u-2,v-5,5,11,low);p(u-5,v-2,11,5,low)
+    p(u-2,v-5,4,4,high);p(u-5,v-2,4,3,high);p(u+2,v-2,4,3,high)
+    p(u-1,v-1,3,3,'#ffdf69')
+   }
+  }
+  if(!place){p(-10,-1,36,3,'#bfd7f7');p(-7,-2,21,3,'#fff9f1')}
+ })
+}
 function boardwalk(y=284){
  const {x,w}=view;
  const a=x+round(w*.052),span=round(w*.896),frost=d.place===0;
@@ -19515,6 +19660,8 @@ function boardwalk(y=284){
   rect(a+j,y+24,5,ic,'#7995d4');rect(a+j,y+24,3,ic-2,'#c7faff')
  }
  const drift=instant?0:now
+ dockSprig(a,y,1,d.place,drift)
+ dockSprig(a+span,y,-1,d.place,drift+.64)
  paintCloud(4,a+span*.17+25*sin(drift*.47),y+128+sin(drift)*6,span*.88,frost?1:0,.89,drift);
  paintCloud(6,a+span*.87-21*sin(drift*.54),y+126+cos(drift)*5,span*.71,frost?1:0,.83,drift)
 }
@@ -19904,9 +20051,11 @@ function skylineStars(t,letter){
   const X=center+(u-.5)*reach*2,Y=top+height*(1-sin(PI*u))+3*sin(t*1.5+i*.72)
   c.save();c.globalAlpha*=fade*(letter?.8:1)
   if(prev){
-   line(prev[0],prev[1],X,Y,'#ffeaa5c4',1.3)
+   const endX=mix(prev[0],X,fade),endY=mix(prev[1],Y,fade)
+   line(prev[0],prev[1],endX,endY,'#ffeaa5c4',1.3)
+   if(fade<1)pin(endX,endY,6,'#ffeda8')
    const bead=instant?.5:.5+.18*sin(t*1.8+i*.55)
-   pin(mix(prev[0],X,bead),mix(prev[1],Y,bead),1.85,'#fff6d7')
+   pin(mix(prev[0],endX,bead),mix(prev[1],endY,bead),1.85,'#fff6d7')
   }
   glow(X,Y,27,'#ffc048');pixelCharm('⭐',X,Y,(inset&&n>7?min(28,reach*1.67/(n-1)):n===10?29:32)*(1+.045*sin(t*4+i))*(.5+.5*fade),t+i*.28)
   pin(X+12,Y-13,3+2*sin(t*3+i),'#fff6d7')
@@ -20699,15 +20848,21 @@ function play(easy=false){
  storyLight(emblem(g),300,164-66*Z,1.15+.46*Z,checkpoint,instant?0:t)
  pilot(211,271,2.25,'cheer');pet(382,268,1.85,-1);freeze+=dt}
  c.restore();
- for(let h of fingers){h.t+=dt;let z=cap(h.t/.35);c.save();c.globalAlpha=1-z;c.lineWidth=3;c.strokeStyle='#fffad9';c.beginPath();c.arc(h.x,h.y,9+32*z,0,2*PI);c.stroke();c.restore()}fingers=fingers.filter(h=>h.t<.35);
- if(paused&&!over){rect(218,145,164,70,'#592544',12);rect(221,148,158,62,paper,11);text('Paused',300,180,28,'#73243d')}
+ for(let h of fingers){h.t+=step;let z=cap(h.t/.35);c.save();c.globalAlpha=1-z;c.lineWidth=3;c.strokeStyle='#fffad9';c.beginPath();c.arc(h.x,h.y,9+32*z,0,2*PI);c.stroke();c.restore()}fingers=fingers.filter(h=>h.t<.35);
+ if(paused&&!over){
+  rect(0,0,600,360,'#270c334d')
+  rect(176,134,248,93,'#592544',12);rect(180,138,240,82,paper,10)
+  rect(194,149,212,2,'#edc19c')
+  text('Paused',300,171,24,'#73243d')
+  text('Tap here to resume',300,199,18,'#684557')
+ }
  }
  // Hide pause for untimed puzzles and other turn-based boards.
  const timed=g.timed??!(g.group===2||[2,5,12,13,18,25,26,30,55,56,60,61,63,64,65,66,67,79,81,86,87,88,90,91,93,94,99,100,102,104,105].includes(g.id))
  const pauseGame=()=>{
   if(over||!timed)return
-  if(!paused&&pressed!==null)release()
-  paused=!paused;last=0;musicPaused=paused;syncScore()
+  if(!paused&&pressed!==null)interruptDrag()
+  paused=!paused;last=0;gameFrozen=musicPaused=paused;syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
  }
  onBackground=()=>{if(timed&&!paused&&!over)pauseGame()}
@@ -20718,7 +20873,7 @@ function play(easy=false){
  update=()=>{if(over&&freeze>.71)winScene(false)};
  cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';
  function pos(e,r=cv.getBoundingClientRect()){return [cap(600*(e.clientX-r.left)/r.width,0,599.99),cap(360*(e.clientY-r.top)/r.height,0,359.99)]}
- function touch(x,y){if(!painted||over)return;if(paused){pauseGame();return}fingers.push({x,y,t:0});handler.tap?.(x,y)}
+ function touch(x,y){if(!painted||over)return;if(paused){pauseGame();return}if(!instant)fingers.push({x,y,t:0});handler.tap?.(x,y)}
  function release(e){if(pressed===null||e&&e.pointerId!==pressed)return;pressed=null;if(!over&&lastPoint)handler.up?.(...(e?.type==='pointerup'?pos(e):lastPoint))}
  cv.onpointerdown=e=>{if(pressed!==null||e.button>0)return;e.preventDefault();wake();if(paused){pauseGame();return}if(!painted||over)return;pressed=e.pointerId;try{cv.setPointerCapture(pressed)}catch{}lastPoint=pos(e);touch(...lastPoint)};
  cv.onpointermove=e=>{
@@ -20735,7 +20890,13 @@ function play(easy=false){
    lastPoint=end;handler.move(...end)
   }
  };
- cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=release;
+ function interruptDrag(e){
+  if(over||pressed===null||e&&e.pointerId!==pressed)return
+  if(!handler.cancel){release(e);return}
+  pressed=null;lastPoint=null;handler.cancel()
+ }
+ cv.onpointerup=release
+ cv.onpointercancel=cv.onlostpointercapture=interruptDrag
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  let j='asdf'.indexOf(e.key.toLowerCase());
  if(g.id===51&&j>=0){wake();touch(144+j*104,270);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
