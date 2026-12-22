@@ -11785,8 +11785,16 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
    [[0,8,5,13,15],[12,4,6,8,3]],
    [[3,5,6,8,14,12],[14,9,7,2,4,0]]
   ]
-  let roundNo=0,where=[0,12],hint=-1,clock=0,slide=0,from=where,steps=0
+  let roundNo=0,where=[0,12],hint=-1,clock=0,slide=0,origin=null,steps=0
   const pos=(s,n)=>[68+s*282+n%4*61,65+floor(n/4)*61]
+  // Start each new step at the rendered position. Never lock input to a paint.
+  function location(s){
+   const [x,y]=pos(s,where[s])
+   if(!origin||!slide||instant)return [x,y]
+   const [X,Y]=origin[s],q=smooth(1-slide/.17)
+   const hop=X===x&&Y===y?0:9*sin(q*PI)
+   return [mix(X,x,q),mix(Y,y,q)-hop]
+  }
   function step(v,k){
    return v.map((n,s)=>{
     const map=maps[roundNo][s],q=n+[-1,-4,4,1][k]
@@ -11810,20 +11818,20 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
     this.tap(buttons[k],317);return true
    },
    tap(x,y){
-    if(clock||slide>0)return
+    if(clock)return
     if(hit(x,y,504,317,117,62)){hint=solve();api.tone(74,.22,0);return}
     const k=buttons.findIndex(X=>hit(x,y,X,317,78,62))
     if(k<0)return
     const q=step(where,k)
     if(q.every((v,i)=>v===where[i]))return j.bad(x,y,'A wall blocks both paths.')
-    from=where;where=q;slide=.17;hint=-1;steps++
+    origin=[location(0),location(1)];where=q;slide=instant?0:.17;hint=-1;steps++
     api.tone(61+k*2,.14,0)
     if(done(where)){clock=.81;j.good(...pos(0,where[0]),'We found each other!');api.fx(...pos(1,where[1]),mint)}
    },
    draw(t,dt){
     if(clock>0&&(clock-=dt)<=0){
      if(roundNo===1){clock=0;j.win()}
-     else {roundNo++;from=where=maps[roundNo].map(m=>m[0]);steps=0;clock=0;hint=-1}
+     else {roundNo++;origin=null;where=maps[roundNo].map(m=>m[0]);steps=0;clock=0;hint=-1}
     }
     slide=max(0,slide-dt)
     if(api.easy&&hint<0&&!clock&&slide===0)hint=solve()
@@ -11852,9 +11860,9 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
        }
       }
      })
-     const [x,y]=pos(s,where[s]),[X,Y]=pos(s,from[s]),q=instant||where[s]===from[s]?1:smooth(1-slide/.17)
-     buddy(mix(X,x,q),mix(Y,y,q)+20-9*sin(q*PI),1,t,s?sky:rose,s)
-     if(m.at(-1)===where[s])heart(x+16,y-20,3)
+     const [x,y]=location(s)
+     buddy(x,y+20,1,t,s?sky:rose,s)
+     if(m.at(-1)===where[s]&&!slide)heart(x+16,y-20,3)
     })
     buttons.forEach((x,i)=>{paint(x-35,290,70,53,hint===i?amber:mid);arrow(x,316,[PI,-PI/2,PI/2,0][i],1.28,hint===i?plum:cream)})
     tag('Hint',504,316,110,53,sea)
