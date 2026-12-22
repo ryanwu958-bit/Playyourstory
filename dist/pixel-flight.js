@@ -1775,7 +1775,7 @@ wave=(y,t)=>{
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
 a=make({look:g.look,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
-return {...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
+return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
@@ -1858,7 +1858,7 @@ trip('Cab After Midnight','🚕','taxi drive car road ride late downtown parking
 'Tap where you want to coast or drag to aim. Steer around the red posts to reach all six fares.',
 ({look,canvas,N,r,d,p,w,hit,q,badge,e})=>{
 let x=83,y=260,u=0,v=0,a,b,T=[[495,251],[94,90],[510,90],[72,258],[283,104],[496,250]],s=0,O=[[277,182],[416,114],[411,260]]
-return{tap(i,j){a=i;b=j},move(i,j){a=i;b=j},up(i=a,j=b){if(a!=null){u=2*(i-x);v=2*(j-y);a=b=null}},draw(t,h){
+return{tap(i,j){a=i;b=j},move(i,j){a=i;b=j},cancel(){a=b=null},up(i=a,j=b){if(a!=null){u=2*(i-x);v=2*(j-y);a=b=null}},draw(t,h){
 r(18,42,564,288,ink,27)
 {
  const twilight=look?.key==='camper'||look?.key==='jeep'
@@ -2283,7 +2283,7 @@ for(let j of [-1,1]){
 for(let j of [-1,1]){d(a+33*j,b+33,10,ink);d(a+33*j,b+33,4,sun);r(a+39*j-7,b-19,14,5,cream,2);d(a+39*j,b+21,2,sun)}
 w(icons[i],a,b-3,30,cream)}
 return{tap(a,b){if(b>=207&&b<=345&&A((a%200)-100)<=90){k=B(Math.floor(a/200),0,2);x=a;y=b;tone(63)}},
-move(a,b){x=a;y=b},up(a=x,b=y){if(k<0)return
+move(a,b){x=a;y=b},cancel(){k=-1},up(a=x,b=y){if(k<0)return
 let j=k;k=-1
 if(icons[j]===tag(0)&&A(a-u)<(e?82:65)&&A(b-120)<(e?65:49)){hit(u,102,6);if(!(N()%2))t=0}
 else tone(48,icons[j]===tag(0)?'Center the carriage on the outline':'Find the matching symbol')},
@@ -3035,7 +3035,7 @@ function scene(title,icon,tags,example,story,ending,goal,init){
  if(v){let a=(t-lit)/.36
  each(4,i=>{let b=max(0,a-i*.12)
  d(53+(reach[0]-53)*b,py-33+(reach[1]-py+33)*b-37*sin(PI*b),5-i,pal[i])})}},
- tap(x,y){if(!done)play.tap(x,y)},move(x,y){if(!done&&play.move)play.move(x,y)},up(x,y){if(!done&&play.up)play.up(x,y)}}
+ ...(play.cancel?{cancel:()=>!done&&play.cancel()}:{}),tap(x,y){if(!done)play.tap(x,y)},move(x,y){if(!done&&play.move)play.move(x,y)},up(x,y){if(!done&&play.up)play.up(x,y)}}
  }})
 }
 
@@ -3885,7 +3885,7 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
  if(open){if(abs(x-300)>127||age<.82){s('Study the souvenirs, then tap Close suitcase.');return}open=false;h=0;n(58);return}
  if(Math.abs(x-pad(floor((x-90)/140),3))>60||y>321)return
  lift=[floor((x-90)/140),x,y];s('Drag it into the red suitcase.')
- },move(x,y){if(lift)lift=[lift[0],x,y]},up(x,y){
+ },move(x,y){if(lift)lift=[lift[0],x,y]},cancel(){if(lift){lift=null;s('Pick up a souvenir to try again.')}},up(x,y){
  if(!lift)return
  let i=lift[0];lift=null
  if(x<68||x>532||y<75||y>226){s('Slide a souvenir up into the case.');return}
@@ -4914,7 +4914,7 @@ function wild(title,icon,tags,example,story,ending,goal,target,setup){
  function pond(y){r(0,y,600,360-y,'#185486b8');N(22,i=>{let x=i*127%620+8*s(i+t);r(x,y+7+i*39%(344-y),20+9*s(t+i),3,'#a7f9ff83',2)})}
  let z=setup({g,r,d,q,l,p,fx,tone,say,joy,score,chip,ring,eyes,pet,bloom,pond,get n(){return n}})
  const act=f=>(x,y)=>{if(!done&&f)f(x,y)}
- return {draw(u,b){t=u;z.draw(u,b);if(!z.own){px+=cl(dx-px,-b*260,b*260);p(px,346-14*s(cl((t-last)*7,0,3.14)),1,a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up)}
+ return {draw(u,b){t=u;z.draw(u,b);if(!z.own){px+=cl(dx-px,-b*260,b*260);p(px,346-14*s(cl((t-last)*7,0,3.14)),1,a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up),...(z.cancel?{cancel:act(z.cancel)}:{})}
  }})
 }
 wild('The quiet pier','🎣','fishing fish lake pier river camping',
@@ -5127,7 +5127,7 @@ u=>{
  if(pile.length)u.joy(...pile[0]);say(bucket.length+(u.g.look?' / 6 treasures · ':' / 6 shells · ')+(3-casts)+' nets left')}
  return {tap:cast,
  move(x,y){if(box)drag=[x,y]},
- up(x,y){if(box&&h(x-box[0],y-box[1])>28)cast(x,y);drag=null},
+ cancel(){box=drag=null},up(x,y){if(box&&h(x-box[0],y-box[1])>28)cast(x,y);drag=null},
  draw(t,b){r(0,0,600,360,'#ffc6749e');pond(298+7*s(t*2));if((trace-=b)>0)r(...corners,'#fff9')
  if(drag&&box){
   const [i,j]=box,[x,y]=drag
@@ -5279,7 +5279,7 @@ u=>{
  if(i<0||i>=6||j<0||j>=3||h(x-80-i*87,y-109-j*84)>43)return
  pressed=[x,y,0,i+j*6]
 }},move(x,y){if(pressed&&h(x-pressed[0],y-pressed[1])>41)pressed=null},
- up(){
+ cancel(){pressed=null},up(){
  if(pressed){
   if(pressed[2]>=.32)dig(pressed[0],pressed[1])
   else say('Hold a pile until the ring fills.')
@@ -5392,7 +5392,7 @@ u=>{
  let aiming=false
  function aim(x,y){let z=h(x-300,y-260)||1;X=(x-300)/z;Y=(y-260)/z}
  return{tap(x,y){if(shoot>0||tired>0||h(x-300,y-260)>80)return;kick=0;aiming=true;X=0;Y=-1},
- move(x,y){if(aiming)aim(x,y)},up(x,y){if(!aiming)return;aiming=false
+ move(x,y){if(aiming)aim(x,y)},cancel(){aiming=false},up(x,y){if(!aiming)return;aiming=false
  if(y>224||h(x-300,y-260)<85)return
  aim(x,y);shoot=.44;hit=false;u.tone(59)},
  draw(t,b){tired-=b;if(tired>0)u.chip(303,319,'Oops!');pond(236);r(195,284,210,44,A,24);r(191,271,218,31,L,19);u.bloom(210,254,W,.67)
@@ -7375,7 +7375,7 @@ function game(details,total,make){
   }
   const body=make(kit)
   const input=name=>(x,y)=>{if(score<total)body[name]?.(x,y)}
-  return {tap:input('tap'),move:input('move'),up:input('up'),draw(t,dt){
+  return {tap:input('tap'),move:input('move'),up:input('up'),...(body.cancel?{cancel:input('cancel')}:{}),draw(t,dt){
    time=t
    const end=score>=total
    body.draw(t,end?0:dt)
@@ -7390,13 +7390,15 @@ function game(details,total,make){
     block(x,43,w/total-2,5,j<score?O:'#896888')
     block(x,43,w/total-2,2,j<score?'#fff3af':'#bb8296')
    }
-   if(mark?.good&&mark.age<.46){
+   if(!instant&&mark?.good&&mark.age<.46){
     const z=mark.age/.46,x=55+(score-.5)*w/total
     for(let i=-1;i<=1;i++)star(x+i*(4+z*12),44+z*(i?17:24),4*(1-z),i?W:Y)
    }
    if(mark){
     const {s,x,y,good,age}=mark,b=hi(88,s.length*10.8+24)
-    badge(s,clamp(x,b*.5+5,595-b*.5),clamp(y-39-age*30,69,325),b,good?G:'#943c54',W,18)
+    const bx=stamp===124?300:clamp(x,b*.5+5,595-b*.5)
+    const by=stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
+    badge(s,bx,by,b,good?G:'#943c54',W,18)
     if(dt){mark.age+=dt;if(score>=total&&!won&&mark.age>.51){won=true;api.win()}if(mark.age>.84)mark=null}
    }
   }}
@@ -7503,7 +7505,7 @@ game({
  const rad=()=>q.easy?42:34
  function set(x,y){aim=[clamp(x,137,510),clamp(y-42,43,308)]}
  function dart(x,y,r){at(x,y,r,()=>{stick(0,0,31,-27,I,7);stick(1,-1,28,-25,Y,3);block(16,-36,16,15,I);block(21,-31,16,15,I);block(18,-34,11,12,R);block(24,-28,11,10,'#c32754');stick(18,-17,35,-34,Y,3);block(22,-33,4,5,W)})}
- return {tap(x,y){if(!flight&&!cool){origin=[x,y];steady=0;set(x,y)}},move(x,y){if(aim)set(x,y)},up(x,y){
+ return {tap(x,y){if(!flight&&!cool){origin=[x,y];steady=0;set(x,y);q.tell('Aim ahead of the gold number')}},move(x,y){if(aim)set(x,y)},cancel(){if(aim){origin=aim=null;steady=0;q.tell("Aim again at the gold number")}},up(x,y){
   if(!aim)return
   if(steady<.13&&H(x-origin[0],y-origin[1])>68){
    aim=null;cool=.31;q.bad(x,y,'Steady the sight');return
@@ -7657,7 +7659,7 @@ game({
  return {tap(){
   if(phase===0){phase=1;d=0;force=0;q.sound(48);q.tell('Release above the stripes')}
   else if(phase===2&&!tuck)tuckNow()
- },up(){
+ },cancel(){if(phase===1){phase=d=force=0;q.tell("Hold to spring again")}},up(){
   if(phase!==1)return
   phase=2;air=0;tuck=false;q.sound(63);q.tell('Tap to tuck on the way down')
  },draw(t,dt){
@@ -7844,7 +7846,7 @@ game({
    if(u>(q.easy?.69:.78)&&hit)caught=true
    else if(u>.52)reset(false,hit?'Wait a bit':'Missed bell')
   }else if(!state){state=1;set(x,y);q.tell('Line up the dotted loop with the bell')}
- },move(x,y){if(state===1)set(x,y)},up(x,y){if(state===1){set(x,y);contact=intercept();state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
+ },move(x,y){if(state===1)set(x,y)},cancel(){if(state===1){state=0;q.tell("Aim again at the bell")}},up(x,y){if(state===1){set(x,y);contact=intercept();state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
  draw(t,dt){
   if(dt&&state===2){
    u+=dt*(q.easy?.423:.512+.039*q.n)
@@ -7933,7 +7935,7 @@ game({
   if(run)return
   if(A(x-runButton())>116||y<284){q.tell('Hold Run at the '+(across?'left':'right')+' end');return}
   if(left()>.03){run=.0001;q.sound(57)}
- },up(){
+ },cancel(){if(run>0){run=-run;q.tell("Returning to the crease")}},up(){
   // A short press calls the runners back. They can coast across the final stretch.
   if(play&&run>0&&run<(q.easy?.54:.76)){
    run=-run;q.tell('Keep holding Run until you cross');q.sound(49)
@@ -8036,7 +8038,7 @@ game({
  example:'We wrote our initials on the pickleball in case it rolled under the fence. It did, and a little boy on the next court announced our names like we were up at Wimbledon.',
  story:'The club has put out four saucers for a soft shot contest.',ending:'The loudest sound on court is our two paddles tapping.',
  goal:'Pull down for distance and sideways to aim the opposite way. Release when the dots meet a saucer. Hit all four.',
- demo:[[.46,262,176,329,263,.72],[2.59,292,171,217,286,.59]],
+ demo:[[.46,262,176,329,263,.72],[3.05,292,171,226,282,.69]],
  art:'...qqgGG..../..qqqgGGG.../.q*qGggGAG../.qqGGgGAAG../.qgggGGAAG../.gGggGAGA.../..GGGAAG.yy./..eyAAA.yyzz/..dz....zooz/.ed......zz./cb..........'
 },4,q=>{
  let start=null,power=[-52,78],flight=0,rest=0,impact=null
@@ -8057,7 +8059,7 @@ game({
   bead(x,y,r,'#d8fa73')
   for(let j=0;j<7;j++)dot(x+(j?r*.61*C(j*1.047):0),y+(j?r*.61*S(j*1.047):0),r*.14,G)
  }
- return {tap(x,y){if(!flight&&!rest){impact=null;start=[x,y];power=[0,0];q.sound(58);q.tell('Pull back until the dots meet the saucer')}},move(x,y){if(start)aim(x,y)},up(x,y){
+ return {tap(x,y){if(!flight&&!rest){impact=null;start=[x,y];power=[0,0];q.sound(58);q.tell('Pull back until the dots meet the saucer')}},move(x,y){if(start)aim(x,y)},cancel(){if(start){start=null;power=[0,0];q.tell("Pull again to aim")}},up(x,y){
   if(!start)return;aim(x,y);start=null
   if(power[1]<32){q.bad(300,264,'Pull down');rest=.36;return}
   q.sound(69);flight=.001
@@ -8127,11 +8129,11 @@ game({
  clues:'squash|squash court|played squash|squash match|squash tournament|squash racket|squash practice|squash club|playing squash|squash courts|squash lesson|squash team|squash camp|squash training',
  example:'The squash court had no air conditioning, so between games we stood under the hand dryer on its cold setting. You drew the path of a perfect boast on the steamed-up glass.',
  story:'Four bits of tape are still on the front wall after practice.',ending:'Four quiet thuds and a very loud high five.',
- goal:'Slide on the mint wall until the dotted rebound reaches the star. Release to hit. Make four boasts.',
- demo:[[.58,95,154,91,198,.85],[2.84,510,226,516,158,.53]],
+ goal:'Slide up or down on the mint side. Release when the dotted line turns mint. Hit all four stars.',
+ demo:[[.58,95,154,91,198,.85],[3.29,510,226,516,149,.78]],
  art:'.......ssmm.../......s*mmMm../.....sttMtMmM./....smmMtMtmM./....tmMtMtMmm./....mmMtmMtmM./....mmMMmMmM../....jwmmMMm.../...jjj......../..jjB........./.jjB........../yyB.........../zo............'
 },4,q=>{
- let active=false,y=178,travel=0,cool=0,last=0
+ let active=false,y=178,before=y,travel=0,cool=0,last=0,cheer=false
  const side=()=>q.n%2?1:-1,wall=()=>300+side()*217
  const spot=()=>[354,402,157,227][lo(q.n,3)]
  const start=()=>[313,234,258,371][lo(q.n,3)]
@@ -8147,8 +8149,8 @@ game({
  return {tap(x,v){
    if(travel||cool)return
    if((x-300)*side()<=0){q.bad(x,v,'Other wall');return}
-   active=true;place(v);q.sound(57);q.tell('Slide until your rebound reaches the star')
-  },move(x,v){if(active)place(v)},up(x,v){if(active){place(v);active=false;travel=.0001;q.sound(68)}},
+   before=y;active=true;place(v);q.sound(57);q.tell('Slide until your rebound reaches the star')
+  },move(x,v){if(active)place(v)},cancel(){if(active){active=false;y=before;q.tell("Slide again on the mint wall")}},up(x,v){if(active){place(v);active=false;travel=.0001;q.sound(68)}},
   draw(t,dt){
    if(dt){
     cool=hi(0,cool-dt)
@@ -8158,7 +8160,8 @@ game({
      travel+=dt
      if(travel>=1){
       const x=path(1)[0]
-      if(good()){q.ok(x,102,'Great boast!');y=176}
+      cheer=good()
+      if(cheer){q.ok(x,102,'Great boast!');y=176}
       else q.bad(x,140,end()<83||end()>517?'One wall only':(end()-spot())*side()>0?'Slide lower':'Slide higher')
       travel=0;cool=.56
      }
@@ -8201,26 +8204,33 @@ game({
    glow(spot(),95,52,k);rect(spot()-limit(),71,limit()*2,35,I,6);rect(spot()-limit()+4,75,limit()*2-8,27,ok?G:P,6)
    star(spot(),90,11,k)
    const X=start()
-   shadow(X+41,292,1.14);pilot(X+44,289,1.16,travel?'throw':'idle',-1)
+   // Keep the racket on the wall side of the player. Follow through, then recover.
+   const dir=side(),swing=travel&&!instant?S(PI*lo(1,travel*2.65)):0
+   const px=X-dir*44+dir*swing*7
+   shadow(px,292,1.14);pilot(px,289,1.16,cool&&cheer?'cheer':travel&&travel<.38?'throw':'idle',dir)
    shadow(X+3,293,.83)
-   at(X+4,269,1,()=>{stick(1,1,19,30,I,7);oval(0,0,14,19,I);oval(0,0,11,16,B)
+   at(X-dir*4+dir*14*swing,269-9*swing,1,()=>{
+    c.scale(-dir,1)
+    stick(1,1,19,30,I,7);stick(4,5,18,29,O,3)
+    oval(0,0,14,19,I);oval(0,0,11,16,B)
     for(let i=-1;i<=1;i++){block(i*5,-13,2,27,W);block(-9,i*7,18,2,W)}
-   },travel?-1:.49)
+   },dir*(swing*1.14-.49))
    if(travel){const [a,b]=path(hi(0,travel-.08));shadow(clamp(a,90,510),b+16,.64)}
    for(let j=0;j<=30;j++){
     const [x,v]=path(j/30)
     if(x>=80&&x<=520){block(x-3,v-3,6,6,I);block(x-2,v-2,4,4,k)}
    }
-   if(last>0){
+   if(last>0&&!instant){
     glow(wall(),y,55,W)
     const a=1-last/.35
     for(let i=0;i<10;i++)block(wall()-side()*a*(13+4*i),y+C(i*4)*32*a,4,3,i%2?M:W)
    }
-   target(wall(),y,t,17,M);block(wall()-5,y-2,10,4,W)
+   target(wall(),y,instant?0:t,17,M);block(wall()-5,y-2,10,4,W)
    const [x,v]=path(travel)
-   if(travel)for(let i=5;i>0;i--){const [tx,ty]=path(hi(0,travel-i*.014));dot(tx,ty,8-i,'#4628466d')}
+   if(travel&&!instant)for(let i=5;i>0;i--){const [tx,ty]=path(hi(0,travel-i*.014));dot(tx,ty,8-i,'#4628466d')}
    bead(clamp(x,80,520),v,9,I);dot(clamp(x,80,520)+3,v,1.65,Y);dot(clamp(x,80,520)-1,v+3,1.65,Y)
-   badge(active&&ok?'Release!':travel?'Rebound':side()<0?'Slide on the left wall':'Slide on the right wall',300,334,279,active&&ok?G:I)
+   const instruction=cool?(cheer?'Great boast!':'Try again'):travel?'Rebound':active?(ok?'Release!':(end()-spot())*side()>0?'Slide lower':'Slide higher'):side()<0?'Slide on the left wall':'Slide on the right wall'
+   badge(instruction,300,334,279,active&&ok?G:I)
   }}
 })
 
@@ -8231,7 +8241,7 @@ game({
  example:'You brought two left gloves to the hockey rink. I wore one backward and promised to make every save with the other hand. I still owe you three goals.',
  story:'The pond lights have come on for one last round of shots.',ending:'Six saves, two left gloves and a very surprised goalie.',
  goal:'Touch to start. Slide your glove over the flashing ring and keep it there until the puck arrives. Save six shots.',
- demo:[[.47,282,247,150,133,1.61],[2.3,159,133,473,248,.88]],
+ demo:[[.47,282,247,150,133,1.61],[2.66,159,133,459,227,.72],[4.55,459,227,309,113,.71]],
  art:'..ww........./..sB........./...js......../...jB......../....sB......./....jB......./.....jB....../wwwww.jB...../CCCBB..sB..../........jB.../........jBwww/.........BBBj'
 },6,q=>{
  const marks=[[150,137],[459,227],[309,113],[120,247],[436,129],[295,242],[209,176],[400,181]]
@@ -8321,7 +8331,7 @@ game({
  example:'I was so pleased with my first rugby try that I forgot to put the ball down. You chased me ten yards past the line yelling, “It still counts if you stop now!”',
  story:'Every few strides a new gap opens on the wing.',ending:'We get the ball down just inside the chalk.',
  goal:'Tap to pass to the teammate in the gold lane. Stay put if you’re already there. Beat six defensive lines.',
- demo:[[.68,171,130],[2.41,163,300]],
+ demo:[[.68,171,130],[3.89,163,294]],
  art:'.......wwcccc../.....wwzzddbb../...wwwzzddcbbw./..wwwzzwcccbbww/.wwwwzwcccbbwwi/.wwzzwwwbbwwwwi/wwzzzwwwcwwwwi./wzooowwwwiwwi../wooooccwwwww.../wobccbbwww...../bbbbbbww.......'
 },6,q=>{
  let lane=1,change=null,x=559,step=0,go=false,wait=0,counted=false,leadX=[159,235,159]
@@ -8473,7 +8483,7 @@ game({
  example:'At the skate park I made you listen to the wheels on the halfpipe. The little pause in the middle was how you knew somebody had made it into the air.',
  story:'Four foil stars are taped just above the rim of the halfpipe.',ending:'We roll down with all four on the deck.',
  goal:'Tap to roll. Press the mint side as you enter it. Hold across the bottom, then release on gold. Collect four stars.',
- demo:[[.46,242,270],[1.41,281,279,418,224,.72],[3.28,295,270,212,217,.63]],
+ demo:[[.46,242,270],[1.41,281,279,418,224,.72],[4.57,407,270,212,217,.71]],
  art:'.............wy/............wyr/...........wzr./ww........wzr../wyr....wwwzr.../.oyyyyyyyrrB.../..orrrrrrBBj.../....BBB..jBj.../...BzzB...B..../...BjjB......../....BB.........'
 },4,q=>{
  let play=false,u=0,dir=1,charge=0,held=false,ready=false,issued=false,flying=0
@@ -8493,7 +8503,7 @@ game({
     if((x<300)!==(dir>0)){q.tell('Press the side with the mint strip');return}
     held=true;q.sound(57)
    }
-  },up(){
+  },cancel(){if(held){held=false;charge=0;issued=true;q.tell("Try the next pass")}},up(){
    if(!held)return
    held=false
    if(release()&&charge>=threshold()){ready=true;q.sound(76)}
@@ -8540,9 +8550,9 @@ game({
    }
    block(18,339,562,12,I);block(21,341,558,4,'#9a4a4e')
    const x=xAt(u),h=floor(x)-15-76*S(PI*flying)
-   const k=q.n%2?68:532
+   const k=q.n%2?68:532,pulse=instant?0:5*S(t*4)
    if(flying&&!instant)for(let i=0;i<7;i++){const p=unit(flying*1.5);star(x+37*p*C(i*.9),84+32*p*S(i*.9),6*(1-p)+1,Y)}
-   if(!flying){glow(k,79,46,Y);star(k,79+5*S(t*4),25,I);star(k,79+5*S(t*4),21,Y);star(k,79+5*S(t*4),9,W)}
+   if(!flying){glow(k,79,46,Y);star(k,79+pulse,25,I);star(k,79+pulse,21,Y);star(k,79+pulse,9,W)}
    shadow(x,floor(x),1.72)
    at(x,h,1,()=>{
     for(let s of [-1,1]){bead(s*20,9,6,I);dot(s*20,9,3,Y)}
@@ -8557,7 +8567,7 @@ game({
    if(play&&!ready&&!flying&&!held&&!issued&&!recovering()){
     const a=300-89*dir
     glow(a,252,pumping()?29:18,M)
-    for(let i=-1;i<=1;i+=2)stick(a+10*i,246+4*S(t*8),a,256+4*S(t*8),M,5)
+    for(let i=-1;i<=1;i+=2)stick(a+10*i,246+(instant?0:4*S(t*8)),a,256+(instant?0:4*S(t*8)),M,5)
    }
    badge(action,300,45,256,canLift?'#a1542b':pumping()?G:I)
   }}
@@ -8570,7 +8580,7 @@ game({
  example:'Our first slackline was barely a foot above the grass. You held out one finger for me to lean on. Halfway across I noticed you were holding it an inch below my hand.',
  story:'It is only twelve steps from our tree to the picnic blanket.',ending:'There are two cold peaches waiting at the far end.',
  goal:'Tap left or right to nudge the gold bead into the mint band. Let it settle between taps to take twelve steps.',
- demo:[[.45,168,260],[1.3,150,265],[2.17,454,285],[2.91,453,313]],
+ demo:[[.45,168,260],[1.42,150,265],[3.24,454,285],[4.29,453,313],[5.29,421,295]],
  art:'ww...........wi/cc...........bc/dc....wyy....bc/dc....yzo....bc/ww.....o.....ww/wst.........stw/dcstm.....stmcb/dc.mmtttttmm.cb/dc..MMMMMMM..cb/bb...........bb'
 },12,q=>{
  let lean=.28,step=0,flow=0,go=false,stun=0,glowL=0,glowR=0,active=0
@@ -8651,7 +8661,7 @@ game({
  example:'I could always tell which lane you were swimming in without my glasses. You were the only one who stopped at the wall to wave at me on every lap.',
  story:'The coach has drawn five strokes on the foggy pool glass.',ending:'We touch the wall to the sound of a single whistle.',
  goal:'Trace each stroke from the gold bead through the white beads in one drag. Follow all five paths.',
- demo:[[.53,111,279,478,183,1.28]],
+ demo:[[.53,111,279,478,183,1.28],[2.71,481,255,117,266,1.61,[[381,214],[300,187],[199,214]]]],
  art:'...whhhrr..../..wphhrrRR.../.wphrrrrRRR../.wrrrrrrRRRR./..ssBBssBBss./.sj*Bjsj*Bjj./..BBBiBBBi.../....hrrrr..../............./..sttm...stm./stm..sstm..ms/.MM..MM..MM..'
 },5,q=>{
  const forms=[
@@ -8686,7 +8696,7 @@ game({
   const [a,b]=form()[0]
   if(H(x-a,y-b)<(q.easy?69:50)){drag=true;index=1;hand=[x,y];q.sound(62);q.tell('Follow the white beads without lifting')}
   else q.bad(x,y,'Start on gold')
- },move:follow,up(x,y){
+ },move:follow,cancel(){if(drag){index=0;drag=false;hand=null;q.tell("Start again at the gold bead")}},up(x,y){
   if(drag)follow(x,y)
   if(drag){q.bad(x,y,'One long stroke');index=0;drag=false;hand=null}
  },draw(t,dt){
@@ -8790,7 +8800,7 @@ game({
  return {tap(x,y){
   if(to||rest)return
   preview=aim(x,y);q.tell('Release on a clear line')
- },move(x,y){if(preview)preview=aim(x,y)},up(x,y){
+ },move(x,y){if(preview)preview=aim(x,y)},cancel(){if(preview){preview=null;q.tell("Choose your line again")}},up(x,y){
   if(!preview)return
   const target=aim(x,y)
   preview=null
@@ -8874,7 +8884,7 @@ game({
  example:'I jumped rope with your cousins in the driveway. For the first time in years I remembered every word of the Double Dutch song, including the verse we weren’t supposed to sing at school.',
  story:'Two striped ropes are turning to a playground rhyme.',ending:'Everyone joins in on the last word.',
  goal:'Tap to start. Tap again as the bead enters the gold zone. Hold through both beads on double turns. Clear five rounds.',
- demo:[[.43,295,257],[1.54,305,245],[3.16,300,249,300,249,.48]],
+ demo:[[.43,295,257],[1.54,305,245],[3.52,300,249,300,249,.68]],
  art:'....ssmmi...../..ssm..mMM..../.sm......Mm.../sm........Mm../sm..rrr...mM../Mm..rrr...sm../.Mm..rr..sm.../..Mm..rrsm..../...Mmtmrr...../....tm..rr..../...zy....rr.../..oo......DR..'
 },5,q=>{
  let phase=0,u=0,air=0,held=false,hits=0,failed=false,jumped=false
@@ -8900,7 +8910,7 @@ game({
  return {tap(){
   if(!phase){phase=1;q.sound(56);q.tell('Jump when the bead reaches gold');return}
   if(phase===1&&!jumped){jumped=held=true;air=.001;q.sound(63)}
- },up(){held=false},draw(t,dt){
+ },cancel(){if(held&&!failed&&hits<=pair()){air=u=hits=0;jumped=false;q.tell("Jump again on gold")}held=false},up(){held=false},draw(t,dt){
   if(dt&&phase){
    // Resolve the rope at its crossing time. Releasing a held jump starts the descent.
    function nextAir(delta){
@@ -8953,7 +8963,7 @@ game({
  example:'You laced my roller skates three times because I kept saying one ankle felt funny. It took a full lap to figure out I had a second sock wedged in the toe.',
  story:'The whole team wants to see our new striped socks in front.',ending:'We roll through the finish shoulder to shoulder.',
  goal:'Hold Inside or Outside past the red blocker and through the gold star. Slide to change lanes. Collect six.',
- demo:[[.37,179,319,172,320,2.11],[2.61,427,316,435,319,.72]],
+ demo:[[.37,179,319,172,320,2.11],[2.79,427,316,435,319,1.76]],
  art:'...wppp......./...pRrR......./...wwrR......./...rrrRww...../...wrrrwwz..../..wprrrrrrw.../..RrrrrRRRR.../..wwwwwwwww.../..BjjjBBjjB.../..BzzB.BzzB.../...BB...BB....'
 },6,q=>{
  let running=false,lane=1,desired=1,angle=PI,dist=0,lap=0,collision=0,blocked=false,held=false,coast=0
@@ -8970,7 +8980,7 @@ game({
  return {tap(x,y){
   if(y<268){q.tell('Use the two lane buttons below the track');return}
   running=true;steer(x);q.tell('Hold until you pass the star')
- },move(x){if(held)steer(x)},up(){held=false},draw(t,dt){
+ },move(x){if(held)steer(x)},cancel(){held=false;coast=0;desired=lane},up(){held=false},draw(t,dt){
   if(dt&&running){
    if(held)coast=q.easy?.25:.14
    else coast=hi(0,coast-dt)
@@ -9030,7 +9040,7 @@ game({
   at(x,y,1,()=>{
    pilot(0,-2,.89,collision?'jump':coast?'run':'idle',S(angle)>0?-1:1)
    block(-13,-5,26,6,Y);wheel(-10,1,5);wheel(10,1,5)
-  },collision?S(18*collision)*.36:0)
+  },collision&&!instant?S(18*collision)*.36:0)
   text(blocked?'Go around':!held?'Hold '+(next(0)?'outside':'inside'):next(0)?'Outside':'Inside',300,163,22,Y)
   if(!blocked){
    const distance=unit((spacing-dist)/approach)
@@ -9048,7 +9058,7 @@ game({
  example:'We practiced the relay handoff behind the cafeteria with an empty paper towel roll. The first time we got it right you kept running until I caught up to tell you.',
  story:'Four teammates are waiting for the little orange baton.',ending:'The last runner carries all our initials over the line.',
  goal:'Drag the orange baton into the next runner’s circle. Let go when the ring glows. Complete four exchanges.',
- demo:[[.53,199,183,372,182,.76],[1.88,205,169,348,147,.94]],
+ demo:[[.53,199,183,372,182,.76],[2.51,205,169,444,189,.94]],
  art:'....*........y/....wi......yz/....i......yzr/.........wyor./........wzor../.......wyor.../......wyor..w./.....wyor..iw./....wyor....../...wyor......./..wyor......../.wyor........./byor..........'
 },4,q=>{
  let drag=null,rest=0,clock=0,drop=0
@@ -9064,7 +9074,7 @@ game({
   const [a,b]=get()
   if(H((x-a)*1.32,y-b)<(q.easy?72:54)){drag=[x,y];q.sound(60);q.tell('Follow the circle and release inside')}
   else q.bad(x,y,'Grab orange')
- },move(x,y){if(drag)drag=[x,y]},up(x,y){
+ },move(x,y){if(drag)drag=[x,y]},cancel(){if(drag){drag=null;q.tell("Pick up the baton again")}},up(x,y){
   if(!drag)return
   if(lit(x,y)){q.ok(x,y,'Clean pass');rest=.82;drop=0}
   else{q.bad(x,y,'Try again');drop=.49;rest=.5}
@@ -9094,7 +9104,7 @@ game({
   if(!rest||drop){
    const r=q.easy?52:38
    for(let j=0;j<19;j++){
-    let a=t*1.6+2*PI*j/19;bead(u+r*C(a),v+r*S(a),4,hit?M:Y)
+    let a=(instant?0:t*1.6)+2*PI*j/19;bead(u+r*C(a),v+r*S(a),4,hit?M:Y)
    }
    if(hit)glow(u,v,54,M)
   }
@@ -9105,7 +9115,7 @@ game({
   }
   else if(drop)baton(x+48,y+86-104*drop,12*drop)
   else if(rest)baton(u,v,-.56)
-  else{glints(x,y,t,1.3);baton(x,y,.39)}
+  else{if(!instant)glints(x,y,t,1.3);baton(x,y,.39)}
   badge(hit?'Release!':drag?'Into the circle':rest&&!drop?'Next runner':'Drag the baton',300,312,212,hit?G:I)
  }}
 })
@@ -10606,7 +10616,7 @@ registerNew({
     if(height<11){k.no(xs[n],182,'Start low and drag upward for a bigger swing.');height=0;return}
     swing=.28
   }
-  return {tap,move:pull,up,draw(t,dt){
+  return {tap,move:pull,up,cancel(){if(held){held=false;height=0}},draw(t,dt){
     if(swing){
       swing=max(0,swing-dt)
       if(!swing){
@@ -11178,7 +11188,7 @@ registerNew({
       rect(-r*.45,-r*.55,6,5,milk)
     })
   }
-  return {tap,up,draw(t,dt){
+  return {tap,up,cancel(){drag=null},draw(t,dt){
     if(drag)swipeClock+=dt
     if(anim){
       anim=max(0,anim-dt)
@@ -20580,7 +20590,12 @@ function demoTip(id){
   59:'Keep your eye on the sugar',60:'Check the stamps row by row',
   66:'MOON ends in N. What starts with N?',94:'Hold to dig at a bright leaf pile',
   106:'Tap when each ripple glows mint',108:'Swipe toward gold on the bounce',
-  110:'Hold to rise, release to drop',117:'Red mitts mean swipe down',
+  110:'Hold to rise, release to drop',
+  113:'Pull away from the saucer to aim',114:'Slide on the lit side and release on mint',
+  115:'Cover the ring before the puck arrives',116:'Pass after the next flag appears',
+  118:'Hold on mint, lift on gold',119:'Let the bead settle after each tap',120:'Follow the beads in one stroke',
+  122:'Hold through both ropes',123:'Hold your lane past the star',
+  124:'Release inside the glowing ring',117:'Red mitts mean swipe down',
   169:'Tap to change tracks between berries',187:'Slide to meet each note at the line'
  })[id]||'Press Start game when you’re ready'
 }
@@ -20687,7 +20702,7 @@ function coach(g){
  init();
  return function(t,dt){
  if(t<4.7||instant){vignette(g,t);return}
- if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,169:5.66}[g.id]||6.25)){init()}
+ if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
  // Keep the first gesture clear of the opening dissolve.
  dt=min(.049,dt,max(0,t-5.57));T+=dt;
  stage(g.id,instant?0:T);rect(0,0,600,360,'#2a13342e');
@@ -21152,10 +21167,15 @@ function play(easy=false){
   paused=!paused;last=0;gameFrozen=musicPaused=paused;syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
  }
- onBackground=()=>{if(timed&&!paused&&!over)pauseGame()}
  shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare'))),'flight',draw,g.title+' · '+g.goal);
  const voice=g.look?.kind==='music'&&g.look.key!=='piano'?g.look.key:''
+ // shell clears callbacks from the previous screen. Bind only after mounting.
+ onBackground=()=>{
+  if(paused||over)return
+  if(timed)pauseGame()
+  else if(pressed!==null&&handler.cancel)interruptDrag()
+ }
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
  update=()=>{if(over&&freeze>.71)winScene(false)};
  cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';
