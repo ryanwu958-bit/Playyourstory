@@ -7380,7 +7380,7 @@ game({
  demo:[[.45,158,167],[1.52,204,237],[2.51,307,237]],
  art:'....wwwii.../..wwinnnna../.winnaaavvl./innaaavvlllk/aaavvvlllllk/.vllllllkkk./....kkk...../............/..sstmmmmts./mm........mt/.ttmmMMmmtt./....sssss...'
 },7,q=>{
- let index=0,u=0,phase=0,bounced=false,sprayAge=1,sprayX=0
+ let index=0,u=0,phase=0,bounced=false,sprayAge=1,sprayX=0,echoes=[]
  const sx=()=>96+index*109,duration=()=>q.easy?1.38:1.15-index*.07
  const cue=()=>1-(q.easy?.38:.28+lo(q.misses,3)*.035)
  function toss(){u=0;phase=1;bounced=false;q.sound(54)}
@@ -7397,11 +7397,12 @@ game({
    u+=dt/duration()
    if((phase===1||phase===3)&&u>=(bounced?1:1.09)){
     sprayAge=0;sprayX=sx()+109
+    echoes.push({x:sprayX,t,good:bounced})
     if(phase===1&&bounced){
      q.ok(sprayX,238,['Plink!','Two!','Ripple!','Across!'][index]);index++
      if(index<4&&q.n<7)toss();else{phase=2;u=0}
     }else{if(phase===1)q.bad(sprayX,239,'A bit late');phase=2;u=0}
-   }else if(phase===2&&u>.8){phase=0;index=0;u=0}
+   }else if(phase===2&&u>.56){phase=0;index=0;u=0;q.tell('Tap to throw')}
   }
   sprayAge+=dt;pool(214,t,'#4387b6');waterlight(214,t)
   for(let j=0;j<6;j++){
@@ -7411,9 +7412,21 @@ game({
   }
   for(let i=0;i<4;i++)leaf((111*i+t*13)%591,273+22*S(6*i+t),t+i,i%2?'#d44736':O)
   for(let i=0;i<6;i++){let x=564+i*7,y=255-40*C(i*4);stick(x,307,x+4*S(t+i),y,'#49805c',4);oval(x+4*S(t+i),y,5,12,'#993f32');block(x-2,y-10,3,7,O)}
+  while(echoes.length&&t-echoes[0].t>2.2)echoes.shift()
+  for(const e of echoes){
+   const p=unit((t-e.t)/2.2)
+   for(let j=0;j<24;j++){
+    const a=j*PI/12,r=17+71*p
+    block(e.x+r*C(a)-3,242+r*.25*S(a),2+5*(1-p),2,e.good?'#b6fff0':'#a5cbe9')
+   }
+  }
   for(let i=0;i<4;i++){let x=205+109*i,r=28+3*S(t*4+i),hot=phase===1&&index===i&&u>=cue()
    oval(x,241,r+3,10,I);oval(x,240,r,8,hot?M:index===i&&phase?Y:W);oval(x,240,r-6,4,T)
    if(hot)glints(x,231,t)
+   if(phase===1&&i===index&&!bounced){
+    const gap=9+34*(1-unit(u/cue()))
+    for(const sign of [-1,1])for(let k=0;k<3;k++)block(x+sign*(gap+3*k)-2,218-3*k,5,4,hot?M:Y)
+   }
   }
   for(let a of [12,76]){rect(a,252,14,57,'#68353d');block(a+3,258,4,39,'#b96043')}
   for(let i=0;i<4;i++){block(i*27,238,26,22,'#643347');block(i*27,238,26,10,'#df9451');block(i*27+3,240,13,2,W)}
@@ -7428,7 +7441,13 @@ game({
   splash(sprayX,239,sprayAge)
   if(phase!==2){
    const path=a=>[sx()+109*a,236-37*(1-a)*(index?0:1)-4*(76-10*index)*a*(1-a)]
-   trace(path,u,1,bounced?M:W,.12)
+   if(phase===1){
+    trace(path,u,1,bounced?M:W,.12)
+    for(let j=1;j<5&&u>j*.04;j++){
+     const [a,b]=path(u-j*.04)
+     block(a-2,b,7-j,3,bounced?M:W)
+    }
+   }
    const [x,y]=path(lo(1,u));oval(x,241,12,3,'#12335291')
    at(x,y,1,()=>{oval(0,0,14,7,I);oval(0,-1,12,5,'#9088ae');block(-7,-5,10,3,W)},S(18*t)*.26)
   }
@@ -7593,13 +7612,14 @@ game({
  demo:[[.49,147,258,147,258,.79],[2.27,411,180]],
  art:'...sw....ww./.ttmm..wtm../.smM...mj.../....ss....../..ssjMMMMss./sssjBjjjmmtm/mmBBjjjjsmmM/MMBjjjjjjtMM/.BBCBBBBBBM./...CCCCCC...'
 },3,q=>{
- let phase=0,force=.2,d=0,air=0,tuck=false,wet=1,x=0,trial=0
+ let phase=0,force=.2,d=0,air=0,tuck=false,wet=1,x=0,fold=0,landedAt=null
  const zone=()=>[391,282,509][lo(2,q.n)],span=()=>q.easy?56:43
  const reach=()=>210+345*force,aim=()=>A(reach()-zone())<span()
- function pos(p){return [mix(125,reach(),p),mix(136+30*force,262,p)-(453+130*force)*p*(1-p)]}
+ function pos(p){return [mix(125,reach(),p),mix(136+30*force,262,p)-(420+112*force)*p*(1-p)]}
+ const falling=()=>air>=.5-(126-30*force)/(2*(420+112*force))
  function tuckNow(){
-  if(air<.43){q.tell('Wait until you start falling');return}
-  if(air<.97){tuck=true;q.sound(75);q.tell('Knees in!')}
+  if(!falling()){q.tell('Wait until you start falling');return}
+  tuck=true;fold=air;q.sound(75);q.tell('Knees in!')
  }
  return {tap(){
   if(phase===0){phase=1;d=0;force=0;q.sound(48);q.tell('Release above the stripes')}
@@ -7613,7 +7633,7 @@ game({
    if(phase===1){d+=dt*(q.easy?.49:.67);force=1-A(d%2-1)}
    if(phase===2){air+=dt*(q.easy?.52:.69)
     if(air>=1){
-     x=reach();wet=0;phase=3;trial++
+     x=reach();wet=0;phase=3;landedAt=zone()
      if(!aim())q.bad(x,257,x>zone()?'A little far':'More spring')
      else if(!tuck)q.bad(x,257,'Tap to tuck')
      else q.ok(x,257,'Cannonball!')
@@ -7621,7 +7641,7 @@ game({
    }else if(phase===3&&wet>.91){phase=0;force=.2}
   }
   pool(235,t,'#38bbc0')
-  streamers(0,610,5,19,t,14)
+  streamers(0,143,5,15,t,4);streamers(371,613,5,17,t,7)
   for(let i=0;i<14;i++){
    block(84+i*37,272+5*S(i+t*3),14,2,'#a6ffeb79')
    block(92+i*37,282+3*C(i+t*3),22,2,'#126ea966')
@@ -7644,8 +7664,11 @@ game({
    let x=j*9,y=137+flex*(j/16)**2
    block(x,y,10,14,I);block(x,y,10,9,j%3?M:W)
   }
-  const a=zone(),w=span(),y=265+3*S(t*3)
-  oval(a,y,w+15,21,I);oval(a,y,w+12,18,aim()?M:O);oval(a,y,w,10,T)
+  const a=phase===3?landedAt:zone(),w=span(),y=265+3*S(t*3)+(phase===3?8*S(wet*13)*Math.exp(-wet*4):0)
+  oval(a,y+11,w+21,17,'#19527760')
+  oval(a,y,w+15,21,I);oval(a,y,w+12,18,(phase===3?A(x-a)<w:phase!==0&&aim())?M:O);oval(a,y,w,10,T)
+  for(let side of [-1,1])for(let j=0;j<3;j++)block(a+side*(18+j*3)-4,y+10+j,7,5,W)
+  block(a-14,y-16,24,3,'#fff8b9')
   for(let s of [-1,1])block(a+s*(w+5)-4,y-8,9,17,W)
   if(phase<2){
    trace(pos,0,1,aim()?M:Y,.05)
@@ -7653,10 +7676,12 @@ game({
    pilot(121,pos(0)[1],1.26,'idle')
   }else if(phase===2){
    let [x,y]=pos(air)
-   at(x,y-26,1,()=>pilot(0,26,tuck?.95:1.22,tuck?'jump':'throw'),tuck?.58:-.16+air*.16)
+   const p=tuck?(instant?1:unit((air-fold)*7)):0
+   if(falling()&&!tuck)glow(x,y-17,45,M)
+   at(x,y-26,1,()=>pilot(0,26,1.22-.27*p,tuck?'jump':'throw'),mix(-.16+air*.16,.58,p))
   }
   if(wet<.7){splash(x,264,wet);splash(x-15,268,wet*.8);splash(x+14,263,wet)}
-  badge(['Hold to spring',aim()?'Release!':'Line up the arc',tuck?'Tucked in':air>=.43?'Tap to tuck':'Ready…','Splash!'][phase],339,304,222,(phase===1&&aim())||(phase===2&&air>=.43)?G:I)
+  badge(['Hold to spring',aim()?'Release!':'Line up the arc',tuck?'Tucked in':falling()?'Tap to tuck':'Ready…','Splash!'][phase],339,304,222,(phase===1&&aim())||(phase===2&&falling())?G:I)
  }}
 })
 
@@ -7764,7 +7789,15 @@ game({
   const a=r*2*PI,v=(1-C(a))/2
   return [104+(aim[0]-104)*v-32*S(a),231+(aim[1]-231)*v-74*S(a)]
  }
- function near(){let [x,y]=bell();for(let i=0;i<65;i++){let [u,v]=arc(i/64);if(H(x-u,y-v)<31)return true}return false}
+ let contact=null
+ function intercept(){
+  const [x,y]=bell()
+  for(let i=0;i<=160;i++){
+   const [u,v]=arc(i/160)
+   if(H(x-u,y-v)<(q.easy?40:33))return i/160
+  }
+  return null
+ }
  function set(x,y){aim=[clamp(x,248,539),clamp(y,86,239)]}
  function wood(x,y,a){
   at(x,y,1,()=>{for(let dir of [-1,1]){
@@ -7778,16 +7811,15 @@ game({
    if(u>(q.easy?.69:.78)&&hit)caught=true
    else if(u>.52)reset(false,hit?'Wait a bit':'Missed bell')
   }else if(!state){state=1;set(x,y);q.tell('Line up the dotted loop with the bell')}
- },move(x,y){if(state===1)set(x,y)},up(x,y){if(state===1){set(x,y);state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
+ },move(x,y){if(state===1)set(x,y)},up(x,y){if(state===1){set(x,y);contact=intercept();state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
  draw(t,dt){
   if(dt&&state===2){
    u+=dt*(q.easy?.423:.512+.039*q.n)
-   const [x,y]=arc(u),[a,b]=bell()
-   if(!hit&&H(x-a,y-b)<(q.easy?40:33)){hit=true;q.sound(79);q.sound(83)}
+   if(!hit&&contact!==null&&u>=contact){hit=true;q.sound(79);q.sound(83)}
    if(u>1)reset(hit&&caught,hit?caught?'Got it!':'Catch on green':'Missed bell')
   }
   if(dt&&state===3&&(wait-=dt)<=0){state=0;hit=false}
-  const [x,y]=bell(),lit=state===2?hit:near(),ready=state===2&&u>(q.easy?.69:.78)
+  const [x,y]=bell(),lit=state===2?hit:state<2&&intercept()!==null,ready=state===2&&hit&&u>(q.easy?.69:.78)
   grass(277,t)
   for(let i=0;i<7;i++){
    let a=(57+91*i+t*17)%650-20,b=(i*41+t*12)%259
@@ -7816,10 +7848,14 @@ game({
   if(state===2)trace(arc,hi(0,u-.15),u,Y,.019)
   shadow(75,279,1.6);pilot(75,278,1.58,state===2?'throw':'idle')
   if(ready){glow(104,231,54,M);glints(104,231,t,1.2)}
+  if(state===2&&hit&&!caught){
+   const r=19+52*(1-u)
+   for(let i=0;i<16;i++)block(107+r*C(i*PI/8),230+r*S(i*PI/8),4,4,ready?M:Y)
+  }
   bead(109,232,13,ready?M:O)
   if(state===2){const [px,py]=arc(u);wood(px,py,u*33)}
   else wood(122,219,-.71)
-  badge(state===2?(ready?'Catch!':hit?'Coming back':'Watch the bell'):lit&&state===1?'Release to throw':'Drag the loop',323,318,217,lit||ready?G:I)
+  badge(state===2?(caught?'Got it!':ready?'Catch!':hit?'Coming back':u>.71?'Missed bell':'Watch the bell'):state===3?'Next throw':lit&&state===1?'Release to throw':'Drag the loop',323,318,217,lit||ready?G:I)
  }}
 })
 
@@ -7970,7 +8006,7 @@ game({
  demo:[[.46,262,176,329,263,.72],[2.59,292,171,217,286,.59]],
  art:'...qqgGG..../..qqqgGGG.../.q*qGggGAG../.qqGGgGAAG../.qgggGGAAG../.gGggGAGA.../..GGGAAG.yy./..eyAAA.yyzz/..dz....zooz/.ed......zz./cb..........'
 },4,q=>{
- let start=null,power=[-52,78],flight=0,rest=0
+ let start=null,power=[-52,78],flight=0,rest=0,impact=null
  const plates=[[190,131],[428,94],[353,136],[227,88]]
  const base=()=>[300+[-23,22,0,34][lo(3,q.n)],262]
  function shot(){
@@ -7988,7 +8024,7 @@ game({
   bead(x,y,r,'#d8fa73')
   for(let j=0;j<7;j++)dot(x+(j?r*.61*C(j*1.047):0),y+(j?r*.61*S(j*1.047):0),r*.14,G)
  }
- return {tap(x,y){if(!flight&&!rest){start=[x,y];power=[0,0];q.sound(58);q.tell('Pull back until the dots meet the saucer')}},move(x,y){if(start)aim(x,y)},up(x,y){
+ return {tap(x,y){if(!flight&&!rest){impact=null;start=[x,y];power=[0,0];q.sound(58);q.tell('Pull back until the dots meet the saucer')}},move(x,y){if(start)aim(x,y)},up(x,y){
   if(!start)return;aim(x,y);start=null
   if(power[1]<32){q.bad(300,264,'Pull down');rest=.36;return}
   q.sound(69);flight=.001
@@ -7997,8 +8033,9 @@ game({
    rest=hi(0,rest-dt)
    if(flight&&(flight+=dt*1.04)>=1){
     const [x,y]=shot()
-    if(near())q.ok(x,y,'Soft touch')
-    else q.bad(x,y,y>166?'Over the net':y>plate()[1]+20?'More depth':y<plate()[1]-20?'Less depth':'Aim sideways')
+    impact={x,y,good:near()}
+    if(impact.good)q.ok(x,y,'Soft touch')
+    else q.bad(x<300?437:163,155,y>166?'Over the net':y>plate()[1]+20?'More depth':y<plate()[1]-20?'Less depth':'Aim sideways')
     rest=.56;flight=0;power=[-52,78]
    }
   }
@@ -8019,7 +8056,7 @@ game({
    let [x,y]=plates[i]
    if(i<q.n){shadow(x,y+5);pickle(x,y-3,11)}
    if(q.n!==i)continue
-   const k=near()?M:Y
+   const k=(start||flight)&&near()?M:Y
    glow(x,y,49,k);oval(x,y,40,24,I);oval(x,y-1,36,21,k);oval(x,y-2,29,15,W);oval(x,y-3,22,11,'#ca7380')
    heart(x,y-4,2.6,k);glints(x,y,t,1.2)
   }
@@ -8034,15 +8071,20 @@ game({
   at(a-16,b,1,()=>{rect(-9,9,17,40,I,4);block(-5,14,9,33,O);rect(-26,-39,52,65,I,16);rect(-22,-35,44,56,'#f8606a',12);block(-19,-31,37,7,'#ffbe8d');heart(0,-8,3,W)
    for(let j=0;j<5;j++)block(-5,25+j*4,11,2,'#7c483f')
    for(let j=0;j<4;j++)block(-20,-22+j*9,4,6,'#ffbc8e')},flight?.59:-.47)
-  if(!flight){
+  if(impact&&rest&&!impact.good){
+   const p=1-rest/.56
+   shadow(impact.x,impact.y+2,.85)
+   pickle(impact.x,impact.y-5-10*S(p*PI),11)
+  }
+  if(start){
    trace(point,0,1,near()?M:W,.042)
    oval(x,y,17,10,I);oval(x,y,13,7,near()?M:Y);oval(x,y,9,5,I)
   }
   if(start){const [x,y]=start;line(x,y,x+power[0],y+power[1],I,9);line(x,y,x+power[0],y+power[1],near()?M:W,4);bead(x,y,8,Y)}
   const [bx,by]=point(flight)
   if(flight)shadow(bx,mix(b,y,flight)+3,.85)
-  pickle(bx,by,15-flight*4)
-  badge(start?(near()?'Release!':'Pull to aim'):flight?'A little dink':'Drag down to aim',300,326,235,start&&near()?G:I)
+  if(!rest)pickle(bx,by,15-flight*4)
+  badge(start?(near()?'Release!':'Pull to aim'):flight?'A little dink':rest?(impact?.good?'Soft touch':'Try again'):'Drag down to aim',300,326,235,start&&near()?G:I)
  }}
 })
 
@@ -8160,22 +8202,26 @@ game({
  art:'..ww........./..sB........./...js......../...jB......../....sB......./....jB......./.....jB....../wwwww.jB...../CCCBB..sB..../........jB.../........jBwww/.........BBBj'
 },6,q=>{
  const marks=[[150,137],[459,227],[309,113],[120,247],[436,129],[295,242],[209,176],[400,181]]
- let glove=[300,260],step=0,u=0,phase=0,save=false
+ let glove=[300,260],step=0,u=0,phase=0,save=false,cover=0
+ const secure=q.easy?.08:.14
  const mark=()=>marks[step%marks.length]
  const radius=()=>q.easy?75:54
- const move=(x,y)=>{glove=[clamp(x,70,530),clamp(y,89,279)]}
+ const covered=()=>H(glove[0]-mark()[0],glove[1]-mark()[1])<radius()
+ const move=(x,y)=>{glove=[clamp(x,70,530),clamp(y,89,279)];if(!covered())cover=0}
  return {tap(x,y){move(x,y);if(!phase){phase=1;q.sound(56);q.tell('Cover the ring until the save')}},move,draw(t,dt){
   if(dt&&phase){
    if(phase===1){
-    let old=u;u+=dt*(q.easy?.52:.66+.056*q.n)
+    const speed=q.easy?.52:.66+.056*q.n
+    cover=covered()?cover+lo(dt,(1-u)/speed):0
+    let old=u;u+=dt*speed
     if(old<.5&&u>=.5)q.sound(55)
     if(u>=1){
-     const [a,b]=mark();save=H(glove[0]-a,glove[1]-b)<radius()
+     const [a,b]=mark();save=cover>=secure
      if(save)q.ok(a,b,'Glove save!')
-     else q.bad(a,b,'Almost')
+     else q.bad(a,b,covered()?'Cover sooner':'Almost')
      u=0;phase=2
     }
-   }else if((u+=dt)>.53){phase=1;step=q.n;u=0}
+   }else if((u+=dt)>.53){phase=1;step=q.n;u=0;cover=0}
   }
   rect(0,178,600,182,grad(178,361,'#b4ccec','#e1f4f2'))
   for(let j=0;j<30;j++){
@@ -8195,16 +8241,20 @@ game({
   rect(45,54,510,22,I,8);block(50,59,500,12,'#d3344c');block(52,60,492,4,'#ff9b83')
   pilot(304,196,1.13,phase===1?'throw':'idle',1,true)
   stick(316,166,346,198,I,9);stick(345,198,306,198,I,10);stick(345,195,308,195,W,4)
-  let [x,y]=mark(),[a,b]=glove,inReach=H(a-x,b-y)<radius(),k=inReach?M:Y
+  let [x,y]=mark(),[a,b]=glove,inReach=covered(),k=inReach&&cover>=secure?M:Y
   if(phase!==2){
    for(let j=0;j<26;j++){
     let angle=j*PI/13+t*.73,r=radius()*(1.13-.13*u)
     let x1=x+C(angle)*r,y1=y+S(angle)*r
-    block(x1-5,y1-5,10,10,I);block(x1-3,y1-3,6,6,k)
+    block(x1-5,y1-5,10,10,I);block(x1-3,y1-3,6,6,inReach&&j<26*cover/secure?M:k)
    }
    trace(r=>[mix(303,x,r),mix(196,y,r)-37*S(r*PI)],0,1,W,.11)
   }
   const r=phase===2?1:u**1.4,px=mix(302,x,r),py=mix(196,y,r)-37*S(r*PI)
+  if(phase===1&&u>.28)for(let i=1;i<=6;i++){
+   const v=(u-.04*i)**1.4
+   block(mix(302,x,v)-4,mix(196,y,v)-37*S(v*PI),9-i,3,W)
+  }
   if(phase!==2||!save){
    oval(px,py,11+16*r,7+11*r,I);oval(px,py-4-r*4,9+15*r,4+10*r,'#625773')
    block(px-8,py-5-r*5,16,3,W)
@@ -8222,9 +8272,12 @@ game({
    for(let x of [-25,-17,-9,10,18])block(x,51,4,8,'#883446')
    rect(-48,-7,31,29,I,8);rect(-45,-2,24,21,W,8)
    oval(0,8,23,15,I);oval(0,7,19,11,save&&phase===2?P:inReach?M:'#df9b55')
-   if(save&&phase===2)block(-10,3,20,4,W)
+   if(save&&phase===2){
+    oval(0,9,19,11,I);oval(0,4,16,7,'#625773');block(-10,1,16,3,W)
+    if(!instant)glints(0,6,t,1.3)
+   }
   },(a-300)*.0009)
-  badge(!phase?'Touch to start':phase===2?save?'Caught!':'Next shot':inReach?'Hold it':'Cover the ring',300,330,189,inReach?G:I)
+  badge(!phase?'Touch to start':phase===2?save?'Caught!':'Next shot':inReach&&phase===1?cover>=secure?'Hold it':'Steady…':'Cover the ring',300,330,189,inReach?G:I)
  }}
 })
 
@@ -8402,6 +8455,7 @@ game({
  return {tap(x){
    if(!play){play=true;q.sound(56);q.tell('Press and hold on the mint side');return}
    if(flying||recovering())return
+   if(!pumping()&&!ready&&!issued){q.tell(dist()<0?'Wait for the mint strip':'Start on mint next time');return}
    if(pumping()&&!issued&&!ready){
     if((x<300)!==(dir>0)){q.tell('Press the side with the mint strip');return}
     held=true;q.sound(57)
@@ -8454,6 +8508,7 @@ game({
    block(18,339,562,12,I);block(21,341,558,4,'#9a4a4e')
    const x=xAt(u),h=floor(x)-15-76*S(PI*flying)
    const k=q.n%2?68:532
+   if(flying&&!instant)for(let i=0;i<7;i++){const p=unit(flying*1.5);star(x+37*p*C(i*.9),84+32*p*S(i*.9),6*(1-p)+1,Y)}
    if(!flying){glow(k,79,46,Y);star(k,79+5*S(t*4),25,I);star(k,79+5*S(t*4),21,Y);star(k,79+5*S(t*4),9,W)}
    shadow(x,floor(x),1.72)
    at(x,h,1,()=>{
@@ -8463,13 +8518,15 @@ game({
     pilot(0,-3,held?.94:1.08,flying?'jump':held?'throw':'idle',dir)
    },flying?dir*S(flying*PI)*.45:Math.atan(-2.22*((x-300)/223)**3))
    if(held){rect(205,91,190,18,I,6);rect(210,96,180*unit(charge/threshold()),8,charge>=threshold()?Y:M,4)}
-   const action=!play?'Tap to roll':flying?'Air time!':recovering()?'Coasting back':ready?'Up you go':release()&&held?'Release!':held?'Keep holding':pumping()&&!issued?'Hold now':'Watch the mint strip'
+   const canLift=release()&&held&&charge>=threshold()
+   const tooLate=dist()>(q.easy?212:195)||!held&&dist()>0&&!ready||held&&dist()>65&&charge<threshold()
+   const action=!play?'Tap to roll':flying?'Air time!':recovering()?'Coasting back':ready?'Up you go':canLift?'Release!':tooLate||issued?'Next pass':held?'Keep holding':pumping()?'Hold now':'Watch the mint strip'
    if(play&&!ready&&!flying&&!held&&!issued&&!recovering()){
     const a=300-89*dir
     glow(a,252,pumping()?29:18,M)
     for(let i=-1;i<=1;i+=2)stick(a+10*i,246+4*S(t*8),a,256+4*S(t*8),M,5)
    }
-   badge(action,300,45,256,held&&release()?'#a1542b':pumping()?G:I)
+   badge(action,300,45,256,canLift?'#a1542b':pumping()?G:I)
   }}
 })
 
@@ -8534,13 +8591,22 @@ game({
    rect(150,42,300,37,I,9);block(158,54,284,11,'#aa405c')
    block(300-width()*138,51,width()*276,17,M);block(298,51,4,17,W)
    const pointer=300+clamp(lean,-1,1)*134
-   if(go&&A(lean)<width()&&!stun){
+   if(go&&active>0&&A(lean)<width()&&!stun){
     const settle=unit((1.58-active)/.34)
     block(pointer-16,81,32,8,I);block(pointer-13,83,26*settle,4,settle>=1?M:Y)
    }
    bead(pointer,60,10,Y)
+   if(!stun&&q.n<12){
+    const foot=89+35*(q.n+1),h=rope(foot)
+    block(foot-7,h-1,14,11,I);block(foot-5,h,10,7,M)
+    if(!instant)glints(foot,h-5,t,.5)
+    if(!go||active<=0){
+     const side=lean>0?-1:1
+     for(let i=-1;i<=1;i++)stick(pointer+side*21,60,pointer+side*14,60+6*i,W,3)
+    }
+   }
    for(let i=0;i<4;i++){let s=wind(),x=300+((i*81+flow*77)%372-186)*s;block(x,97+i*6,25,2,W);block(x+s*11,95+i*6,8,2,W)}
-   for(let s of [-1,1])badge(s<0?'Lean left':'Lean right',300+144*s,312,189,(s<0?glowL:glowR)>0?G:I)
+   for(let s of [-1,1])badge(stun?'Balance…':s<0?'Lean left':'Lean right',300+144*s,312,189,((s<0?glowL:glowR)>0||(!stun&&!active&&lean*s<0))?G:I)
    for(let i=0;i<2;i++){let x=508+i*24;shadow(x,272);bead(x,259,13,O);oval(x+6,246,7,4,'#91e979')}
   }}
 })
@@ -8664,6 +8730,7 @@ game({
   const [a,b]=from,l=H(x-a,y-b),n=lo(1,radius()/hi(1,l))
   return [clamp(mix(a,x,n),41,559),clamp(mix(b,y,n),90,302)]
  }
+ const short=target=>H(target[0]-from[0],target[1]-from[1])<17
  function near(x,y){const [a,b]=hole().end;return H(x-a,y-b)<(q.easy?49:34)}
  function point(v){return [mix(from[0],to[0],v),mix(from[1],to[1],v)]}
  function tree(x,y,r){
@@ -8694,7 +8761,7 @@ game({
   if(!preview)return
   const target=aim(x,y)
   preview=null
-  if(H(target[0]-from[0],target[1]-from[1])<17){q.tell('Choose a spot farther from the disc');return}
+  if(short(target)){q.tell('Choose a spot farther from the disc');return}
   to=target;u=0;hit=null;q.sound(58);q.tell('Take another throw from where you land')
  },draw(t,dt){
   if(dt){
@@ -8740,14 +8807,20 @@ game({
   kite(a,b-34,t)
   for(let j=-2;j<=2;j++){stick(a+10*j,b-32,a+3*j,b,I,5);stick(a+10*j,b-32,a+3*j,b,W,2)}
   rect(a-27,b-36,54,10,I,4);block(a-24,b-34,48,6,R);rect(a-23,b-5,46,11,I,4);block(a-20,b-4,40,6,Y)
-  for(let [x,y,r] of hole().trees){oval(x,y,r+6,r+5,I+'55');oval(x,y,r,r,'#326c46');tree(x,y,r*.86)}
+  for(let [x,y,r] of hole().trees){
+   oval(x,y,r+6,r+5,I+'55');oval(x,y,r,r,'#326c46');tree(x,y,r*.86)
+   if(preview){
+    const limit=r*(q.easy?.77:1)+4
+    for(let j=0;j<24;j++)block(x-2+limit*C(j*PI/12),y-2+limit*S(j*PI/12),4,4,'#ffdfa4')
+   }
+  }
   for(let j=0;j<100;j++){
    const x=from[0]+radius()*C(j*.06283),y=from[1]+radius()*S(j*.06283)
    if(y<73||y>318)continue
    block(x-3,y-3,6,6,I);block(x-2,y-2,4,4,W)
   }
   if(preview){
-   const [a,b]=preview,k=inTheWay(preview)?R:M
+   const [a,b]=preview,k=inTheWay(preview)||short(preview)?R:M
    trace(t=>[mix(from[0],a,t),mix(from[1],b,t)],0,1,k,.055)
    oval(a,b,22,11,I);oval(a,b,20,9,k);oval(a,b,15,5,I)
   }
@@ -8756,7 +8829,7 @@ game({
   if(to){trace(point,u,1,W,.11);y-=64*S(PI*u)}
   oval(x,y-8,24,11,I);oval(x,y-11,21,8,R);oval(x,y-12,12,4,Y);block(x-13,y-16,12,2,W)
   if(hit&&rest)glints(...hit,t,1.2)
-  badge(to?'In flight':preview?inTheWay(preview)?'Pine ahead':'Clear shot':'Drag to aim',300,334,191,preview?inTheWay(preview)?'#9e3f5a':G:I)
+  badge(to?'In flight':rest?hit?'Try again':'Chains!':preview?short(preview)?'Aim farther':inTheWay(preview)?'Pine ahead':near(...preview)?'Basket in reach':'Clear shot':'Drag to aim',300,334,211,preview?short(preview)||inTheWay(preview)?'#9e3f5a':G:I)
  }}
 })
 
@@ -8774,7 +8847,7 @@ game({
  let phase=0,u=0,air=0,held=false,hits=0,failed=false,jumped=false
  const pair=()=>[0,1,0,1,1][lo(q.n,4)]
  const period=()=>q.easy?1.61:1.27-.047*q.n
- const high=()=>air?lo(1,air/.12,(.77-air)/.14):0
+ const high=(age=air)=>age>0?unit(lo(age/.12,(.77-age)/.14)):0
  function rope(t,k,offset,front){
   const phase=hi(0,(t-offset)/period()),s=C(PI*phase)
   const y=170-111*s
@@ -8784,8 +8857,8 @@ game({
    block(89+4.96*j-4,h-4,9,9,I);block(89+4.96*j-3,h-3,7,6,j%6<2?W:k)
   }
  }
- function test(){
-  if(high()<.33||hits===1&&!held){
+ function test(age){
+  if(high(age)<.33||hits===1&&!held){
    if(!failed)q.bad(300,256,hits===1?'Hold for both':'Jump on gold')
    failed=true
   }
@@ -8796,11 +8869,18 @@ game({
   if(phase===1&&!jumped){jumped=held=true;air=.001;q.sound(63)}
  },up(){held=false},draw(t,dt){
   if(dt&&phase){
-   if(air){air+=dt;if(!held&&air>.33&&air<.63)air=.63;if(air>.77)air=0}
+   // Resolve the rope at its crossing time. Releasing a held jump starts the descent.
+   function nextAir(delta){
+    if(!air)return 0
+    const age=air+delta
+    if(held||age<=.33||air>=.63)return age
+    return .63+age-hi(air,.33)
+   }
    if(phase===1){
     const before=u;u+=dt
-    if(before<period()&&u>=period())test()
-    if(pair()&&before<period()+.302&&u>=period()+.302)test()
+    if(before<period()&&u>=period())test(nextAir(period()-before))
+    if(pair()&&before<period()+.302&&u>=period()+.302)test(nextAir(period()+.302-before))
+    air=nextAir(dt);if(air>.77)air=0
     if(u>=period()+(pair()?.52:.26)){
      if(!failed)q.ok(300,192,hits===2?'Double!':'Clear!')
      u=0;phase=2;held=false
@@ -8826,9 +8906,10 @@ game({
   for(let j=0;j<=pair();j++){
    let p=x+w*.78*unit((clock-j*.302)/period())
    if(clock<period()+j*.302+.03)bead(p,314,10,j?M:Y)
+   if(j<hits&&phase===1)star(488+j*22,312,9,j?M:Y)
   }
-  const ready=v>=(q.easy?.75:.704)&&v<.97
-  badge(!phase?'Tap to turn':phase===2?'Next round':jumped&&held&&pair()?'Keep holding':jumped?(air?'In the air':'Next try'):ready?pair()?'Jump and hold':'Jump now':pair()?'Two ropes':'One rope',306,53,225,ready?G:I)
+  const ready=v>=(q.easy?.75:.704)&&clock<=period()-.04
+  badge(!phase?'Tap to turn':phase===2?'Next round':failed?'Try again':hits>pair()?'Clear!':jumped&&held&&pair()?'Keep holding':jumped?(air?'In the air':'Next try'):ready?pair()?'Jump and hold':'Jump now':pair()?'Two ropes':'One rope',306,53,225,ready?G:I)
  }}
 })
 
@@ -8860,13 +8941,15 @@ game({
   if(dt&&running){
    if(held)coast=q.easy?.25:.14
    else coast=hi(0,coast-dt)
-   const diff=desired-lane
+   const prevLane=lane,diff=desired-lane
    lane+=clamp(diff,-dt*4.5,dt*4.5)
    collision=hi(0,collision-dt)
    const advance=coast?dt*(q.easy?.74:1.02+.073*q.n):0
    angle+=advance;dist+=advance
    // The blocker guards an arc, so crossing the track into a star at the last instant clips it.
-   if(coast&&dist>=spacing-approach&&!blocked&&A(lane-next(0))>(q.easy?.60:.46)){
+   const entry=clamp(dist-(spacing-approach),0,advance)
+   const atGate=prevLane+clamp(diff,-4.5*dt*(1-entry/(advance||1)),4.5*dt*(1-entry/(advance||1)))
+   if(coast&&dist>=spacing-approach&&!blocked&&hi(A(atGate-next(0)),A(lane-next(0)))>(q.easy?.60:.46)){
     const [x,y]=loc(angle,lane)
     blocked=true;collision=.43;q.bad(x,y,'Clipped!')
    }
@@ -8915,7 +8998,12 @@ game({
    pilot(0,-2,.89,collision?'jump':coast?'run':'idle',S(angle)>0?-1:1)
    block(-13,-5,26,6,Y);wheel(-10,1,5);wheel(10,1,5)
   },collision?S(18*collision)*.36:0)
-  text(!held?'Hold '+(next(0)?'outside':'inside'):next(0)?'Outside':'Inside',300,163,22,Y)
+  text(blocked?'Go around':!held?'Hold '+(next(0)?'outside':'inside'):next(0)?'Outside':'Inside',300,163,22,Y)
+  if(!blocked){
+   const distance=unit((spacing-dist)/approach)
+   for(let j=0;j<7;j++)block(260+j*12,186,8,4,j<7*distance?dist<spacing-approach?Y:M:P)
+   if(held&&desired!==next(0))for(let side of [-1,1])stick(300+13*(2*next(0)-1),137,300,137+8*side,W,4)
+  }
   for(let j=0;j<2;j++)badge(j?'Outside':'Inside',169+262*j,330,208,held&&desired===j?G:I)
  }}
 })
@@ -9006,7 +9094,9 @@ game({
  function move(x,y){
   if(held&&H(x-148,y-191)>22)angle=Math.atan2(y-191,x-148)
  }
- return {tap(x,y){go=held=true;move(x,y);q.sound(56);q.tell('Keep the yellow handle inside mint')},move,up(x,y){move(x,y);held=false},
+ return {tap(x,y){
+  if(H(x-148,y-191)>121){q.tell('Touch the round dial to steer');return}
+  go=held=true;move(x,y);q.sound(56);q.tell('Keep the yellow handle inside mint')},move,up(x,y){move(x,y);held=false},
  draw(t,dt){
   if(dt){
    if(go)turn+=dt
@@ -9062,7 +9152,14 @@ game({
   stick(148,191,148+76*C(angle),191+76*S(angle),Y,6)
   bead(148+76*C(angle),191+76*S(angle),15,Y);bead(148,191,12,W)
   rect(274,309,268,31,I,8);rect(280,315,256*unit(charge),19,M,5)
-  badge(!go?'Drag the handle':breeze?'Steady…':'Find the wind',319,41,224,breeze?G:I)
+  if(go&&!rest&&!breeze){
+   const delta=Math.atan2(S(a-angle),C(a-angle))
+   for(let j=1;j<8;j++){
+    const d=angle+j*delta/8
+    bead(148+49*C(d),191+49*S(d),1+j*.38,j>5?M:Y)
+   }
+  }
+  badge(!go?'Drag the handle':rest?'Next gust':breeze?'Steady…':'Find the wind',319,41,224,breeze?G:I)
  }}
 })
 
@@ -19051,7 +19148,7 @@ function canvas(){return '<canvas id="lf-world" width="600" height="360" role="i
 function frameLoop(ms){
  // Story cues follow elapsed foreground time. A slow paint may drop a
  // frame but cannot stretch a shot. Physics still uses bounded steps.
- const elapsed=last&&!document.hidden?max(0,(ms-last)/1000):0
+ const elapsed=last&&!document.hidden&&!(inTransit&&musicPaused)?max(0,(ms-last)/1000):0
  last=ms
  const story=inTransit||wideTypes.includes(cine)||cine==='intro'
  const dt=min(elapsed,inTransit?.18:story?.17:.055)
@@ -19101,9 +19198,10 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
    const score=terms.reduce((a,k)=>a+(title.includes(k)?9:0)+(keywords.includes(k)?5:0)+(idx[g.id].keys.includes(k)?8:0)+(context.includes(k)?1:0),0);
    if(memory)g=styledGame(g,studioRead(memory).get(g.id))
    const v=picks.get(g.id)
-   if(g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
-   return {g,n:score+(full&&title.includes(full)?30:0)+(g.id===best?80:0)}
-  }).filter(z=>!full||z.n).sort((a,b)=>b.n-a.n).map(z=>z.g);
+   const exact=!!full&&normalize(q)===normalize(g.title)
+   if(!exact&&g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
+   return {g,exact,n:score+(full&&title.includes(full)?30:0)+(g.id===best?80:0)}
+  }).filter(z=>!full||z.n).sort((a,b)=>b.exact-a.exact||b.n-a.n).map(z=>z.g);
   const end=Math.min(shown.length,offset+pageSize);
   const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
   $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
@@ -19857,7 +19955,7 @@ function crossing(n,retry=false){
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Waiting at the gate is the only opportunity to opt out. The route
  // continues to the next marker after the fifth ring leaves the screen.
- let gate=null,ready=instant||retry
+ let gate=null,ready=instant||retry,skyTime=0
  function offer(next){
   if(next===gate)return
   gate=next
@@ -19998,7 +20096,8 @@ function crossing(n,retry=false){
   }
   if(!ready&&t>=introTime+.65){ready=true;$('piloting').style.visibility=''}
   if(!f.started&&!paused&&ready)offer('skip')
-  const clock=instant?0:t
+  if(!instant&&!paused)skyTime+=dt
+  const clock=skyTime
   if(!done&&!paused){
    // Sample the path in small increments so a dropped frame cannot skip a ring.
    const steps=Math.max(1,Math.ceil(dt/.035))
@@ -20039,6 +20138,14 @@ function crossing(n,retry=false){
     const diff=nearest.y-Y
     // Show the projected rise or drop without covering the collectible.
     const length=nearest.x-X
+    // A small fixed marker tells a touch player which height the ship is steering toward.
+    if(f.started&&abs(f.goal-Y)>10&&length>82){
+     const h=f.goal
+     for(const side of [-1,1]){
+      rect(X+side*23-8,h-2,16,5,'#402442')
+      rect(X+side*23-7,h-1,14,3,'#a5ffea')
+     }
+    }
     if(length>89)for(let j=0;j<=10;j++){
      const u=(j+(instant?0:(1-(clock*1.6)%1)))/11
      const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff
@@ -20057,7 +20164,7 @@ function crossing(n,retry=false){
     else{dot(x,y,20,'#4f2546a0');star(x,y,11,'#ffe4ae')}
    }
   }
-  const bob=instant||paused?0:sin(t*2.4)*3
+  const bob=instant?0:sin(clock*2.4)*3
   flightWake(X,Y,clock)
   const lean=instant||done?0:cap((f.goal-Y)*.00085,-.08,.08)
   at(X,Y+bob,1,()=>balloon(0,51,.51,true,n),lean)
