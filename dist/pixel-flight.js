@@ -5559,6 +5559,20 @@ const cloudArt = (() => {
     if(y<puffs[j])puffs[j]=max(0,y)
    }
   }
+  // Round sudden steps in the painted profile, including internal folds.
+  // Blend the side light across each crest instead of extruding a cliff.
+  for(let pass=0;pass<2;pass++){
+   const src=puffs.slice()
+   for(let i=0;i<puffs.length;i++){
+    if(!Number.isFinite(src[i]))continue
+    let sum=0,weights=0
+    for(let d=-14;d<=14;d++){
+     const h=src[i+d]
+     if(Number.isFinite(h)){sum+=(15-abs(d))*h;weights+=15-abs(d)}
+    }
+    puffs[i]=sum/weights+.65*sin(i*.31+k)+.43*sin(i*.74+n)
+   }
+  }
   return puffs
  }
  function build(id,theme){
@@ -5570,7 +5584,14 @@ const cloudArt = (() => {
    if(p&&p.canvas===tile&&p.createImageData){
     const a=p.createImageData(1200,height+16),pixels=a.data,cols=colors[theme].map(s=>parseInt(s.slice(1),16))
     const grain=(x,y)=>{let h=Math.imul(x,9230129)^Math.imul(y,2246822519)^Math.imul(id,391);h=Math.imul(h^h>>>13,1597334677);return ((h^h>>>16)>>>0)/4294967296-.5}
+    const mask=new Float32Array(1200),shadeWave=new Float32Array(2048)
+    for(let j=0;j<2048;j++)shadeWave[j]=sin(j*PI/1024)
     for(let i=0;i<1200;i++){
+     if(edges[0][i]<edges[3][i])mask[i]=(i?mask[i-1]:0)+1
+    }
+    for(let i=1198;i>=0;i--)mask[i]=min(mask[i],mask[i+1]+1)
+    for(let i=0;i<1200;i++){
+     const veil=smooth(mask[i]/106)
      const top=edges[0][i],bottom=edges[3][i]
      if(!(top<bottom))continue
      const slope=cap(((edges[0][i+5]||top)-(edges[0][i-5]||top))*.062,-.58,.58)
@@ -5580,7 +5601,7 @@ const cloudArt = (() => {
       let gap=j-edges[z][i],shade=sqrt(max(0,gap*.066))*(z===0?1.39:1.04)
       const noise=grain(i>>2,j>>1)*.36+grain(i>>1,j)*.29+grain(i,j)*.24
       const rim=cap(1-gap/36)
-      const fold=sin(i*.029+j*.036+id)*.34+sin(i*.014-j*.018)*.57+sin(i*.072+j*.049)*.12
+      const fold=shadeWave[(i*9.45+j*11.73+id*326)&2047]*.34+shadeWave[(i*4.56-j*5.87)&2047]*.57+shadeWave[(i*23.47+j*15.97)&2047]*.12
       let tone=[.16,1.77,3.57][z]+shade+1.25*j/height+noise+rim*(curl-slope)+fold*(1-rim)
       if(gap<4.8+noise*3.2&&z<2)tone=z===0?.23:1.62
       if(bottom-j<2)tone=4.25+noise
@@ -5589,7 +5610,17 @@ const cloudArt = (() => {
       pixels[start]=mix(q>>16,next>>16,blend)
       pixels[start+1]=mix((q>>8)&255,(next>>8)&255,blend)
       pixels[start+2]=mix(q&255,next&255,blend)
-      pixels[start+3]=255*cap(min((j-top)*.53+.55,(bottom-j)*.33))
+      pixels[start+3]=255*veil*cap(min((j-top)*.53+.55,(bottom-j)*.093))
+     }
+    }
+    // Soften abrupt cutoffs along the sides of individual billows.
+    for(let j=0;j<height+16;j++){
+     let L=0,R=0
+     for(let i=0;i<1200;i++){
+      const a=(j*1200+i)*4+3,b=(j*1200+1199-i)*4+3
+      L=pixels[a]?L+1:0;R=pixels[b]?R+1:0
+      if(L>0&&L<12)pixels[a]*=.12+.88*smooth(L/12)
+      if(R>0&&R<12)pixels[b]*=.12+.88*smooth(R/12)
      }
     }
     p.putImageData(a,0,0);bitmap=tile
@@ -5626,7 +5657,8 @@ const cloudArt = (() => {
  }
  if(!instant&&typeof requestIdleCallback==='function'){
   let j=0
-  const warm=()=>{prime(j%10,j<10?1:0);if(++j<20)requestIdleCallback(warm)}
+  const queue=[4,6,3,5,0,7,8,1,2,9]
+  const warm=()=>{prime(queue[j%10],j<10?1:0);if(++j<20)requestIdleCallback(warm)}
   requestIdleCallback(warm)
  }
  return paint
@@ -5647,8 +5679,8 @@ function cloudBank(t,progress,night=false,reverse=false){
   [2,495,369,641,1300,395],[9,273,390,666,1370,419]
  ]
  c.save()
- const haze=Math.max(0,1-Math.abs(offset)*7)
- if(haze>0){c.save();c.globalAlpha*=Math.min(1,haze*haze*1.3);c.fillStyle=night?'#b4acec':'#ffcdab';c.fillRect(0,0,600,360);c.restore()}
+ const haze=smooth(1-abs(offset)*4.65)
+ if(haze>0){c.save();c.globalAlpha*=min(1,haze*1.57);c.fillStyle=night?'#b4acec':'#ffcdab';c.fillRect(0,0,600,360);c.restore()}
  for(const [v,x,y,w,speed,drift] of banks){
   const cy=y-speed*offset+sin(t*1.52+v)*6
   if(cy<-w*.32||cy>360+w*.32)continue
