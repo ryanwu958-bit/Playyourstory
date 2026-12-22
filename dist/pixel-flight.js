@@ -307,6 +307,7 @@ const hoop=(X,stretch,ok)=>{
 }
 const leather=(cx,cy,spin)=>keepsake(c,'🏀',cx,cy,35,0,-spin)
 // A fixed release fixes only the ball's speed. The hoop keeps moving in flight.
+let rimClock=0
 const rim=at=>n===0?424:n===1?329:406+(E?42:64)*sin(at*(E?.71:1.03))
 const charge=()=>E?2.05:1.54-.09*n
 const landing=power=>222+306*power
@@ -321,14 +322,18 @@ cancel=()=>{if(held>=0){held=-1;power=0;s('Aim again • hold to shoot')}}
 up=()=>{
  if(held<0)return
  power=clip((t-held)/charge(),0,1)
- held=-1;flight=0;launch=t;score=false;attempts++;stamp=''
+ held=-1;flight=0;launch=rimClock;score=false;attempts++;stamp=''
  h(54+Math.round(13*power),.28)
 }
-F=D=>{
+F=(D,span)=>{
+ const dur=duration(power)
+ if(flight>=0)D=min((1-flight)*dur,span)
+ else if(rebound)D=min(rebound,span)
+ rimClock+=D
  if(held>=0)power=clip((t-held)/charge(),0,1)
- const X=rim(t),dur=duration(power)
+ const X=rim(rimClock)
  if(flight>=0){
-  flight=min(1,flight+D/dur)
+  flight=flight+D/dur>=1-1e-9?1:flight+D/dur
   ;[x,y]=path(flight,power)
   const tolerance=E?32:22
   // A long attempt hits the glass on its way down before it can score.
@@ -346,20 +351,23 @@ F=D=>{
     else{a=81;b=178}
     f(x,y,delta>0?W:R);miss(delta<0?'Short • hold a little longer':'Long • release a little sooner')
    }
-   impact=t;flight=-1;rebound=score?.57:.78
+   impact=rimClock;flight=-1;rebound=score?.57:.78
   }
  }else if(rebound>0){
-  const age=t-impact
-  if(score&&age<.21)x+=(X-x)*min(1,D*17)
-  b+=D*852;x+=a*D;y+=b*D
-  if(y>262&&b>0){y=262;b=-b*.51;a*=.77;h(44,.09)}
+  const sub=max(1,Math.ceil(D/.016)),dt=D/sub
+  for(let j=1;j<=sub&&D;j++){
+   const at=rimClock-D+j*dt
+   if(score&&at-impact<.21)x+=(rim(at)-x)*min(1,dt*17)
+   b+=dt*852;x+=a*dt;y+=b*dt
+   if(y>262&&b>0){y=262;b=-b*.51;a*=.77;h(44,.09)}
+  }
   rebound=max(0,rebound-D)
   if(!rebound){
    if(score)good(X,152,3)
    score=false;power=0
   }
  }
- for(let j=0;j<11;j++){
+ if(!instant)for(let j=0;j<11;j++){
   let X=(j*223+t*(16+j))%636-14,y=(j*111+t*(9+j))%317
   pixel(X,y,3+Math.round(2*cos(j+t*6)),2,'#ffd5ca');pixel(X-1,y+2,3,2,'#ff83a5')
  }
@@ -375,10 +383,10 @@ F=D=>{
   pixel(368,279,201,6,I);pixel(370,279,197,2,'#ffa866')
   for(let j=0;j<13;j++)pixel(371+j*16,278,2,4,W)
  }
- const stretch=score?Math.round(7*sin(clip((t-impact)*3.7,0,1)*PI)):0
+ const stretch=score&&!instant?Math.round(7*sin(clip((rimClock-impact)*3.7,0,1)*PI)):0
  hoop(Math.round(X),stretch,score)
  if(n===2&&flight<0&&!rebound){
-  const target=rim(t+dur),Yc=84+3*sin(t*5)
+  const target=rim(rimClock+duration(power)),Yc=84+(instant?0:3*sin(t*5))
   for(let j=0;j<3;j++){pixel(target-3,112+8*j,6,6,I);pixel(target-2,113+8*j,4,4,Y)}
   poly(I,target-16,Yc,target+16,Yc,target,112)
   poly(Y,target-11,Yc+3,target+11,Yc+3,target,107)
@@ -399,22 +407,22 @@ F=D=>{
    pixel(cx-6,cy-6,12,12,I);glint(cx,cy,7,Y);pixel(cx-2,cy-2,4,4,W)
   }
  }
- const bounce=(t/.72+.5)%1
+ const bounce=instant?.5:(t/.72+.5)%1
  const active=flight>=0||rebound>0
  const crouch=held>=0?4+4*power:active?0:5*(2*bounce-1)**2
- p(59,280+crouch-(flight>=0?22*sin(flight*PI):0),1.6,flight>=0?'throw':held>=0?'setshot':'dribble')
+ p(59,280+crouch-(flight>=0?22*sin(flight*PI):0),1.6,score?'cheer':flight>=0?'throw':held>=0?'setshot':instant?'idle':'dribble')
  let xb=active?x:108,yb=active?y:held>=0?218:218+45*(2*bounce-1)**2
  if(flight>=0)for(let j=0;j<6;j++){
   let [tx,ty]=path(max(0,flight-.025*(1+j)),power)
   pixel(tx-6+j,ty-6+j,12-2*j,12-2*j,j<2?'#ffd472ba':'#ffae6399')
  }
- if(score)for(let j=0;j<7;j++){
-  let a=j*PI/3.5,b=42+114*(t-impact)
+ if(score&&!instant)for(let j=0;j<7;j++){
+  let a=j*PI/3.5,b=42+114*(rimClock-impact)
   glint(X+cos(a)*b,134+sin(a)*b,4,Y)
  }
  const shadow=round(8+10*min(1,yb/258))
  pixel(xb-shadow,279,shadow*2,4,'#32172c88')
- leather(xb,yb,active?(t-launch)*9:.2*sin(t*5))
+ leather(xb,yb,instant?0:active?(rimClock-launch)*9:.2*sin(t*5))
  if(score&&yb<164){pixel(X-38,133,79,4,'#d64534');pixel(X-37,132,77,2,'#ffe98e')}
  lanternCount(76,33,min(n+(score?1:0),3),3)
  if(held>=0&&power===1)tag('Full power',96,84,172)
@@ -460,7 +468,8 @@ tap=()=>{
   reach=0
  }
 }
-F=D=>{
+F=(D,span)=>{
+ if(phase==='hit'||phase==='out')D=span
  pennants(178,550,89)
  stands(165,204,492);floor('#289164',210)
  for(let j=0;j<12;j++)r(49*j,213,21,51,'#155b5266')
@@ -503,7 +512,9 @@ F=D=>{
   reach+=D;x-=348*D;y+=96*D
   if(reach>.65){phase='wait';trail.length=0;[x,y]=pitch(0)}
  }else if(phase==='hit'){
-  reach+=D;x+=D*548;y+=D*(spot<14?-430+449*reach:-309+483*reach)
+  // Integrate the arc from its velocity at the middle of this interval.
+  const mid=reach+D*.5
+  reach+=D;x+=D*548;y+=D*(spot<14?-430+449*mid:-309+483*mid)
   if(reach>1){good(475,57,3);phase='wait';trail.length=0;[x,y]=pitch(0)}
  }
  if(phase!=='wait')glow(x,y,9,phase==='hit'?Y:W)
@@ -550,7 +561,9 @@ function advance(state,delta){
   if(near(state[0],state[1],...hole())<(E?30:19))return true
  }
 }
-F=D=>{
+F=(D,span)=>{
+ if(remaining||drain)D=span
+ const scenery=instant?0:t
  const [X,T]=hole(),[Lx,Ty,Rx,By]=island(),postX=303,top=Ty+37
  bar(300,183,562,321,'#397c5c')
  for(let j=0;j<60;j++){
@@ -566,7 +579,7 @@ F=D=>{
  }
  r(Lx+11,Ty+11,Rx-Lx-22,By-Ty-22,I,10)
  r(Lx+15,Ty+15,Rx-Lx-30,By-Ty-31,'#267793',8)
- for(let k=0;k<18;k++)r(Lx+21+(21*k)%68+3*sin(t+k),Ty+19+(29*k)%125,8,2,'#b3f1ef')
+ for(let k=0;k<18;k++)r(Lx+21+(21*k)%68+3*sin(scenery+k),Ty+19+(29*k)%125,8,2,'#b3f1ef')
  // The beacon sweeps the rocks and the sea without entering the fairway.
  for(let j=0;j<5;j++){
   const X=Lx+25+(37*j)%70,T=By-36-j*9%17
@@ -579,12 +592,12 @@ F=D=>{
  for(let j of [11,40]){r(296,top+j,11,11,'#3d3151',3);r(299,top+j+2,5,6,'#ffb14f')};r(275,top-4,56,10,R,5)
  r(285,top-20,36,17,I,4);r(290,top-17,26,11,Y,3)
  poly(R,281,top-20,303,top-31,325,top-20)
- const theta=t*1.7
+ const theta=instant?.63:t*1.7
  poly('#fff7b44f',postX,top-12,postX+113*sin(theta-.31),top-12+47*cos(theta-.31),postX+113*sin(theta+.31),top-12+47*cos(theta+.31))
- star(postX,top-13,6+3*sin(t*4),W)
+ star(postX,top-13,6+3*sin(scenery*4),W)
  d(X,T,E?30:22,Y);d(X,T,E?27:19,I)
  l(X,T-2,X,T-53,W,4)
- poly('#f5415c',X+2,T-55,X+32,T-46+4*sin(t*4),X+2,T-34)
+ poly('#f5415c',X+2,T-55,X+32,T-46+4*sin(scenery*4),X+2,T-34)
  p(63,263,1,remaining?'throw':'idle')
  if(drain>0){
   drain=max(0,drain-D)
@@ -611,12 +624,13 @@ F=D=>{
  ball(x,y,drain?max(1,drain*32):11,W)
  if(!drain){d(x+6,y+1,1.7,'#9abae2');d(x+2,y+5,1.7,'#9abae2')}
  if(!aiming&&!remaining&&!shots)tag('Hold to aim',n?479:116,n?61:52,164)
- else lanternCount(302,n?269:97,min(n,2),2)
+ // Keep the fairway clear, even on a putt straight across the green.
+ else lanternCount(postX,By-25,min(n,2),2)
 }
 ;break}
 case 3:{
 let target=()=>[[172,106],[425,131],[300+108*sin(t*.92),92+22*sin(t*1.34)]][n]
-let follow=0,result='',won=false,hold=0
+let follow=0,result='',won=false
 let aiming=-1
 tap=(X,T)=>{
  if(u||follow)return
@@ -632,7 +646,8 @@ up=(X,T)=>{
  if(x<69||x>531||y>198||y<32){s('Drag to the gold target inside the white frame');return}
  u=.001;h(55);trail.length=0
 }
-F=D=>{
+F=(D,span)=>{
+ if(follow)D=span
  stands(120);floor('#337552',183)
  for(let j=0;j<8;j++){
   const x=j*94-66
@@ -641,7 +656,7 @@ F=D=>{
  r(2,182,600,37,'#335f49')
  L(68,208,538,208);L(68,208,12,342);L(538,208,589,342)
  r(60,22,480,184,'#172344aa')
- const shake=won&&follow?19*follow*sin(21*follow):0
+ const shake=!instant&&won&&follow?19*follow*sin(21*follow):0
  for(let j=80;j<530;j+=25){
   const netJ=j+shake*Math.exp(-abs(j-x)*.017)
   l(j,30,netJ,117,'#fff6',2);l(netJ,117,j,201,'#fff6',2)
@@ -680,7 +695,7 @@ F=D=>{
   if(u>=1){
    won=near(x,y,tx,ty)<=radius&&abs(x-keeper)>arm
    result=won?'Goal!':abs(x-keeper)<=arm?'Saved!':'Outside target'
-   u=0;hold=t;follow=.65
+   u=0;follow=.65
    if(won){f(x,y,Y);h(70)}else miss(result==='Saved!'?'Saved! Wait until the keeper moves away':'Aim inside the gold ring')
   }
  }
@@ -689,7 +704,7 @@ F=D=>{
   l(x-20,y,x+20,y,W,4);l(x,y-20,x,y+20,W,4);d(x,y,6,I)
  }
  const ratio=u||(follow?1:0)
- const J=300+(x-300)*ratio,K=296+(y-296)*ratio-37*sin(PI*ratio)+(won?0:follow?240*(t-hold):0)
+ const J=300+(x-300)*ratio,K=296+(y-296)*ratio-37*sin(PI*ratio)+(won?0:follow?240*(.65-follow):0)
  if(u){oval(J,K+39*sin(PI*ratio)+21,18,5,'#1822368c');glow(J,K,12,W)}else trail.length=0
  ball(J,K,20-7*ratio,W);at(J,K,1,()=>{d(0,0,5,I);for(let m=0;m<5;m++)d(10*cos(m*2*PI/5),10*sin(m*2*PI/5),2.4,I)},ratio*8)
  tag(follow?result:aiming>=0?t-aiming<.16?'Hold…':'Release':n===2?'Moving target':'Hold to aim',430,284,197)
@@ -1746,7 +1761,15 @@ F=D=>{
 }
 ;break}
 }
-return {...(cancel?{cancel}:{}),draw(T,D){t=T;if(!done){r(0,0,600,360,"#1d133933");F(D||0)}if(flash>0){flash-=D||0}},tap(X,T){if(!done)tap(X,T)},move(X,T){if(!done)move(X,T)},up(X,T){if(!done)up(X,T)}}
+return {...(cancel?{cancel}:{}),draw(T,D,elapsed=D){
+ if(done)return
+ t=T
+ // Keep the fine steps for aiming. Once released, the ball can move
+ // between rendered frames without making the next input take seconds.
+ const span=D?min(.32,elapsed):0
+ r(0,0,600,360,"#1d133933");F(D||0,span)
+ if(flash>0)flash-=span
+},tap(X,T){if(!done)tap(X,T)},move(X,T){if(!done)move(X,T)},up(X,T){if(!done)up(X,T)}}
 }}))
 })();
 
@@ -1775,7 +1798,7 @@ wave=(y,t)=>{
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
 a=make({look:g.look,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
-return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
+return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b,elapsed=b)=>{if(!done){const dt=b?M(.55,elapsed):0;fade-=dt;a.draw(t,b,dt)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
@@ -1815,12 +1838,13 @@ trip('Station Keys','🔑','lost train station metro maze keys city',
 ({N,r,d,p,w,flag,hit,q})=>{
 let last=0,i=0,x=176,y=56,K=[4,20],path=[0,1,2,4,7,8,9,10,11,12,14,15,17,19,20,21,22,23,24],X=i=>176+62*(i%5),Y=i=>56+62*Math.floor(i/5),
 ok=k=>path.includes(k)&&H(X(i)-X(k),Y(i)-Y(k))===62
-let blocked=0,cheer=0
+let blocked=0,cheer=0,arrival=0
 function walk(k){
+ if(arrival)return
  if(!ok(k)){blocked=.8;return}
  blocked=0;last=i;i=k
  if(K.includes(i)){K=K.filter(v=>v!==i);cheer=.53;hit(X(i),Y(i),3)}
- else if(!K.length&&i===24)hit(X(i),Y(i),3)
+ else if(!K.length&&i===24){arrival=.32;cheer=.5}
 }
 return{
  key(name){
@@ -1829,8 +1853,9 @@ return{
   walk(i+[-1,1,-5,5][j]);return true
  },
  tap(a,b){walk(path.find(k=>ok(k)&&H(X(k)-a,Y(k)-b)<40))},
- draw(t,b){
- blocked-=b;cheer-=b
+ draw(t,b,dt){
+ blocked-=dt;cheer-=dt
+ if(arrival&&dt)arrival=Math.max(0,arrival-M(.16,dt))
  if(instant)t=0
 r(137,17,326,326,ink,22);each(12,j=>d(454,35+26*j,3,S(t*3+j*.5)>.5?sun:lake))
 for(let k of path)for(let z of [k+5,k+1]){
@@ -1841,15 +1866,30 @@ for(let k of path)for(let z of [k+5,k+1]){
 for(let k of path){let u=X(k),v=Y(k);r(u-29,v-29,58,58,ok(k)?mint:lake,9);r(u-24,v-25,48,3,'#fffcdf3d',2)
  if(ok(k)){d(u,v,8+2*S(5*t),ink);d(u,v,3,cream)}
  if(K.includes(k))pixelCharm('🔑',u,v+3*S(4*t),39,t)}
-if(K.length){r(412,290,24,20,ink,4);d(424,289,9,sun);d(424,289,5,ink);r(411,290,26,19,sun,4);d(424,298,3,ink)}else flag(416,320)
-const step=instant?1:1-Math.exp(-b*19)
+if(K.length){r(412,290,24,20,ink,4);d(424,289,9,sun);d(424,289,5,ink);r(411,290,26,19,sun,4);d(424,298,3,ink)}else if(i!==24)flag(416,320)
+const step=instant?1:1-Math.exp(-dt*19)
 x+=(X(i)-x)*step;y+=(Y(i)-y)*step
 const moving=H(X(i)-x,Y(i)-y)>2
 p(x,y+20,.9,moving?'run':cheer>0?'cheer':'idle',X(last)>X(i)?-1:1)
 if(cheer>0&&!moving)heart(x+17,y-16,2.7)
 for(let a of [0,1]){r(45,133+67*a,60,54,ink,12);if(a<2-K.length)pixelCharm('🔑',75,160+67*a,38,t)
  else{let y=160+67*a;d(75,y-5,11,sun);d(75,y-5,7,ink);r(62,y-4,26,18,sun,4);d(75,y+3,3,ink)}}
-q((2-K.length)+'/2 keys · '+(blocked>0?'Move one mint tile at a time':K.length?'Follow the mint tiles':'Find the flag'))
+// Signal tower and enamel station clock. The green signal opens the exit.
+const open=!K.length
+r(520,160,10,119,ink);r(523,169,3,107,'#c39370')
+r(499,270,52,10,ink,3);r(506,266,38,6,sun)
+r(497,93,56,100,ink,15);r(501,97,48,91,'#884354',12)
+for(let j=0;j<2;j++){
+ const v=121+j*43,lit=j===+open
+ d(525,v,19,ink);d(525,v,14,lit?(open?mint:red):'#492942')
+ if(lit){d(521,v-5,4,cream);r(528,v+6,4,2,cream)}
+ r(502,v-21,46,5,sun,2)
+}
+for(let [size,col] of [[31,ink],[28,sun],[24,ink],[21,cream]])d(75,78,size,col)
+each(12,j=>d(75+17*S(j*PI/6),78-17*C(j*PI/6),j%3?1:2,ink))
+line(75,78,68,71,ink,3);line(75,78,75+13*S(t),78-13*C(t),red,2);d(75,78,3,ink)
+if(open&&i===24&&!arrival){hit(X(i),Y(i),3);return}
+q(arrival?'Both keys in · All aboard!':(2-K.length)+'/2 keys · '+(blocked>0?'Move one mint tile at a time':K.length?'Follow the mint tiles':'Find the flag'))
 }}
 })
 trip('Cab After Midnight','🚕','taxi drive car road ride late downtown parking',
@@ -2003,16 +2043,16 @@ trip('Driftwood Ferry','🪵','river creek ferry logs hiking camping crossing wo
 'Last night’s rain washed the footbridge downstream.','Two muddy bootprints appear on the other bank.',
 'Tap where the next log will be when you land. Aim one row ahead. Fetch the tent and return. A splash costs a log, with a checkpoint at the tent.',
 ({N,r,l,d,p,q,w,hit,e,tone,wave,retry})=>{
-let cooldown=0,t=0,j=0,x=300,k=0,goal=300,rings=0,missX=0,missY=0,span=e?95:72
+let cooldown=0,t=0,j=0,x=300,k=0,goal=300,landingAt=0,rings=0,missX=0,missY=0,span=e?95:72
 const log=(i,when=t)=>i===4||i===0?300:300+172*S(when*(.73+i*.13)+i*2)
 const row=n=>n<4?n:8-n,reach=()=>A(x-log(row(N()+1),t+.42))<219
 return{tap(u,v){
  if(j||rings>0||cooldown>0)return
  const next=row(N()+1)
  if(A(v-(323-66*next))>40||A(x-u)>236){cooldown=.26;tone(48,A(x-u)>236?'Wait for the log to get closer':'Aim one row ahead');return}
- j=.42;k=x;goal=u;tone(66)
+ j=.42;k=x;goal=u;landingAt=t+.42;tone(66)
 },draw(T,b){
-t+=b;cooldown-=b;wave(56,t);r(0,312,600,48,'#438661');r(0,0,600,61,'#367e56')
+t+=b;cooldown-=b;wave(56,instant?0:t);r(0,312,600,48,'#438661');r(0,0,600,61,'#367e56')
 let n=N(),a=row(n),dest=row(n+1),y=323-a*66
 if(!j)x=log(a)
 each(3,i=>{
@@ -2024,12 +2064,38 @@ each(3,i=>{
  each(4,h=>r(u-48+h*23,v+9+(h%2)*5,16,2,'#e89952'))
  for(const j of [-1,1])d(u+span*j,v+4*S(5*t+i+j)+9,3,cream)
 })
-each(6,i=>{let a=i<3?26:492,b=a+(i%3)*39;w('🌿',b,32+6*S(t+i),37)})
-if(n<4){r(276,33,48,21,'#814535');poly('#ffbd4a',264,50,300,10,336,50);poly(ink,290,50,308,50,300,29)}
+each(6,i=>{let a=i<3?26:492,b=a+(i%3)*39;w('🌿',b,32+(instant?0:6*S(t+i)),37)})
+// The campsite stays behind as the pilot carries the little pack back.
+each(48,i=>{
+ const x=i*107%600,v=i%2?313+i*19%45:2+i*19%55
+ r(x,v,9+i%7,2,'#196352')
+ r(x,v-3,4,3,i%3?'#81b94d':'#f6d076')
+})
+for(const side of [-1,1]){
+ const x=300+side*66
+ r(x-4,17,9,38,ink)
+ for(let k=0;k<3;k++){
+  const y=9+9*k,h=14+4*k
+  poly(ink,x,y-5,x-h,y+16,x+h,y+16)
+  poly('#206259',x,y-1,x-h+4,y+14,x+h-4,y+14)
+  poly('#67a849',x,y-1,x-h+4,y+14,x,y+10)
+ }
+}
+if(n<4){
+ r(265,49,74,6,ink)
+ poly(ink,261,51,300,5,339,51)
+ poly('#f18c40',267,49,300,11,333,49)
+ poly('#ffda65',267,49,300,11,289,49)
+ poly(ink,287,50,311,50,300,26)
+ r(312,38,6,6,cream);r(312,39,6,4,sun)
+}
 if(n===3||n===7)r(222,323-dest*66,156,8,sun,4)
 if(!j&&rings<=0){
  const Y=323-dest*66,U=log(dest),V=log(dest,t+.42)
- w('↓',U,Y-16,27,cream)
+ if(dest!==0&&dest!==4){
+  r(U-2,Y-24,4,14,cream)
+  poly(cream,U-8,Y-13,U+8,Y-13,U,Y-5)
+ }
  if(dest===0||dest===4)w('Land here',U,Y+(dest?21:-40),18,ink)
  else{
   let side=V>U?1:-1
@@ -2038,13 +2104,13 @@ if(!j&&rings<=0){
  }
 }
 if(j){
- j=X(0,j-b);let f=1-j/.42;x=k+(goal-k)*f;y-=66*f*(n<4?1:-1)+27*S(f*PI)
+ j=X(0,j-b);let f=1-j/.42;x=k+(goal-k)*f;y-=66*f*(n<4?1:-1)+(instant?0:27*S(f*PI))
  if(!j){
-  if(A(goal-log(dest))<span-6){cooldown=.19;hit(x,y,8)}
+  if(A(goal-log(dest,landingAt))<span-6){cooldown=.19;hit(x,y,8)}
   else{
    rings=.59;missX=x;missY=y
    if(!e&&n!==0&&n!==4)retry()
-   tone(47,goal<log(dest)?'Too far left. Aim to the right.':'Too far right. Aim to the left.')
+   tone(47,goal<log(dest,landingAt)?'Too far left. Aim to the right.':'Too far right. Aim to the left.')
   }
  }
 }
@@ -2273,7 +2339,15 @@ trip('Trolley Splice','🚋','railroad ride train tram trolley station city vaca
 'The festival tram is missing half its carriages.','The last carriage clicks into place and the whole town climbs aboard.',
 'Drag each marked carriage onto its matching moving outline. Couple two carriages per trip over three trips.',
 ({N,r,p,l,d,w,q,hit,tone,e})=>{
-let k=-1,x=0,y=0,t=0,u=0,icons=['☀','♥','✦'],tag=i=>icons[(i+N())%3],colors=[red,lake,'#187760']
+let k=-1,x=0,y=0,t=0,u=0,phase=0,coupled=0,colors=[red,lake,'#187760']
+// Draw the same badge on both halves of every match, even without a symbol font.
+function crest(i,x,y){
+ d(x,y,20,ink);d(x,y,18,'#683149');d(x,y,17,'#311e40')
+ if(i===0){
+  each(8,j=>{let a=j*PI/4;l(x+11*C(a),y+11*S(a),x+14*C(a),y+14*S(a),sun,2.5)})
+  d(x,y,9,'#ff9249');d(x-1,y-1,8,sun);r(x-5,y-5,5,3,cream)
+ }else pixelCharm(i===1?'♥':'⭐',x,y,30,0)
+}
 function car(i,a,b){r(a-59,b-39,118,76,ink,10);r(a-55,b-36,110,66,colors[i],8)
 r(a-59,b-36,118,6,sun,3);r(a-55,b+14,110,3,'#ffc979')
 r(a-54,b+21,108,6,'#46354666')
@@ -2281,16 +2355,43 @@ for(let j of [-1,1]){
  r(a+39*j-11,b-26,22,35,ink,4);r(a+39*j-8,b-25,16,30,'#93cfd2',4)
 }
 for(let j of [-1,1]){d(a+33*j,b+33,10,ink);d(a+33*j,b+33,4,sun);r(a+39*j-7,b-19,14,5,cream,2);d(a+39*j,b+21,2,sun)}
-w(icons[i],a,b-3,30,cream)}
-return{tap(a,b){if(b>=207&&b<=345&&A((a%200)-100)<=90){k=B(Math.floor(a/200),0,2);x=a;y=b;tone(63)}},
+r(a-52,b-32,104,2,cream)
+ for(let j of [-1,1]){
+  const z=a+39*j
+  r(z-6,b-12,12,8,'#5186ab');r(z-6,b-1,12,5,'#ffcd83')
+  if(b===102){
+   r(z-5,b-15,10,12,ink,3);r(z-4,b-13,8,8,'#ffcb98',2)
+   for(let side of [-1,1])r(z+side*2-1,b-11,2,2,ink)
+   r(z-4,b-5,8,5,j>0?red:sun)
+  }
+  r(z-9,b+8,18,3,sun);r(z-8,b+16,16,2,cream)
+  r(z-5,b+31,10,3,cream)
+ }
+ crest(i,a,b-4)
+}
+return{tap(a,b){if(!coupled&&b>=207&&b<=345&&A((a%200)-100)<=90){k=B(Math.floor(a/200),0,2);x=a;y=b;tone(63)}},
 move(a,b){x=a;y=b},cancel(){k=-1},up(a=x,b=y){if(k<0)return
 let j=k;k=-1
-if(icons[j]===tag(0)&&A(a-u)<(e?82:65)&&A(b-120)<(e?65:49)){hit(u,102,6);if(!(N()%2))t=0}
-else tone(48,icons[j]===tag(0)?'Center the carriage on the outline':'Find the matching symbol')},
-draw(T,b){
-t+=b;let m=N()%2,h=426+80*S(t*(.78+N()*.12));u=h-136*(m+1)
-l(0,143,600,143,ink,13);each(17,i=>r((i*40+t*65)%680-38,151,24,10,ink))
-l(u,110,h,110,ink,8);if(m)car((N()-1)%3,h-136,102)
+if(j===N()%3&&A(a-u)<(e?82:65)&&A(b-120)<(e?65:49)){
+ if(N()%2){coupled=.5;tone(74)}else hit(u,102,6)
+}
+else tone(48,j===N()%3?'Center the carriage on the outline':'Find the matching symbol')},
+draw(T,b,dt){
+ if(coupled&&dt){
+  coupled=X(0,coupled-M(.25,dt))
+  if(!coupled)hit(u,102,6)
+ }
+ // Integrate wheel speed instead of recomputing the angle after every drop.
+ phase+=b*(.78+N()*.12)
+ if(!instant)t+=b
+ let m=N()%2,h=426+80*S(phase);u=h-136*(m+1)
+each(19,i=>{
+ const z=(i*36+t*65)%684-38
+ r(z,144,21,16,ink);r(z+3,148,15,9,'#86404c');r(z+4,149,10,2,'#e89c66')
+})
+r(0,140,600,9,ink);r(0,141,600,2,cream);r(0,144,600,3,'#a16564')
+l(N()===6?h-272:u,110,h,110,ink,8)
+ if(m||N()===6)car((N()===6?4:N()-1)%3,h-136,102)
 r(h-63,80,116,55,ink,11);r(h-60,83,110,48,red,9)
 r(h+13,58,26,28,ink,4);r(h+17,60,16,22,'#71516d',3);r(h+7,51,38,10,ink,4);r(h+10,53,32,3,sun)
 r(h-63,42,80,55,ink,5);r(h-58,46,69,47,lake,5);p(h-23,94,.95)
@@ -2298,9 +2399,15 @@ r(h-68,32,90,14,ink,4);r(h-65,34,84,7,sun,3);r(h-56,99,105,5,'#ffb06a')
 d(h+47,102,10,ink);d(h+47,102,7,sun);d(h+49,100,3,cream)
 for(let j of [-1,1]){d(h+34*j,133,15,ink);d(h+34*j,133,7,sun)}
 each(4,i=>d(h+22-i*16,44-i*7+S(t*5+i)*4,4+i,cream))
+if(coupled||N()===6){
+  car(N()===6?2:N()%3,h-272,102)
+  heart(h-204,65,3.1)
+  q('Trip '+(1+Math.floor(N()/2))+' of 3 · All aboard!')
+  return
+}
 r(u-63,58,126,88,mint,14);r(u-58,63,116,78,ink,11)
 each(6,j=>{let x=u-49+(j*16+t*32)%96;r(x,65,9,3,mint);r(x,136,9,3,mint)})
-w(tag(0),u,102,32,mint)
+crest(N()%3,u,102)
 each(3,i=>{let a=100+200*i;r(a-81,217,162,116,ink,18);if(i!==k)car(i,a,271)})
 if(k>=0)car(k,x,y-18)
 q((1+Math.floor(N()/2))+'/3 trips · Couple the '+['sun','heart','star'][N()%3])
@@ -20822,13 +20929,13 @@ function coach(g){
  [[.45,280,140],[3.12,310,242]],
  [[.51,200,211,200,211,.51],[1.51,210,133,210,133,.39],[2.31,215,111,215,111,.81]],
  [[.76,153,270],[3.7,442,215]],
- [[1.29,306,241]],
+ [[1.29,244,258],[2.3,371,192],[3.13,210,125],[4.13,300,57]],
  [[.7,294,90,291,226,1.01],[2.15,291,226,69,281,.86]],
  [[.45,92,116],[.98,263,206],[1.54,151,296],[2.13,500,293]],
  [[.68,334,177],[2,341,112]],
  [[.63,241,138]],
  [[1.74,349,180]],[[.55,306,184],[2.10,312,210,312,210,1.49]],
- [[.57,100,263,383,102,.96]],
+ [[.57,100,263,365,120,.96],[2.08,300,270,191,120,1.08],[4.1,500,270,215,120,.92]],
  [[.36,205,145],[2.18,146,119]],
  [[.48,235,130,478,90,.71],[2,478,90,337,159,.69]],
  [[.52,150,312,150,312,1.21]]
@@ -21126,6 +21233,10 @@ function shoreBreeze(t){
  }
 }
 
+// Preserve combining marks, skin tones and joined emoji at label breaks.
+const stopSegments=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+const atlasLabels=[]
+const splitStopName=name=>stopSegments?Array.from(stopSegments.segment(name),x=>x.segment):Array.from(name)
 function flightAtlas(t,leg,progress,full){
  const {x,y,w,h}=view,slim=full&&w/h<.89,mini=!full
  const s=mini?.94:slim?w/413:cap(w/720,.88,1.32)
@@ -21249,24 +21360,36 @@ function flightAtlas(t,leg,progress,full){
   if(isDone){line(xx-4*s,yy,xx-s,yy+3*s,WARM_WHITE,2*s);line(xx-s,yy+3*s,xx+5*s,yy-4*s,WARM_WHITE,2*s)}
   else text(String(i+1),xx,yy+.15*s,13*s,WARM_WHITE)
   c.restore()
-  const maxWidth=min(w*(slim?.311:.294),215*s),baseSize=slim?13.6*s:mini?13.6:12.9*s
+  const maxWidth=min(w*(slim?(i===1?.44:.316):.294),215*s),baseSize=slim?13.6*s:mini?13.6:12.9*s
   c.save();c.globalAlpha*=intro;c.font='700 '+baseSize+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle'
   const maxText=maxWidth-21*s,measure=str=>c.measureText(str).width
-  const letters=Array.from(stopName(i).replace(/\s+/g,' ')),lines=[]
-  while(letters.length&&lines.length<2){
-   let fit=1,gap=0
-   while(fit<letters.length&&measure(letters.slice(0,fit+1).join(''))<=maxText){
-    if(letters[fit]===' ')gap=fit
-    fit++
+  const name=stopName(i).replace(/\s+/g,' ')
+  // Cache only the three current captions. A tall screen has room for
+  // another line below each pin without obscuring the other two.
+  const limit=slim&&h>w*1.3?3:2
+  const key=[baseSize,maxWidth,limit,name].join('|')
+  if(atlasLabels[i]?.key!==key){
+   const letters=splitStopName(name),lines=[]
+   while(letters.length&&lines.length<limit){
+    let fit=1,gap=0
+    while(fit<letters.length&&measure(letters.slice(0,fit+1).join(''))<=maxText){
+     if(letters[fit]===' ')gap=fit
+     fit++
+    }
+    if(lines.length===limit-1&&fit<letters.length){
+     while(fit>1&&measure(letters.slice(0,fit).join('')+'…')>maxText)fit--
+     const clipped=letters.slice(0,fit).join('').trim(),space=clipped.lastIndexOf(' ')
+     const cut=letters[fit]!==' '&&space>=clipped.length*.6?clipped.slice(0,space):clipped
+     lines.push(cut+'…')
+     break
+    }
+    if(fit<letters.length&&gap&&letters[fit]!==' ')fit=gap
+    lines.push(letters.splice(0,fit).join('').trim())
+    while(letters[0]===' ')letters.shift()
    }
-   if(fit<letters.length&&gap&&lines.length===0&&letters[fit]!==' ')fit=gap
-   if(lines.length&&fit<letters.length){
-    while(fit>1&&measure(letters.slice(0,fit).join('')+'…')>maxText)fit--
-    lines.push(letters.splice(0,fit).join('').trim()+'…')
-   }else lines.push(letters.splice(0,fit).join('').trim())
-   while(letters[0]===' ')letters.shift()
+   atlasLabels[i]={key,lines,width:min(maxWidth,max(60*s,...lines.map(v=>measure(v)+21*s)))}
   }
-  const width=min(maxWidth,max(60*s,...lines.map(v=>measure(v)+21*s))),base=Y+r+18*s
+  const {lines,width}=atlasLabels[i],base=Y+r+18*s
   const step=baseSize*1.14,add=(lines.length-1)*step
   const L=X-width/2,top=base-11.4*s,H=23*s+add
   rect(L-1.55*s,top-1.5*s,width+3.1*s,H+4.45*s,'#421331',6*s)
