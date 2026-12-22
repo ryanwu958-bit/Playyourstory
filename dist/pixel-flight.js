@@ -1555,6 +1555,8 @@ F=D=>{
  if(phase==='flying')glow(x,y,12,Y)
  const hot=b>0&&y>=depth()&&y<=272
  if(hot||phase==='serve')d(x,y,47+sin(t*7)*4,'#fff5')
+ if(hot&&g.look)d(x,y,34,Y)
+ if(!studioPaint(g.c,g.look,x,y,61,g.look?.key==='balloon'?.13*sin(t*2):t*2)){
  ball(x,y,28,hot?Y:W)
  at(x,y,1,()=>{
   for(let k=0;k<3;k++)at(0,0,1,()=>{
@@ -1562,8 +1564,8 @@ F=D=>{
    l(0,0,14,-2,ink,6);l(14,-2,24,-11,ink,5)
    l(6,8,19,6,ink,4);l(19,6,26,2,ink,4)
   },k*2*PI/3)
- },t*3)
- if(phase==='serve')tag('Tap the ball')
+ },t*3)}
+ if(phase==='serve')tag(g.look?.key==='balloon'?'Tap the balloon':'Tap the ball')
  if(phase==='drop')tag('Dropped!')
  lanternCount(500,334,n,E?3:5)
 }
@@ -1656,7 +1658,7 @@ wave=(y,t)=>{
  for(let x=0;x<600;x+=6){let a=y+R(2*S(x/17+t));r(x,a-3,6,5,cream);r(x,a+2,6,3,'#b2f1d6')}
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
-a=make({r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
+a=make({look:g.look,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
 return {draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
@@ -1705,10 +1707,29 @@ trip('Cab After Midnight','🚕','taxi drive car road ride late downtown parking
 'When the taxi dropped us at the wrong number on Birch Street you made a show of inspecting the porch. “Nice place we have here,” you said. I would have walked another mile in those terrible shoes with you.',
 'Six passengers need a ride before the last streetlights go out.','Our cab pulls up beside the only lit porch.',
 'Tap where you want to coast or drag to aim. Steer around the red posts to reach all six fares.',
-({N,r,d,p,w,hit,q,badge,e})=>{
+({look,canvas,N,r,d,p,w,hit,q,badge,e})=>{
 let x=83,y=260,u=0,v=0,a,b,T=[[495,251],[94,90],[510,90],[72,258],[283,104],[496,250]],s=0,O=[[277,182],[416,114],[411,260]]
 return{tap(i,j){a=i;b=j},move(i,j){a=i;b=j},up(i=a,j=b){if(a!=null){u=2*(i-x);v=2*(j-y);a=b=null}},draw(t,h){
-r(18,42,564,288,ink,27);each(10,i=>r(45+54*i,182,26,4,cream))
+r(18,42,564,288,ink,27)
+if(look){
+ const twilight=look.key==='camper'||look.key==='jeep'
+ r(22,46,556,280,twilight?'#244551':'#39334f',23)
+ for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+  const a=36+i*67,b=57+j*65
+  r(a,b,55,54,twilight?'#20404a':'#2a2848',7)
+  for(let f=0;f<4;f++){
+   let x=a+5+f%2*24,y=b+4+(f>>1)*24
+   if(twilight){
+    d(x+10,y+11,9,'#1e5858');d(x+8,y+8,5,'#3a7462')
+   }else{
+    r(x,y,20,21,'#493b5f',3);r(x,y+2,20,16,'#393452')
+    for(let z=0;z<3;z++)r(x+3+z*5,y+4,3,4,(i*7+f+j+z)%6?'#905573':'#ffa35a')
+   }
+  }
+ }
+ for(let i=0;i<6;i++){const [a,b]=T[i];if(i<N()){d(a,b,10,mint);d(a,b,6,ink)}}
+}
+else each(10,i=>r(45+54*i,182,26,4,cream))
 const friction=Math.exp(-2*h);x+=u*(1-friction)/2;y+=v*(1-friction)/2;u*=friction;v*=friction
 if(x<54||x>546)u*=-.68;if(y<76||y>298)v*=-.68
 x=B(x,54,546);y=B(y,76,298)
@@ -1718,7 +1739,13 @@ if(z<44){let a=(x-i)/z,b=(y-j)/z;x=i+45*a;y=j+45*b;let j0=1.55*M(0,u*a+v*b);u-=a
 })
 let [m,n]=T[N()];for(let j=0;j<6;j++){d(227+j*30,24,9,ink);d(227+j*30,24,6,N()>j?sun:lake)}
 d(m,n,38+3*S(6*t),mint);badge(m,n,N()+1+'')
-r(x-18,y-31,36,28,lake,8);p(x,y,.7);r(x-31,y-11,62,25,sun,8);d(x-18,y+12,8,lake);d(x+18,y+12,8,lake);d(x-18,y+12,4,cream);d(x+18,y+12,4,cream);for(let j=0;j<5;j++)r(x-18+j*8,y-5,6,6,j%2?cream:ink)
+if(look){
+ canvas.save();canvas.translate(x,y);canvas.scale(u<0?-1:1,1)
+ poly('#ffea9e38',24,0,51,-11,51,10,24,6)
+ studioPaint(canvas,look,0,-6,72,.035*S(t*3))
+ canvas.restore()
+}else{r(x-18,y-31,36,28,lake,8);p(x,y,.7);r(x-31,y-11,62,25,sun,8);d(x-18,y+12,8,lake);d(x+18,y+12,8,lake);d(x-18,y+12,4,cream);d(x+18,y+12,4,cream);for(let j=0;j<5;j++)r(x-18+j*8,y-5,6,6,j%2?cream:ink)
+}
 s+=h*H(u,v);each(3,i=>d(x-21-i*10,y+4+S(t*9+i)*3,2+(s%2),cream));if(a!=null)each(11,i=>d(x+(a-x)*i/10,y+(b-y)*i/10,4,sun))
 q(N()+'/6 stops · Release toward the mint circle')
 if(H(m-x,n-y)<(e?56:40)){u=v=0;hit(m,n,6)}
@@ -1772,17 +1799,31 @@ trip('The Night Bus','🚌','bus traffic street road city travel commute running
 'We had to run a block to catch the last bus. I made it through the doors and turned to see you still holding two paper cups, both full of hot chocolate. How did you do that?',
 'Road crews are painting the lanes before dawn.','Our bus rolls in just before the bakery opens.',
 'Tap a lane to move there. Pass seven roadworks through the open lane. A crash sends you back one stop.',
-({N,r,l,p,d,w,q,hit,e,tone,retry})=>{
+({look,canvas,N,r,l,p,d,w,q,hit,e,tone,retry})=>{
 let lane=1,x=300,y=-40,go=0,wait=0,open=()=>[0,2,1,2,0,1,0][N()]
 return{tap(a){if(wait>0||a<90||a>510)return;lane=B(Math.floor((a-90)/140),0,2);wait=.24;go=1},draw(t,b){
 wait-=b
-r(83,0,434,360,cream);r(87,0,426,360,ink);for(let i of [78,516])each(9,j=>r(i,(j*46+t*134)%414-45,6,29,red));each(2,i=>each(6,j=>r(226+140*i,(j*71+y+700)%426-50,6,35,cream)))
+r(83,0,434,360,cream);r(87,0,426,360,ink);
+if(look){
+ for(let lane=0;lane<3;lane++){
+  let l=95+140*lane
+  r(l,0,127,360,lane===1?'#36334c':'#302d47')
+  for(let i=0;i<12;i++){let j=(i*39+t*111)%455-36;r(l+(i*47+lane*23)%105,j,3,15,'#ffffff0c')}
+ }
+ for(let j=0;j<6;j++)for(let side of [-1,1]){
+  const X=300+side*233,Y=(j*84+t*134)%504-66
+  r(X-5,Y,10,35,ink);r(X-10,Y-5,20,22,ink,4);r(X-7,Y-2,14,15,sun);r(X-3,Y,5,9,cream)
+  d(X,Y+6,22,'#ffee9833')
+ }
+}
+for(let i of [78,516])each(9,j=>r(i,(j*46+t*134)%414-45,6,29,red));each(2,i=>each(6,j=>r(226+140*i,(j*71+y+700)%426-50,6,35,cream)))
 y+=b*go*(e?98:108+10*N());x+=B(lane*140+160-x,-b*610,b*610)
 each(3,i=>{let a=160+140*i
 if(i===open()){l(a,0,a,210,'#6feaca33',44);r(a-58,y-15,116,30,lake,10);w('↓',a,y,26,mint)}
 else{r(a-54,y-17,108,34,red,6);each(4,j=>l(a-42+25*j,y+11,a-28+25*j,y-11,cream,10));d(a,y-21,8,S(8*t)>0?sun:red)}})
-for(let i of [-1,1])r(x+43*i-6,238,12,58,ink,5);r(x-46,219,92,98,sun,14);r(x-40,226,80,62,lake,8);p(x,282,1,'idle')
+if(!studioPaint(canvas,look,x,268,113,(x-160-lane*140)*.00051)){for(let i of [-1,1])r(x+43*i-6,238,12,58,ink,5);r(x-46,219,92,98,sun,14);r(x-40,226,80,62,lake,8);p(x,282,1,'idle')
 for(let k of [-1,1]){d(x+28*k,302,8,cream);r(x+45*k-6,244,12,18,red,3)}r(x-12,300,24,3,ink)
+}
 q(N()+'/7  ·  Tap the open lane')
 if(y>243){y=-36;if(A(x-160-140*open())<54&&lane===open())hit(x,242,7);else {retry();tone(47);go=0;wait=.36}}
 }}
@@ -3233,18 +3274,31 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
 'We emptied the entire coat closet looking for my other mitten. In the end you wore my red one and gave me your blue one. The photos make us look like we planned to match.',
 'The cloakroom has five pairs of mittens and no labels.','Every pair is tucked inside a winter coat.',
 'Turn over two mittens at a time. Keep matching the stitched symbols until all five pairs are together.',
-({guide,w,d,r,n,hit,win,label,key,s,easy})=>{
+({look,c,guide,w,d,r,n,hit,win,label,key,s,easy})=>{
  let flip=each(10,i=>0),a=shuffle('0123401234'),open=[],wait=0,got=[],peek=easy?3:1.7
  let X=i=>120+i%5*91,Y=i=>134+floor(i/5)*123
  return {draw(t,dt){
  if(wait>0&&(wait-=dt)<=0){open.forEach(i=>flip[i]=1);open=[]}
  peek-=dt
  if(guide){const j=a.findIndex((v,i)=>!got.includes(i)&&!open.includes(i)&&(!open.length||a[open[0]]===v));if(j>=0)guide(X(j),Y(j))}
- label(peek>0?'Remember the stitches':got.length/2+' / 5 pairs')
+ label(peek>0?(look?'Remember the pictures':'Remember the stitches'):got.length/2+' / 5 pairs')
  a.forEach((v,i)=>{
  flip[i]=max(0,flip[i]-dt*4)
  let x=X(i),y=Y(i)-12*sin(PI*flip[i])+2*sin(2*t+i),lit=got.includes(i),face=lit||open.includes(i)||peek>0
  let col=lit?mint:face?milk:fog
+ if(look){
+  const scale=1-.83*sin(PI*flip[i])
+  c.save();c.translate(x,y);c.scale(scale,1)
+  r(-38,-52,76,106,ink,9);r(-35,-49,70,98,face?col:'#943757',7)
+  if(face)studioPaint(c,pairPiece(look.key,+v),0,-5,64)
+  else{
+   r(-31,-45,62,90,gold,6);r(-29,-43,58,86,'#6d254a',5)
+   pixelCharm('♥',0,0,41,t)
+   for(let j of [-1,1])for(let k of [-1,1])d(j*23,k*36,2,gold)
+  }
+  if(lit)w('✓',0,34,19,ink)
+  c.restore();return
+ }
  r(x-31,y-49,61,92,col,29);r(x-35,y+27,70,20,col,7);d(x+26,y+4,16,col)
  w(face?'★♥♫☂☾'[+v]:'?',x,y-8,38,face?ink:milk)
  if(lit)w('✓',x,y+31,22,ink)
@@ -3842,7 +3896,7 @@ make('🍲','Stir the stars','stew soup stir cooking recipe curry pot',
 'The cream is settling to the bottom of the curry.',
 'Stars of coconut milk rise to the surface.',
 'Stir around the pot following the moving star. Change direction each full turn. Do three laps.',
-({o,w,l,s,a})=>{
+({look,o,w,l,s,a})=>{
 let k=0,u=0,f=0
 function stir(x,y){
 let b=Math.atan2(y-175,x-284),d=Math.atan2(sin(b-u),cos(b-u))*(k===1?-1:1)
@@ -3850,9 +3904,38 @@ if(near(x,y,284,175,171)&&!near(x,y,284,175,25)&&d>0&&d<1.9){u=b;f+=d
 if(f>=Q-.15){f=0;a(x,y,++k===3)}}
 }
 return [(t)=>{
-for(let [d,col] of [[167,I],[151,'#b8807f'],[148,W],[139,'#9e3435'],[133,'#e66c30'],[125,'#fc9839']])disc(284,175,d,d,col)
+const soup=look?soupColors[look.key]:['#e66c30','#9e3435','#fc9839']
+for(let [d,col] of [[167,I],[151,'#b8807f'],[148,W],[139,soup[1]],[133,soup[0]],[125,look?soup[0]:soup[2]]])disc(284,175,d,d,col)
 each(19,i=>{let h=i*2.4-u*.45,r=35+i*4.5,x=284+r*cos(h),y=175+r*sin(h);disc(x,y,12,10,'#d76a31');disc(x-2,y-3,9,9,[O,'#85b453','#f65d33','#ffe380'][i%4]);chip(x-7,y-7,7,4,'#fff6aa')})
-each(25,i=>{let b=i*.4+u+t*.25;o(284+i*5*sin(b),175+i*5*cos(b),7,i%2?W:M)})
+if(look){
+ const noodles=['ramen','udon','pho','laksa','noodle'].includes(look.key)
+ if(noodles){
+  for(let j=0;j<5;j++)for(let i=1;i<55;i++){
+   const pt=i=>{let z=i*.09+j+u*.28,r=50+11*j+7*sin(i*.37+j+t);return [284+r*cos(z),175+r*sin(z)]}
+   l(...pt(i-1),...pt(i),soup[2],look.key==='udon'?8:4)
+  }
+  for(let j=0;j<2;j++){
+   const x=284+63*cos(u*.45+j*PI),y=175+63*sin(u*.45+j*PI)
+   disc(x,y,27,22,'#995137');disc(x,y-2,25,21,W);disc(x,y-1,15,14,'#fa9b12');disc(x-4,y-6,6,4,'#ffce39')
+  }
+ }else for(let j=0;j<3;j++)for(let i=0;i<22;i++){
+  const h=i*.11+u+j*2.1,q=64+sin(i*.21+t)*16;o(284+q*cos(h),175+q*sin(h),4+i*.16,soup[2])
+ }
+ // Garnishes rotate with the spoon without covering the circular guide.
+ for(let i=0;i<8;i++){
+  let h=u*.77+Q*i/8,x=284+41*cos(h),y=175+41*sin(h)
+  if(['miso','hotpot'].includes(look.key)&&!(i%2)){
+   rim(x-11,y-10,23,24,'#bf835d');rim(x-11,y-12,22,19,'#ffedc1')
+  }else{disc(x,y,6,5,'#285944');disc(x,y-1,4,3,'#85d766')}
+ }
+ if(noodles){
+  disc(284,175,23,20,W);disc(284,175,15,14,'#ef7295');disc(284,175,11,10,W);disc(281,176,7,6,'#ef7295');disc(280,174,3,3,W)
+ }else{
+  disc(284,175,22,20,W);disc(284,175,15,12,soup[0])
+  for(let j of [-1,1])disc(284+6*j,164,9,9,'#66b749')
+ }
+ studioPaint(c,look,517,62,84,.035*sin(t))
+}else each(25,i=>{let b=i*.4+u+t*.25;o(284+i*5*sin(b),175+i*5*cos(b),7,i%2?W:M)})
 each(24,i=>o(284+157*cos(Q*i/24),175+157*sin(Q*i/24),6,i/24<f/Q?M:'#866486'))
 let p=u+(k===1?-1:1)*(.67+.2*sin(t*3))
 pixelCharm('⭐',284+106*cos(p),175+106*sin(p),52,t)
@@ -3866,7 +3949,7 @@ make('🍉','Picnic slices','watermelon fruit slice picnic knife summer beach',
 'The picnic basket needs six half moons of melon.',
 'The pilot passes around the slices on a striped towel.',
 'Swipe across all three melons along the dotted guides. Start outside one edge and finish beyond the other.',
-({r,l,w,o,c,s,a})=>{
+({look,r,l,w,o,c,s,a})=>{
 let m=[[191,115,0],[443,122,-.95],[313,270,.68]],p=0,b,q,n=0
 function cut(x,y){
 if(!b)return
@@ -3882,7 +3965,12 @@ each(14,i=>l(98+i*33,21,98+i*33,340,'#ffcfa1',3))
 m.forEach(([x,y,k],i)=>{
 c.save();c.translate(x,y);c.rotate(k)
 for(let j of [-1,1]){
-c.save();c.translate(0,j*(p>i?10:0));c.scale(1,j)
+c.save();c.translate(0,j*(p>i?10:0))
+if(look){
+ c.beginPath();c.rect(-70,j<0?-70:0,140,70);c.clip()
+ studioPaint(c,look,0,0,130);c.restore();continue
+}
+c.scale(1,j)
 for(let [R,col]of [[64,I],[60,'#178758'],[55,'#6dc953'],[50,'#ffedc3'],[46,'#f24c65'],[37,'#ff716e']]){
 for(let b=0;b<R;b+=4){let a=4*round(Math.sqrt(R*R-b*b)/4);chip(-a,b,2*a,4,col)}
 }
@@ -3891,7 +3979,7 @@ each(5,h=>{let x=34*cos(.35+.61*h),y=34*sin(.35+.61*h);chip(x-3,y-3,6,9,I);chip(
 if(i===p){l(-81,0,81,0,I,3);each(11,j=>o(-80+16*j,0,4+sin(t*6-j),W))}
 c.restore()})
 if(b)l(...b,...q,W,5)
-s(p+' / 3 melons • Slice in either direction')
+s(p+(look?' / 3 • Slice in either direction':' / 3 melons • Slice in either direction'))
 },(x,y)=>b=q=[x,y],cut,(x,y)=>{cut(x,y);b=null}]})
 make('📷','Everyone say cheese','photo camera snapshot photography family group portrait reunion photos friends',
 'We tried to take a serious family picture under the station clock. My brother kept blinking, your scarf kept blowing over your eyes, and you made a pigeon noise that got us all laughing at exactly the same time.',
@@ -4144,11 +4232,18 @@ make('🧋','Pearl divers','boba bubble tea milk tea straw pearls drink jasmine 
 'The last six pearls are hiding under the ice.',
 'The pilot wipes a milk moustache off the goggles.',
 'Drag the straw over each dark pearl to sip it up. Ice blocks the straw, so wait for a clear spot.',
-({r,l,w,o,a,s})=>{
+({look,r,l,w,o,a,s})=>{
 let X=302,Y=88,J=0,b=[0,0,0,0,0,0],n=0,h=0
 function aim(x,y){X=cl(x,146,469);Y=cl(y,75,285);J=1}
 return [(t,d)=>{
-r(108,52,396,276,I,60);r(117,59,378,258,'#ffc57a',52);r(126,66,361,31,'#ffeac3',13)
+r(108,52,396,276,I,60);r(117,59,378,258,flavorBook[look?.flavor]?.[1]||'#ffc57a',52);
+if(look){
+ studioPaint(c,look,56,112,88,.08*sin(t*2))
+ for(let i=0;i<6;i++){
+  o(156+i*58,287+4*sin(t+i),7,'#ffffff50');o(156+i*58,285+4*sin(t+i),4,'#ffffff80')
+ }
+}
+r(126,66,361,31,'#ffeac3',13)
 each(11,i=>o(150+i*31,96+4*sin(t*4+i),18,'#ffeac3'))
 each(18,i=>o(156+i*18,276-(i*86+t*27)%190,4,W))
 let ice=[0,1,2].map(i=>[195+110*i+49*sin(t+i),172+67*cos(1.7*t+i*2)])
@@ -4194,10 +4289,11 @@ const burrow='.....kkkkk/...kkhmhmmkk/..khmhmmmmmmk/.khmmmmmmmeemk/.kmmikmmmkimm
 const foam='..kkkkk/.kixxxuk/kixxxxxuk/kxxxxxxuk/kxxxxxxuk/kuxxxxjuk/.kuuuujk/..kkkkk'
 function wild(title,icon,tags,example,story,ending,goal,target,setup){
  add({title,icon,tags,example,story,ending,goal,build(g){
+ const finishAt=g.look?.kind==='sky'?skyPaths[g.look.key].length:target
  const {rect:r,dot:d,text:q,line:l,pilot:p,fx,tone,say}=g
  let t=0,n=0,done=false,dx=50,px=50,last=-5
  function joy(x,y){fx(x,y,Y);tone(66+n%8);dx=cl(x,30,570);last=t}
- function score(x,y,msg){if(done)return;joy(x,y);n++;say(n+' / '+target+'  ·  '+msg);if(n>=target){done=true;g.win()}}
+ function score(x,y,msg){if(done)return;joy(x,y);n++;say(n+' / '+finishAt+'  ·  '+msg);if(n>=finishAt){done=true;g.win()}}
  function chip(x,y,v,z=B){let w=21+v.length*13;x=cl(x,w/2+3,597-w/2);r(x-w/2,y-17,w,34,z,15);q(v,x,y,21,W)}
  function ring(x,y,m,j=W,b=4){let c=g.c;c.beginPath();c.arc(x,y,m,0,7);c.strokeStyle=j;c.lineWidth=b;c.stroke()}
  function eyes(x,y,m=1){for(let i of [-1,1]){d(x+i*9*m,y,3*m,B);d(x+i*14*m,y+6*m,3*m,P)}d(x,y+3*m,2*m,S)}
@@ -4253,8 +4349,9 @@ u=>{
  l(177,27,x||206,x?y:94,W,2)
  if(x){d(x,y,13,P);r(x-10,y-5,20,7,W);chip(x,111,bite?'Reel!':'Wait',bite?A:B)}
  else if(jump<=0&&splash<=0)chip(325,153,'Tap to cast')
- let f=234+8*s(t*4)-(x?40*min(1,v/delay):0);if(jump>0){fish=jx+42*s(jump*6.28);f-=142*s(jump*3.14);jump-=b*1.35};cel(fish+23,f+5*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
+ let f=234+8*s(t*4)-(x?40*min(1,v/delay):0);if(jump>0){fish=jx+42*s(jump*6.28);f-=142*s(jump*3.14);jump-=b*1.35};if(!studioPaint(u.g.c,u.g.look,fish,f,79,.12*s(t*7))){cel(fish+23,f+5*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
  cel(fish-4,f,4,'.....kkk/....kyyhk/..kkkrrrkkk/.kripppppprk/kppikpphpprrk/kppkkphhhprrk/kwpwwppppprk/.kwwwwwwvrk/..kkkkkkkk',{p:[P,C,Y][u.n%3],r:['#c14258','#4b8bb6','#ef8932'][u.n%3]})
+}
  }} })
 wild('Window box','🌷','flowers plants balcony gardening seeds rose tulips',
 'We planted three bulbs in a chipped blue pot on the kitchen sill. You turned the pot a quarter turn every Sunday. When a flower finally opened, I woke up to a picture of it next to your giant grin.',
@@ -4302,7 +4399,7 @@ u=>{
  }
  return{tap(X,Z){active=true;x=X;y=Z;if(u.n===6&&h(x-509,y-105)<76&&!wash)wash=1},
  up(){active=false},move:rub,draw(t,b){let j=143+3*s(5*t+wash*45)
- pet(300,j,'#f6bd79',4);a.forEach(([x,y],i)=>{if(x){cel(x,y,4.95-2.3*scrub[i]/75,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})}else cel(300+128*s(y),y-86*((t+y*.03)%1),4,foam,{k:'#fff',x:'#b4eefeac'})})
+ if(!studioPaint(u.g.c,u.g.look,300,j-13,251,.026*s(t*3),wash?1:0))pet(300,j,'#f6bd79',4);a.forEach(([x,y],i)=>{if(x){cel(x,y,4.95-2.3*scrub[i]/75,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})}else cel(300+128*s(y),y-86*((t+y*.03)%1),4,foam,{k:'#fff',x:'#b4eefeac'})})
  r(118,249,364,70,B);r(125,255,350,57,'#3985ad');r(133,261,334,42,'#5cbfd4')
  N(3,i=>r(146+111*i,274,66,7,C));r(107,235,386,35,B);r(113,241,374,22,C);r(118,241,364,8,W)
  N(13,i=>cel(130+i*28,236+6*s(i+t*4),4.8+.8*s(i*3+t),foam,{k:'#a2d9ed',x:'#fff9e9',u:'#d3f4ff',j:'#a2d9ed'}))
@@ -4333,14 +4430,32 @@ wild('Wildlife in focus','🦉','owls wildlife photos camera bird owl birds hike
 'Slide the lens over the owl. When the ring fills, tap the camera before the owl moves out. Take three portraits.',3,
 u=>{
  let {r,d,l,q,eyes,ring,score,say}=u,x=298,y=177,f=0,bx,by
- return{tap(X,Y){if(X>464&&Y>230){if(f>=.99){score(bx,by,'Portraits');f=0}else say('Keep the lens on the owl until it turns gold.')}
+ return{tap(X,Y){if(X>464&&Y>230){if(f>=.99){score(bx,by,'Portraits');f=0}else say(u.g.look?'Keep the subject inside the ring until it turns gold.':'Keep the lens on the owl until it turns gold.')}
  else{x=X;y=Y}},move(X,Y){if(X<475||Y<230){x=X;y=Y}},
  draw(t,b){let i=u.n;bx=295+156*s(.54*t+i*3);by=123+53*k(.85*t+i*5)
- l(bx-65,by+34,bx+80,by+33,S,11);cel(bx,by,4.9,'..k.........k/..kk..kkk..kk/..kbkkhhhkkbk/.kbhhhhhhhhhbk/.kbwwwbhbwwwbk/kbwiiwwwwwiiwbk/kbwikkwwwkkiwbk/kbwkkkkykkkkwbk/kbpwwwhhhwwwpbk/.kbhwwwywwwhbk/.kbbhfffffhbbk/.kkbhyfyfyhbkk/..kkbhfffhbkk/...kbbhhhbbk/....kyykyyk/....kkkkkkk',{b:[S,'#bd7045','#62517e'][i%3]})
+ if(u.g.look){
+  if(u.g.look.kind==='fish'){u.pond(0);for(let i=0;i<6;i++)ring(bx+51+i*4,by+19-(t*32+i*29)%110,3+i%4,W,1)}
+  else{
+   const tail=14*s(3*t)
+   l(bx-11,by+23,bx-39,by+25,B,12);l(bx-39,by+25,bx-52,by+9+tail,B,12)
+   l(bx-11,by+23,bx-39,by+25,S,8);l(bx-39,by+25,bx-52,by+9+tail,S,8)
+   d(bx-52,by+9+tail,5,W)
+   l(bx-64,by+37,bx+61,by+37,B,15);l(bx-64,by+36,bx+61,by+36,S,10);l(bx-61,by+33,bx+58,by+33,Y,2)
+   for(let j of [-1,1]){
+    l(bx+j*44,by+36,bx+j*56,by+23,L,7);l(bx+j*50,by+33,bx+j*65,by+30,A,6)
+   }
+  }
+  studioPaint(u.g.c,u.g.look,bx,by,88,.07*s(t*2),i===1||t%3.86>3.69?1:0)
+  if(u.g.look.kind!=='fish')for(let j of [-1,1]){
+   d(bx+18*j,by+32,9,B);d(bx+18*j,by+32,7,W)
+   for(let a of [-1,1])l(bx+18*j+a*2,by+35,bx+18*j+a*2,by+38,S,1.2)
+  }
+ }else{ l(bx-65,by+34,bx+80,by+33,S,11);cel(bx,by,4.9,'..k.........k/..kk..kkk..kk/..kbkkhhhkkbk/.kbhhhhhhhhhbk/.kbwwwbhbwwwbk/kbwiiwwwwwiiwbk/kbwikkwwwkkiwbk/kbwkkkkykkkkwbk/kbpwwwhhhwwwpbk/.kbhwwwywwwhbk/.kbbhfffffhbbk/.kkbhyfyfyhbkk/..kkbhfffhbkk/...kbbhhhbbk/....kyykyyk/....kkkkkkk',{b:[S,'#bd7045','#62517e'][i%3]})
+}
  f=cl(f+b*(h(x-bx,y-by)<76?1.52:-.96),0,1)
  ring(x,y,76,B,8);ring(x,y,76,f>=.99?Y:W,4)
  let c=u.g.c;c.beginPath();c.arc(x,y,69,-1.57,-1.57+f*6.28);c.lineWidth=8;c.strokeStyle=Y;c.stroke()
- N(u.n,i=>{r(17+i*61,15,55,63,W,5);r(21+i*61,19,47,42,B);d(44+i*61,41,16,'#b88c65');eyes(44+i*61,43,.85)});r(470,240,112,100,f>=.99?Y:B,26);q('📷',526,286,55)
+ N(u.n,i=>{r(17+i*61,15,55,63,W,5);r(21+i*61,19,47,42,B);if(!studioPaint(u.g.c,u.g.look,44+i*61,41,45,0,i===1?1:0)){d(44+i*61,41,16,'#b88c65');eyes(44+i*61,43,.85)}});r(470,240,112,100,f>=.99?Y:B,26);q('📷',526,286,55)
  }}})
 wild('Low tide treasures','🐚','beach shells sand coast sea ocean beachcombing bucket collecting',
 'Below the old lifeguard tower we made a rule that we could only take the prettiest shell home. You picked a chipped one with a tiny spiral inside. I still put it in my coat pocket before long trips.',
@@ -4353,12 +4468,12 @@ u=>{
  let caughtCrab=crabs.some(test);casts++
  let pile=list.filter(test)
  if(!caughtCrab){list=list.filter(o=>!test(o));bucket.push(...pile)}
- if(!list.length){bucket.forEach(z=>score(...z,'Shells'));return}
+ if(!list.length){bucket.forEach(z=>score(...z,u.g.look?'Treasures':'Shells'));return}
  if(caughtCrab||casts===3){trace=.3;u.tone(46);list=list.concat(bucket);bucket=[];casts=0;return say((caughtCrab?'A crab got in!':'Out of nets.')+' Try long, narrow rectangles.')}
- if(pile.length)u.joy(...pile[0]);say(bucket.length+' / 6 shells · '+(3-casts)+' nets left')},
+ if(pile.length)u.joy(...pile[0]);say(bucket.length+(u.g.look?' / 6 treasures · ':' / 6 shells · ')+(3-casts)+' nets left')},
  draw(t,b){r(0,0,600,360,'#ffc6749e');pond(298+7*s(t*2));if((trace-=b)>0)r(...corners,'#fff9')
  N(38,i=>u.d(i*153%600,i*173%292,3,W));if(box){let [i,j]=box;u.l(0,j,600,j,B,2);u.l(i,0,i,360,B,2);u.d(i,j,11,P)}
- list.forEach(([x,y])=>{y+=3*s(x+t*2)
+ list.forEach(([x,y])=>{y+=3*s(x+t*2);if(studioPaint(u.g.c,u.g.look,x,y,66,.1*s(t+x)))return
  cel(x,y,4,'.....kkkkkkk/...kkwppwppwkk/..kwpwppwppwpwk/.kipwpprwrppwpik/kiipwprrwrrpwpwik/kwppwprrwrrpwppwk/.krpwprrwrrpwprk/..krpwrrwrrwprk/...krpwwwwwprk/....kkippikk/.....kkkkkk')})
 
  crabs.forEach(([x,y])=>{let z=y+3*s(t*4+x)
@@ -4431,14 +4546,21 @@ wild('The fox in the stars','🌌','sky stars constellations night astronomy moo
 'The night fox has lost its outline in a cloud.','Two bright ears point us toward the next stretch of sky.',
 'Join the stars from 1 to 8 to draw the night fox. Tap each star or slide along the trail.',8,
 u=>{
- let {l,r,d,q,ring,score,say}=u,pts=[[303,290],[151,169],[120,55],[222,104],[361,104],[480,55],[447,169],[303,196]]
+ let {l,r,d,q,ring,score,say}=u,pts=skyPaths[u.g.look?.key]||[[303,290],[151,169],[120,55],[222,104],[361,104],[480,55],[447,169],[303,196]]
  function trace(x,y){let j=pts.findIndex(([a,b])=>h(a-x,b-y)<47)
  if(j===u.n){score(...pts[j],'Stars joined')}
  else if(j>u.n)say('Find star '+(1+u.n)+' next.')}
  return {tap:trace,move:trace,draw(t){r(0,0,600,360,'#201440ba')
  N(90,i=>d(3+i*137%593,i*93%354,1.8+s(t*4+i),W));let star=t*113%940-165;l(star,star*.28,star-51,star*.28-14,'#fff8',3);d(star,star*.28,4,Y)
- for(let j=1;j<pts.length;j++){let b=j===7?0:j-1;l(...pts[b],...pts[j],j<u.n?Y:'#aca5df86',j<u.n?6:3)}
+ if(u.g.look){
+  for(let [a,b] of starLinks(u.g.look.key)){
+   const lit=Math.max(a,b)<u.n
+   if(lit)l(...pts[a],...pts[b],'#fb872e60',12)
+   l(...pts[a],...pts[b],lit?Y:'#aca5df86',lit?5:3)
+  }
+ }else{ for(let j=1;j<pts.length;j++){let b=j===7?0:j-1;l(...pts[b],...pts[j],j<u.n?Y:'#aca5df86',j<u.n?6:3)}
  if(u.n>=7){l(...pts[6],...pts[0],Y,6);l(...pts[1],...pts[6],C,3);for(let i of [-1,1])d(300+i*72,195,8,W)}
+}
  pts.forEach(([x,y],i)=>{if(i===u.n)ring(x,y,33+4*s(5*t),Y);d(x,y,23,i<u.n?Y:B);q(i<u.n?'✦':String(i+1),x,y,27,i<u.n?B:W)})
  }}})
 wild('Under the oak','🐿️','autumn acorns forest treasure park squirrels leaves picnic',
@@ -15431,6 +15553,58 @@ const playersBook={
  harp:['Harp','harps?|harpist|竖琴'],
  piano:['Piano','pianos?|pianist|钢琴']
 }
+// Each entry names a playable variation. The same key drives the editor,
+// preview, game pieces and the recipient's copy, including offline replays.
+const secondCollection={
+ pet:[
+ ['corgi','Corgi','corgis?|柯基'],['golden','Golden retriever','golden retrievers?|golden pups?|golden puppies|金毛'],['shiba','Shiba','shibas?|shiba inu|柴犬'],['husky','Husky','husk(?:y|ies)|哈士奇'],['pandaDog','Border collie','border collies?|边牧'],['spot','Dalmatian','dalmatians?|斑点狗'],['beagle','Beagle','beagles?|比格犬'],['pug','Pug','pugs?|巴哥犬'],['lab','Labrador','labradors?|lab|拉布拉多'],['poodle','Poodle','poodles?|maltipoo|goldendoodle|labradoodle|贵宾犬'],['hound','Dachshund','dachshunds?|sausage dogs?|腊肠犬'],['dog','Puppy','pupp(?:y|ies)|pups?|dogs?|doggy|doggie|小狗|狗狗|遛狗']
+ ],
+ animal:[
+ ['tabby','Orange tabby','(?:orange|ginger) (?:cats?|kittens?|tabby)|tabb(?:y|ies)|橘猫'],['tux','Tuxedo cat','tuxedo (?:cats?|kittens?)|black and white cat|奶牛猫'],['siamese','Siamese cat','siamese|暹罗猫'],['calico','Calico cat','calicos?|三花猫'],['black','Black cat','black (?:cats?|kittens?)|黑猫'],['cat','Kitten','kittens?|cats?|kitt(?:y|ies)|小猫|猫咪'],['rabbit','Bunny','rabbits?|bunn(?:y|ies)|小兔|兔子'],['hamster','Hamster','hamsters?|仓鼠'],['panda','Panda','pandas?|熊猫'],['koala','Koala','koalas?|考拉'],['fox','Fox','fox(?:es)?|狐狸'],['otter','Otter','otters?|水獭'],['seal','Seal','baby seals?|sea lions?|seals|海豹'],['penguin','Penguin','penguins?|企鹅'],['owl','Owl','owls?|猫头鹰'],['parrot','Parrot','parrots?|parakeets?|budgies?|鹦鹉'],['duck','Duckling','ducks?|ducklings?|小鸭'],['bear','Bear','grizzly|polar bears?|bear cubs?|bears|棕熊']
+ ],
+ road:[
+ ['camper','Camper','camper ?vans?|campers?|rv trip|motorhomes?|van life|房车'],['convertible','Convertible','convertibles?|open top car|top down|敞篷车'],['coupe','Sports car','sports cars?|race ?cars?|racing cars?|跑车'],['jeep','Off-roader','jeeps?|off road|four wheeling|suvs?|越野车'],['taxi','Taxi','taxi(?:s|cab)?|cabs?|uber|lyft|出租车'],['truck','Pickup','pickup trucks?|pick up truck|皮卡'],['sedan','Road trip','road ?trips?|long drive|driving lesson|first car|driving home|long car ride|drove home|自驾游']
+ ],
+ bus:[['school','School bus','school (?:bus|trip)|校车'],['double','Double-decker','double decker|london bus|双层巴士'],['coach','Coach','coach trip|greyhound bus|tour bus|airport shuttle|长途巴士'],['city','Night bus','bus rides?|night bus|city bus|last bus|on the bus|bus stop|公交车|巴士']],
+ sea:[['starfish','Starfish','starfish|sea stars?|海星'],['glass','Sea glass','sea ?glass|beach glass|海玻璃'],['shell','Seashell','sea ?shells?|scallop shells?|shell collecting|贝壳'],['conch','Conch','conch(?:es)?|spiral shells?|海螺'],['dollar','Sand dollar','sand dollars?|沙钱'],['pearl','Pearl','oyster shells?|pearl diving|珍珠贝']],
+ fish:[['koi','Koi','koi(?: carp)?|锦鲤'],['goldfish','Goldfish','goldfish|金鱼'],['clown','Clownfish','clown ?fish|小丑鱼'],['blue','Blue tang','blue tangs?|蓝唐王鱼'],['trout','Trout','(?:rainbow )?trout|fly fishing|鳟鱼'],['bass','Bass','bass fishing|fishing for bass|largemouth bass|鲈鱼'],['salmon','Salmon','salmon fishing|salmon run|fishing for salmon|钓鲑鱼']],
+ bowl:[['ramen','Ramen','ramen|tonkotsu|拉面'],['pho','Pho','pho|越南粉'],['udon','Udon','udon|乌冬'],['laksa','Laksa','laksa|叻沙'],['hotpot','Hot pot','hot ?pot|shabu shabu|火锅'],['curry','Curry','curry|咖喱'],['tomato','Tomato soup','tomato soup|tomato bisque|番茄汤'],['miso','Miso soup','miso soup|味噌汤'],['pumpkin','Pumpkin soup','pumpkin soup|butternut squash soup|南瓜汤'],['noodle','Noodles','noodle soup|instant noodles|cup noodles|泡面']],
+ playball:[['beach','Beach ball','beach balls?|沙滩球'],['volley','Volleyball','volley ?ball|排球'],['football','Football','soccer juggling|football juggling|soccer keep ups|kick ups|颠球'],['balloon','Balloon','balloon volleyball|balloon game|keep the balloon up|拍气球']],
+ pairs:[['christmas','Christmas market','christmas markets?|christmas stockings?|christmas shopping|stocking stuffers?|secret santa|圣诞集市'],['toys','Toy shop','toy stores?|toy shops?|plushies|stuffed animals|claw machines?|抓娃娃'],['bakery','Pastry case','pastry shops?|bakeries|bakery dates?|patisserie|面包店'],['zoo','Zoo tickets','zoo trip|at the zoo|went to the zoo|zoo date|动物园'],['aquarium','Aquarium','aquariums?|oceanariums?|水族馆'],['garden','Flower market','flower shops?|flower markets?|florists?|花店'],['orchestra','Orchestra','orchestra concerts?|orchestra rehearsal|symphony orchestra|交响乐团'],['market','Fruit market','fruit stands?|fruit markets?|farmers markets?|水果摊'],['cafe','Tea room','afternoon tea|high tea|tea party|下午茶'],['festival','Food festival','food festivals?|food fairs?|food courts?|美食节']],
+ sky:[['heart','Heart','heart shaped stars|heart constellation|heart in the stars|valentines? night|星星爱心'],['dipper','Big Dipper','big dipper|ursa major|plough constellation|北斗七星'],['kite','Kite','kite constellation|kite in the stars|风筝星座'],['whale','Whale','whale constellation|whale in the stars|鲸鱼星座'],['crown','Crown','crown constellation|northern crown|corona borealis|北冕座'],['butterfly','Butterfly','butterfly constellation|butterfly in the stars|蝴蝶星座']]
+}
+const skyPaths={
+ heart:[[302,287],[164,211],[119,108],[204,52],[300,116],[398,52],[480,108],[437,211]],
+ dipper:[[90,90],[154,59],[226,89],[283,145],[456,113],[417,224],[305,236]],
+ kite:[[300,35],[437,113],[310,211],[178,118],[300,119],[339,264],[256,280],[180,314]],
+ whale:[[94,81],[160,134],[276,100],[408,96],[486,179],[406,257],[226,235],[155,192]],
+ crown:[[138,256],[89,84],[211,171],[300,55],[389,171],[512,84],[462,256],[300,271]],
+ butterfly:[[300,182],[186,51],[93,126],[170,257],[292,282],[431,259],[505,114],[414,55]]
+}
+const skyEdges={butterfly:[[0,1],[1,2],[2,0],[0,3],[3,4],[4,5],[5,0],[0,6],[6,7],[7,0],[0,4]],dipper:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]],kite:[[0,1],[1,2],[2,3],[3,0],[0,4],[3,4],[1,4],[2,4],[2,5],[5,6],[6,7]]}
+const pairArt={
+ christmas:'bake:ginger:caramel flower:rose:red bake:cookie:chip drink:cocoa:cocoa road:camper:green',
+ toys:'animal:rabbit pet:corgi animal:panda animal:penguin animal:tabby',
+ bakery:'bake:waffle:caramel bake:donut:strawberry bake:croissant:caramel bake:cookie:chip bake:cupcake:vanilla',
+ zoo:'animal:panda animal:koala animal:fox animal:parrot animal:penguin',
+ aquarium:'fish:koi fish:blue sea:starfish fish:clown animal:seal',
+ garden:'flower:tulip:pink flower:daisy:white flower:rose:red flower:sunflower:yellow flower:lavender:purple',
+ orchestra:'music:violin music:trumpet music:clarinet music:harp music:piano',
+ market:'fruit:apple:apple fruit:banana:banana fruit:grape:grape fruit:watermelon:watermelon fruit:strawberry:strawberry',
+ cafe:'bake:macaron:raspberry bake:croissant:caramel drink:tea:lemon cake:cake:strawberry bake:cookie:chip',
+ festival:'diner:sushi diner:burger diner:dumpling diner:fries diner:taco'
+}
+function pairPiece(k,i){
+ const [kind,key,flavor='']=pairArt[k].split(' ')[i].split(':')
+ return {kind,key,flavor}
+}
+const soupColors={
+ ramen:['#dd783c','#a63e2e','#fff1a5'],pho:['#bd844a','#6f3825','#fff6df'],udon:['#ba5a2d','#743523','#ffedcc'],laksa:['#ff682a','#a42e21','#ffe3af'],hotpot:['#cb3426','#871b2f','#ff7a36'],curry:['#cc711e','#8d401f','#f3bd55'],tomato:['#da3024','#911344','#fa7249'],miso:['#d5a56e','#a86637','#fff0db'],pumpkin:['#ffa729','#be661d','#ffdb70'],noodle:['#e18c29','#944929','#ffef80']
+}
+function starLinks(k){
+ return skyEdges[k]||skyPaths[k].map((p,i,a)=>[i,(i+1)%a.length])
+}
+
 function studioRead(m){
  const body=normalize(m.body||''),place=normalize(m.place||''),memo=body+'|'+place
  if(studioMemo.has(memo))return studioMemo.get(memo)
@@ -15451,7 +15625,11 @@ function studioRead(m){
   const code=kind+'_'+key+'_'+flavor
   const look={id,kind,key,label,flavor,code,title,story,ending,goal,badge:'@'+code}
   const verb=/\b(?:play(?:ing|ed)?|practice[d]?|practicing|learned|taught|baking|baked|making|made|eat|ate|ordered|shared|bought|picked|picking|drank|tried|cooked|played with)(?: (?:a|the|our|my|your|some|first|favorite|warm|fresh|hot|cold|dark|two)){0,3} $/.test(src.slice(0,at))
-  list.push({look,priority:base+(verb?10:0)+(at<body.length?2:0)-at*.0001})
+  const performing=['court','music','playball'].includes(kind)&&(
+   /\b(?:play(?:ing|ed)?|practicing|practiced|learning|learned|rehearsing|rehearsed|performing|performed)(?: (?:a|the|our|my|your|first|some)){0,3} $/.test(src.slice(0,at))||
+   /^[^ ]+(?: [^ ]+)? (?:match|recital|lesson|practice|tournament|concert|game)\b/.test(src.slice(at)))
+  const portrait=id===89&&/\b(?:(?:photos?|pictures?|portraits?) of|saw|watching|watched|photographed|see)(?: (?:a|the|our|my|your|some|baby|little)){0,3} $/.test(src.slice(0,at))
+  list.push({look,priority:base+(performing||portrait?24:verb?10:0)+(at<body.length?2:0)-at*.0001})
   studioLooks.set(code,look)
  }
  const court=(id,key,name,rx,title,story,ending)=>addLook(id,'court',key,name,pos(rx),31,'',title,story,ending)
@@ -15479,7 +15657,7 @@ function studioRead(m){
  }
  const flavor=(i,def)=>tastes.filter(([,j])=>j>=i-31&&j<=i+22&&!/\b(?:then|after|before|while|also|with my|but)\b/.test(src.slice(Math.min(i,j),Math.max(i,j)))).sort((a,b)=>Math.abs(a[1]-i)-Math.abs(b[1]-i))[0]?.[0]||def
  const choc=pos(flavorBook.cocoa[3])
- if(choc>=0&&!/\b(?:hot chocolate|hot cocoa|chocolate (?:milk|latte|chip cookies?))\b|热巧克力/.test(src)){
+ if(choc>=0&&!/^chocolate lab(?:rador)?s?\b/.test(src.slice(choc))&&!/\b(?:hot chocolate|hot cocoa|chocolate (?:milk|latte|chip cookies?))\b|热巧克力/.test(src)){
   const dipped=/\b(?:covered|dipped|dipping|fondue)\b/.test(src)&&fruit.length
   addLook(68,'bake',dipped?'dip':'bonbon','Chocolate',choc,dipped?32:18,dipped?fruit[0][0]:'cocoa',dipped?'Chocolate & '+flavorBook[fruit[0][0]][0].toLowerCase():'The chocolate box','Six little treats need a glossy chocolate coat.','One for you, one for me. Somehow there’s only one left.','Tap to begin. Tap each treat when its rim turns gold. An early tap resets that piece.')
  }
@@ -15501,7 +15679,7 @@ function studioRead(m){
   const v=flavor(i,k==='juice'&&/lemonade/.test(src)?'lemon':f)
   addLook(70,'drink',k,name,i,k==='cocoa'?33:k==='tea'?15:k==='latte'||k==='juice'?26:19,v,(v!==f?flavorBook[v][0]+' '+name.toLowerCase():name)+' for two','We’ve got the window seat. Can you pour three cups of '+name.toLowerCase()+'?','I drew a heart in the mist on the window.')
  }
- for(const [key,name,rx] of [['sushi','Sushi','sushi|nigiri|maki|sashimi|寿司'],['burger','Burger','(?:cheese)?burgers?|hamburgers?|汉堡'],['taco','Taco','tacos?|墨西哥卷饼'],['dumpling','Dumpling','dumplings?|gyoza|包子|饺子'],['sandwich','Sandwich','sandwich(?:es)?|subs|三明治'],['fries','Fries','(?:french )?fries|薯条']]){
+ for(const [key,name,rx] of [['hotdog','Hot dog','hot ?dogs?|热狗'],['sushi','Sushi','sushi|nigiri|maki|sashimi|寿司'],['burger','Burger','(?:cheese)?burgers?|hamburgers?|汉堡'],['taco','Taco','tacos?|墨西哥卷饼'],['dumpling','Dumpling','dumplings?|gyoza|包子|饺子'],['sandwich','Sandwich','sandwich(?:es)?|subs|三明治'],['fries','Fries','(?:french )?fries|薯条']]){
   addLook(74,'diner',key,name,pos(rx),28,'',name+' rush','Three hungry friends are waiting at our counter.','We split the last order on the way home.','Choose the picture below that matches an order above, then tap its customer. Serve seven orders.')
  }
  for(const [key,name,rx] of [['rose','Rose','roses?|玫瑰'],['tulip','Tulip','tulips?|郁金香'],['sunflower','Sunflower','sunflowers?|向日葵'],['daisy','Daisy','daisy|daisies|雏菊'],['lily','Lily','lily|lilies|百合花'],['sakura','Cherry blossom','cherry blossoms?|sakura|樱花'],['lavender','Lavender','lavender|薰衣草'],['peony','Peony','peony|peonies|牡丹'],['lotus','Lotus','lotus|荷花']]){
@@ -15510,6 +15688,54 @@ function studioRead(m){
   const color=src.slice(0,i).match(/\b(red|pink|white|yellow|purple|blue) $/)?.[1]||''
   const title=color?color[0].toUpperCase()+color.slice(1)+' '+name.toLowerCase():name
   addLook(86,'flower',key,name,i,key==='sakura'?34:24,color,title+' window','The first '+name.toLowerCase()+' bud is just about to open.','Three blooms lean toward your side of the window.')
+ }
+ const descriptor=at=>src.slice(0,at).match(/(?:^| )(red|blue|green|pink|white|black|yellow|orange|purple|silver|gold|brown) (?:little |tiny |old |new )?$/)?.[1]||''
+ const capName=s=>s[0].toUpperCase()+s.slice(1)
+ for(const [kind,rows] of Object.entries(secondCollection)){
+  for(const [key,label,rx] of rows){
+   const at=pos(rx)
+   if(at<0)continue
+   const word=label.toLowerCase(),color=descriptor(at)
+   const title=color?capName(color)+' '+word:label
+   const named=(id,power,title,story,ending,goal='',detail='')=>addLook(id,kind,key,label,at,power,detail,title,story,ending,goal)
+   if(kind==='pet'){
+    if((/\bhot dogs?\b/.test(src)&&key==='dog')||(key==='lab'&&!/labrador|(?:black|chocolate|yellow|golden) lab|拉布拉多/.test(src)))continue
+    const bath=/\b(bath|bathed|bath time|muddy|mud|shampoo|washed|wash|grooming|dirty|puddle)\b|洗澡/.test(src)
+    if(!bath){
+     addLook(89,'animal',key,label,at,key==='dog'?17:28,color,title+' portraits','Those ears perk up every time the camera clicks.','We keep all three, even the one with the crooked ears.','Follow the pup with the lens. Tap the camera while the ring is gold. Take three portraits.')
+    }else named(87,33,title+' bath time','One very muddy '+word+' is peeking over the tub.','A single shake and now we need towels too.','Rub each muddy patch until it bubbles. Tap the shower to rinse all six away.',color)
+   }
+   if(kind==='animal'){
+    if(key==='cat'&&/\bcat (?:nap|eye)\b/.test(src))continue
+    const bath=['cat','tabby','black','tux','calico','siamese'].includes(key)&&/\b(bath|bathed|muddy|shampoo|washed|grooming)\b|洗澡/.test(src)
+    if(bath)addLook(87,'pet',key,label,at,key==='cat'?29:34,'',label+' bath time','Two paws, six muddy patches and a tub full of bubbles.','Dry at last, and already looking for the next adventure.')
+    else named(89,key==='cat'?16:24,label+' portraits','Hold still for just one second, little '+word+'.','Three little portraits, tucked into the same pocket.','Slide the lens over the '+word+'. Tap the camera while the ring is gold. Take three portraits.')
+   }
+   if(kind==='bus')named(22,26,label+' express','The streetlights are blinking out, one by one.','We watch the last road sign slip past our window.','',color)
+   if(kind==='road')named(19,24,title+' at dusk','We circled six stops on the map. The first one is glowing.','We park under the last streetlight and finish our song.','Drag to aim, then release to coast. Reach all six circles and avoid the red posts.',color)
+   if(kind==='sea')named(90,26,label+' tide','Six little treasures are waiting in the shallows.','We leave the beach just as the tide covers our footprints.','Tap opposite corners to draw a net. Gather six treasures with three nets. Avoid both crabs.')
+   if(kind==='fish'){
+    const photo=/\b(?:aquarium|tank|photograph|photo|pictures?|watching|saw|watched|pond)\b/.test(src)||['clown','blue','goldfish','koi'].includes(key)&&!/\b(?:caught|catch|fish(?:ing|ed)?)\b/.test(src)
+    if(photo)named(89,27,label+' in focus','Light from the water dances across the lens.','Three frames of a very quick swimmer.','Slide the lens over the fish. Tap the camera when the ring turns gold. Take three portraits.')
+    else named(85,31,label+' on the line','A flash of silver just below the surface.','Three ripples head back into the deep end.')
+   }
+   if(kind==='bowl')named(75,29,label+' for two','Steam curls up from the '+word+'. It’s your turn to stir.','I slide the bigger bowl across the table to you.','Follow the glowing star around the pot. Switch direction each lap. Stir three laps.')
+   if(kind==='pairs')named(57,28,label+' pairs','One quick look before the cards turn over.','Five pairs, and we each have a favorite.','Remember the pictures. Turn over two cards at a time to find all five pairs.')
+   if(kind==='playball')named(15,key==='volley'?29:34,label+' at sunset','One more round before the last light slips away.','Five touches, and the sunset is still ours.','Tap to start. Tap again on the way down inside the gold band. Get five in a row.')
+   if(kind==='sky')named(93,38,label+' in the stars','One point of light at a time, a familiar shape appears.','I’ll look for it again when we’re apart.','Follow the numbers from 1 to '+skyPaths[key].length+'. Tap the stars or slide between them.')
+  }
+ }
+ const tea=pos('bubble tea|bobas?|milk teas?|pearl tea|tapioca tea|bubble milk tea|奶茶|珍珠奶茶')
+ if(tea>=0){
+  const f=flavor(tea,/brown sugar|黑糖/.test(src)?'caramel':'classic')
+  const label=f==='classic'?'Milk tea':/brown sugar|黑糖/.test(src)?'Brown sugar boba':flavorBook[f][0]+' boba'
+  addLook(84,'boba','cup',label,tea,36,f,label+' break','Six pearls are hiding under the ice.','We trade cups to see whose is sweeter.')
+ }
+ for(const [k,i] of fruit){
+  if(!['watermelon','orange','lemon','kiwi','apple','pear','peach','mango'].includes(k))continue
+  if(!/\b(?:slic(?:e|ing|ed|es)|cut(?:ting)?|chop(?:ped|ping)?|picnic)\b|切水果/.test(src))continue
+  const label=flavorBook[k][0]
+  addLook(76,'slice',k,label,i,32,k,label+' picnic','Three pieces of fruit for the picnic basket.','We split the last slice right down the middle.','Swipe along the dotted line through each fruit. Start beyond one edge and finish past the other.')
  }
  list.sort((a,b)=>b.priority-a.priority)
  const by=new Map()
@@ -15524,7 +15750,7 @@ function studioSong(look){
 function styledGame(g,v){
  if(!g||!v)return g
  if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
- return {...g,title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
+ return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
 }
 function storyGame(m){
@@ -15534,7 +15760,8 @@ function storyGame(m){
  // Flavor ingredients already depicted on the first stamp are not repeated.
  for(const v of variants.values()){
   if(v===g.look||v.flavor&&v.flavor===g.look?.flavor)continue
-  if(g.look&&['fruit','drink','scoop','cake','bake'].includes(v.kind)&&['fruit','drink','scoop','cake','bake'].includes(g.look.kind))continue
+  if(g.look&&([v.kind,g.look.kind].every(k=>['fish','animal','pet'].includes(k))||v.key===g.look.key))continue
+  if(g.look&&[v.kind,g.look.kind].every(k=>['boba','fruit','slice','bowl','drink','scoop','cake','bake'].includes(k)))continue
   if(g.look?.kind==='flower'&&v.key==='cherry')continue
   return {...g,kept:v}
  }
@@ -15714,7 +15941,13 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
   }
   function dish(){
    let a=[R,G,M][index],b=['#ba2142','#cf641f','#238856'][index]
-   if(k==='sushi'){
+   if(k==='hotdog'){
+    at(50,50,1,-.5,()=>{
+     box(6,23,88,56,'#e78a37',24,I);box(4,30,92,33,'#ae3924',16,I)
+     box(6,33,88,18,'#ef6b42',9);box(8,52,84,23,'#ffbb55',10,I)
+     l('M19 44q8 -11 14 0t14 0t14 0t14 0',a,5);l('M23 60H57',H,3)
+    })
+   }else if(k==='sushi'){
     box(14,41,72,44,W,20,I);for(let i=0;i<12;i++)box(20+i*13%55,52+i*19%26,5,3,'#e3bf9a')
     q('M7 54Q5 13 41 17H69Q92 16 94 58Q47 40 7 54',a)
     for(let i=0;i<4;i++)l('M'+(17+14*i)+' 41l13 -18',W,4)
@@ -15787,7 +16020,210 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
     for(let j=0;j<8;j++)dot(50+Math.cos(j*2.4)*(j+2),41+Math.sin(j*2.4)*(j+2),1.8,H)
    }
   }
-  if(kind==='flower')flower()
+  const enamel={blue:'#428fe3',red:'#f5324c',pink:'#f7849f',green:'#27ac80',white:'#fff5db',silver:'#a9c7dc',brown:'#a65b39',black:'#3a3346',orange:'#fd8937',yellow:'#ffcd38',purple:'#9f71dd',gold:G}
+  function portrait(){
+   const dark='#34243b',pink='#ff8d91',cream='#fff2d7',tan='#eca451',chestnut='#ae572e'
+   const colors={pug:'#e9bf88',corgi:'#ed9136',golden:'#ffbc55',shiba:'#f39243',husky:'#58617b',pandaDog:'#403446',spot:W,beagle:'#cb7542',lab:'#73422f',poodle:'#eab183',hound:'#9c4d2c',tux:dark,black:'#413349',siamese:'#edcea3',cat:'#b19a98',calico:W,fox:'#f4792c',rabbit:W,tabby:'#ff9939',koala:'#9ba4c1',panda:W,otter:'#985d3c',penguin:'#263759',seal:'#abd8e2',hamster:tan,owl:'#ad6253',parrot:'#22c58d',duck:'#ffda4a',bear:'#ae693e'}
+   const coat=enamel[f]||colors[k]||tan
+   const has=(...a)=>a.includes(k)
+   const feline=has('black','tabby','calico','cat','tux','siamese')
+   const floppy=has('lab','dog','beagle','spot','golden','pug','hound','poodle')
+   const bird=has('penguin','owl','duck','parrot')
+   const mask=has('siamese','pug')?'#5f3840':has('black','lab','hound','poodle','bear')?coat:cream
+   function mirror(fn){for(const j of [-1,1]){p.save();if(j<0){p.translate(100,0);p.scale(-1,1)}fn(j);p.restore()}}
+   if(has('rabbit'))mirror(()=>{q('M23 41Q8 6 24 4Q38 3 43 41',coat);q('M27 36Q17 11 24 10Q30 8 36 36',pink,null)})
+   else if(has('panda','koala','hamster','bear','otter','poodle'))mirror(()=>{
+    dot(21,31,16,k==='panda'?dark:coat,16,I);dot(21,31,10,k==='panda'?'#614553':pink)
+    if(k==='koala')for(let i=0;i<6;i++)dot(20+11*Math.cos(i),30+11*Math.sin(i),4,coat)
+   })
+   else if(!floppy&&!has('seal','duck','penguin','parrot')){
+    mirror(j=>{const outside=k==='calico'?(j<0?dark:tan):k==='siamese'?dark:coat
+     q('M12 49L12 13Q13 3 21 9L45 32Z',outside)
+     q('M18 38L18 15L38 32Z',pink,'#964046',1.8)
+    })
+   }
+   dot(50,56,40,coat,33,I,3.5)
+   if(!floppy&&!has('seal','panda','koala','hamster','otter','bear','rabbit')&&(!bird||k==='owl'))mirror(j=>{
+    q('M13 46L17 35L30 25L42 27L35 40Z',k==='calico'?(j<0?dark:tan):coat,null)
+   })
+   if(floppy)mirror(j=>{
+    const ear=has('beagle','pug','spot')?dark:k==='golden'?'#df873a':k==='hound'?'#7a3928':chestnut
+    if(k==='pug')q('M8 42Q8 12 36 25L17 44Z',ear)
+    else{q('M28 29Q15 17 8 40Q-3 78 16 74Q26 72 23 54Z',ear);l('M12 60Q11 42 19 33','#ffffff55',3)}
+   })
+   if(k==='poodle')for(let i=0;i<5;i++)dot(26+i*12,32-4*Math.sin(i*.8),10,coat,9,chestnut,1.5)
+   if(has('husky','shiba','corgi','beagle','pandaDog','tux','golden','fox','hamster','otter')){
+    q('M14 60Q23 51 35 59Q49 52 49 38Q56 52 66 59Q80 50 86 60Q80 86 50 87Q20 86 14 60',cream,null)
+    if(has('corgi','pandaDog','beagle'))q('M42 60Q46 44 46 25H54L59 62Z',cream,null)
+   }
+   if(k==='pug')dot(50,60,30,'#654143',20)
+   if(k==='siamese')dot(50,54,31,mask,25)
+   if(has('tabby','cat','fox')){for(let j of [-1,0,1])l('M'+(50+11*j)+' 27l'+(-j*4)+' '+(j?8:12),k==='cat'?'#75555c':chestnut,5)}
+   if(k==='spot'){dot(68,46,12,dark);dot(37,32,6,dark);dot(26,42,4,dark)}
+   if(k==='calico'){dot(30,37,13,tan);dot(67,44,15,dark)}
+   if(k==='parrot')q('M27 31Q52 12 79 39Q50 27 42 45Z',R,null)
+   if(k==='duck')q('M42 31Q23 6 51 23Q51 6 62 27',coat)
+   if(k==='penguin')q('M50 48C14 2 -4 85 50 86C105 84 90 2 50 48',W,null)
+   if(has('seal','otter','koala'))mirror(()=>dot(39,63,12,cream,10))
+   mirror(j=>{
+    if(k==='panda')dot(33,52,13,dark,15)
+    if(has('owl','parrot'))dot(33,49,16,cream,16,I,2)
+    if(has('pandaDog','shiba','husky','hound'))dot(32,41,5,cream,2.4)
+    if(index===1)l('M27 54Q33 43 39 54',I,4)
+    else{
+     dot(33,52,6,has('siamese','husky')?'#4fbbfa':'#3f2542',7,I,1.8)
+     dot(31,49,2.7,W);dot(35,55,1.3,H)
+    }
+    dot(26,62,5,pink,2.8)
+    if(feline||k==='seal'){l('M19 60L6 57M19 64L7 67',I,1.9)}
+    if(!bird){dot(45,66,8,has('black','pug','siamese')?'#956364':cream,6);l('M50 65Q47 72 41 68',I,2)}
+   })
+   if(bird)q(k==='duck'?'M35 65Q50 56 65 65Q50 79 35 65':'M42 62Q50 55 58 62L50 72Z','#ff912b',I,2)
+   else if(k==='koala')dot(50,61,7,dark,10)
+   else{
+    q('M45 61Q50 59 55 61L50 66Z',feline?pink:I,I,1.5)
+    if(!has('koala','panda','rabbit'))q('M45 70L50 68L55 70Q51 82 45 70',pink,I,1.5)
+   }
+   if(kind==='pet')mirror(()=>{dot(25,82,11,cream,9,I);l('M21 83V88M29 83V88','#c48765',1.7)})
+  }
+  function aquatic(){
+   const tint=({koi:W,goldfish:'#ff9227',clown:'#ff7127',trout:'#66c1a2',salmon:'#fa825f',bass:'#8fbd67',blue:'#3469e9'})[k]
+   const fin=k==='blue'?G:k==='koi'?R:tint
+   q('M37 36L53 19Q65 19 67 38M38 67L54 82L64 64',fin)
+   q('M64 50Q87 26 93 33L89 51L94 70Q84 73 64 50',fin)
+   dot(43,51,35,tint,22,I)
+   if(k==='clown')for(let x of [32,55])l('M'+x+' 32q-7 16 2 36',I,12),l('M'+x+' 32q-7 16 2 36',W,8)
+   if(k==='koi'){dot(32,38,9,R,7);dot(56,46,11,'#ff642f');dot(45,56,6,I)}
+   if(k==='blue')q('M26 36Q60 16 75 50L45 51Q60 42 26 36',K,K,1)
+   if(k==='salmon'||k==='trout'||k==='bass'){
+    l('M34 58Q52 64 71 51',k==='trout'?'#f4798c':'#ffe4b6',5)
+    for(let i=0;i<8;i++)dot(34+i*4,36+i%3*4,1.5,I)
+   }
+   q('M41 52L58 54Q58 69 41 52',fin,I,2)
+   dot(22,47,5,K);dot(21,45,2,W);dot(27,56,4,'#ff8784',2)
+   l('M13 57Q18 61 21 57',I,2);l('M32 65L43 68','#ffffff99',3)
+   
+  }
+  function treasure(){
+   if(k==='starfish'){
+    q('M50 7L62 36L95 40L69 60L77 92L50 73L23 92L31 60L5 40L38 36Z','#ff754d')
+    for(let a=0;a<5;a++)at(50,53,1,a*1.257,()=>{dot(50,26,2.5,W);dot(50,34,2,H)})
+   }else if(k==='glass'){
+    q('M12 60L26 20L66 10L90 31L78 70L44 90L19 76Z','#188989')
+    q('M13 59L29 22L65 13L86 32L66 62L38 74Z','#6ee6c6',null);l('M25 48L34 27L63 19',W,5)
+   }else if(k==='dollar'){
+    dot(50,53,40,'#ef9568',39,I);dot(49,49,37,W)
+    for(let j=0;j<5;j++)at(49,49,1,j*1.257,()=>{dot(50,33,4,'#d38161',10);dot(50,19,2,D)})
+   }else if(k==='conch'){
+    q('M8 64L17 51L20 38L30 36L37 22Q67 3 83 35L94 43L88 79Q53 96 36 66Z','#ffb5a3')
+    l('M24 42L29 57M40 29Q52 39 45 57M52 23Q69 28 66 48',W,5)
+    q('M42 68Q76 63 80 39Q98 80 65 82Z','#dc5a72',I,2)
+   }else{
+    q('M43 87Q-5 67 9 43Q5 26 21 23Q32 10 47 20Q62 6 76 24Q99 23 89 47Q101 63 58 87Z','#ffb0bd')
+    for(let j=0;j<5;j++)l('M51 78L'+(17+j*16)+' '+(j%4?28:42),'#dc5e78',4)
+    if(k==='pearl'){dot(50,49,20,S,20,I);dot(46,45,14,W);dot(41,40,5,'white')}
+   }
+   if(k==='starfish'){for(let x of [41,59])dot(x,50,3,K,4);l('M44 58Q50 64 56 58',I,2)}
+  }
+  function carriage(){
+   const col=enamel[f]||({taxi:G,sedan:'#e74a64',convertible:'#ef597a',camper:'#46bea6',jeep:'#699348',coupe:'#fb4732',truck:'#438beb',double:'#e32648',city:'#5585c8',school:G,coach:'#5eb7ac'})[k]
+   function tire(x,y){dot(x,y,11,I);dot(x,y,6,S);dot(x-1,y-2,3,W)}
+   if(kind==='bus'){
+    box(20,13,13,78,I,5);box(68,13,13,78,I,5)
+    box(14,6,72,82,col,12,I);box(21,14,58,k==='double'?20:12,K,4,I)
+    if(k==='double')for(let x of [24,43,62])box(x,17,14,14,B,1)
+    else{box(30,18,40,4,H);box(38,18,2,4,I)}
+    box(21,36,58,29,'#285573',5,I);box(23,38,25,14,B);box(52,38,24,14,B)
+    l('M29 48L36 40M58 48L65 40','#ffffffbb',3)
+    for(let x of [12,88])box(x-5,36,10,16,col,4,I)
+    for(let x of [28,72])dot(x,75,6,H,5,I)
+    box(38,71,24,7,I,2);box(22,83,56,4,S,2)
+   }else{
+    if(k==='camper'){
+     box(6,20,72,53,W,10,I);box(11,28,24,24,S,4,I)
+     box(43,29,17,41,'#ffae54',3,I);box(48,34,8,14,B)
+     box(19,12,34,8,'#9c4a3f',2,I);box(39,12,5,8,G)
+    }else if(k==='convertible'){box(27,42,12,20,K,4);l('M59 33L72 54',I,5)}
+    else{
+     const x=k==='truck'?43:19
+     q('M'+x+' 55L'+(x+8)+' 30H63L79 55Z',col)
+     q('M'+(x+6)+' 51L'+(x+11)+' 35H60L71 51Z','#70c8de',I,2)
+     if(x===19)box(44,32,4,24,I)
+     l('M54 44L58 38',W,3)
+    }
+    if(k==='taxi'){box(36,21,21,9,G,3,I);box(40,24,12,3,K)}
+    if(k==='jeep'){box(4,37,10,28,K,3,I);box(25,24,42,6,S,2,I)}
+    box(5,51,90,25,col,k==='coupe'?[4,20,4,5]:6,I)
+    box(12,55,60,3,'#fff6e5ad');box(85,60,8,7,W,2);box(6,58,6,8,R)
+    if(k==='taxi')for(let j=0;j<6;j++)box(34+5*j,61+j%2*4,5,4,I)
+    if(k==='camper'||k==='coupe')box(9,62,72,4,W)
+    tire(24,74);tire(77,74)
+   }
+   
+  }
+  function soup(){
+   const broth=soupColors[k]
+   box(31,80,38,11,K,3);q('M7 42Q10 87 50 86Q90 86 93 42Z',k==='ramen'?R:'#3777a7')
+   l('M19 66Q50 82 81 66',W,4)
+   dot(50,43,43,W,22,I);dot(50,45,38,broth[0],16,broth[1],2)
+   if(['ramen','udon','laksa','pho','noodle'].includes(k))for(let a=0;a<3;a++)l('M21 '+(43+a*5)+'q10 -6 19 0t18 0t20 0',broth[2],4)
+   else l('M27 44Q46 30 69 41Q85 55 45 52Q30 47 55 45',W,3)
+   if(k==='ramen'||k==='laksa'){dot(36,43,13,W,10,I,1.8);dot(36,43,7,G,6)}
+   for(let i=0;i<4;i++)box(46+i*6,36+i%2*7,5,5,M)
+   for(let a of [0,7]){l('M54 38L'+(77+a*1.5)+' 6',I,6);l('M54 38L'+(77+a*1.5)+' 6',G,2)}
+   l('M29 26Q19 19 28 8M45 26Q38 19 44 12','#ffc498',3)
+  }
+  function ballStamp(){
+   if(k==='balloon'){q('M50 86C-16 37 24 4 50 5C88 3 104 51 50 86L59 94H42Z',R);shine(27,33);l('M68 66L76 56','#ab2244',6);return}
+   dot(50,50,43,W,43,I,4)
+   if(k==='football'){
+    for(let i=0;i<5;i++)at(50,50,1,i*1.257,()=>{l('M50 38V16',K,2);q('M38 11L50 23L62 11Z',K)})
+    q('M49 32L68 45L62 65L39 65L32 45Z',K)
+   }else if(k==='beach'){
+    for(let i=0;i<3;i++)at(50,50,1,i*2.094,()=>q('M50 50Q12 36 23 19Q39 4 61 10Q38 23 50 50',[R,G,B][i],null))
+    dot(50,50,11,W,11,I,2)
+   }else for(let i=0;i<3;i++)at(50,50,1,i*2.094,()=>{l('M51 51Q59 25 34 14M62 59Q75 33 54 14',[R,B,'#45b28c'][i],6)})
+   shine(22,34)
+  }
+  function teaCup(){
+   const color=f==='classic'?'#eca967':C
+   l('M55 46L70 6',I,13);l('M55 46L70 6',R,8)
+   q('M17 29L28 88Q48 97 72 88L83 29Z',color)
+   q('M24 36H77L74 48Q66 37 50 47Q45 51 25 45Z',W,null)
+   for(let i=0;i<7;i++)dot(34+i*5.4,70+i%2*12,5,I)
+   box(12,23,76,12,W,4,I);box(24,26,41,3,H)
+   at(50,53,.36,0,()=>{if(f==='classic'){dot(50,50,37,W);q('M50 80C-27 28 39 0 50 34C64 2 128 29 50 80',R)}else topping()})
+   l('M25 41L28 62',W,3)
+  }
+  function roundFruit(){
+   const tint={apple:'#fff4c2',kiwi:'#b0d949',orange:'#ffb12b',watermelon:'#f14c5a',mango:'#ffc336',pear:'#fff2ba',peach:'#ffb479',lemon:'#ffdc52'}[k]
+   dot(50,50,47,k==='watermelon'?'#3b9c6d':T,47,I)
+   dot(50,50,42,W);dot(50,50,39,tint)
+   if(k==='orange'||k==='lemon')for(let i=0;i<9;i++)at(50,50,1,i*6.283/9,()=>l('M50 10V48',W,2))
+   else if(k==='peach'||k==='mango')dot(50,50,14,D,21,I)
+   else for(let i=0;i<(k==='kiwi'?14:6);i++)at(50,50,1,i*6.283/(k==='kiwi'?14:6),()=>dot(50,k==='watermelon'?23:k==='kiwi'?29:39,2.4,I,4))
+   if(k==='kiwi'||k==='orange'||k==='lemon')dot(50,50,k==='kiwi'?13:6,W)
+   shine(22,31)
+  }
+  if(kind==='animal'||kind==='pet')portrait()
+  else if(kind==='sea')treasure()
+  else if(kind==='fish')aquatic()
+  else if(kind==='bus'||kind==='road')carriage()
+  else if(kind==='bowl')soup()
+  else if(kind==='boba')teaCup()
+  else if(kind==='playball')ballStamp()
+  else if(kind==='slice')roundFruit()
+  else if(kind==='sky'){
+   dot(50,50,47,'#3b275e',47,I)
+   const pt=skyPaths[k].map(([x,y])=>[10+x*.136,20+y*.17])
+   for(const [i,j] of starLinks(k))l('M'+pt[i]+'L'+pt[j],S,2)
+   for(const [x,y] of pt)dot(x,y,4,H)
+  }
+  else if(kind==='pairs'){
+   for(let a of [-1,1])at(50+a*13,50,.68,a*.2,()=>{box(13,4,74,92,a===1?W:R,8,I,4);if(a<0)dot(46,43,12,G)})
+   studioPaint(p,pairPiece(k,0),62,51,46,.21)
+  }
+  else if(kind==='flower')flower()
   else if(kind==='music')at(50,50,.97,k==='flute'?1.18:k==='piano'||k==='sax'?0:k==='trumpet'||k==='trombone'?-.41:.46,instrument)
   else if(kind==='court'){
    at(44,46,.95,.63,racket)
@@ -15825,7 +16261,20 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
 
 function studioExample(v,q){
  const topic=q.trim().slice(0,140)||v.label
- const notes={flower:'You kept one bloom pressed inside the book we were reading. I still turn to that page first.',court:'We were supposed to leave at six. You kept saying one more point, and I kept serving.',music:'You played the same four bars until I could hum them in my sleep. Now I do.',drink:'You drew a tiny heart in the mist on the window while I warmed my hands on the cup.',fruit:'We ate half of what we picked on the walk home. I still have a stain on my shirt.',bake:'You set aside the prettiest one for me. I broke it down the middle so we could share.',cake:'There was icing on your nose. I let you make a wish before I told you.',scoop:'You always ask for one little taste. This time I brought two spoons.',diner:'We ordered the exact same thing, then took a bite of each other’s just to check.'}
+ const notes={
+  road:'You unfolded the whole map and covered the windscreen. We laughed so hard we missed the turn.',
+  bus:'I saved you the window seat. You drew a smile in the steam on the glass.',
+  boba:'One cup had a little heart beside the order number. You insisted it was mine.',
+  slice:'There was only one clean plate, so we ate the slices straight from the cutting board.',
+  playball:'We said we could leave after one more rally. The sun had other ideas.',
+  animal:'I was trying to get a picture and you were making funny noises just behind the camera.',
+  pet:'By the time we finished the bath, both of us needed a change of clothes.',
+  sea:'We made a little collection in a line along the sand and watched the water take it back.',
+  fish:'You saw the first flash of color. We watched the ripples until the sun went down.',
+  sky:'You held my hand and traced the outline across the sky. I can still find it.',
+  pairs:'We picked the same favorite without saying a word. I should have known.',
+  bowl:'You gave me your last bite, and I pretended I hadn’t been hoping you would.',
+  flower:'You kept one bloom pressed inside the book we were reading. I still turn to that page first.',court:'We were supposed to leave at six. You kept saying one more point, and I kept serving.',music:'You played the same four bars until I could hum them in my sleep. Now I do.',drink:'You drew a tiny heart in the mist on the window while I warmed my hands on the cup.',fruit:'We ate half of what we picked on the walk home. I still have a stain on my shirt.',bake:'You set aside the prettiest one for me. I broke it down the middle so we could share.',cake:'There was icing on your nose. I let you make a wish before I told you.',scoop:'You always ask for one little taste. This time I brought two spoons.',diner:'We ordered the exact same thing, then took a bite of each other’s just to check.'}
  return topic[0].toUpperCase()+topic.slice(1)+(/[.!?]$/.test(topic)?' ':'. ')+notes[v.kind]
 }
 function sameScene(p,id,looks){
@@ -15858,6 +16307,7 @@ function rank(m,slot=0,stops=draft.stops){
  }
  // Give the stated activity precedence over a snack or souvenir in the same sentence.
  if(activity&&keys.includes(activity)&&!negated(activity))record(52,activity)
+ if(n===87&&/\bhot ?dogs?\b/.test(src.toLowerCase())&&!looks.has(87))score=0
  if(n===114&&!looks.has(n)&&/squash/.test(joined))score=0
  if(n===75&&/squash soup|butternut squash/.test(joined))record(20,'soup')
  if(n===4&&!looks.has(n)&&/(table tennis|tennis (shoes?|sneakers?|bracelet))/.test(joined))score=0
