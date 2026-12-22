@@ -5755,8 +5755,18 @@ function heart(x,y,s,col=red){
 }
 
 let particles=[];
-function fx(x=300,y=190,col=gold){for(let i=0;i<16;i++){let a=i*2.4,r=30+Math.random()*125;particles.push({x,y,v:cos(a)*r,u:sin(a)*r-64,t:.55+Math.random()*.32,col})}}
-function spray(dt){particles=particles.filter(p=>{p.x+=p.v*dt;p.y+=p.u*dt;p.u+=185*dt;p.t-=dt;if(p.t<=0)return false;star(p.x,p.y,Math.min(p.t*15,4.1),p.col);return true})}
+function fx(x=300,y=190,col=gold){if(instant)return;for(let i=0;i<16;i++){let a=i*2.4,r=30+Math.random()*125;particles.push({x,y,v:cos(a)*r,u:sin(a)*r-64,t:.55+Math.random()*.32,col})}}
+function spray(dt,elapsed=dt){
+ particles=particles.filter(p=>{
+  const step=p.shown?elapsed:dt
+  p.shown=true
+  p.t-=step
+  if(p.t<=0)return false
+  p.x+=p.v*step;p.y+=p.u*step+92.5*step*step;p.u+=185*step
+  star(p.x,p.y,Math.min(p.t*15,4.1),p.col)
+  return true
+ })
+}
 // Hand-authored sprite cels. One atlas pixel spans two units on the playfield.
 // Pieces are composited at their native resolution before the hand-off to canvas.
 // A tiny scanline drawing kit. Artwork is drawn on its own grid, independent
@@ -7375,10 +7385,13 @@ function game(details,total,make){
   }
   const body=make(kit)
   const input=name=>(x,y)=>{if(score<total)body[name]?.(x,y)}
-  return {tap:input('tap'),move:input('move'),up:input('up'),...(body.cancel?{cancel:input('cancel')}:{}),draw(t,dt){
+  return {tap:input('tap'),move:input('move'),up:input('up'),...(body.cancel?{cancel:input('cancel')}:{}),draw(t,dt,beat=dt){
    time=t
    const end=score>=total
-   body.draw(t,end?0:dt)
+   // The foreground clock advances committed shots and recovery only.
+   // Keep the first frame of a new score visible even after a long stall.
+   const previous=mark
+   body.draw(t,end?0:dt,end?0:beat)
    const w=clamp(total*10,62,75)
    rect(11,10,w+58,40,I,10);rect(15,14,w+50,31,'#51375b',8)
    block(18,14,w+44,2,'#865379')
@@ -7398,8 +7411,13 @@ function game(details,total,make){
     const {s,x,y,good,age}=mark,b=hi(88,s.length*10.8+24)
     const bx=stamp===124?300:clamp(x,b*.5+5,595-b*.5)
     const by=stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
-    badge(s,bx,by,b,good?G:'#943c54',W,18)
-    if(dt){mark.age+=dt;if(score>=total&&!won&&mark.age>.51){won=true;api.win()}if(mark.age>.84)mark=null}
+    // Squash keeps the message in the court rail, clear of the front-wall star.
+    if(stamp!==114)badge(s,bx,by,b,good?G:'#943c54',W,18)
+    if(beat){
+     mark.age+=previous===mark&&mark.age>0?beat:dt
+     if(score>=total&&!won&&mark.age>.51){won=true;api.win()}
+     if(mark.age>.84)mark=null
+    }
    }
   }}
  }})
@@ -7586,9 +7604,9 @@ game({
   for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(i*i+j*j<=5)block(i*6,j*7-4,2,2,'#ffffff33')
   block(-12,-17,14,3,'#fff9');block(-15,-14,4,6,'#fff8');block(-7,13,14,3,'#43233e62')
  },rot)}
- return {tap(x){if(!phase)start();else if(phase===1)press=x},move(x){swipe(x)},up(x){swipe(x);press=null},draw(t,dt){
+ return {tap(x){if(!phase)start();else if(phase===1)press=x},move(x){swipe(x)},up(x){swipe(x);press=null},draw(t,dt,beat=dt){
   if(dt&&phase){
-   const old=u;u+=dt*(phase===1?speed():1.56)
+   const old=u;u+=phase===1?dt*speed():lo(.45,beat)*1.56
    if(phase===1){if(old<.84&&u>=.84)q.sound(65);if(u>1.46)fail('Missed it')}
    else if(phase===2&&u>=1){if(answer===side){q.ok(300+side*127,123,'Winner!');phase=3;u=0}else fail('Other corner')}
    else if(phase===3&&u>.95&&q.n<5)start()
@@ -8063,10 +8081,10 @@ game({
   if(!start)return;aim(x,y);start=null
   if(power[1]<32){q.bad(300,264,'Pull down');rest=.36;return}
   q.sound(69);flight=.001
- },draw(t,dt){
+ },draw(t,dt,beat=dt){
   if(dt){
-   rest=hi(0,rest-dt)
-   if(flight&&(flight+=dt*1.04)>=1){
+   rest=hi(0,rest-beat)
+   if(flight&&(flight+=lo(.55,beat)*1.04)>=1){
     const [x,y]=shot()
     impact={x,y,good:near()}
     if(impact.good)q.ok(x,y,'Soft touch')
@@ -8133,10 +8151,11 @@ game({
  demo:[[.58,95,154,91,198,.85],[3.29,510,226,516,149,.78]],
  art:'.......ssmm.../......s*mmMm../.....sttMtMmM./....smmMtMtmM./....tmMtMtMmm./....mmMtmMtmM./....mmMMmMmM../....jwmmMMm.../...jjj......../..jjB........./.jjB........../yyB.........../zo............'
 },4,q=>{
- let active=false,y=178,before=y,travel=0,cool=0,last=0,cheer=false
- const side=()=>q.n%2?1:-1,wall=()=>300+side()*217
- const spot=()=>[354,402,157,227][lo(q.n,3)]
- const start=()=>[313,234,258,371][lo(q.n,3)]
+ let active=false,y=178,before=y,travel=0,cool=0,last=0,cheer=false,feedback=''
+ const round=()=>lo(3,q.n-(cool&&cheer?1:0))
+ const side=()=>round()%2?1:-1,wall=()=>300+side()*217
+ const spot=()=>[354,402,157,227][round()]
+ const start=()=>[313,234,258,371][round()]
  const limit=()=>q.easy?50:32
  const end=()=>wall()+(start()-wall())*(y-92)/(289-y)
  function path(t){
@@ -8151,22 +8170,28 @@ game({
    if((x-300)*side()<=0){q.bad(x,v,'Other wall');return}
    before=y;active=true;place(v);q.sound(57);q.tell('Slide until your rebound reaches the star')
   },move(x,v){if(active)place(v)},cancel(){if(active){active=false;y=before;q.tell("Slide again on the mint wall")}},up(x,v){if(active){place(v);active=false;travel=.0001;q.sound(68)}},
-  draw(t,dt){
-   if(dt){
-    cool=hi(0,cool-dt)
+  draw(t,dt,beat=dt){
+   if(beat){
+    if(cool){
+     cool=hi(0,cool-beat)
+     if(!cool&&cheer)y=176
+    }
+    last=hi(0,last-beat)
     if(travel){
      const p=(289-y)/197
-     if(travel<p&&travel+dt>=p){q.sound(61);last=.35}
-     travel+=dt
+     // Show an intermediate point on the path even at one frame per second.
+     const next=lo(1,travel+lo(.55,beat))
+     if(travel<p&&next>=p){q.sound(61);last=hi(0,.35-(next-p))}
+     travel=next
      if(travel>=1){
       const x=path(1)[0]
       cheer=good()
-      if(cheer){q.ok(x,102,'Great boast!');y=176}
-      else q.bad(x,140,end()<83||end()>517?'One wall only':(end()-spot())*side()>0?'Slide lower':'Slide higher')
-      travel=0;cool=.56
+      feedback=cheer?'Great boast!':end()<83||end()>517?'One wall only':(end()-spot())*side()>0?'Slide lower':'Slide higher'
+      if(cheer)q.ok(x,102,feedback)
+      else q.bad(x,140,feedback)
+      travel=0;cool=.56;last=0
      }
     }
-    last=hi(0,last-dt)
    }
    rect(58,52,484,260,I,9);rect(63,56,474,252,'#80465b',8)
    block(82,58,436,34,'#edcad1');block(83,61,434,5,'#ca3648')
@@ -8226,11 +8251,19 @@ game({
     for(let i=0;i<10;i++)block(wall()-side()*a*(13+4*i),y+C(i*4)*32*a,4,3,i%2?M:W)
    }
    target(wall(),y,instant?0:t,17,M);block(wall()-5,y-2,10,4,W)
-   const [x,v]=path(travel)
+   const [x,v]=path(cool?1:travel)
+   if(cool&&cheer){
+    // A tiny painted burst pins the point to the actual landing spot.
+    const z=instant?0:1-cool/.56
+    for(let j=0;j<8;j++){
+     const a=j*PI/4,r=17+17*z
+     block(x+r*C(a)-2,v+r*S(a)-2,4,4,j%2?M:Y)
+    }
+   }
    if(travel&&!instant)for(let i=5;i>0;i--){const [tx,ty]=path(hi(0,travel-i*.014));dot(tx,ty,8-i,'#4628466d')}
    bead(clamp(x,80,520),v,9,I);dot(clamp(x,80,520)+3,v,1.65,Y);dot(clamp(x,80,520)-1,v+3,1.65,Y)
-   const instruction=cool?(cheer?'Great boast!':'Try again'):travel?'Rebound':active?(ok?'Release!':(end()-spot())*side()>0?'Slide lower':'Slide higher'):side()<0?'Slide on the left wall':'Slide on the right wall'
-   badge(instruction,300,334,279,active&&ok?G:I)
+   const instruction=cool?feedback:travel?'Rebound':active?(ok?'Release!':(end()-spot())*side()>0?'Slide lower':'Slide higher'):side()<0?'Slide on the left wall':'Slide on the right wall'
+   badge(instruction,300,334,279,cool?(cheer?G:'#943c54'):active&&ok?G:I)
   }}
 })
 
@@ -8251,7 +8284,7 @@ game({
  const radius=()=>q.easy?75:54
  const covered=()=>H(glove[0]-mark()[0],glove[1]-mark()[1])<radius()
  const move=(x,y)=>{glove=[clamp(x,70,530),clamp(y,89,279)];if(!covered())cover=0}
- return {tap(x,y){move(x,y);if(!phase){phase=1;q.sound(56);q.tell('Cover the ring until the save')}},move,draw(t,dt){
+ return {tap(x,y){move(x,y);if(!phase){phase=1;q.sound(56);q.tell('Cover the ring until the save')}},move,draw(t,dt,beat=dt){
   if(dt&&phase){
    if(phase===1){
     const speed=q.easy?.52:.66+.056*q.n
@@ -8264,7 +8297,7 @@ game({
      else q.bad(a,b,covered()?'Cover sooner':'Almost')
      u=0;phase=2
     }
-   }else if((u+=dt)>.53){phase=1;step=q.n;u=0;cover=0}
+   }else if((u+=beat)>.53){phase=1;step=q.n;u=0;cover=0}
   }
   rect(0,178,600,182,grad(178,361,'#b4ccec','#e1f4f2'))
   for(let j=0;j<30;j++){
@@ -8345,9 +8378,9 @@ game({
   const n=clamp(roundP((py-136)/79),0,2)
   if(n===lane){q.tell('Stay here for this flag');return}
   change=[lane,n,0];q.sound(65);q.tell('Carry it through the flagged lane')
- },draw(t,dt){
+ },draw(t,dt,beat=dt){
   if(dt&&go){
-   if(wait){wait=hi(0,wait-dt);if(!wait){x=559;step=q.n;counted=false}}
+   if(wait){wait=hi(0,wait-beat);if(!wait){x=559;step=q.n;counted=false}}
    else{
     if(change){change[2]+=dt*3.7;if(change[2]>=1){lane=change[1];change=null;q.sound(72)}}
     x-=dt*(q.easy?132:174+q.n*10)
@@ -8699,8 +8732,8 @@ game({
  },move:follow,cancel(){if(drag){index=0;drag=false;hand=null;q.tell("Start again at the gold bead")}},up(x,y){
   if(drag)follow(x,y)
   if(drag){q.bad(x,y,'One long stroke');index=0;drag=false;hand=null}
- },draw(t,dt){
-  if(dt){advance+=(q.n+index/5-advance)*lo(1,dt*5);stroke=hi(0,stroke-dt);rest=hi(0,rest-dt)}
+ },draw(t,dt,beat=dt){
+  if(dt){advance+=(q.n+index/5-advance)*lo(1,beat*5);stroke=hi(0,stroke-beat);rest=hi(0,rest-beat)}
   pool(67,t,'#208bb6')
   // Shallow water tiles and caustics from the lane divider.
   for(let x=0;x<600;x+=43)block(x,70,2,288,'#21558167')
@@ -8806,11 +8839,11 @@ game({
   preview=null
   if(short(target)){q.tell('Choose a spot farther from the disc');return}
   to=target;u=0;hit=null;q.sound(58);q.tell('Take another throw from where you land')
- },draw(t,dt){
+ },draw(t,dt,beat=dt){
   if(dt){
-   rest=hi(0,rest-dt)
+   rest=hi(0,rest-beat)
    if(to){
-    u=lo(1,u+dt*1.39)
+    u=lo(1,u+lo(.44,beat)*1.39)
     const [x,y]=point(u)
     if(inTheWay([x,y])){
      q.bad(x,y,'Around the pine');hit=[x,y];to=null;rest=.48
@@ -8910,7 +8943,7 @@ game({
  return {tap(){
   if(!phase){phase=1;q.sound(56);q.tell('Jump when the bead reaches gold');return}
   if(phase===1&&!jumped){jumped=held=true;air=.001;q.sound(63)}
- },cancel(){if(held&&!failed&&hits<=pair()){air=u=hits=0;jumped=false;q.tell("Jump again on gold")}held=false},up(){held=false},draw(t,dt){
+ },cancel(){if(held&&!failed&&hits<=pair()){air=u=hits=0;jumped=false;q.tell("Jump again on gold")}held=false},up(){held=false},draw(t,dt,beat=dt){
   if(dt&&phase){
    // Resolve the rope at its crossing time. Releasing a held jump starts the descent.
    function nextAir(delta){
@@ -8928,7 +8961,7 @@ game({
      if(!failed)q.ok(300,192,hits===2?'Double!':'Clear!')
      u=0;phase=2;held=false
     }
-   }else if((u+=dt)>.49){phase=1;u=0;hits=0;failed=jumped=false;air=0}
+   }else if((u+=beat)>.49){phase=1;u=0;hits=0;failed=jumped=false;air=0}
   }
   const clock=phase===1?u:0
   grass(256,t)
@@ -9268,7 +9301,7 @@ function pulse(x,y,t,col=honey,s=1){
   })
 }
 function studioKit(api){
-  let ttl=0,last='',won=false,hit=null,hold=0
+  let ttl=0,last='',won=false,hit=null,hold=0,fresh=false
   function say(s){if(s!==last&&!won){api.say(s);last=s}}
   return {
     ok(x,y,n=0,msg='',color=honey){
@@ -9283,9 +9316,10 @@ function studioKit(api){
     },
     paint(dt,msg){
       if(ttl>0){
-        ttl=max(0,ttl-dt)
+        ttl=max(0,ttl-(hit&&!hit.shown?min(dt,.055):dt))
+        if(hit)hit.shown=true
         if(hit && ttl>(hit.good?.33:.55)){
-          const f=(hit.good?.68:.97)-ttl
+          const f=instant?0:(hit.good?.68:.97)-ttl
           const x=cap(hit.x+sin(f*38)*(hit.good?0:5),25,575),y=cap(hit.y-40*f,26,324)
           dot(x,y,17,cocoa)
           if(hit.good){
@@ -9297,7 +9331,7 @@ function studioKit(api){
       }
       if(!ttl)say(msg)
       if(hold){
-        hold=max(0,hold-dt)
+        hold=max(0,hold-(fresh?min(dt,.055):dt));fresh=false
         if(!hold)api.win()
       }
     },
@@ -9305,7 +9339,7 @@ function studioKit(api){
     finish(seconds=0,message=''){
       if(won)return
       if(message)say(message)
-      won=true;hold=seconds
+      won=true;hold=seconds;fresh=true
       if(!hold)api.win()
     },
     clear(msg){ttl=0;hit=null;say(msg)},
@@ -9356,7 +9390,7 @@ registerNew({
     if(k.done||grab||delay>0||y<69)return
     grab={i:y<208?0:1,u:0,bun:null}
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     const speed=rate+min(n,5)*(api.easy?3:7)
     delay=max(0,delay-dt);p+=dt*speed
     if(grab){
@@ -9414,7 +9448,7 @@ registerNew({
       if(i===n){rect(x-28,8,56,51,cocoa,6);rect(x-24,12,48,43,'#ee8250',5)}
       if(i<n)heart(x,34,4,fir);else bun(x,35,.66,order[i],t)
     }
-    k.paint(dt,n+' / 6   ·   '+(['White bun on either belt','Gold bun on top','Pink bun on the bottom'][order[n]]||'Ready to share'))
+    k.paint(beat,n+' / 6   ·   '+(['White bun on either belt','Gold bun on top','Pink bun on the bottom'][order[n]]||'Ready to share'))
   }}
  }
 })
@@ -9432,7 +9466,7 @@ registerNew({
  build(api){
   const k=studioKit(api),power=api.easy?.67:1,zone=api.easy?.202:.141
   let heat=.35,v=0,fan=false,active=false,elapsed=0,roast=0,rot=0
-  return {tap(){fan=active=true},up(){fan=false},draw(t,dt){
+  return {tap(){fan=active=true},up(){fan=false},draw(t,dt,beat=dt){
     let center=.53+.106*sin(elapsed*.89)
     if(active && !k.done){
       elapsed+=dt;center=.53+.106*sin(elapsed*.89)
@@ -9500,7 +9534,7 @@ registerNew({
       dot(coast,301,4,cocoa);dot(coast,301,2,milk)
     }
     rect(needle-5,307,10,37,cocoa);rect(needle-2,306,4,37,milk)
-    k.paint(dt,!active?'Hold to start the fan':heat>center+zone?'Too hot · Hold to cool':heat<center-zone?'Too cool · Let go to warm':'Just right · '+floor(roast)+' of 10 seconds')
+    k.paint(beat,!active?'Hold to start the fan':heat>center+zone?'Too hot · Hold to cool':heat<center-zone?'Too cool · Let go to warm':'Just right · '+floor(roast)+' of 10 seconds')
   }}
   function ceilTime(v){return max(0,Math.ceil(v))+' sec'}
  }
@@ -9544,10 +9578,10 @@ registerNew({
       k.ok(x,y,5-live.length,'Lifted cleanly!')
     }
   }
-  return {tap,draw(t,dt){
-    ttl=max(0,ttl-dt)
+  return {tap,draw(t,dt,beat=dt){
+    ttl=max(0,ttl-beat)
     if(lift){
-      lift.q+=dt*2.5
+      lift.q+=min(.28,beat)*2.5
       if(lift.q>=1){
         lift=null
         if(!live.length){
@@ -9587,7 +9621,7 @@ registerNew({
     for(const j of live)paint(j,0)
     if(lift)paint(lift.i,lift.q)
     tag(300,24,162,'Bowl '+(roundNo+1)+' of 3')
-    k.paint(dt,'Tap a strand that lies on top · '+live.length+' left')
+    k.paint(beat,'Tap a strand that lies on top · '+live.length+' left')
   }}
  }
 })
@@ -9638,7 +9672,7 @@ registerNew({
     fall={x:moving(),u:0,miss:Math.abs(moving()-top())>tolerance()}
     api.tone(53,.08)
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     const n=stack.length-1,ty=273-18*n
     if(!fall)tick+=dt*(api.easy?1.42:1.67)*(1+.045*n)
     toast=max(0,toast-dt)
@@ -9707,7 +9741,7 @@ registerNew({
         }
       }
     }
-    k.paint(dt,'Stacked '+n+' of 9 · Tap as the pointer turns mint')
+    k.paint(beat,'Stacked '+n+' of 9 · Tap as the pointer turns mint')
   }}
  }
 })
@@ -9753,7 +9787,7 @@ registerNew({
     move(u)
     if(drag!==null&&!lit)k.no(x,298,'Slide the tray along its rail to light it.')
     drag=null
-  },draw(t,dt){
+  },draw(t,dt,beat=dt){
     x+=cap(target-x,-495*dt,495*dt)
     wood(241)
     rect(36,80,528,182,cocoa,17);rect(45,91,510,160,'#4a3040',8)
@@ -9815,7 +9849,7 @@ registerNew({
       rect(X-8,272,16,20,cocoa,5);rect(X-6,274,12,9,lit?honey:'#d8865c',4)
     }
     text(lit?'Slide coals':'Move coals',x,312,19,milk)
-    k.paint(dt,count+' / 3 served · '+(lit?'Tap to turn or serve in the mint zone':'Slide the coals to light them'))
+    k.paint(beat,count+' / 3 served · '+(lit?'Tap to turn or serve in the mint zone':'Slide the coals to light them'))
   }}
  }
 })
@@ -9851,10 +9885,10 @@ registerNew({
     k.ok(x,y,removed.length,'A little pocket for the butter.',milk)
     if(largest()<0)bake=1.18
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     ripple=max(0,ripple-dt);warn=max(0,warn-dt);activeTime+=dt
     if(bake){
-      bake=max(0,bake-dt)
+      bake=max(0,bake-beat)
       if(!bake){
         if(stageN===2)k.finish()
         else{stageN++;removed=[];activeTime=0}
@@ -9916,7 +9950,7 @@ registerNew({
     }
     if(golden)steam(325,102,t,5)
     tag(300,29,157,'Loaf '+(stageN+1)+' of 3')
-    k.paint(dt,bake?'Here comes the butter!':'Press the biggest bubble · '+(boards[stageN].length-removed.length)+' left')
+    k.paint(beat,bake?'Here comes the butter!':'Press the biggest bubble · '+(boards[stageN].length-removed.length)+' left')
   }}
  }
 })
@@ -9951,11 +9985,11 @@ registerNew({
     if(near(x,y,tx,ty,33)&&near(X,Y,x,y,(api.easy?106:82)*.83))deliver()
     X=x;Y=y;jerk=0
   }
-  return {tap,move,up,cancel(){drag=null;X=x;Y=y;jerk=0},draw(t,dt){
+  return {tap,move,up,cancel(){drag=null;X=x;Y=y;jerk=0},draw(t,dt,beat=dt){
     const [a,b]=routes[n]
     const speed=api.easy?210:163-n*12,limit=api.easy?106:82
     if(wait){
-      wait=max(0,wait-dt)
+      wait=max(0,wait-beat)
       if(!wait){
         if(n===2)k.finish()
         else{n++;[x,y]=routes[n];X=x;Y=y}
@@ -10017,7 +10051,7 @@ registerNew({
       const p=cap(jerk/.22)
       rect(278,50,260,4,tea);rect(278,50,260*p,4,rose)
     }
-    k.paint(dt,wait?'Delivered!':drag?(r>limit?'Pause your hand!':'Keep the meter below red'):'Drag the trolley toward the mint star')
+    k.paint(beat,wait?'Delivered!':drag?(r>limit?'Pause your hand!':'Keep the meter below red'):'Drag the trolley toward the mint star')
   }}
  }
 })
@@ -10102,8 +10136,8 @@ registerNew({
       star(-9,-12,3+sin(t*3),milk)
     },.07*sin(t*3+x))
   }
-  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt){
-    fall=max(0,fall-dt)
+  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt,beat=dt){
+    fall=max(0,fall-beat)
     plaque(300,191,530,298,'#843c57')
     for(let i=0;i<grid.length;i++){
       const x=cx(i),y=cy(i)
@@ -10137,7 +10171,7 @@ registerNew({
       })
     }
     tag(300,25,222,min(count,24)+' of 24'+(path.length?'   +'+path.length:'   ·   Pick & mix'))
-    k.paint(dt,count+' of 24 · Drag a chain of matching sweets')
+    k.paint(beat,count+' of 24 · Drag a chain of matching sweets')
   }}
  }
 })
@@ -10197,9 +10231,9 @@ registerNew({
     blocked=blockedCell()
     if(b.every(Boolean))ready=.88
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     if(ready){
-      ready=max(0,ready-dt)
+      ready=max(0,ready-beat)
       if(!ready){if(lunch===1)k.finish();else{b=layouts[++lunch].slice();pick=1}}
     }
     shake=max(0,shake-dt)
@@ -10223,7 +10257,7 @@ registerNew({
     }
     tag(229,21,168,'Box '+(lunch+1)+' of 2',cocoa,milk,17,29)
     const spaces=b.filter(a=>!a).length
-    k.paint(dt,blocked>=0?'Blocked · Undo an underlined roll with its matching kind':'Box '+(lunch+1)+' of 2 · '+spaces+(spaces===1?' spot left':' spots left'))
+    k.paint(beat,blocked>=0?'Blocked · Undo an underlined roll with its matching kind':'Box '+(lunch+1)+' of 2 · '+spaces+(spaces===1?' spot left':' spots left'))
   }}
  }
 })
@@ -10249,7 +10283,7 @@ registerNew({
   setup()
   function tap(x,y){
     if(winWait||k.done||transfer)return
-    const j=weights().findIndex((_,i)=>inside(x,y,cx(i),300,75,99))
+    const j=weights().findIndex((_,i)=>inside(x,y,cx(i),298,69,94))
     if(j===-1){k.no(300,291,'Tap a numbered pastry along the bottom.');return}
     const before=Math.abs(load(1)-load(-1))
     transfer={j,from:side[j],age:0}
@@ -10258,14 +10292,14 @@ registerNew({
     api.tone(gap<before?65:54,.17)
     if(gap===0){winWait=1.07;k.ok(300,162,number+3,'Even down to the last crumb.')}
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     if(winWait){
-      winWait=max(0,winWait-dt)
+      winWait=max(0,winWait-beat)
       if(!winWait){if(number===2)k.finish();else{number++;setup()}}
     }
-    if(transfer&&(transfer.age+=dt)>=.34)transfer=null
+    if(transfer&&(transfer.age+=instant?.34:beat)>=.34)transfer=null
     const gap=load(1)-load(-1),goal=cap(gap/82,-1,1)
-    tilt+=(goal-tilt)*min(1,dt*7)
+    tilt+=(goal-tilt)*(instant?1:min(1,beat*7))
     wood(226)
     plaque(300,155,38,173,'#d08945');plaque(300,232,126,23,'#b76a31')
     line(150,86-29*tilt,450,86+29*tilt,cocoa,16);line(150,85-29*tilt,450,85+29*tilt,honey,9)
@@ -10303,7 +10337,7 @@ registerNew({
       text(weights()[i],X,314,23,milk)
       poly(milk,X+15*s,332,X-2*s,326,X-2*s,338)
     }
-    k.paint(dt,!gap?'Balanced!':(gap>0?'Right':'Left')+' is '+Math.abs(gap)+' g heavier'+(api.easy?' · Aim for '+(load(1)+load(-1))/2+' g each':''))
+    k.paint(beat,!gap?'Balanced!':(gap>0?'Right':'Left')+' is '+Math.abs(gap)+' g heavier'+(api.easy?' · Aim for '+(load(1)+load(-1))/2+' g each':''))
   }}
  }
 })
@@ -10345,9 +10379,9 @@ registerNew({
     if(current&&thread.length===3)dir=-1
     if(jewels.every(Boolean))wait=.77
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     if(wait){
-      wait=max(0,wait-dt)
+      wait=max(0,wait-beat)
       if(!wait){if(current)k.finish();else{current=1;reset()}}
     }else phase=mod(phase+dir*dt*gap*(api.easy?.96:1.26)*(current?1.19:1),p)
     wrong=max(0,wrong-dt)
@@ -10391,7 +10425,7 @@ registerNew({
       }
     }
     if(strikes&&thread.length)tag(518,160,143,'One miss',tea,milk,17)
-    k.paint(dt,'Bracelet '+(current+1)+' of 2 · '+(strikes&&thread.length?'Another miss drops a charm':current&&dir<0?'Moving left · Tap at the notch':'Tap at an empty loop'))
+    k.paint(beat,'Bracelet '+(current+1)+' of 2 · '+(strikes&&thread.length?'Another miss drops a charm':current&&dir<0?'Moving left · Tap at the notch':'Tap at an empty loop'))
   }}
  }
 })
@@ -10448,7 +10482,7 @@ registerNew({
     k.ok(X,Y,color+1,'The light shines through.',colors[color])
     if(!panes.includes(-1))k.finish(1.28,'The sun shines through every pane.')
   }
-  return {tap,draw(t,dt){
+  return {tap,draw(t,dt,beat=dt){
     flash=max(0,flash-dt);ttl=max(0,ttl-dt)
     // Lead outlines and translucent enamel.
     dot(cx,cy,173,cocoa);dot(cx,cy,168,'#cf8756');dot(cx,cy,162,'#632f45');dot(cx,cy,158,cocoa)
@@ -10482,7 +10516,7 @@ registerNew({
       dot(441,y,19,colors[i]);symbol(441,y,i,11)
       text(titles[i],503,y,20,i===color?cocoa:milk)
     }
-    k.paint(dt,boxed>=0?'A pane is boxed in · Change a neighbor':'Fill '+panes.filter(v=>v<0).length+' more · Brass pins stay put')
+    k.paint(beat,boxed>=0?'A pane is boxed in · Change a neighbor':'Fill '+panes.filter(v=>v<0).length+' more · Brass pins stay put')
   }}
  }
 })
@@ -10543,7 +10577,7 @@ registerNew({
     if(near(x,y,X,Y,api.easy?52:42)){pressed=started=true}
     else k.no(x,y,'Start on the flame with a gold halo.')
   }
-  return {tap,move,cancel(){pressed=false},up(X,Y){move(X,Y);pressed=false},draw(t,dt){
+  return {tap,move,cancel(){pressed=false},up(X,Y){move(X,Y);pressed=false},draw(t,dt,beat=dt){
     if(started&&!resting())clock+=dt*(api.easy?.57:1)
     if(!instant&&dt){
       while(embers.length&&t-embers[0].t>.36)embers.shift()
@@ -10585,7 +10619,7 @@ registerNew({
     }
     flame(x,y,instant?0:t,1)
     if(!pressed&&!k.done)pulse(x,y-5,t,honey,1.09)
-    k.paint(dt,'Lit '+n+' / 5 · '+(resting()?'Resting · Pick up the flame to continue':'Drag the gold flame to the mint star'))
+    k.paint(beat,'Lit '+n+' / 5 · '+(resting()?'Resting · Pick up the flame to continue':'Drag the gold flame to the mint star'))
   }}
  }
 })
@@ -10616,9 +10650,9 @@ registerNew({
     if(height<11){k.no(xs[n],182,'Start low and drag upward for a bigger swing.');height=0;return}
     swing=.28
   }
-  return {tap,move:pull,up,cancel(){if(held){held=false;height=0}},draw(t,dt){
+  return {tap,move:pull,up,cancel(){if(held){held=false;height=0}},draw(t,dt,beat=dt){
     if(swing){
-      swing=max(0,swing-dt)
+      swing=max(0,swing-min(.19,beat))
       if(!swing){
         const x=xs[n]
         p+=depth();height=0;shiver=.22
@@ -10631,11 +10665,11 @@ registerNew({
         }else api.fx(x,231,honey)
       }
     }
-    if(delay){
-      delay=max(0,delay-dt)
+    else if(delay){
+      delay=max(0,delay-beat)
       if(!delay){if(n===3)k.finish();else{n++;p=0}}
     }
-    shiver=max(0,shiver-dt)
+    shiver=instant?0:max(0,shiver-beat)
     wood(276)
     if(shiver>0){
       const f=1-shiver/.22
@@ -10696,7 +10730,7 @@ registerNew({
       rect(129+left*2.28,333,(right-left)*2.28,14,mint)
       rect(127+height*2.28,330,5,19,milk)
     }
-    k.paint(dt,'Nail '+(n+1)+' · '+(!height?'Pull up and release':Math.abs(p+depth()-targets[n])<=slack?'Right there! Let go.':p+depth()>targets[n]?'Ease down a little':'Another blow may be needed'))
+    k.paint(beat,'Nail '+(n+1)+' · '+(!height?'Pull up and release':Math.abs(p+depth()-targets[n])<=slack?'Right there! Let go.':p+depth()>targets[n]?'Ease down a little':'Another blow may be needed'))
   }}
  }
 })
@@ -10737,11 +10771,11 @@ registerNew({
     if(j>=0){progress=0;ttl=1;warn=j;k.no(X(j),151,'Change the marked thread to match the top row.');return}
     slide=.47;k.ok(300,226,row+2,'A stripe for each of us.')
   }
-  return {tap,move,up,cancel(){drag=false;progress=0},draw(t,dt){
+  return {tap,move,up,cancel(){drag=false;progress=0},draw(t,dt,beat=dt){
     ttl=max(0,ttl-dt)
     if(slide){
       progress=instant?1:mix(progress,1,min(1,dt/slide))
-      slide=max(0,slide-dt)
+      slide=max(0,slide-beat)
       if(!slide){if(row===4)k.finish();else{row++;progress=0}}
     }
     wood(276)
@@ -10787,7 +10821,7 @@ registerNew({
       rect(-26,-10,52,20,tea,6)
       for(let i=0;i<7;i++)rect(-18+5*i,-8,4,16,i%2?'#64c3ac':mint)
     })
-    k.paint(dt,'Row '+(row+1)+' / 5 · '+(raised.join('')===rows[row]?(right()?'Slide right':'Slide left'):'Tap threads to match the top'))
+    k.paint(beat,'Row '+(row+1)+' / 5 · '+(raised.join('')===rows[row]?(right()?'Slide right':'Slide left'):'Tap threads to match the top'))
   }}
  }
 })
@@ -10848,10 +10882,10 @@ registerNew({
     move(X,Y)
     if(drag&&good()){x=cx;y=cy;api.tone(74,.13);shine=.5}
     drag=null
-  },draw(t,dt){
+  },draw(t,dt,beat=dt){
     spin=min(0,spin+dt*9);shine=max(0,shine-dt)
     if(press){
-      press=max(0,press-dt)
+      press=max(0,press-beat)
       if(!press){
         k.ok(cx+76,cy-57,n*2,'The ink is dry.')
         if(n===2)k.finish(1.08,'One little ginger cat, fresh from the press.')
@@ -10906,7 +10940,7 @@ registerNew({
       plaque(490,150,146,58,milk);text('Turn',490,151,23,cocoa)
       plaque(490,240,146,58,good()?mint:honey);text('Print',490,240,23,cocoa)
     }
-    k.paint(dt,press?'One color at a time…':good()?'Lined up! Tap Print.':r?'Turn until the heart reaches top left':'Match the four pins')
+    k.paint(beat,press?'One color at a time…':good()?'Lined up! Tap Print.':r?'Turn until the heart reaches top left':'Match the four pins')
   }}
  }
 })
@@ -10957,13 +10991,13 @@ registerNew({
       if(v===4)poly(milk,0,-18,18,0,0,18,-18,0)
     })
   }
-  return {tap,move,up,cancel(){drag=null;wave=0},draw(t,dt){
+  return {tap,move,up,cancel(){drag=null;wave=0},draw(t,dt,beat=dt){
     if(gone){
-      gone=max(0,gone-dt)
+      gone=max(0,gone-beat)
       if(!gone){if(index===1)k.finish();else{index++;offsets=[3,1,2,4]}}
     }
     if(slide){
-      const p=slide;slide=max(0,slide-dt);wave*=slide/p
+      const p=slide;slide=max(0,slide-beat);wave*=slide/p
     }
     wood(267)
     plaque(198,184,340,279,'#59364e')
@@ -10999,7 +11033,7 @@ registerNew({
     tag(490,68,151,'Match this')
     tag(197,23,174,'Quilt '+(index+1)+' of 2')
     pet(471,323,1.65)
-    k.paint(dt,first<0?'A snug fit.':'Swipe row '+(first+1)+' · Each swipe moves one patch')
+    k.paint(beat,first<0?'A snug fit.':'Swipe row '+(first+1)+' · Each swipe moves one patch')
   }}
  }
 })
@@ -11055,10 +11089,10 @@ registerNew({
     text(val,X,Y,21,cocoa)
     if(chosen)star(X+13,Y-21,7,mint)
   }
-  return {tap,move,up,cancel(){grab=null;lift=0},draw(t,dt){
+  return {tap,move,up,cancel(){grab=null;lift=0},draw(t,dt,beat=dt){
     if(wait){
-      lift+=(94-lift)*min(1,dt*11)
-      wait=max(0,wait-dt)
+      lift+=(94-lift)*min(1,beat*11)
+      wait=max(0,wait-beat)
       if(!wait){if(index===2)k.finish();else{index++;picked.clear();lift=0}}
     }
     wood(157)
@@ -11096,7 +11130,7 @@ registerNew({
       tag(300,194,194,wait||k.done?'Paid!':!diff?'Slide up':'Tray   '+total()+'¢',diff<0?redJam:!diff?fir:cocoa,milk,21,41)
       for(const i of picked)coin(cx(i),243,tills[index][i],true)
     })
-    k.paint(dt,'Sale '+(index+1)+' of 3 · '+(diff>0?'Add '+diff+'¢':diff<0?'Take back '+(-diff)+'¢':'Swipe the tray up'))
+    k.paint(beat,'Sale '+(index+1)+' of 3 · '+(diff>0?'Add '+diff+'¢':diff<0?'Take back '+(-diff)+'¢':'Swipe the tray up'))
   }}
  }
 })
@@ -11188,10 +11222,10 @@ registerNew({
       rect(-r*.45,-r*.55,6,5,milk)
     })
   }
-  return {tap,up,cancel(){drag=null},draw(t,dt){
+  return {tap,up,cancel(){drag=null},draw(t,dt,beat=dt){
     if(drag)swipeClock+=dt
     if(anim){
-      anim=max(0,anim-dt)
+      anim=max(0,anim-beat)
       if(!anim){
         for(const j of blooms)api.fx(cx(j),cy(j),honey)
         if(victory)k.finish(1.05,'A melon in '+turn+' swipes!')
@@ -11213,7 +11247,7 @@ registerNew({
       text(['','1','2','4','8','16','32'][i],503,y,22,i<=best?fir:tea)
       if(i===6)star(523,y-12,7,'#e37520')
     }
-    k.paint(dt,'Best fruit '+2**(best-1)+' / 32 · '+turn+(turn===1?' swipe':' swipes'))
+    k.paint(beat,'Best fruit '+2**(best-1)+' / 32 · '+turn+(turn===1?' swipe':' swipes'))
   }}
  }
 })
@@ -11270,16 +11304,16 @@ registerNew({
       oval(-8,-10,17,12,milk);dot(-8,-9,7,'#ff9d40');dot(18,-9,10,'#fb6649');dot(14,-5,7,honey)
     },a)
   }
-  return {tap,move,up,cancel(){drag=false;dx=dy=0},draw(t,dt){
+  return {tap,move,up,cancel(){drag=false;dx=dy=0},draw(t,dt,beat=dt){
     const margin=api.easy?57:44
     if(wait){
-      wait=max(0,wait-dt)
+      wait=max(0,wait-beat)
       if(!wait){if(n===2)k.finish();else{n++;spice=0}}
     }
     const [tx,ty,wall]=targets[n]
-    miss=max(0,miss-dt);flame=max(0,flame-dt)
+    miss=max(0,miss-beat);flame=max(0,flame-beat)
     if(flight){
-      const f=flight;f.t+=dt
+      const f=flight;f.t+=min(beat,f.end*.55)
       const [x,y]=pos(f,f.t),end=f.end
       if(x>=277&&f.blocked){
         k.no(295,wall,'The bottle got in the way. Pull farther down.')
@@ -11341,7 +11375,7 @@ registerNew({
       poly(honey,64-27*v,294+31*v,65-27*v,270+31*v,87-27*v,290+31*v)
     }
     tag(471,43,185,'Plate '+(n+1)+' of 3')
-    k.paint(dt,'Plate '+(n+1)+' of 3 · '+(drag?'Aim for a mint arc':'Pull down and left from the wok'))
+    k.paint(beat,'Plate '+(n+1)+' of 3 · '+(drag?'Aim for a mint arc':'Pull down and left from the wok'))
   }}
  }
 })
@@ -19522,7 +19556,10 @@ function frameLoop(ms){
  const story=inTransit||wideTypes.includes(cine)||cine==='intro'
  const dt=min(elapsed,inTransit?.18:story?.17:.055)
  now+=dt;showAt+=story?elapsed:dt
- if(painting&&cv){camera();c.save();painting(showAt,dt,cine==='playing'&&!inTransit?elapsed:undefined);c.restore();spray(dt)}
+ if(painting&&cv){
+  const foreground=cine==='playing'&&!inTransit?elapsed:undefined
+  camera();c.save();painting(showAt,dt,foreground);c.restore();spray(dt,foreground)
+ }
  if(update)update(showAt,dt);
  if(thumbs.length&&ms-frame>85){frame=ms;thumbs.forEach(a=>{if(instant&&a.done)return;if(site){let box=a.el.getBoundingClientRect();if(box.bottom<0||box.top>innerHeight||document.body.classList.contains('stillPage'))return}thumbnail(a.el,a.id,now-a.start,a.game);if(instant&&plate(venues[a.id]))a.done=true})}
  requestAnimationFrame(frameLoop)
@@ -21150,7 +21187,7 @@ function play(easy=false){
  storyLight(emblem(g),300,164-66*Z,1.15+.46*Z,checkpoint,instant?0:t)
  pilot(211,271,2.25,'cheer');pet(382,268,1.85,-1);freeze+=beat}
  c.restore();
- for(let h of fingers){h.t+=step;let z=cap(h.t/.35);c.save();c.globalAlpha=1-z;c.lineWidth=3;c.strokeStyle='#fffad9';c.beginPath();c.arc(h.x,h.y,9+32*z,0,2*PI);c.stroke();c.restore()}fingers=fingers.filter(h=>h.t<.35);
+ for(let h of fingers){h.t+=h.t?beat:step;let z=cap(h.t/.35);c.save();c.globalAlpha=1-z;c.lineWidth=3;c.strokeStyle='#fffad9';c.beginPath();c.arc(h.x,h.y,9+32*z,0,2*PI);c.stroke();c.restore()}fingers=fingers.filter(h=>h.t<.35);
  if(paused&&!over){
   rect(0,0,600,360,'#270c334d')
   rect(176,134,248,93,'#592544',12);rect(180,138,240,82,paper,10)
