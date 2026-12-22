@@ -212,7 +212,7 @@ function pennants(from,to,top){
  for(let j=0;j<12;j++){
   const x=from+span*j/12,X=x+span/12,y=top+14*sin(PI*j/12),Yc=top+14*sin(PI*(j+1)/12)
   l(x,y,X,Yc,'#5b274a',2)
-  const k=[R,'#ffd688','#6fe6cd','#f7b8c8'][j%4],sway=3*sin(t*3+j)
+  const k=[R,'#ffd688','#6fe6cd','#f7b8c8'][j%4],sway=instant?0:3*sin(t*3+j)
   poly('#622749',x+4,y+1,X-3,Yc+1,(x+X)/2+sway,y+18)
   poly(k,x+6,y+2,X-5,Yc+2,(x+X)/2+sway,y+15)
  }
@@ -221,7 +221,7 @@ function stands(Yc,left=0,right=600){
  r(left,Yc,right-left,25,'#252048d9')
  for(let j=left+11,slot=0;j<right-5;j+=21,slot++){
   const k=[R,A,Y,B,'#f399a7'][slot%5],skin=['#fdd3ae','#a6614f','#edaf80','#bf7773'][slot%4]
-  const cheer=sin(j+t*4),y=Yc+14+(flash>0?6:2)*cheer
+  const cheer=sin(j+(instant?0:t*4)),y=Yc+14+(flash>0?6:2)*cheer
   r(j-7,y-4,14,13,I,5);r(j-6,y-3,12,11,k,4);r(j-.6,y-1,1.2,8,W)
   r(j-6.4,y-13,12.8,11,I,5);r(j-5.3,y-12,10.6,9,skin,4)
   for(const sign of [-1,1]){
@@ -250,10 +250,10 @@ function lanternCount(X,T,amount,total){
   r(x-5,T-8,10,16,i<amount?'#ffd776':'#866174',4)
   r(x-3,T-6,3,8,i<amount?'#fffac5':'#b59392')
   if(i<amount){
-   const flicker=sin(7*t+3*i)
+   const flicker=instant?0:sin(7*t+3*i)
    r(x-1,T-5+2*flicker,3,8-2*flicker,W)
    r(x+3,T-5,2,8,'#fff3a8')
-   if(i===amount-1&&flash>0)for(let side of [-1,1])star(x+side*(18-11*flash),T-19+12*flash,flash*6,Y)
+   if(!instant&&i===amount-1&&flash>0)for(let side of [-1,1])star(x+side*(18-11*flash),T-19+12*flash,flash*6,Y)
   }
  }
 }
@@ -719,7 +719,7 @@ const range=()=>E?94:65
 let pointer=false
 tap=X=>{
  q=clip(X,59,541);pointer=true
- if(ready){u=1;ready=false;rally++;x=q;y=243;a=300;b=-247;h(59);s('Slide to the landing marker')}
+ if(ready){u=1;ready=false;rally++;x=player;y=243;a=300;b=-247;h(59);s('Slide to the landing marker')}
 }
 move=X=>{if(pointer)q=clip(X,59,541)}
 up=()=>{pointer=false}
@@ -780,20 +780,20 @@ F=D=>{
   for(let k=0;k<14;k++)d(target+radius*cos(k*PI/7),255+radius*.54*sin(k*PI/7),2,W)
   d(target,255,11,'#ffe89dcb');d(target,255,5,I)
  }
- p(player,336,1.09,pointer?'run':'idle');p(opponent,58,.93,'throw',-1,true)
+ p(player,336,1.09,abs(q-player)>5?'run':flash>.6?'throw':'idle');p(opponent,58,.93,'throw',-1,true)
  if(sport){
-  studioPaint(c,{kind:'bat',key:sport},player+(player>480?-41:41),304,64,(player>480?-1:1)*(.56+.32*sin(t*4)))
+  studioPaint(c,{kind:'bat',key:sport},player+(player>480?-41:41),304,64,(player>480?-1:1)*(.56+(instant?0:.42*clip((flash-.5)/.35,0,1))))
   studioPaint(c,{kind:'bat',key:sport},opponent+(opponent<120?36:-36),36,55,-.57)
  }
  bar(opponent,59,117,19,R);bar(player,277,range()*2,22,Y)
  r(player-18,270,36,6,W)
  oval(x+3,y+8+21*sin(PI*(y-68)/191),15,5,'#0b233e69')
- if(u)glow(x,y,8,A)
+ if(u&&!instant)glow(x,y,8,A)
  if(bird)studioPaint(c,{kind:'shuttle'},x,y,38,u?(b<0?PI:0)+.42*sin(PI*(y-68)/191):.28)
- else if(pickle){ball(x,y,14,'#ffe244');for(let j=0;j<6;j++)d(x+8*sin(t*4+j),y+8*cos(t*4+j),2.4,I)}
+ else if(pickle){ball(x,y,14,'#ffe244');for(let j=0;j<6;j++)d(x+8*sin((instant?0:t*4)+j),y+8*cos((instant?0:t*4)+j),2.4,I)}
  else{
  ball(x,y,13,'#cfef5c')
- at(x,y,1,()=>{l(-9,-8,-4,0,W,2);l(-4,0,-9,8,W,2);l(9,-8,4,0,W,2);l(4,0,9,8,W,2)},u?t*5:0)}
+ at(x,y,1,()=>{l(-9,-8,-4,0,W,2);l(-4,0,-9,8,W,2);l(9,-8,4,0,W,2);l(4,0,9,8,W,2)},u&&!instant?t*5:0)}
  if(ready)tag('Touch to serve',300,115,211)
  lanternCount(opponent<300?481:119,23,min(n,goal),goal)
 }
@@ -828,10 +828,12 @@ function pin(X,Y,angle=0){
  at(X,Y,1,()=>{
   r(-14,-5,28,24,I,9);r(-11,-15,22,32,I,8);d(0,-20,11,I)
   r(-11,-4,22,19,W,7);r(-8,-13,16,27,W,6);d(0,-20,8,W)
-  r(-8,-14,16,6,R);r(-7,2,4,8,'#e3a475')
+  r(5,-3,5,15,'#f6c6ab',2);r(-8,11,16,3,'#e5a283')
+  r(-8,-14,16,3,R);r(-8,-10,16,2,'#b52853')
+  r(-5,-25,4,4,'#fff');r(-9,0,4,7,'#fff');r(-6,-4,2,3,'#fff')
  },angle)
 }
-F=D=>{
+F=(D,span)=>{
  bar(300,180,405,370,'#bf8256')
  r(106,0,18,360,'#713044');r(476,0,18,360,'#713044')
  for(let i=127;i<490;i+=35){
@@ -860,31 +862,33 @@ F=D=>{
    d(X,284-14*j,3,W)
   }
  }
- if(u){
-  x+=D*b*a;y-=D*b
+ // Trace the ball and pin contacts between paints, including on a slow phone.
+ // Keep rendering outside this loop so each pin is drawn only once.
+ for(let left=u?span:0;left>1e-8;){
+  const dt=min(left,1/120);left-=dt
+  x+=dt*b*a;y-=dt*b
   if(x<119||x>481){gutter=true;x=x<119?114:486;a=0}
-  if(gutter)tag('Gutter',300,328,166)
- }
- const spawn=[]
- for(let piece of flying){
-  piece[0]+=piece[2]*D;piece[1]+=piece[3]*D;piece[4]+=D
- }
- pins=pins.filter(([X,T])=>{
-  const struck=u&&abs(x-300)<177&&near(x,y,X,T)<(E?54:37)
-  const chain=flying.find(p=>p[4]<.23&&near(p[0],p[1],X,T)<(E?39:27))
-  if(struck||chain){
+  const spawn=[]
+  for(let piece of flying){
+   piece[0]+=piece[2]*dt;piece[1]+=piece[3]*dt;piece[4]+=dt
+  }
+  pins=pins.filter(([X,T])=>{
+   const struck=!gutter&&near(x,y,X,T)<(E?54:37)
+   const chain=flying.find(p=>p[4]<.23&&near(p[0],p[1],X,T)<(E?39:27))
+   if(!struck&&!chain)return true
    const impact=struck?x:chain[0]
-   let vx=clip((X-impact)*7+(struck?a*110:chain[2]*.26),-235,235)
+   const vx=clip((X-impact)*7+(struck?a*110:chain[2]*.26),-235,235)
    spawn.push([X,T,vx,-230,0]);f(X,T,W);h(69+Math.round(abs(vx)/41),.16)
    return false
-  }
-  oval(X+4,T+19,17,5,'#70354566');pin(X,T);return true
- })
- flying.push(...spawn);flying=flying.filter(p=>p[4]<.37)
- for(let [X,T,vx,vy,time] of flying)pin(X,T,time*(vx>0?12:-12))
+  })
+  flying.push(...spawn);flying=flying.filter(p=>p[4]<.37)
+ }
+ if(u&&gutter)tag('Gutter',300,328,166)
+ for(let [X,T] of pins){oval(X+4,T+19,17,5,'#70354566');pin(X,T)}
+ if(!instant)for(let [X,T,vx,vy,time] of flying)pin(X,T,time*(vx>0?12:-12))
  oval(x,y+16,24,7,'#522e4e88')
  ball(x,y,21,B)
- at(x,y,1,()=>{d(8,6,4,I);d(-8,6,4,I);d(0,-7,4,I)},(284-y)*(.029+.007*a))
+ at(x,y,1,()=>{d(8,6,4,I);d(-8,6,4,I);d(0,-7,4,I)},instant?0:(284-y)*(.029+.007*a))
  if(u&&y< -37&&!flying.length){
   u=0;x=300;y=284;a=0
   if(!pins.length){
@@ -910,7 +914,7 @@ up=()=>{
  if(press<0)return
  y=high();press=-1;flight=0;h(66)
 }
-F=D=>{
+F=(D,span)=>{
  const R0=radius()
  r(X-13,Yc+17,26,343-Yc-17,I,5)
  r(X-8,Yc+10,16,333-Yc-10,'#935049',4)
@@ -925,7 +929,7 @@ F=D=>{
  }
  // Three tiny wind flags turn with the fletching.
  for(let j=0;j<3;j++){
-  const xx=39+41*j,yy=121+7*sin(t*2+j)
+  const xx=39+41*j,yy=121+(instant?0:7*sin(t*2+j))
   r(xx,109,3,54,'#6c4053')
   poly(j<n?A:Y,xx+3,111,xx+26,yy,xx+3,133)
  }
@@ -933,7 +937,7 @@ F=D=>{
  L(107,213,133,242,Y);L(133,242,101,289,Y)
  const anchor=press>=0?73:101
  l(107,213,anchor,247,W,2);l(anchor,247,101,289,W,2)
- p(68,296,1.6,press>=0||flight>=0?'throw':'idle')
+ p(68,296,1.6,press>=0||flight>=0?'throw':rest&&struck?'cheer':'idle')
  const idle=press<0&&flight<0&&rest<=0
  if(idle)x=across()
  if(press>=0)y=high()
@@ -954,20 +958,27 @@ F=D=>{
  }
  if(flight>=0||rest>0){
   if(flight>=0){
-   flight=min(1,flight+3.25*D)
-   if(flight===1){
+   const travel=min(span,(1-flight)/3.25)
+   flight=min(1,flight+3.25*travel);span-=travel
+   if(flight>1-1e-8){
     flight=-1;rest=.54;struck=near(x,y,X,Yc)<=R0
     if(struck)h(74);else miss(abs(x-X)>R0?'Check the vertical sight first':'Adjust the height before releasing')
    }
   }
   let k=rest?1:flight,J=112+(x-112)*k,K=238+(y-238)*k-41*sin(k*PI)
-  let tailX=J-73,tailY=K+27+(rest?7*rest*sin(rest*36):0)
+  let tailX=J-73,tailY=K+27+(rest&&!instant?7*rest*sin(rest*36):0)
   l(tailX,tailY,J,K,I,7);l(tailX,tailY,J,K,W,3)
   l(tailX,tailY,tailX+13,tailY-5,R,11)
   poly('#f1af5d',tailX,tailY,tailX-17,tailY-5,tailX-10,tailY+3,tailX-12,tailY+12)
   poly(I,J+6,K-3,J-8,K-4,J-5,K+7)
   d(J,K,5,I);d(J,K,3,struck?A:Y)
-  if(rest&&(rest=max(0,rest-D))===0&&struck){
+  if(rest&&struck){
+   for(let j=0;j<4;j++){
+    const a=j*PI/2+.57,rad=instant?21:17+42*(.54-rest)
+    star(J+rad*cos(a),K+rad*sin(a),instant?4:3+rest*5,Y)
+   }
+  }
+  if(rest&&(rest=max(0,rest-span))===0&&struck){
    good(x,y,3);X=n===1?302:424;Yc=n===1?227:135
   }
  }
@@ -992,12 +1003,12 @@ move=(X,T)=>{
   const drag=min(77,abs(X-last))
   velocity=Math.sqrt(velocity**2+2*acceleration*drag*(n?.276:.33))
   swipe+=drag
-  if(swipe>72){swipe=0;h(67,.072);f(min(570,x+43),213,A)}
+  if(swipe>=72){swipe-=72;h(67,.072);f(min(570,x+43),213,A)}
  }
  brush=last=X
 }
 up=()=>{last=null}
-F=D=>{
+F=(D,span)=>{
  pennants(73,545,12)
  stands(101);floor('#acdcf0',130)
  r(0,131,600,8,'#e8fff9')
@@ -1006,6 +1017,7 @@ F=D=>{
  rings(dest,196,band()+5)
  r(0,194,600,4,'#fff7')
  if(u){
+  span=0
   let step=min(D,velocity/acceleration)
   x+=step*(velocity-.5*acceleration*step);velocity=max(0,velocity-acceleration*D)
   if(!velocity||x>618){
@@ -1048,9 +1060,9 @@ F=D=>{
  for(let j=0;j<7;j++)r(handle-30+9*j,313,6,12,'#99ffee')
  lanternCount(525,55,n,2)
  tag(rest?(ok?'Right in!':x<dest?'Too short':'Too far'):u?E&&abs(q-dest)<=band()?'Let it slide':'Aim the dotted trail':'Tap to launch',300,50,239)
- if(rest&&(rest=max(0,rest-D))===0){
+ if(rest&&(rest=max(0,rest-span))===0){
   if(ok){good(dest,196,2);dest=487;if(!done)s('One more • rougher ice, longer sweep')}
-  x=84;last=null;brush=300;swipe=0
+  if(!done){x=84;last=null;brush=300;swipe=0}
  }
 }
 ;break}
@@ -1064,19 +1076,19 @@ tap=()=>{
  if(!stumble&&!u){u=1;held=true;age=0;v=-318;h(62)}
 }
 up=()=>{held=false}
-F=D=>{
+F=(D,span)=>{
  for(let j=0;j<5;j++){
   const X=568-((scroll*.42+j*160)%800)+68
   r(X,90,4,81,'#4d3358')
-  poly(j%2===0?Y:A,X-31,109+5*sin(t*3+j),X+3,90,X+3,122)
+  poly(j%2===0?Y:A,X-31,109+(instant?0:5*sin(t*3+j)),X+3,90,X+3,122)
  }
  stands(166);floor('#b54a45',228)
  for(let i of [235,280,316,347])r(0,i,600,4,W)
  for(let j=0;j<8;j++)r((j*97+790-scroll%776)%776-64,300,42,5,'#ffdba6')
  const height=tall()?84:35
  if(race&&!stumble){
-  x-=D*speed();scroll+=D*speed()
-  if(!u)for(let i=0;i<5;i++){
+  x-=D*speed();if(!instant)scroll+=D*speed()
+  if(!u&&!instant)for(let i=0;i<5;i++){
    const z=(t*2.2+i*.2)%1
    r(68-53*z,252-11*sin(z*PI),6-4*z,5-3*z,'#ffe6b3af')
   }
@@ -1097,18 +1109,21 @@ F=D=>{
  r(x-22,254-height,44,10,tall()?R:W)
  for(let k=-1;k<=1;k++)r(x-2+k*14,254-height,6,10,tall()?W:R)
  if(x<110&&x>67&&y>256-height-2&&!hitPost){
-  hitPost=true;stumble=.61;hitLate=!u||v<0;f(x,253-height,R)
+  hitPost=true;stumble=.61;span=0;hitLate=!u||v<0;f(x,253-height,R)
   miss(hitLate?'Jump a little sooner':tall()?'Hold through takeoff for extra height':'Jump a little later')
  }
  if(x<=64&&!passed&&!stumble){
   passed=true;good(99,181,5)
  }
  if(stumble){
-  stumble=max(0,stumble-D)
-  if(!stumble){n=n>=2?2:0;race=false;x=526;u=0;y=256;hitPost=false;passed=false}
+  stumble=max(0,stumble-span)
+  if(!stumble){
+   n=n>=2?2:0;race=false;x=526;u=0;y=256;hitPost=false;passed=false
+   s(n?'Checkpoint • tap to resume at hurdle 3':'Tap to try the first hurdle again')
+  }
  }else if(x< -35){x=E?[550,447,541,492,577][n%5]:553-40*(n%3);passed=false}
  oval(89,259,28,5,'#49274277')
- p(89,y+(stumble?7*sin(stumble*14):0),1.61,stumble?'idle':u?'jump':race?'run':'idle')
+ p(89,y+(stumble&&!instant?7*sin(stumble*14):0),1.61,stumble?'idle':u?'jump':race?'run':'idle')
  tag(!race?n?'Tap to resume':'Tap to run':stumble?hitLate?'Jump sooner':tall()?'Hold longer':'Jump later':tall()?'Tall • hold':'Low • tap',300,42,206)
  for(let k=0;k<5;k++){
   let x=222+k*39
@@ -1123,13 +1138,16 @@ let down=false,freeze=0,skis=[]
 const width=()=>E?100:77
 const offsets=[151,430,159,461,124,428]
 const speed=()=>E?136+n*9:161+n*13
-tap=X=>{q=clip(X,41,559);down=true;u=1}
+tap=X=>{
+ if(freeze){freeze=0;v=0;x=300;y=32;a=offsets[n];skis=[];s('Retry gates '+(n+1)+' and '+(n+2))}
+ q=clip(X,41,559);down=true;u=1
+}
 move=X=>{if(down)q=clip(X,41,559)}
 up=()=>{down=false}
-F=D=>{
+F=(D,span)=>{
  r(0,0,600,360,grad(0,360,'#b7d5ff19','#dcedff6d','#e1ecffd0'))
  for(let j=0;j<6;j++){
-  let Q=(j*72+t*131)%433-14
+  let Q=(j*72+(instant?0:t*131))%433-14
   for(let X of [21,579])at(X+round(5*sin(j*8+X)),round(Q),.8+rnd(j,X)*.38,()=>{
    r(-4,-14,9,17,'#653c56');r(-3,-10,3,10,'#efae7c')
    for(let z=0;z<3;z++)for(let h=0;h<6;h++){
@@ -1142,7 +1160,7 @@ F=D=>{
  }
  const k=width()
  for(let j of [-1,1]){
-  for(let i=0;i<8;i++){
+  if(!instant&&u&&!freeze)for(let i=0;i<8;i++){
    const age=((t*1.91+i/8)%1)
    const drift=clip(v*.086,-39,39)
    const X=x+15*j-drift*age*.68
@@ -1161,12 +1179,12 @@ F=D=>{
  for(let j of [-1,1]){
   let X=a+j*k
   L(X,y,X,y-65,I)
-  const tip=X+j*(32+4*sin(5*t))
+  const tip=X+j*(32+(instant?0:4*sin(5*t)))
   poly(I,X,y-69,tip,y-62,tip,y-35,X,y-41)
   poly(n%2?B:R,X,y-66,tip-j*2,y-59,tip-j*2,y-39,X,y-44)
   l(X+5*j,y-58,X+22*j,y-54,W,3)
   l(x+j*14,246,x+j*14-v*.032,318,B,7)
-  for(let i=0;i<6;i++)d(x+j*(20+i*2),237-((t*92+i*13)%86),4,W)
+  if(!instant&&u&&!freeze)for(let i=0;i<6;i++)d(x+j*(20+i*2),237-((t*92+i*13)%86),4,W)
  }
  r(a-k,y-8,2*k,8,'#17ae9799')
  for(let z=0;z<3;z++)r(a-19+17*z,y-13,5,18,W)
@@ -1179,9 +1197,9 @@ F=D=>{
  at(x,288,1,()=>p(0,0,1.4,'run',v>=0?1:-1),v*.00042)
  if(!u)tag(n?'Touch to resume':'Hold to ski',300,113,219)
  if(freeze){
-  freeze=max(0,freeze-D)
+  freeze=max(0,freeze-span)
   tag('Gate missed',300,112,180)
-  if(!freeze){u=0;v=0;x=q=300;y=32;a=offsets[n];down=false;skis=[]}
+  if(!freeze){u=0;v=0;x=q=300;y=32;a=offsets[n];down=false;skis=[];s('Hold to retry gates '+(n+1)+' and '+(n+2))}
  }else if(y>=273){
   if(abs(x-a)<k&&down){
    good(x,259,6)
@@ -1234,7 +1252,7 @@ F=D=>{
  }
  show=max(0,show-D)
  const next=min(300,(n+chain/goal)*100)
- progress+=min(1,D*5)*(next-progress)
+ if(!instant)progress+=min(1,D*5)*(next-progress)
  let alt=j=>174-36*sin((progress-j*.17)*.036)
  // A few distinct roadside silhouettes. The distant hills move more slowly than the wheels.
  for(let j=0;j<8;j++){
@@ -1285,8 +1303,8 @@ F=D=>{
   L(j,Yc,188,alt(192)-41,R)
   L(j,Yc,191,alt(192)-16,'#ed6b79')
  }
- p(189,alt(188)-32,1.25,started?'run':'idle')
- const cx=189,cy=alt(cx)-19,phi=phase*PI+a*PI
+ p(189,alt(188)-32,1.25,started&&!instant?'run':'idle')
+ const cx=189,cy=alt(cx)-19,phi=instant?.25:phase*PI+a*PI
  d(cx,cy,9,I);d(cx,cy,5,W)
  for(let side of [-1,1]){
   const left=cx+side*15*cos(phi),top=cy+side*15*sin(phi)
@@ -1298,7 +1316,7 @@ F=D=>{
   d(X,73,9,I);d(X,73,6,j<chain?A:'#825c75')
  }
  for(let j=0;j<2;j++){
-  let X=176+j*248,Yc=289+(flashSide===j?show*20:0)
+  let X=176+j*248,Yc=289+(flashSide===j&&!instant?show*20:0)
   bar(X,Yc,223,102,j===a&&!used?'#4b4578':'#433452')
   w(j?'Right':'Left',X,Yc+18,26,W)
   if(started&&j===a&&!used){
@@ -1317,7 +1335,7 @@ F=D=>{
 ;break}
 case 11:{
 const guards=[0,1,1,0,1,0,0,1]
-let phase='ready',start=0,delay=0,attack=0,count=0,outcome=''
+let phase='ready',start=0,delay=0,attack=0,count=0,outcome='',recovery=0
 const response=()=>E?1.10:.80-.04*n
 const window=()=>E?.37:.25
 function challenge(){
@@ -1326,7 +1344,7 @@ function challenge(){
  s('Watch the blade • '+n+' of 5')
 }
 function lost(why){
- miss(why);outcome=why;phase='recover';start=t
+ miss(why);outcome=why;phase='recover';recovery=0;start=t
 }
 tap=(X,T)=>{
  if(phase==='ready'){challenge();return}
@@ -1339,24 +1357,24 @@ tap=(X,T)=>{
  }else{
   if(side!==2){lost('Use Return');return}
   if(t-start<response()-window()*.82){lost('Returned early');return}
-  good(396,156,5);phase='recover';start=t;outcome='Touch!'
+  good(396,156,5);phase='recover';recovery=0;start=t;outcome='Touch!'
  }
 }
-F=D=>{
- const elapsed=t-start
- if(phase==='recover'&&elapsed>.87)challenge()
+F=(D,span)=>{
+ if(phase==='recover'&&(recovery+=span)>.87)challenge()
+ const elapsed=phase==='recover'?recovery:t-start
  if(phase==='attack'&&t-start>delay+.19)lost('Guard too late')
  if(phase==='reply'&&t-start>response()+window()*.82)lost('Returned late')
  const riposte=phase==='reply',progress=phase==='attack'?clip((t-start)/delay,0,1):0
- const lunge=progress**3,returning=phase==='recover'&&outcome==='Touch!'?sin(min(.87,t-start)*3.61):0
+ const lunge=progress**3,returning=phase==='recover'&&outcome==='Touch!'?instant?.47:sin(min(.87,recovery)*3.61):0
  const left=173+69*returning,right=441-69*lunge+26*returning
  stands(126);floor('#737e99',220)
  r(0,222,600,10,'#e5c59a')
  p(left,221,1.86,riposte||returning?'throw':'idle')
  p(right,221,1.86,riposte?'idle':'throw',-1,true)
  const Yc=attack?197:107
- if(phase==='reply'&&elapsed<.25)streaks(285,158,-PI/2)
- if(phase==='recover'&&outcome==='Touch!'&&elapsed<.33)streaks(384,155,-.39)
+ if(!instant&&phase==='reply'&&elapsed<.25)streaks(285,158,-PI/2)
+ if(!instant&&phase==='recover'&&outcome==='Touch!'&&elapsed<.33)streaks(384,155,-.39)
  l(left+32,164,returning?391:298,riposte?Yc:168,I,8)
  l(left+32,164,returning?391:298,riposte?Yc:168,W,4)
  l(right-25,163,phase==='ready'?339:321-99*lunge,riposte?81:Yc,I,8)
@@ -1369,7 +1387,7 @@ F=D=>{
   r(gate,64,3,15,W)
   if(t-start>delay-window())star(321-99*lunge,Yc,9,W)
  }
- if(riposte&&t-start<.23){
+ if(!instant&&riposte&&t-start<.23){
   const k=(t-start)/.23
   for(let j=0;j<6;j++)star(298+47*k*cos(j*PI/3),Yc+36*k*sin(j*PI/3),7*(1-k),Y)
  }
@@ -1395,12 +1413,12 @@ const walls=[
  [[70,295,0],[173,238,1],[70,154,2],[196,96,1],[292,213,1],[278,305,2],[321,77,0],[413,173,2],[413,295,1],[535,85,1],[529,219,2]],
  [[523,302,0],[428,224,1],[535,105,2],[407,74,1],[307,233,2],[255,315,0],[307,92,2],[184,164,1],[135,285,1],[63,75,1],[65,192,2]]
 ]
-let holds=walls[0],maxGrip=E?4:3,climb=[[0,maxGrip]],start=[0,0],steps=0
+let holds=walls[0],maxGrip=E?4:3,climb=[[0,maxGrip]],start=[0,0],summit=0
 x=holds[0][0];y=holds[0][1];a=maxGrip;s('Wall 1 of 2 • follow reachable holds')
 const allowed=j=>!climb.some(([id])=>id===j)&&near(x,y,...holds[j])<=152&&holds[j][2]<=a
 tap=(X,T)=>{
- if(u)return
- if(X>431&&T<54){
+ if(u||summit)return
+ if(X>=445&&X<=588&&T<=47){
   if(climb.length<2){s('Base camp • choose a glowing hold');return}
   climb.pop();[z,a]=climb.at(-1);[x,y]=holds[z];h(54);s('Back one step • '+a+' grip'+(a===1?'':'s'));return
  }
@@ -1415,7 +1433,7 @@ tap=(X,T)=>{
  start=[x,y];z=j;u=.001;a=cost?a-cost:maxGrip
  h(66-cost*3)
 }
-F=D=>{
+F=(D,span)=>{
  r(0,0,600,360,'#2934514a')
  for(let j=0;j<24;j++){
   const X=j*133%600,T=j*79%360
@@ -1423,18 +1441,24 @@ F=D=>{
   r(X-13,T-8,25,3,'#ffd99b3e')
  }
  if(u){
-  u=min(1,u+D*3.29)
-  const [J,K]=holds[z]
-  x=start[0]+(J-start[0])*u;y=start[1]+(K-start[1])*u-18*sin(u*PI)
-  if(u===1){
-   u=0;f(x,y,W);climb.push([z,a])
-   if(z===9){
-    good(x,y,2)
-    if(!done){holds=walls[1];[x,y]=holds[0];a=maxGrip;z=0;climb=[[0,maxGrip]]}
-   }else s(holds.some((_,j)=>allowed(j))?'Wall '+(n+1)+' of 2 • '+a+(a===1?' grip':' grips')+' left':'No holds in reach • Undo to retrace')
+  const travel=min(span,(1-u)/3.29)
+  u=min(1,u+travel*3.29);span-=travel
+  const [J,K]=holds[z],ease=instant?0:u*u*(3-2*u)
+  x=start[0]+(J-start[0])*ease;y=start[1]+(K-start[1])*ease-(instant?0:18*sin(u*PI))
+  if(u>1-1e-8){
+   u=0;x=J;y=K;f(x,y,W);climb.push([z,a])
+   if(z===9)summit=.17
+   else s(holds.some((_,j)=>allowed(j))?'Wall '+(n+1)+' of 2 • '+(holds[z][2]===0?'grip refilled':a+(a===1?' grip':' grips')+' left'):'No holds in reach • Undo to retrace')
   }
  }
- let prev=[n?556:36,362]
+ if(summit&&(summit=max(0,summit-span))===0){
+  good(x,y,2)
+  if(!done){
+   holds=walls[1];[x,y]=holds[0];a=maxGrip;z=0;climb=[[0,maxGrip]]
+   s('Wall 2 of 2 • climb toward the left flag')
+  }
+ }
+ let prev=[holds===walls[1]?556:36,362]
  for(const [id] of climb){
   const X=holds[id]
   l(prev[0],prev[1],X[0],X[1],I,8);l(prev[0],prev[1],X[0],X[1],Y,4)
@@ -1443,8 +1467,12 @@ F=D=>{
  }
  l(prev[0],prev[1],x,y-10,Y,4)
  for(let j=0;j<holds.length;j++){
-  let [X,T,k]=holds[j],ok=!u&&allowed(j)
-  if(ok)d(X,T,32+sin(t*5)*2,W)
+  let [X,T,k]=holds[j],ok=!u&&!summit&&!done&&allowed(j)
+  if(ok){
+   const radius=instant?32:32+sin(t*5)*2
+   d(X,T,radius+2,I);d(X,T,radius,W)
+   for(let side of [-1,1])star(X+side*(radius-6),T+side*17,5,Y)
+  }
   const used=climb.some(([id])=>id===j)
   // Three cuts of rock so the cost is readable without color.
   r(X-22,T-16,43,35,I,8);r(X-17,T-21,34,45,I,9)
@@ -1454,19 +1482,27 @@ F=D=>{
   if(j===9){
    l(X-6,T+10,X-6,T-14,I,3)
    poly(I,X-5,T-14,X+16,T-6,X-5,T+1)
+   poly(R,X-4,T-11,X+10,T-6,X-4,T-2)
+   r(X-4,T-10,5,3,W);d(X-6,T-15,3,Y)
    d(X+17,T+11,11,I);w(k,X+17,T+11,16,Y)
   }else w(used?'·':String(k||'+'),X,T,25,I)
  }
- if(u)for(let j=0;j<7;j++){
+ if(u&&!instant)for(let j=0;j<7;j++){
   const a=j*1.9
   d(start[0]+14*u*sin(a),start[1]+u*28+9*cos(a),2.8*(1-u),'#fffadfbc')
  }
- p(x,y+9,1.08,u?'jump':'idle',n?-1:1)
- tag('Grip '+a+' / '+maxGrip,93,27,157);tag('Undo',516,27,135)
+ if(summit||done)for(let side of [-1,1])star(x+side*34,y-24,7,Y)
+ p(x,y+9,1.08,summit||done?'cheer':u&&!instant?'jump':'idle',holds===walls[1]?-1:1)
+ // Keep both summits clear of the controls as the pilot reaches the flag.
+ if(z===9)lanternCount(300,26,n+(summit?1:0),2)
+ else{
+  lanternCount(224,26,n,2)
+  tag('Grip '+a+' / '+maxGrip,93,27,157);tag('Undo',516,27,135)
+ }
 }
 ;break}
 case 13:{
-let cue=[156,223],obj=[313,116],choice=300,dragging=false,shot=0,phase='aim',pressedAt=0
+let cue=[156,223],obj=[313,116],choice=300,dragging=false,shot=0,phase='aim',heldFor=0,sink=null
 const pockets=[[72,66],[528,66]]
 const setup=()=>{
  cue=n?[443,219]:[156,223];obj=n?[335,145]:[313,116]
@@ -1486,7 +1522,7 @@ let layout=lineUp()
 tap=(X,T)=>{
  if(phase!=='aim')return
  if(T<260){s('Move the cut slider below the table');return}
- dragging=true;pressedAt=t;move(X,T);s('Slide along the rail and release')
+ dragging=true;heldFor=0;move(X,T);s('Slide along the rail and release')
 }
 cancel=()=>{if(dragging){dragging=false;s('Hold the rail again')}}
 move=(X,T)=>{if(dragging){choice=clip(X,103,497);layout=lineUp()}}
@@ -1494,10 +1530,10 @@ up=(X,T)=>{
  if(!dragging)return
  if(Number.isFinite(X))move(X,T)
  dragging=false
- if(t-pressedAt<.14){s('Hold the rail while you aim');return}
+ if(heldFor<.14){s('Hold the rail while you aim');return}
  shot=0;phase='break';h(57,.16)
 }
-F=D=>{
+F=(D,span)=>{
  bar(300,138,578,261,'#462237');r(18,15,564,245,'#ce7e52',13)
  r(27,24,546,226,'#105347',10);r(35,31,530,210,'#217967',10)
  for(let k=0;k<6;k++)r(43+k*86,34,43,204,'#2069564d')
@@ -1508,9 +1544,10 @@ F=D=>{
  for(let X=147;X<=473;X+=51){d(X,20,3,Y);d(X,255,3,Y)}
  for(const [X,T] of pockets){
   d(X,T,E?36:30,Y);d(X,T,E?32:26,I);d(X,T-4,E?28:22,'#150f27')
-  star(X,T,7+2*sin(t*4+X),'#e6ba64')
+  star(X,T,instant?7:7+2*sin(t*4+X),'#e6ba64')
  }
  const {X,T,nx,ny,touch}=layout
+ if(dragging)heldFor+=span
  if(phase==='aim'){
   for(let k=1;k<11;k++)d(cue[0]+(X-cue[0])*k/11,cue[1]+(T-cue[1])*k/11,3,W)
   d(X,T,17,'#d8f8ef70')
@@ -1521,38 +1558,52 @@ F=D=>{
   }
   l(cue[0],cue[1],cue[0]+(cue[0]-X)*.29,cue[1]+(cue[1]-T)*.29,Y,7)
  }
- if(phase==='break'){
-  shot+=D
-  const a=clip(shot/touch,0,1)
-  cue[0]=(n?443:156)*(1-a)+X*a;cue[1]=(n?219:223)*(1-a)+T*a
-  if(a===1){h(68,.12);shot=0;phase='roll'}
- }
- if(phase==='roll'){
-  shot+=D
-  for(let k=0;k<3&&phase==='roll';k++){
-   for(let [ball,vx,vy] of [[obj,'ax','ay'],[cue,'cx','cy']]){
-    ball[0]+=layout[vx]*D/3;ball[1]+=layout[vy]*D/3
-    layout[vx]*=1-.43*D;layout[vy]*=1-.43*D
-    if(ball===obj&&pockets.some(p=>near(...ball,...p)<(E?34:25))){
-     phase='score';shot=0;f(...obj,Y);h(77);break
-    }
+ // Spend each slice of elapsed time once, even on a frame spanning contact.
+ for(let left=span;left>1e-8&&phase!=='aim'&&!done;){
+  if(phase==='break'){
+   const dt=min(left,touch-shot)
+   shot+=dt;left-=dt
+   const a=clip(shot/touch,0,1)
+   cue[0]=(n?443:156)*(1-a)+X*a;cue[1]=(n?219:223)*(1-a)+T*a
+   if(shot>=touch-1e-8){h(68,.12);shot=0;phase='roll'}
+  }else if(phase==='roll'){
+   const dt=min(left,1/120),drag=Math.exp(-1.29*dt),stride=(1-drag)/1.29
+   shot+=dt;left-=dt
+   for(let [ball,vx,vy] of [[cue,'cx','cy'],[obj,'ax','ay']]){
+    ball[0]+=layout[vx]*stride;ball[1]+=layout[vy]*stride
+    layout[vx]*=drag;layout[vy]*=drag
     if(ball[0]<51||ball[0]>549){ball[0]=clip(ball[0],51,549);layout[vx]*=-.75}
     if(ball[1]<48||ball[1]>224){ball[1]=clip(ball[1],48,224);layout[vy]*=-.75}
    }
-  }
-  if(shot>1.31){
-   miss('Try a different angle • drag along the rail');setup();layout=lineUp()
+   sink=pockets.find(p=>near(...obj,...p)<(E?34:25))
+   if(sink){
+    phase='score';shot=0;f(...sink,Y);h(77)
+   }else if(shot>=1.31){
+    miss('Try a different angle • drag along the rail');setup();layout=lineUp()
+   }
+  }else{
+   shot+=left;left=0
+   if(shot>=.31){
+    good(...sink,2)
+    if(!done){setup();layout=lineUp()}
+   }
   }
  }
- if(phase!=='score'){
-  oval(obj[0]+4,obj[1]+12,17,7,'#0d19287b')
-  ball(...obj,17,R)
-  at(obj[0],obj[1],1,()=>{
+ const scoring=phase==='score',depth=scoring?clip(shot/.31,0,1):0
+ const pos=scoring?sink.map((v,i)=>obj[i]+(v-obj[i])*(instant?1:depth*(2-depth))):obj
+ if(!scoring)oval(obj[0]+4,obj[1]+12,17,7,'#0d19287b')
+ if(!scoring||(!instant&&depth<.96)){
+  at(...pos,1-depth*depth,()=>{
+   ball(0,0,17,R)
    r(-15,-4,30,8,W);d(0,0,8,W);w(n?'11':'9',0,0,11,I)
-  },phase==='roll'?shot*4:0)
+   r(-10,-12,6,3,'#ffdad3');r(-12,-10,3,4,'#fff4ce')
+   r(4,11,6,3,'#a32451');r(-4,14,8,2,'#bb2448')
+  },phase==='roll'&&!instant?shot*4:0)
  }
- else if((shot+=D)>.31){
-  good(...obj,2);setup();layout=lineUp()
+ if(scoring)for(let side of [-1,1]){
+  const reach=instant?23:18+18*depth
+  star(sink[0]+side*reach,sink[1]-17,6,Y)
+  star(sink[0]-side*reach,sink[1]+15,4,W)
  }
  oval(cue[0]+4,cue[1]+12,16,7,'#0d19287b')
  ball(...cue,17,W);d(...cue,4,'#dfb590')
@@ -1560,7 +1611,7 @@ F=D=>{
  r(100,300,400,7,'#a57474')
  for(let j=0;j<21;j++)r(99+j*20,294,2,j===10?25:15,'#efca86')
  if(dragging){
-  d(choice,302,17,clip((t-pressedAt)/.14,0,1)>=1?A:I)
+  d(choice,302,17,heldFor>=.14?A:I)
   for(let j=0;j<6;j++){
    const f=j/28
    const a=layout.X+layout.cx*f,b=layout.T+layout.cy*f
@@ -1569,7 +1620,7 @@ F=D=>{
  }
  ball(choice,304,15,Y)
  w('Cut',60,305,20,W);w(min(2,n+1)+' / 2',541,305,20,W)
- w(dragging?t-pressedAt<.14?'Hold…':'Release to shoot':'Slide to aim',300,332,17,W)
+ w(phase==='score'||done?'In the pocket!':phase!=='aim'?'Rolling…':dragging?heldFor<.14?'Hold…':'Release to shoot':'Slide to aim',300,332,17,W)
 }
 ;break}
 case 14:{
@@ -1583,17 +1634,23 @@ tap=()=>{
  u=1;a=0;turn=0;elapsed=0;held=true;h(62);s('Release upright • '+needed()+(needed()===2?' turns':' turn'))
 }
 up=()=>{if(held){held=false;h(58,.13)}}
-F=D=>{
+cancel=()=>{
+ if(!held)return
+ held=false;u=turn=a=elapsed=0
+ s('Hold again to start the flip')
+}
+F=(D,span)=>{
  stands(184);floor('#536c78',285)
  for(let X of [118,471]){
   r(X,279,14,28,I);r(X+2,281,10,24,'#86cacc')
   for(let j=0;j<3;j++)r(X+2,284+7*j,10,3,'#33687c')
  }
  r(117,265,24,15,I);r(459,265,24,15,I)
- const wave=rest?13*sin(rest*21):u?4*sin(t*13):6*sin(t*6)
+ const wave=instant?0:rest?13*sin(rest*21):u?4*sin(t*13):6*sin(t*6)
  l(105,266,300,266+wave,I,20);l(300,266+wave,495,266,I,20)
  l(105,266,300,266+wave,A,12);l(300,266+wave,495,266,A,12)
  if(u){
+  if(!held)D=span
   elapsed+=D
   if(held)a+=D*pace()
   turn+=(a-turn)*(1-Math.exp(-D*14))
@@ -1602,17 +1659,16 @@ F=D=>{
    tip=ok?'Stuck it!':a>needed()?'Release sooner':'Hold longer'
    if(!ok)miss(tip)
    else h(75,.21)
-   u=0;rest=.59;held=false
+   u=0;rest=.59;held=false;span=0
   }
  }
  const path=u?clip(elapsed/length(),0,1):0
  y=256-168*4*path*(1-path)+(u?0:wave)
  oval(300,269+wave,39-23*sin(path*PI),5,'#224a5e8c')
- if(u){
+ if(u&&!instant){
   for(let j=1;j<=6;j++)d(300-16*sin(a*2*PI-j*.22),y-35+21*cos(a*2*PI-j*.22),7-j,'#ffebb7a1')
  }
- const landing=rest&&ok?clip(rest/.55,0,1):1
- const angle=rest&&ok?(turn-needed())*landing:turn
+ const angle=instant?0:rest?(ok?turn-needed():turn-round(turn))*clip(rest/.55,0,1):turn
  at(300,y-33,1,()=>p(0,33,1.42,u?'jump':rest&&ok?'cheer':'idle'),2*angle*PI)
  const unit=326/needed()
  bar(300,328,469,43,I)
@@ -1628,7 +1684,7 @@ F=D=>{
  if(rest&&ok){
   for(let j=0;j<6;j++)star(300+74*cos(j*PI/3),216+37*sin(j*PI/3),7,Y)
  }
- if(rest&&(rest=max(0,rest-D))===0){
+ if(rest&&(rest=max(0,rest-span))===0){
   turn=a=0;if(ok)good(300,258,3)
  }
 }
@@ -1656,9 +1712,9 @@ tap=(X,T)=>{
  if(y>272)return
  chain++;volley();good(x,y,E?3:5)
 }
-F=D=>{
+F=(D,span)=>{
  floor('#e3b571',320);r(0,215,600,105,'#2b94baaa')
- for(let j=0;j<20;j++)r(j*35-12+24*sin(t*2+j),245+25*sin(j),25,4,'#ffffff8e',2)
+ for(let j=0;j<20;j++)r(j*35-12+(instant?0:24*sin(t*2+j)),245+25*sin(j),25,4,'#ffffff8e',2)
  L(0,316,600,316)
  r(0,depth(),600,272-depth(),'#ffe08845')
  for(let Yc of [depth(),272])for(let j=0;j<20;j++)r(j*30,Yc,18,4,Y)
@@ -1667,24 +1723,24 @@ F=D=>{
   y+=D*b+D*D*238;b+=D*476;x+=D*a
   if(x<51||x>549){a=-a;x=clip(x,51,549)}
   if(y<29){b=15;y=29}
-  if(y>307){phase='drop';wait=.56;miss('Dropped • tap the ball to serve');n=0;chain=0}
+  if(y>307){phase='drop';span=0;wait=.56;miss('Dropped • tap the ball to serve');n=0;chain=0}
  }
- if(wait&&(wait=max(0,wait-D))===0){phase='serve';x=250;y=161;a=b=0;trail.length=0}
+ if(wait&&(wait=max(0,wait-span))===0){phase='serve';x=250;y=161;a=b=0;trail.length=0}
  for(let j=0;j<16;j++){
   const px=(j*313+13)%600
   r(px,328+(j*17)%29,4,3,'#be7a4d')
  }
  oval(x,321,24+min(1,y/272)*12,6,'#ad654879')
  p(clip(x-39,30,550),317,1.54,b<0?'throw':'idle')
- if(phase==='flying')glow(x,y,12,Y)
+ if(!instant&&phase==='flying')glow(x,y,12,Y)
  const hot=b>0&&y>=depth()&&y<=272
  if(cool>0)tag('Wait for gold',300,39,197)
  if(phase==='flying'&&b>0&&y<depth()){
   for(let side of [-1,1]){let j=x+side*43;poly(Y,j-6,y,j+6,y,j,y+9)}
  }
- if(hot||phase==='serve')d(x,y,47+sin(t*7)*4,'#fff5')
+ if(hot||phase==='serve')d(x,y,instant?47:47+sin(t*7)*4,'#fff5')
  if(hot&&g.look)d(x,y,34,Y)
- if(!studioPaint(g.c,g.look,x,y,61,g.look?.key==='balloon'?.13*sin(t*2):t*2)){
+ if(!studioPaint(g.c,g.look,x,y,61,instant?0:g.look?.key==='balloon'?.13*sin(t*2):t*2)){
  ball(x,y,28,hot?Y:W)
  at(x,y,1,()=>{
   for(let k=0;k<3;k++)at(0,0,1,()=>{
@@ -1692,7 +1748,7 @@ F=D=>{
    l(0,0,14,-2,ink,6);l(14,-2,24,-11,ink,5)
    l(6,8,19,6,ink,4);l(19,6,26,2,ink,4)
   },k*2*PI/3)
- },t*3)}
+ },instant?0:t*3)}
  if(phase==='serve')tag(g.look?.key==='balloon'?'Tap the balloon':'Tap the ball')
  if(phase==='drop')tag('Dropped!')
  lanternCount(500,334,n,E?3:5)
@@ -1731,15 +1787,15 @@ F=D=>{
  poly(Y,213,145,171,157,213,170)
  for(let j of [-1,1]){
   let X=x+142*j,act=j<0?effort:brace
-  const shift=act?9+3*sin(t*14):0
+  const shift=act&&!instant?9+3*sin(t*14):0
   p(X+j*58,260,1.52,act?'run':'idle',-j,j<0)
   p(X+j*shift,263,1.85,act?'throw':'idle',-j,j>0)
-  if(act)for(let k=0;k<4;k++){
+  if(act&&!instant)for(let k=0;k<4;k++){
    const age=(t*2+k*.25)%1
    d(X+j*(38+21*age),258-13*sin(PI*age),6*(1-age),'#ffe5abbf')
   }
  }
- const bend=(effort?2:5)*sin(t*(effort?19:4))
+ const bend=instant?0:(effort?2:5)*sin(t*(effort?19:4))
  for(let j=0;j<6;j++)r(216+24*j,276,13,4,x<216+j*24?A:'#deaf6d')
  for(let j=0;j<37;j++){
   const X=x-185+j*10,Yc=201+bend*cos(j*.32)
@@ -20914,7 +20970,7 @@ function coach(g){
  [[.53,281,276,332,76,.77],[2.65,346,277,203,66,.76]],
  [[.69,356,175,354,176,.64],[3.87,303,212,303,212,1.01]],
  [[.56,100,298,500,298,.86],[1.53,496,298,451,298,.23]],
- [[.56,319,214],[2.18,168,197],[4.2,215,188,215,188,.4]],
+ [[.56,319,214],[2.18,168,197],[4.28,215,188,215,188,.4]],
  [[.65,314,300,141,290,1.71],[2.43,149,290,430,286,1.46],[4.03,430,286,146,294,1.32],[5.52,146,294,465,290,1.41]],
  [[.43,156,292],[1.005,178,282],[1.825,424,282],[2.645,178,282],[3.465,424,282],[4.135,178,282],[4.815,424,282],[5.495,178,282],[6.175,424,282]],
  [[.48,300,291],[1.67,102,290],[2.47,300,298],[4.59,497,298],[5.36,300,298]],
@@ -21556,7 +21612,15 @@ function arrive(){
  tune([48,55,60,64,67,72],.32);let beat=0,capN=-1;
  update=t=>{let i=instant?3:t<5.6?0:t<9.4?1:t<14.8?2:3;
  if(i!==capN){capN=i;$('caption').textContent=msg[i]}
- if(!scoreLive&&!muted&&!document.hidden&&!instant&&t>4.8+beat*.9&&beat<15){tone([60,64,67,72,74,69,65,60,62,67,71,74,72,67,60][beat++],1);if(beat%4===1)tone(48+beat%8,1.8)}}
+ // Advance the fallback melody even while muted. Never play a backlog of notes.
+ const index=Math.floor((t-4.8)/.9)
+ if(index<beat||instant)return
+ beat=index+1
+ if(index<15&&!scoreLive&&!muted&&!document.hidden){
+  tone([60,64,67,72,74,69,65,60,62,67,71,74,72,67,60][index],1)
+  if(index%4===0)tone(48+beat%8,1.8)
+ }
+ }
 }
 function readLetter(){
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
