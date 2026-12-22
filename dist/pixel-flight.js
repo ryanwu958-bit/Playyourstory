@@ -16479,7 +16479,7 @@ body #lantern .flight-score span{display:inline-flex;gap:2px;flex-wrap:nowrap}
 body #lantern .flight-score i{display:inline-block;font:normal 18px/1.15 Arial,sans-serif;color:#dcc9ae}
 body #lantern .flight-score i.lit{color:#ffc043;text-shadow:1px 1px #873e20,0 -1px #c46c20,-1px 0 #b05b14}
 body #lantern #lf-flyon{align-self:center}
-body #lantern .frame canvas,body #lantern .hero canvas{
+body #lantern .playing:not(:has(#lf-sky-score)) .frame canvas{
  mask-image:repeating-conic-gradient(#fff 0 25%,#fffffff6 0 50%);mask-size:4px 4px
 }
 body #lantern :is(#lf-flyon,#lf-touchdown):disabled{visibility:hidden!important;pointer-events:none!important}
@@ -16505,10 +16505,13 @@ function shell(html,mode,paint,ttl){
 }
 function canvas(){return '<canvas id="lf-world" width="600" height="360" role="img"></canvas>'}
 function frameLoop(ms){
- // Keep the flights on pace on slower phones. Action games keep their own tighter frame cap.
- const frameCap=inTransit ? .18 : wideTypes.includes(cine)||cine==='intro' ? .17 : .055;
- let dt=last?cap((ms-last)/1000,0,frameCap):0;last=ms;
- now+=dt;showAt+=dt;
+ // Story cues follow elapsed foreground time. A slow paint may drop a
+ // frame but cannot stretch a shot. Physics still uses bounded steps.
+ const elapsed=last&&!document.hidden?max(0,(ms-last)/1000):0
+ last=ms
+ const story=inTransit||wideTypes.includes(cine)||cine==='intro'
+ const dt=min(elapsed,inTransit?.18:story?.17:.055)
+ now+=dt;showAt+=story?elapsed:dt
  if(painting&&cv){camera();c.save();painting(showAt,dt);c.restore();spray(dt)}
  if(update)update(showAt,dt);
  if(thumbs.length&&ms-frame>85){frame=ms;thumbs.forEach(a=>{if(instant&&a.done)return;if(site){let box=a.el.getBoundingClientRect();if(box.bottom<0||box.top>innerHeight||document.body.classList.contains('stillPage'))return}thumbnail(a.el,a.id,now-a.start,a.game);if(instant&&plate(venues[a.id]))a.done=true})}
@@ -17708,7 +17711,7 @@ function play(easy=false){
  if(g.id===51&&j>=0){wake();touch(144+j*104,270);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
 }
 document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
-document.addEventListener('visibilitychange',()=>{syncScore();if(document.hidden)onBackground?.()});
+document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden)onBackground?.()});
 function winScene(skip){
  let m=d.stops[route.n],g=games[m.id],n=route.n+1;route.passes[n-1]=skip;
  const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
