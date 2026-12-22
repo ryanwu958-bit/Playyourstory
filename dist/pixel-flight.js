@@ -205,7 +205,7 @@ rings=(x,y,b)=>[I,W,R,W,Y].forEach((a,j)=>d(x,y,b*(1-j*.2),a)),
 ball=(x,y,b=15,k=Y)=>{d(x,y,b+2,I);d(x,y,b,k);d(x-b*.35,y-b*.4,b*.28,"#ffffffad")},
 good=(x,y,N)=>{f(x,y,Y);h(69+ ++n);flash=.85;s(n+" / "+N+"   •   Nicely done!");if(n>=N&&!done){done=1;win()}},
 miss=msg=>{s(msg);h(47);err++}
-let t=0,n=0,u=0,x=0,y=0,v=0,a=0,b=0,z=0,q=0,err=0,done=0,F=()=>{},tap=()=>{},up=()=>{},move=()=>{}
+let t=0,n=0,u=0,x=0,y=0,v=0,a=0,b=0,z=0,q=0,err=0,done=0,F=()=>{},tap=()=>{},up=()=>{},move=()=>{},cancel=null
 // Cut paper pennants, scarf-waving spectators and the warm brass scoreboard.
 function pennants(from,to,top){
  const span=to-from
@@ -317,6 +317,7 @@ tap=()=>{
  if(flight>=0||rebound>0||held>=0)return
  held=t;power=0;h(52,.16);s((n===2?'Aim at the arrow':previousPower!==null?'Pink marks your last shot':'Aim for the rim')+' • release to shoot')
 }
+cancel=()=>{if(held>=0){held=-1;power=0;s('Aim again • hold to shoot')}}
 up=()=>{
  if(held<0)return
  power=clip((t-held)/charge(),0,1)
@@ -525,6 +526,7 @@ const aim=(X,T)=>{
  ax*=power;ay*=power
 }
 tap=(X,T)=>{if(!remaining&&!drain){aiming=true;touchAt=t;aim(X,T)}}
+cancel=()=>{if(aiming){aiming=false;s('Aim again • drag toward the hole')}}
 move=(X,T)=>{if(aiming)aim(X,T)}
 up=(X,T)=>{
  if(!aiming)return
@@ -618,8 +620,9 @@ let follow=0,result='',won=false,hold=0
 let aiming=-1
 tap=(X,T)=>{
  if(u||follow)return
- aiming=t;x=X;y=T;h(49,.10)
+ aiming=t;x=X;y=T;h(49,.10);s('Drag to the gold target and release')
 }
+cancel=()=>{if(aiming>=0){aiming=-1;s('Aim again • drag to the gold target')}}
 move=(X,T)=>{if(aiming>=0){x=X;y=T}}
 up=(X,T)=>{
  if(aiming<0)return
@@ -787,10 +790,11 @@ const reset=()=>{
  for(let j=0;j<3+n;j++)for(let k=0;k<=j;k++)pins.push([300+(k-j/2)*69,174-j*42])
 }
 reset();x=300;y=284
+cancel=()=>{if(aiming){aiming=false;x=300;a=power=0;s('Try the roll again')}}
 tap=(X,T)=>{
  if(u)return
  if(T<214){s('Start below the white line, then slide up');return}
- aiming=true;startY=T;x=clip(X,130,470);power=0;a=0;gutter=false
+ aiming=true;startY=T;x=clip(X,130,470);power=0;a=0;gutter=false;s('Slide up and release to bowl')
 }
 move=(X,T)=>{
  if(!aiming)return
@@ -886,6 +890,7 @@ tap=()=>{
  if(press>=0||flight>=0||rest>0)return
  press=t;x=across();y=high();h(58);s('Release when both lines cross the rings')
 }
+cancel=()=>{if(press>=0){press=-1;s('Aim again • hold to draw')}}
 up=()=>{
  if(press<0)return
  y=high();press=-1;flight=0;h(66)
@@ -1466,8 +1471,9 @@ let layout=lineUp()
 tap=(X,T)=>{
  if(phase!=='aim')return
  if(T<260){s('Move the cut slider below the table');return}
- dragging=true;pressedAt=t;move(X,T)
+ dragging=true;pressedAt=t;move(X,T);s('Slide along the rail and release')
 }
+cancel=()=>{if(dragging){dragging=false;s('Hold the rail again')}}
 move=(X,T)=>{if(dragging){choice=clip(X,103,497);layout=lineUp()}}
 up=(X,T)=>{
  if(!dragging)return
@@ -1740,7 +1746,7 @@ F=D=>{
 }
 ;break}
 }
-return {draw(T,D){t=T;if(!done){r(0,0,600,360,"#1d133933");F(D||0)}if(flash>0){flash-=D||0}},tap(X,T){if(!done)tap(X,T)},move(X,T){if(!done)move(X,T)},up(X,T){if(!done)up(X,T)}}
+return {...(cancel?{cancel}:{}),draw(T,D){t=T;if(!done){r(0,0,600,360,"#1d133933");F(D||0)}if(flash>0){flash-=D||0}},tap(X,T){if(!done)tap(X,T)},move(X,T){if(!done)move(X,T)},up(X,T){if(!done)up(X,T)}}
 }}))
 })();
 
@@ -1769,7 +1775,7 @@ wave=(y,t)=>{
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
 a=make({look:g.look,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
-return {draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
+return {...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b)=>{if(!done){fade-=b;a.draw(t,b)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
@@ -1787,7 +1793,7 @@ return{tap(px,py){
 splash=X(0,splash-b)
 let n=N(),a=e?44:29,k=n<6?1:-1,J=n<6?n:12-n
 t+=b
-if(f){f=X(0,f-b);if(!f){if(A(x+k*81-pos(J+k))<a){y-=38*k;hit(pos(J+k),y,12)}else {tone(47,'Watch where the arc ends as the cloud moves');splash=.5}n=N();J=n<6?n:12-n;k=n<6?1:-1}}
+if(f){const arrival=t+f-b;f=X(0,f-b);if(!f){if(A(x+k*81-pos(J+k,arrival))<a){y-=38*k;hit(pos(J+k),y,12)}else {tone(47,'Watch where the arc ends as the cloud moves');splash=.5}n=N();J=n<6?n:12-n;k=n<6?1:-1}}
 each(7,i=>{let u=pos(i),v=304-i*38;r(u-26,v,52,25,ink,9);each(6,h=>{r(u-21+7*h,v+12,6,11+7*S(h*7+i+t*2),'#765464',2);d(u-26+10*h,v+4,7,cream)});r(u-30,v,60,11,(n<6?i<=J:i>=J)?mint:cream,5);for(let j=0;j<3;j++){let h=2+A(S(j+i))*6;d(u+14*j-12,v-2,h,'#fff1d1');d(u+14*j-13,v-5,h*.58,'#fff9ea')}
  if(i===6&&n<6)swoop(u,v-39+S(t*3)*4,.78);if(i===0&&n>=6)flag(u,v)})
 let h=f?1-f/.62:0,u=f?x:pos(J),ok=A(u+k*81-pos(J+k,t+.62))<a
@@ -1805,11 +1811,27 @@ q((n<6?'Collect':'Deliver')+' '+n+'/12  ·  '+(f?'Airborne':'Aim for the marked 
 trip('Station Keys','🔑','lost train station metro maze keys city',
 'At the station we checked every pocket twice. Then the lady selling oranges shouted down the steps and waved your key ring at us. We bought six oranges and ate them all before the next train.',
 'The station is locked and our keys are on opposite platforms.','The first train whistles just as both locks turn.',
-'Tap a lit dot to walk down an open passage. Get both keys, then head for the exit flag.',
+'Tap a lit dot or use arrow keys. Collect both keys, then follow the flag.',
 ({N,r,d,p,w,flag,hit,q})=>{
 let last=0,i=0,x=176,y=56,K=[4,20],path=[0,1,2,4,7,8,9,10,11,12,14,15,17,19,20,21,22,23,24],X=i=>176+62*(i%5),Y=i=>56+62*Math.floor(i/5),
 ok=k=>path.includes(k)&&H(X(i)-X(k),Y(i)-Y(k))===62
-return{tap(a,b){let k=path.find(k=>ok(k)&&H(X(k)-a,Y(k)-b)<40);if(k==null)return;last=i;i=k;if(K.includes(i)){K=K.filter(v=>v!==i);hit(a,b,3)}else if(!K.length&&i===24)hit(a,b,3)},draw(t,b){
+let blocked=0,cheer=0
+function walk(k){
+ if(!ok(k)){blocked=.8;return}
+ blocked=0;last=i;i=k
+ if(K.includes(i)){K=K.filter(v=>v!==i);cheer=.53;hit(X(i),Y(i),3)}
+ else if(!K.length&&i===24)hit(X(i),Y(i),3)
+}
+return{
+ key(name){
+  const j=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(name)
+  if(j<0)return false
+  walk(i+[-1,1,-5,5][j]);return true
+ },
+ tap(a,b){walk(path.find(k=>ok(k)&&H(X(k)-a,Y(k)-b)<40))},
+ draw(t,b){
+ blocked-=b;cheer-=b
+ if(instant)t=0
 r(137,17,326,326,ink,22);each(12,j=>d(454,35+26*j,3,S(t*3+j*.5)>.5?sun:lake))
 for(let k of path)for(let z of [k+5,k+1]){
  if(!path.includes(z)||H(X(k)-X(z),Y(k)-Y(z))!==62)continue
@@ -1820,9 +1842,14 @@ for(let k of path){let u=X(k),v=Y(k);r(u-29,v-29,58,58,ok(k)?mint:lake,9);r(u-24
  if(ok(k)){d(u,v,8+2*S(5*t),ink);d(u,v,3,cream)}
  if(K.includes(k))pixelCharm('🔑',u,v+3*S(4*t),39,t)}
 if(K.length){r(412,290,24,20,ink,4);d(424,289,9,sun);d(424,289,5,ink);r(411,290,26,19,sun,4);d(424,298,3,ink)}else flag(416,320)
-x+=(X(i)-x)*M(1,b*15);y+=(Y(i)-y)*M(1,b*15);p(x,y+20,.9,H(X(i)-x,Y(i)-y)>2?'run':'idle',X(last)>X(i)?-1:1);for(let a of [0,1]){r(45,133+67*a,60,54,ink,12);if(a<2-K.length)pixelCharm('🔑',75,160+67*a,38,t)
+const step=instant?1:1-Math.exp(-b*19)
+x+=(X(i)-x)*step;y+=(Y(i)-y)*step
+const moving=H(X(i)-x,Y(i)-y)>2
+p(x,y+20,.9,moving?'run':cheer>0?'cheer':'idle',X(last)>X(i)?-1:1)
+if(cheer>0&&!moving)heart(x+17,y-16,2.7)
+for(let a of [0,1]){r(45,133+67*a,60,54,ink,12);if(a<2-K.length)pixelCharm('🔑',75,160+67*a,38,t)
  else{let y=160+67*a;d(75,y-5,11,sun);d(75,y-5,7,ink);r(62,y-4,26,18,sun,4);d(75,y+3,3,ink)}}
-q((2-K.length)+'/2 keys · '+(K.length?'Follow the mint tiles':'Find the flag'))
+q((2-K.length)+'/2 keys · '+(blocked>0?'Move one mint tile at a time':K.length?'Follow the mint tiles':'Find the flag'))
 }}
 })
 trip('Cab After Midnight','🚕','taxi drive car road ride late downtown parking',
@@ -2237,7 +2264,7 @@ if(h>221&&on&&fuel>0)each(9,i=>{let f=(i/9+t*1.7)%1;d(x+65*f*(i%2?1:-1),295-12*S
 crash=X(0,crash-b)
  if(crash>0)each(12,i=>d(px+S(i*8)*(1-crash)*56,291-58*S(crash*3.14)*(.45+.4*S(i)),crash*5,cream))
  q(N()+'/3 · '+(!go?(crash>0?'Too fast. Brake a little earlier.':'Tap to descend'):!fuel?'Empty tank':on?'Braking…':'Watch the speed gauge'))
-if(h>=294){if(v<=ok){hit(x,294,3);x=N()===1?331:125}else{tone(46);crash=.98;px=x}
+if(h>=294){if(v<=ok){hit(x,294,3);x=N()===1?331:125}else{tone(46,'Too fast. Brake a little earlier.');crash=.98;px=x}
 h=76;v=0;go=false;on=false;fuel=1}
 }}
 })
@@ -2408,7 +2435,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  function ping(){h=hint();sel=-1;if(!h.length){h=[-3];note('That path is blocked. Tap Undo.')}else note('Follow the gold ring.')}
  function hit(i,x,y,u=78,v=u){hits.push({i,x,y,u,v})}
  function motion(id,x,y){
-  let [a,b]=last[id]||[x,y],f=(1-Math.min(1,age*4))**3;
+  let [a,b]=last[id]||[x,y],f=instant?0:(1-Math.min(1,age*4))**3;
   at[id]=[x,y];
   return [x+(a-x)*f,y+(b-y)*f-18*f*(1-f)*4]
  }
@@ -2489,7 +2516,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   glint(561,53,5+2*Math.cos(4*t));glint(549,61,3);
  }
  function draw(t,dt){
-  age+=dt;pulse+=dt;hits=[];
+  age+=dt;pulse+=dt;hits=[];if(instant)t=0;
   let tint=['#461f44','#163d53','#2b374d','#282457','#142548','#224141','#283558','#154c57','#3d2142','#13394a','#2c3762','#482f46','#144055','#10233b','#4d2b45','#14344b','#43315e'][level];
   tick=t;
   let bg=paint[level%5];
@@ -2509,14 +2536,14 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   }
   journal(t,bg);
   board({tile,glint,s,sel,t,r,d,l,w,pad,orb,hit,motion,age,prev:undo.at(-1)||s});
-  if(pulse<.4){
+  if(!instant&&pulse<.4){
    let q=pulse/.4;
    for(let j=0;j<15;j++){
     let a=j*6.283/15,h=20+33*q;
     d(spot[0]+h*Math.cos(a),spot[1]+h*Math.sin(a),4*(1-q),bad?wax:foam)
    }
   }
-  g.pilot(521+(bad&&pulse<.4?6*Math.sin(56*pulse):0),101+2*Math.sin(t*4)-12*Math.sin(9*Math.min(.349,age)),1.23,age<.34?'jump':sel>=0?'throw':'idle',-1);
+  g.pilot(521+(!instant&&bad&&pulse<.4?6*Math.sin(56*pulse):0),instant?101:101+2*Math.sin(t*4)-12*Math.sin(9*Math.min(.349,age)),1.23,age<.34?(instant?'cheer':'jump'):sel>=0?'throw':'idle',-1);
   if(sel>=0)pixelCharm('♥',562,64+5*Math.sin(4*t),20,t);
   w(undo.length+' move'+(undo.length===1?'':'s'),516,130,21,edge);
   pad(-2,516,194,'Hint',lemon,122,65,23);pad(-3,516,279,'Undo',undo.length?jade:'#ddc4ce',122,65,23);
@@ -2575,7 +2602,13 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   if(!next(s).length){h=[-3];note('No moves left. Undo and try another route.')}
   else if(g.easy)ping();else note(level===14&&i===3?'First count = right place. Second = wrong place.':level===15?'Do the calculation from left to right.':level===2?connectedPipes(s).length+' of 9 pipes carrying water':level===0?sum([...s])+' of 9 windows lit':level===4?sum([...s.slice(1)])+' of 8 lines drawn':level===8?sum([...s])+' of 4 queens placed':level===9?sum([...s])+' pearls left':level===12?(8-undo.length)+' pours left · '+flood(s).length+' of 25 tiles':goals[level])
  }
- return {draw,tap}
+ return {draw,tap,key(name){
+  if(done||!hits.length)return false
+  if(name==='Backspace')tap(516,279)
+  else if(name==='h'||name==='H')tap(516,194)
+  else return false
+  return true
+ }}
  }})
 }
 
@@ -20537,9 +20570,22 @@ function crossing(n,retry=false){
  }
 }
 
+function demoTip(id){
+ if(id>=34&&id<=50)return 'Tap Hint, then follow the gold ring'
+ return ({
+  0:'Hold to aim and release to shoot',16:'Pull on green and rest on red',
+  17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
+  20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
+  29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
+  59:'Keep your eye on the sugar',60:'Check the stamps row by row',
+  66:'MOON ends in N. What starts with N?',94:'Hold to dig at a bright leaf pile',
+  106:'Tap when each ripple glows mint',108:'Swipe toward gold on the bounce',
+  110:'Hold to rise, release to drop',117:'Red mitts mean swipe down',
+  169:'Tap to change tracks between berries',187:'Slide to meet each note at the line'
+ })[id]||'Press Start game when you’re ready'
+}
 function coach(g){
- let state,T=0,old=0,count=0,point=null,marker=null,lab=[],glowT=-1,pending=false;
- let simple=(x,y,t=.8)=>[t,x,y],drag=(t,x,y,u,v,d)=>[t,x,y,u,v,d];
+ let state,T=0,count=0,point=null,marker=null,glowT=-1,pending=false;
  const plans=[
  [[.56,182,258,182,258,1.02],[3.4,182,258,182,258,.51]],
  [[.54,395,221],[2.04,155,191],[3.45,355,195],[4.386,155,189]],
@@ -20558,10 +20604,10 @@ function coach(g){
  [[.56,234,283,234,283,1.42],[3.41,231,263,231,263,1.07]],
  [[.56,250,161],[2.185,68,215],[3.81,371,213],[5.445,127,209]],
  [[.51,326,253,326,253,1.2],[2.91,306,187,306,187,.79],[4.305,287,202,287,202,1.04]],
- [[.56,162,266],[1.31,119+80,228],[2.75,314,191]],
- [[.71,238,56],[1.35,300,56],[2,300,118]],
+ [[.56,162,266],[1.31,199,228],[2.36,327,191]],
+ [[.71,238,56],[1.35,300,56],[2,300,118],[2.69,362,118],[3.36,424,118],[4.08,424,56]],
  [[.66,83,260,495,251,.55],[2.75,470,251,123,259,.58],[4.92,123,259,94,90,.55]],
- [[.45,280,140],[1.35,297,190],[2.64,282,116]],
+ [[.45,280,140],[3.12,310,242]],
  [[.51,200,211,200,211,.51],[1.51,210,133,210,133,.39],[2.31,215,111,215,111,.81]],
  [[.76,153,270],[3.7,442,215]],
  [[1.29,306,241]],
@@ -20569,7 +20615,7 @@ function coach(g){
  [[.45,92,116],[.98,263,206],[1.54,151,296],[2.13,500,293]],
  [[.68,334,177],[2,341,112]],
  [[.63,241,138]],
- [[1.74,349,180]],[[.55,306,184],[2.32,312,210,312,210,1.57]],
+ [[1.74,349,180]],[[.55,306,184],[2.10,312,210,312,210,1.49]],
  [[.57,100,263,383,102,.96]],
  [[.36,205,145],[2.18,146,119]],
  [[.48,235,130,478,90,.71],[2,478,90,337,159,.69]],
@@ -20610,7 +20656,7 @@ function coach(g){
  [[.71,95,158],[1.49,203,70],[2.35,310,74]],
  [[.47,190,261],[1.22,190,206]],
  [[.51,303,290,151,169,.55],[1.16,151,169,120,55,.54]],
- [[.6,341,193,341,193,.47],[1.95,166,276,166,276,.43]],
+ [[.6,341,193,341,193,.47],[1.95,80,277,80,277,.43]],
  [[.42,110,100],[1.07,491,99]],
  [[.53,281,133],[1.24,280,133],[1.96,278,137]],
  [[.5,162,269,315,255,1.24]],
@@ -20623,14 +20669,27 @@ function coach(g){
  if(g.id===51)stage2[0]=[[.55,144,280],...Array.from(studioSong(g.look).slice(0,8),(j,i)=>[1.89+i*.58,144+104*j,280])]
  if(g.id===72)stage2[21]=[0,2,1].map((j,i)=>{const t=1.93+i*1.15;return [t,t*75+j*101-95,285]})
  if(g.id===74)stage2[23]=[[.58,323,276],[1.31,161,114],[2.24,161,276],[3.17,323,113],[4.1,485,276],[4.95,485,113]]
- const events=g.demo||(g.id<34?plans[g.id]:g.id>=51?stage2[g.id-51]:[[.6,516,194],[1.63,-1,-1],[2.54,-1,-1]]);
- const hints={28:'Try to land the rope on the next platform.',58:'Watch the lanterns. A second blink counts twice.',59:'Keep your eyes on the cup with the sugar cube.',60:'Scan the two albums row by row.',66:'MOON ends with N. Look for an N next.'};
- const init=()=>{lab=[];T=0;count=0;pending=false;glowT=-1;marker=null;point=null;let api=gameAPI({fx,tone:()=>{}});api.showHint=(x,y)=>{marker=[x,y]};state=g.build(api)};
+ // A hint can cover one tile or a source and a destination. Ask the
+ // board for a fresh hint after the whole move, never reuse an old tile.
+ const paired=[37,39,43,45,50].includes(g.id)
+ const puzzleSteps=paired?[[.6,516,194],[1.57,-1,-1],[2.4,-1,-1],[3.32,516,194],[4.27,-1,-1],[5.12,-1,-1]]:
+  [[.6,516,194],[1.57,-1,-1],[2.64,516,194],[3.62,-1,-1]]
+ const events=g.demo?g.demo.slice():g.id<34?plans[g.id]:g.id>=51?stage2[g.id-51]:puzzleSteps
+ // Complete the second gesture before restarting a timed demonstration.
+ if(g.id===106)events.push([3.6,409,237],[4.56,524,237])
+ if(g.id===108)events.splice(2,1,[4.13,326,274,465,224,.32])
+ if(g.id===110)events.splice(0,3,[.5,140,207,140,197,.87],[2.41,176,220,176,220,.4],[3.64,182,232,182,232,1.15])
+ if(g.id===117)events.push([3.28,302,125,300,262,.38])
+ if(g.id===169)events.push([3.91,300,180])
+ if(g.id===187)events.push([2.93,117,90,117,136,.45],[3.59,117,136,117,224,.55],[4.39,117,224,117,268,.5],[5.18,117,268,117,180,.5])
+
+ const init=()=>{T=0;count=0;pending=false;glowT=-1;marker=null;point=null;let api=gameAPI({fx,tone:()=>{}});api.showHint=(x,y)=>{marker=[x,y]};state=g.build(api)};
  init();
  return function(t,dt){
  if(t<4.7||instant){vignette(g,t);return}
- if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4}[g.id]||6.25)){init()}
- dt=min(.049,dt);T+=dt;
+ if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,169:5.66}[g.id]||6.25)){init()}
+ // Keep the first gesture clear of the opening dissolve.
+ dt=min(.049,dt,max(0,t-5.57));T+=dt;
  stage(g.id,instant?0:T);rect(0,0,600,360,'#2a13342e');
  c.save();state.draw(T,dt);c.restore();
  if(t<5.96){c.save();c.globalAlpha=1-smooth((t-4.7)/1.26);vignette(g,t);c.restore()}
@@ -20659,13 +20718,27 @@ function coach(g){
   let a=cap((dt+.44)/.44),z=1-(1-a)**1.6
   point=[mix(point[0],x,z),mix(point[1],y,z)-1.8*sin(PI*a)]
  }else point=[x,y]
- if(pending&&dt>=(dur||.055)){state.up?.(x,y);pending=false;count++}
+ if(pending&&dt>=(dur||.055)){state.up?.(x,y);pending=false;count++;if(g.id>=34&&g.id<=50&&v[1]<0&&(!paired||count%3===0))marker=null}
  }
  }
  }
  if(point&&T<6.11){let [x,y]=point,k=T-glowT;let a=k<.25?.85:1;
+ c.save()
+ const active=events?.[count],duration=active?.[5]
+ if(pending===true&&duration){
+  // A held finger keeps a visible contact ring even when it stays still.
+  const f=cap((T-active[0])/duration)
+  c.beginPath();c.arc(x,y,17,0,2*PI);c.strokeStyle='#401d42';c.lineWidth=6;c.stroke()
+  c.beginPath();c.arc(x,y,17,-PI/2,2*PI*f-PI/2);c.strokeStyle='#8cfce7';c.lineWidth=3;c.stroke()
+ }else if((active&&T<active[0]-.44)||(!active&&g.id!==73&&g.id!==75))c.globalAlpha*=cap(1-(k-.31)*5)
  if(k<.48&&k>=0){c.beginPath();c.arc(x,y,14+40*k,0,2*PI);c.strokeStyle=gold;c.lineWidth=4;c.stroke()}
- at(x,y,a,()=>{dot(0,0,10,ink);dot(0,0,7,paper);poly(ink,2,2,37,19,23,22,18,37);poly(paper,6,6,29,18,21,19,18,29)},x>560?PI/2:y>308?-PI/2:0)
+ // Keep the fingertip outside the piece being demonstrated.
+ const side=x>550?-1:1,below=y>305?-1:1
+ at(x+9*side,y+9*below,a,()=>{
+  c.scale(side,below)
+  poly(ink,0,0,33,14,20,19,14,33);poly(paper,5,5,25,14,17,17,14,25)
+ },0)
+ c.restore()
  }
  }
 }
@@ -21035,7 +21108,7 @@ function intro(){
  let words=stamp(g,'At this stop')+(!solo&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+'<p class="writing">'+esc(g.story)+'</p><p>'+esc(g.goal)+'</p>';
  if(solo)words+='<details><summary style="cursor:pointer">Read an example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
  let preview,alter=false;
- shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent=g.id===28?'Demo · Wait until the launch arc turns green':g.id===58?'Demo · Each flash counts, including repeats':g.id===59?'Demo · Keep your eye on the sugar':g.id===60?'Demo · Check the stamps row by row':g.id===66?'Demo · MOON ends in N. What starts with N?':'Demo · Press Start game when you’re ready'}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
+ shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent='Demo · '+demoTip(g.id)}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
 }
 function takeGame(g){
  const previous=d;d=draft;let i=d.stops.findIndex(m=>!m.body.trim());
@@ -21080,7 +21153,7 @@ function play(easy=false){
   $('pause').textContent=paused?'Resume':'Pause'
  }
  onBackground=()=>{if(timed&&!paused&&!over)pauseGame()}
- shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':'')+'</p>',
+ shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare'))),'flight',draw,g.title+' · '+g.goal);
  const voice=g.look?.kind==='music'&&g.look.key!=='piano'?g.look.key:''
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
