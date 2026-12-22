@@ -20032,6 +20032,23 @@ function sameScene(p,id,looks){
  return !look||other?.code===look.code
 }
 const authoredExamples=new Map(games.map(g=>[normalize(g.example),g.id]))
+// A date, nickname or line of dialogue can change while the same action
+// remains. Give uncommon objects shared with a scene more weight than
+// background words, without letting a single prop decide the game.
+const sceneCounts=new Map()
+for(const {memo} of idx)for(const term of memo)sceneCounts.set(term,1+(sceneCounts.get(term)||0))
+function sceneOverlap(terms,memo){
+ if(terms.size<3)return 0
+ let shared=0,distinct=0
+ for(const term of memo)if(terms.has(term)){
+  shared++
+  if(term.length>=4&&sceneCounts.get(term)<=5)distinct++
+ }
+ // Keep lightly edited stories together, even when the activity is implied.
+ if(shared>=5&&shared>=memo.size*.72&&shared>=terms.size*.55&&distinct>=2)return 2
+ if(shared>=3&&distinct>=2&&shared>=terms.size*.45)return 1
+ return 0
+}
 function wordsGame(m){
  const raw=(m.body||'').trim()
  return (raw.match(/[\p{L}\p{N}]+/gu)||[]).length>=2||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3}/u.test(raw)
@@ -20039,6 +20056,7 @@ function wordsGame(m){
 function rank(m,slot=0,stops=draft.stops){
  const looks=studioRead(m),best=looks.keys().next().value
  const context=episode(m),exact=authoredExamples.get(context.src)
+ const compareScenes=exact==null&&!/\b(?:never|didnt|instead of|couldnt|wasnt|not|skipped|cancelled|canceled)\b/.test(context.src)
  const intent=new Map(context.activity.map(h=>[h.id,h])),canSpell=wordsGame(m)
  const activity=normalize(m.body).match(/\b(?:played|playing|practicing|play|went|watching|practiced|learning|learned|learnt) (?:the )?(basketball|soccer|baseball|volleyball|football|skiing|swimming|bowling|golf|hockey|karaoke|hiking|skating|surfing|fishing)\b/)?.[1]
  const src=m.body+' '+m.place,joined=' '+norms(src)+' ',tokens=give(src);
@@ -20077,6 +20095,13 @@ function rank(m,slot=0,stops=draft.stops){
  const cue=intent.get(n)
  if(cue){score+=cue.power;hits.push([cue.key,cue.power])}
  if(exact===n){score+=400;hits.push(['example',400])}
+ else if(compareScenes){
+  const overlap=sceneOverlap(tokens,memo)
+  if(overlap){
+   const value=overlap===2?260:14
+   score+=value;hits.push(['scene-overlap',value])
+  }
+ }
  // Weak overlaps like "morning", "hallway" or "pocket" should not turn
  // an intimate note into a bus timetable. Keep explicit activities intact.
  if(!cue&&n!==exact&&n!==best&&m.feel!==g.group&&canSpell&&score<8&&
@@ -20088,7 +20113,7 @@ function rank(m,slot=0,stops=draft.stops){
  if(used.some(p=>games[p.id]?.group===g.group))score-=1.35;
  if(used.some(p=>sameScene(p,n,looks)))score-=60;
  let h=hits.filter(q=>q[1]>=2.5).map(q=>q[0]);
- let whyText=h.length&&evidence?(h[0]==='example'?'Paired with this example':'Picked up “'+h.slice(0,2).join('” and “')+'”'):m.feel===g.group?moods[g.group]:'A different way to play';
+ let whyText=h.length&&evidence?(h[0]==='example'?'Paired with this example':h[0]==='scene-overlap'?'Several details match this game':'Picked up “'+h.slice(0,2).join('” and “')+'”'):m.feel===g.group?moods[g.group]:'A different way to play';
  if(!evidence){score+=rnd(n,[...src].reduce((h,c)=>(h*31+c.charCodeAt(0))%8913,slot+2))*1.25;if([35,44,60].includes(n))score-=20}
  return {g,score,why:whyText,evidence}
  }).sort((a,b)=>b.score-a.score);
