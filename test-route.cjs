@@ -121,12 +121,12 @@ function testTrip(reduced,touch,lowFps=false){
 }
 for(const lowFps of [false,true])for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch,lowFps)
 console.log('Passed boarding, landing locks, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
-// Soundtrack must yield to every preview / playable game, even in an
+// Keep the flight score out of the moment games, even in an
 // offline gift. Use a real PCM buffer and a lightweight Web Audio stand-in.
-function checkCarols(){
+function checkMusic(){
  const inspect=source.replace('if(payload){\n d=payload;',`
   return {syncScore,winterScore,set(mode,tr=false,solo=false,quiet=false){
-   audio=engine;route={solo};page='flight';cine=mode;inTransit=tr;muted=quiet;syncScore()
+   audio=engine;route={solo,n:0};d=sample();d.stops[0].id=arguments[4]??51;page='flight';cine=mode;inTransit=tr;muted=quiet;syncScore()
    return scoreLive
   },offset:()=>scoreAt};if(payload){
  d=payload;`)
@@ -148,12 +148,23 @@ function checkCarols(){
   assert(!music.set(scene,false,true));assert.equal(active,0)
  }
  assert.equal(music.offset(),4.5)
- assert(music.set('memory'));music.syncScore();assert.equal(active,1)
+ assert(!music.set('memory'));music.syncScore();assert.equal(active,0)
+ for(let i=0;i<206;i++){
+  const ownsAudio=(i>=51&&i<=56)||(i>=186&&i<=190)
+  assert.equal(music.set('playing',false,false,false,i),!ownsAudio,'Music selection for '+i)
+  assert.equal(active,ownsAudio?0:1)
+  if(!ownsAudio){
+   let total=0
+   for(let j=0;j<wave.length;j+=11)total+=wave[j]*wave[j]
+   assert(total>.01&&total<500,'Music level '+i)
+  }
+  music.set('intro');assert.equal(active,0)
+ }
  assert(!music.set('memory',false,false,true));assert.equal(active,0)
- assert(!music.set('playing',true));assert.equal(active,0)
+ assert(music.set('playing',true));assert.equal(active,1)
  assert(music.set('arrival'));assert(music.set('letterview'));assert.equal(active,1)
  doc.hidden=true;music.syncScore();assert.equal(active,0)
  doc.hidden=false;music.syncScore();assert.equal(active,1)
  music.set('');assert.equal(active,0)
 }
-checkCarols()
+checkMusic()
