@@ -29,6 +29,42 @@ const host={
 }
 const studio=lantern(null,host)
 function demo(){studio.wake();host.go('demo')}
+// These fictional photos belong only to the demo. Never attach them when
+// someone selects "Use this story" or prepares a real gift.
+let samplePrints
+function prints(){
+ if(!samplePrints)samplePrints=fetch('keepsakes.json',{signal:AbortSignal.timeout?.(12000)})
+  .then(response=>response.json()).catch(()=>{samplePrints=null;return {}})
+ return samplePrints
+}
+async function previewAlbum(key,gift){
+ const at=location.hash
+ root.hidden=false
+ root.innerHTML='<p style="padding:2em;text-align:center" role="status">Gathering the photos…</p>'
+ const images=await prints()
+ if(location.hash!==at)return
+ ;[...gift.stops,gift].forEach((item,i)=>item.demoPrint=images[key+'-'+(i+1)])
+ studio.play(gift)
+}
+function showPrints(){
+ const guide=document.querySelector('.guide')
+ const apply=async()=>{
+  const images=await prints()
+  if(!guide?.isConnected)return
+  for(const img of document.querySelectorAll('[data-print]')){
+   const src=images[img.dataset.print]
+   if(!src?.startsWith('data:image/webp;base64,'))continue
+   img.src=src;img.hidden=false
+  }
+ }
+ if(samplePrints||!('IntersectionObserver' in window))return apply()
+ const observer=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){observer.disconnect();apply()}
+ },{rootMargin:'480px'})
+ observer.observe(guide)
+ const stop=stopWinter
+ stopWinter=()=>{observer.disconnect();stop()}
+}
 function example(n) {
   const [,title,world,pet,ids,stories,note]=albums[n]
   return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,suit:[0,2,1,3,0][n],tone:n,
@@ -40,11 +76,12 @@ function showcase(){
   function open(n){
     const gift=example(n), place=studio.places[gift.place]
     for(const [j,el] of [...tabs.children].entries())el.setAttribute('aria-pressed',j===n)
-    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="pixel/'+art[gift.place]+'.webp" loading="lazy"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
+    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="pixel/'+art[gift.place]+'.webp" loading="lazy"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span><img class="sample-print" hidden data-print="'+n+'-1" alt="A photo from '+albums[n][1]+'"></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
       const g=studio.games[id]
       return '<button onclick="tryGame('+id+')" title="Play '+g.title+'"><canvas aria-hidden="true" width="38" height="38" data-badge="'+id+'"></canvas>'+g.title+'</button>'
     }).join('')+'</div><div class="buttons"><button class="btn" id="playSample">Play gift</button><button class="link" id="startSample">Use this story</button></div></div>'
     studio.cameo($('sampler').querySelector('canvas'),gift)
+    if(samplePrints)showPrints()
     for(let el of $('sampler').querySelectorAll('canvas[data-badge]'))studio.decorate(el,+el.dataset.badge)
     $('playSample').onclick=()=>{studio.wake();host.go('sample/'+n)}
     $('startSample').onclick=()=>studio.adopt(gift)
@@ -61,7 +98,7 @@ function landing(){
     return '<article class="gamebox special"><button class="mini" onclick="tryGame('+i+')" aria-label="Play '+g.title+'">'+studio.cover(g)+'</button><div class="badgeName">'+studio.groups[g.group]+'</div><h3>'+g.title+'</h3><p>'+g.goal+'</p><div class="line"><button class="link" onclick="tryGame('+i+')">Play game</button><button onclick="studio.use('+i+')">Use in gift</button></div></article>'
   }).join('')
   GiftCheckout.pricing(app)
-  winterScene();showcase();studio.previews(app)
+  winterScene();showcase();showPrints();studio.previews(app)
 }
 function render(){
   stopWinter();studio.clear();app.replaceChildren()
@@ -72,8 +109,8 @@ function render(){
   const path=location.hash.slice(1)
   if(/^create(\/[0-5])?$/.test(path))studio.edit(+path.split('/')[1]||0)
   else if(path==='games')studio.browse()
-  else if(path==='demo')studio.play()
-  else if(/^sample\/[0-4]$/.test(path))studio.play(example(+path.at(-1)))
+  else if(path==='demo')previewAlbum('demo',studio.sample())
+  else if(/^sample\/[0-4]$/.test(path))previewAlbum(path.at(-1),example(+path.at(-1)))
   else if(/^game\/\d{1,3}$/.test(path)&&studio.games[+path.split('/')[1]])studio.featured(+path.split('/')[1])
   else if(/^(gifts|return|cancel)(\/[a-f0-9]{32})?$/.test(path)){
     const panel=studio.gifts()
@@ -82,9 +119,9 @@ function render(){
   }
   else if(path==='privacy'){
     app.innerHTML=`<section class="wrap gift-privacy"><h1>Your stories</h1>
-      <h2>While you write</h2><p>The editor matches your memories to games on your device. It saves the draft in this browser if storage is available.</p>
-      <h2>At checkout</h2><p>Your browser encrypts a copy of your gift before sending it to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
-      <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can read your letter. Share it privately.</p>
+      <h2>While you write</h2><p>Your browser resizes each photo and removes its file metadata. Your draft, including photos, stays in this browser while you edit. Anyone using this browser profile can see it. If storage is full, the draft may last only until you close this tab.</p>
+      <h2>At checkout</h2><p>Your browser encrypts your story, photos and letter together before sending them to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
+      <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can see your photos and read your letter. Share it privately.</p>
       <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save the links and offline games before clearing site data. If you lose your copies and the browser keys, we can’t recover your gifts.</p>
       <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button></section>`
     $('clear').onclick=()=>host.reset()
