@@ -367,6 +367,24 @@ F=(D,span)=>{
    score=false;power=0
   }
  }
+ if(g.detail?.lightsOut){
+  r(0,0,600,282,'#141231a4')
+  const light=g.detail.callSign
+  if(light){
+   const yy=220+Math.round(sin(2*t)*2)
+   poly('#ffedac1f',537,yy,538,yy+11,121,270,118,45)
+   poly('#fff8d523',537,yy,538,yy+11,229,263,222,94)
+   poly('#fff8d539',537,yy,538,yy+11,358,237,351,139)
+   p(561,279,1.17,'idle',-1,true)
+   pixel(526,yy-4,15,24,I);pixel(529,yy-1,9,16,'#e1fffd');pixel(532,yy+15,3,2,Y)
+   l(548,yy+15,539,yy+11,'#f8b779',7)
+   for(let j=0;j<4;j++)pixel(522-j*6,yy-6+j*7,5,2,W)
+   star(528,yy+3,7+2*sin(t*3),Y)
+  }else{
+   poly('#ffedac1f',X-18,0,X+18,0,X+92,276,X-154,276)
+   for(let z of [-1,1])pixel(X-24,6+z*3,47,4,z>0?'#fbd985':I)
+  }
+ }
  if(!instant)for(let j=0;j<11;j++){
   let X=(j*223+t*(16+j))%636-14,y=(j*111+t*(9+j))%317
   pixel(X,y,3+Math.round(2*cos(j+t*6)),2,'#ffd5ca');pixel(X-1,y+2,3,2,'#ff83a5')
@@ -714,6 +732,7 @@ F=(D,span)=>{
 ;break}
 case 4:{
 const sport=g.look?.key,bird=sport==='bird',pickle=sport==='pickle'
+const surface=g.detail?.surface
 let target=300,streak=0,rally=0,opponent=300,goal=E?3:5,ready=true
 const range=()=>E?94:65
 let pointer=false
@@ -728,14 +747,14 @@ let player=300
 F=D=>{
  r(14,5,572,332,'#193d46',8)
  r(18,9,564,324,'#297e70',7)
- r(24,30,552,268,bird?'#14715b':pickle?'#51488b':sport==='padel'?'#2185af':'#225e82')
+ r(24,30,552,268,surface==='clay'?'#b75737':surface==='grass'?'#35885b':bird?'#14715b':pickle?'#51488b':sport==='padel'?'#2185af':'#225e82')
  if(bird||pickle){
   for(let i of [45,271])r(73,i,454,15,'#e7bc553b')
   for(let i of [97,503])L(i,43,i,287,'#ffdf9e')
   for(let i of [113,202])L(73,i,527,i,'#ffdf9e')
   L(300,43,300,113);L(300,202,300,287)
  }
- for(let i=0;i<9;i++)r(24+i*62,30,31,268,'#3988954a')
+ for(let i=0;i<9;i++)r(24+i*62,30,31,268,surface==='clay'?'#f9aa553b':surface==='grass'?'#a3de633d':'#3988954a')
  for(let j=0;j<70;j++){
   const X=38+(j*113)%528,Yc=49+(j*43)%229
   r(X,Yc,4,2,'#b4d7cc24')
@@ -1853,14 +1872,14 @@ wave=(y,t)=>{
  for(let x=0;x<600;x+=6){let a=y+R(2*S(x/17+t));r(x,a-3,6,5,cream);r(x,a+2,6,3,'#b2f1d6')}
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
-a=make({look:g.look,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
+a=make({look:g.look,detail:g.detail,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
 return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b,elapsed=b)=>{if(!done){const dt=b?M(.55,elapsed):0;fade-=dt;a.draw(t,b,dt)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
 'A letter waits at the top of the floating islands.','The postbox rattles and a paper plane flies home.',
 'Tap the next cloud to jump there. Lead its drift so you land on it. Go up for the letter and come back down.',
-({N,r,p,w,d,hit,q,flag,e,tone})=>{
+({N,r,p,w,d,hit,q,flag,e,tone,detail})=>{
 let f=0,t=0,x=52,y=304,splash=0
 let pos=(i,T=t)=>52+81*i+(i&&i!==6?S(T*2+i)*32:0)
 return{tap(px,py){
@@ -1869,6 +1888,11 @@ return{tap(px,py){
  if(H((px-pos(a+k))*.65,py-(304-38*(a+k)))>50){tone(46,'Tap the cloud under the arrow');splash=.31;return}
  f=.62;x=pos(a);tone(62)
 },draw(T,b){
+if(detail?.air){
+ departureLabel(detail.air,107,42,183)
+ // The light next to the gate changes once the letter is on board.
+ for(let j=0;j<3;j++)d(38+9*j,75,3,N()>=6?mint:cream)
+}
 splash=X(0,splash-b)
 let n=N(),a=e?44:29,k=n<6?1:-1,J=n<6?n:12-n
 t+=b
@@ -2281,9 +2305,19 @@ trip('Midnight Express','🚂','railroad train rails station track railway trave
 'The night train stopped in a town with no platform lights. You counted the windows glowing on the hill and picked out the one with a crooked chimney. We planned our whole kitchen before the train moved again.',
 'The midnight express needs a conductor for five late stops.','Every carriage has a little light in its window.',
 'Tap anywhere to cycle tracks. Line up with the lit platform before the engine reaches the fork.',
-({N,r,p,w,d,l,hit,q,badge,e,tone})=>{
+({N,r,p,w,d,l,hit,q,badge,e,tone,detail})=>{
 let x=44,i=0,on=0,settle=0,Y=k=>82+k*100
 return{tap(){if(x<290&&settle<=0){on=1;i=(i+1)%3;tone(60+i*4);settle=.115}},draw(t,b){
+if(detail?.platform||detail?.train){
+ const msg=detail.platform?'Platform '+detail.platform:'Last train'
+ // A station sign on freestanding posts, outside every track.
+ for(const j of [116,299]){
+  r(j-4,269,8,75,ink);r(j-2,271,4,71,'#b27253')
+  r(j-11,340,22,6,ink);d(j,266,7,ink);d(j,265,4,sun)
+ }
+ r(111,271,195,50,ink,4);r(114,274,189,44,'#eeba70',4);r(117,277,183,38,ink,3)
+ fitInk(msg,208,296,171,22,cream)
+}
 settle-=b
 let k=[1,2,1,0,2][N()]
 r(115,26,206,39,ink,11);w(on?x<290?'Select track '+(i+1):'Track '+(i+1)+' locked':'Tap to depart',218,46,20,cream)
@@ -3186,7 +3220,7 @@ function scene(title,icon,tags,example,story,ending,goal,init){
  key=(a,x,y,b,h,col=milk,f=27)=>{box(x-b/2,y-h/2,b,h,col);w(a,x,y,f,ink)},
  label=(a,x=300,y=39,b=330)=>{box(x-b/2,y-21,b,42);w(a,x,y,23,gold)},
  pad=(j,m,b=420)=>300+b*((j+.5)/m-.5)
- const play=init({look:g.look,c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
+ const play=init({look:g.look,detail:g.detail,c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
  return {draw(t,dt){time=t;c.save();play.draw(t,dt);c.restore()
  let v=lit>t-.36
  py+=((t-lit<1.85?vy:336)-py)*min(1,dt*9)
@@ -3206,7 +3240,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
 'The piano in the station was missing a key. You leaned over my left shoulder and sang that one note every time I got to it. We missed our train by exactly one chorus.',
 'The station piano needs a second pair of hands.','That last chord follows us all the way to the platform.',
 'Tap to start. Tap the matching key as each tile crosses the gold line. Hit six of eight notes in each phrase. A missed phrase repeats.',
-({look,c,r,d,l,w,n,s,hit,win,box,label,easy})=>{
+({look,detail,c,r,d,l,w,n,s,hit,win,box,label,easy})=>{
  const voiced=look&&look.key!=='piano'
  const song=studioSong(look),x=i=>144+104*i
  const patterns=[[0,1,2,3,4,5,6,7],[0,1,2,3.25,4,5,5.8,7]]
@@ -3367,12 +3401,17 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   }
  }
  if(!playing){
+  if(detail?.tuneName){
+   const mid=voiced?384:300,span=voiced?227:316
+   box(mid-span/2,46,span,38,dark)
+   fitInk(trimLabel(detail.tuneName,24),mid,65,span-17,22,gold,c)
+  }
   if(voiced){
    const y=121+2*sin(t*2)
    d(181,y+4,76,dark);d(181,y,74,privateGold);d(181,y,71,gilt);d(181,y,69,mahogany);d(181,y,65,milk)
    for(let j=0;j<12;j++)star(181+67*cos(j*PI/6),y+67*sin(j*PI/6),2,gold)
    studioPaint(c,look,181,y,128,.065*sin(t*1.7))
-   for(let j=0;j<3;j++){const phase=j*2+t*1.6;star(326+j*60,69+8*sin(phase),5+sin(phase),j===1?mint:gold)}
+   if(!detail?.tuneName)for(let j=0;j<3;j++){const phase=j*2+t*1.6;star(326+j*60,69+8*sin(phase),5+sin(phase),j===1?mint:gold)}
    label(retry?'Retry phrase '+(phrase+1):'Tap to begin',384,115,226)
    box(271,149,226,36,ink)
    w(retry?hits+' / 8   ·   Try again':'Aim for '+needed+' of 8',384,166,20,milk)
@@ -3840,23 +3879,29 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
 'We emptied the entire coat closet looking for my other mitten. In the end you wore my red one and gave me your blue one. The photos make us look like we planned to match.',
 'The cloakroom has five pairs of mittens and no labels.','Every pair is tucked inside a winter coat.',
 'Turn over two mittens at a time. Keep matching the stitched symbols until all five pairs are together.',
-({look,c,guide,w,d,r,n,hit,win,label,key,s,easy})=>{
+({look,detail,c,guide,w,d,r,n,hit,win,label,key,s,easy})=>{
  let flip=each(10,i=>0),a=shuffle('0123401234'),open=[],wait=0,got=[],peek=easy?3:1.7
  let X=i=>120+i%5*91,Y=i=>134+floor(i/5)*123
  return {draw(t,dt){
  if(wait>0&&(wait-=dt)<=0){open.forEach(i=>flip[i]=1);open=[]}
  peek-=dt
  if(guide){const j=a.findIndex((v,i)=>!got.includes(i)&&!open.includes(i)&&(!open.length||a[open[0]]===v));if(j>=0)guide(X(j),Y(j))}
- label(peek>0?(look?'Remember the pictures':'Remember the stitches'):got.length/2+' / 5 pairs')
+ label(peek>0?(detail?.pairs?'Remember the words':look?'Remember the pictures':'Remember the stitches'):got.length/2+' / 5 pairs')
  a.forEach((v,i)=>{
  flip[i]=max(0,flip[i]-dt*4)
  let x=X(i),y=Y(i)-12*sin(PI*flip[i])+2*sin(2*t+i),lit=got.includes(i),face=lit||open.includes(i)||peek>0
  let col=lit?mint:face?milk:fog
- if(look){
+ if(look||detail?.pairs){
   const scale=1-.83*sin(PI*flip[i])
   c.save();c.translate(x,y);c.scale(scale,1)
   r(-38,-52,76,106,ink,9);r(-35,-49,70,98,face?col:'#943757',7)
-  if(face)studioPaint(c,pairPiece(look.key,+v),0,-5,64)
+  if(face&&detail?.pairs){
+   const shade=['#ad2551','#147363','#49427f','#b64a25','#395887'][+v]
+   for(let j of [-1,1])r(-26,j*35-1,52,3,shade,1)
+   star(0,-22,7,shade);star(0,-22,3,milk)
+   fitInk(detail.pairs[+v],0,4,64,19,ink,c)
+  }
+  else if(face)studioPaint(c,pairPiece(look.key,+v),0,-5,64)
   else{
    r(-31,-45,62,90,gold,6);r(-29,-43,58,86,'#6d254a',5)
    pixelCharm('♥',0,0,41,t)
@@ -4321,7 +4366,7 @@ function animal(x,y,j,z=1){
  const key=['bear','tabby','rabbit','penguin'][j]
  if(!studioPaint(c,{kind:'animal',key},x,y,92*z,.035*sin(T*4+j),0))pixelCharm(['🧸','🐈','🐰','🐧'][j],x,y,84*z,T+j)
 }
-let [draw,tap,move,up]=start({look:g.look,r,o,l,w,c,E,s,a,button,animal})
+let [draw,tap,move,up]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal})
 function input(f,x,y){if(D)return;if(Number.isFinite(x)&&Number.isFinite(y)){touch=[x,y];F=.3}if(f)f(Number.isFinite(x)?x:touch?.[0]??0,Number.isFinite(y)?y:touch?.[1]??0)}
 return {draw(t,d){
 T+=d; F=max(0,F-d);bench(-12,309,624,57)
@@ -4344,7 +4389,10 @@ make('🍪','Golden minute','cookies oven bake baking chocolate chips',
 'The first snow is falling and six cookies are almost ready.',
 'Two warm cookies disappear into the pilot’s coat.',
 'Tap the tray to begin. Watch the rims. Tap when a cookie turns gold. An early tap cools it down. Save all six.',
-({look,r,o,w,E,s,a,button})=>{
+({look,detail,r,o,w,E,s,a,button})=>{
+const pantry=['sugar','salt'].includes(detail?.kitchen)
+const sweet=detail?.kitchen==='salt'?201:428
+let wrong=0
 let v=[0,-2,-1,-4,-3,-5],n=0,bake=false,cooling=0
 return [(t,d)=>{
 rim(90,16,466,282,I);rim(96,21,454,268,'#88526a');rim(97,20,452,258,'#cca191')
@@ -4360,12 +4408,41 @@ if(u>=2&&u<9){
 let h=cl((u+3)/5,0,1)
 disc(x,y+2,55,54,'#d98760');disc(x,y,55,54,u>=2?O:'#663849')
 disc(x,y-2,48,47,'#844655');flecks(x,y,44,18,['#d68557','#ba6861','#f8ac69'])
-if(u<10){c.save();c.translate(x,y);c.scale(i%2?-1:1,1);if(!studioPaint(c,look,0,0,79+23*h,(i-2)*.09))pixelCharm('🍪',0,0,72+26*h,u>=2?t:0);c.restore()}
+if(u<10){c.save();c.translate(x,y);c.scale(i%2?-1:1,1);if(detail?.heart)syrupHeart(0,0,74+22*h,65+18*h,true)
+else if(!studioPaint(c,look,0,0,79+23*h,(i-2)*.09))pixelCharm('🍪',0,0,72+26*h,u>=2?t:0);c.restore()}
 each(11,j=>{if(j<h*11)chip(x+50*sin(j*Q/11)-3,y-50*cos(j*Q/11)-3,6,6,O)})
 if(u>=2){if(u===10){disc(x,y,22,22,M);stamp('✓',x,y,36,I)}else{pixelCharm('⭐',x,y,51+sin(t*7)*4,t);glint(x+25,y-23+4*sin(t*7))}}
 
-});if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping':'Start baking',M,195);cooling-=d;s(cooling>0?'Too soon! Wait for the gold rim.':n+(look?' of 6 ready':' of 6 baked'))
-},(x,y)=>{if(!bake){bake=true;return}each(6,i=>{
+})
+if(!bake&&pantry){
+ wrong=max(0,wrong-d)
+ rim(124,37,383,248,I);rim(128,41,375,238,'#ffc67c');rim(133,47,365,224,'#8c4350')
+ rim(144,55,342,44,I)
+ fitInk(wrong?'That one’s salty! Try again.':'What goes in the dough?',315,77,318,23,W)
+ for(let j of [201,428]){
+  let ok=j===sweet,x=j+(wrong&&!ok?5*sin(wrong*31):0)
+  const hue=ok?'#62dbbd':'#ff9881'
+  // Squat glass jar, striped fabric lid, label and stitched button.
+  rim(x-53,134,106,106,I);rim(x-49,136,98,98,'#88c9ca')
+  rim(x-45,149,90,79,W);rim(x-45,157,90,66,'#fadbb6')
+  chip(x-43,145,7,53,'#fff9db');chip(x-35,147,4,26,'#ffe97b')
+  rim(x-55,113,110,30,I);rim(x-51,117,102,22,hue)
+  each(6,i=>chip(x-46+i*16,117,7,20,'#fff2ac'))
+  rim(x-55,168,110,48,I);rim(x-51,172,102,40,hue)
+  fitInk(ok?'Sugar':'Salt',x,192,99,25,I)
+  chip(x-32,240,65,4,'#542d45')
+ }
+ each(6,i=>glint(307+16*sin(t+i),141+i*18+3*sin(i+t)))
+ s(wrong?'Check the label. Try the other jar.':'Tap a jar to start baking.')
+ return
+}
+if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping':'Start baking',M,195);cooling-=d;s(cooling>0?'Too soon! Wait for the gold rim.':n+(look?' of 6 ready':' of 6 baked'))
+},(x,y)=>{if(!bake){
+ if(pantry){
+  if(y<99||y>267||min(abs(x-201),abs(x-428))>98)return
+  if(abs(x-sweet)>98){wrong=1.4;return}
+ }
+ bake=true;return}each(6,i=>{
 if(near(x,y,183+i%3*137,95+125*floor(i/3),61)&&v[i]<9){
  if(v[i]>=2){v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.78}}
 })}]})
@@ -4410,7 +4487,7 @@ make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
 'Three neighbors are waiting for their usual coffees.',
 'Three hands wave goodbye through the misted glass.',
 'Hold to pour. Release when the gold pointer enters the mint band. It accounts for the last drops. Fill all three.',
-({look,r,l,o,w,E,a,s})=>{
+({look,detail,r,l,o,w,E,a,s})=>{
 const palette=flavorBook[look?.flavor]
 let n=0,u=0,v=0,h=0,b=0
 return [(t,d)=>{
@@ -4426,9 +4503,26 @@ each(8,i=>{chip(368,104+i*22,i%2?10:18,4,'#b4836a')})
 r(210,276-min(u,192),182,min(u,192),palette?.[1]||'#9f5034')
 if(u>15)chip(212,285-u,177,u-10,palette?.[2]||'#833c34')
 chip(220,100,8,153,'#fff8e24d');chip(232,103,5,55,'#fff8e252')
-if(!studioPaint(c,look,301,231,75))pixelCharm('♥',301,239,42,t);if(v)r(292,82,12,max(1,194-u),palette?.[2]||'#773627')
+if(detail?.cupName||detail?.foam){
+ if(detail.cupName){
+  r(228,221,146,42,I,6);r(231,224,140,36,W,4)
+  fitInk(detail.cupName,301,242,129,23,I)
+ }else{
+  disc(302,241,34,26,'#69314c');disc(302,239,31,25,'#ffd589')
+  heart(302,238,5,'#b1543d');heart(302,237,3,W)
+ }
+}else if(!studioPaint(c,look,301,231,75))pixelCharm('♥',301,239,42,t)
+if(v)r(292,82,12,max(1,194-u),palette?.[2]||'#773627')
 if(u>23){
 r(210,276-min(u,192),182,16,'#ffddb3',7)
+if(detail?.foam&&u>36){
+ const top=285-min(u,192)
+ for(let j of [-1,1]){
+  disc(302+j*39,top,25,8,'#b96642')
+  disc(302+j*37,top,22,6,W)
+ }
+ heart(302,top,2.8,'#ac443a');heart(302,top-1,1.8,W)
+}
 each(8,i=>{let k=(i*.117+.4*t)%1;o(223+i*22+3*sin(8*k),274-u-k*58,5+4*k,'rgba(255,255,255,'+(.72-k*.7)+')')})
 }
 each(3,i=>o(251+i*43,22,8,n>i?M:O))
@@ -4455,7 +4549,7 @@ make('🥞','Sunday flips','pancake pan breakfast brunch syrup',
 'Can our pilot flip a pancake without folding it in half?',
 'The last pancake lands flat and gets a syrup smile.',
 'Tap to flip, then drag the pan or tap under the falling pancake. Catch it three times.',
-({o,w,l,r,s,a,E})=>{
+({detail,o,w,l,r,s,a,E})=>{
 let p=290,x=p,h=0,v=0,n=0,j=0,miss=0,air=0
 return [(t,d)=>{
 miss=max(0,miss-d);if(h>0){air+=d;v+=450*d;h-=v*d;x+=j*d
@@ -4471,13 +4565,18 @@ if(h>0){
  for(let side of [-1,1])chip(x+side*spread-2,236,4,7,W)
 }
 let k=h?4+22*abs(cos(air*PI*2/1.7)):26,y=239-h-k
+if(detail?.heart){
+ syrupHeart(x,y+1,103,2*k+8,false)
+ if(k>=13){chip(x-10,y-4,20,10,'#d9843b');chip(x-9,y-7,18,10,'#fff1ae')}
+}else{
 disc(x,y+6,48,k+3,I,3);disc(x,y+5,45,k,'#aa5331',3);disc(x,y,45,k,'#ffce65',3);disc(x,y,38,k*.78,'#df7f38',3)
 disc(x,y,29,k*.62,'#9e432b',3)
 if(!h||cos(air*PI*2/1.7)>0){
  chip(x-9,y-k*.23,19,max(2,k*.51),O);chip(x-9,y-k*.32,18,max(2,k*.41),'#fff7ad')
  if(k>12){chip(x+14,y-4,8,3,'#ffce72');chip(x-21,y+3,4,3,'#f8ab60')}
 }else each(7,i=>disc(x+23*cos(i*Q/7),y+k*.41*sin(i*Q/7),4,2,'#fbba62'))
-each(3,i=>{disc(240+i*59,322,23,23,I);if(i<n)pixelCharm('🥞',240+i*59,322,38,t);else w('·',240+i*59,322,27)})
+}
+each(3,i=>{disc(240+i*59,322,23,23,I);if(i<n&&detail?.heart)syrupHeart(240+i*59,322,32,28);else if(i<n)pixelCharm('🥞',240+i*59,322,38,t);else w('·',240+i*59,322,27)})
 ;s(h?'Move under it!':miss?'So close! Tap to flip again':n+' caught • Tap to flip')
 },x1=>{if(h)p=cl(x1,106,556);else {miss=0;air=0;v=-383;h=1;j=[150,-179,213][n]||132}},x1=>p=cl(x1,106,556)]})
 make('🍨','Sundae express','ice cream sundae recipe dessert scoop gelato mint',
@@ -4485,11 +4584,11 @@ make('🍨','Sundae express','ice cream sundae recipe dessert scoop gelato mint'
 'The ferry is leaving soon and there are three orders left.',
 'The pilot carries three sundaes onto the ferry.',
 'Build each sundae in ticket order from the left. Tap a flavor as it rolls past on the belt.',
-({look,r,w,s,o,a})=>{
+({look,detail,r,w,s,o,a})=>{
 let n=0,k=0,cool=0,mistake=0,f=['🍓','🍋','🍫','🫐'],b=[P,O,'#a46543',B],p=[[0,2,1],[3,0,0],[1,3,2]],z=[],flights=[],wrong=-1
-const scoops=look?[look.flavor,...['strawberry','lemon','cocoa','blueberry','mint'].filter(q=>q!==look.flavor&&flavorBook[q][2]!==flavorBook[look.flavor][2]).slice(0,3)]:null
+const scoops=detail?.scoops|| (look?[look.flavor,...['strawberry','lemon','cocoa','blueberry','mint'].filter(q=>q!==look.flavor&&flavorBook[q][2]!==flavorBook[look.flavor][2]).slice(0,3)]:null)
 if(look){
- p=[[0,2,1],[3,0,0],[1,3,0]]
+ p=detail?.orders||[[0,2,1],[3,0,0],[1,3,0]]
  b=scoops.map(q=>flavorBook[q][1]);f=scoops.map(q=>flavorBook[q][0])
 }
 function scoop(i,x,y,size,t){
@@ -4542,7 +4641,7 @@ make('🎂','Birthday piping','cake birthday icing frosting decorate party',
 'The cake needs a border before the candles go on.',
 'The pilot saves the slice with the most icing for you.',
 'Pipe a spiral of frosting. Trace the glowing tip, then tap six spots to add cherries.',
-({look,o,w,a,s})=>{
+({look,detail,o,w,a,s})=>{
 const palette=flavorBook[look?.flavor];let k=0,fruit=[],cnt=0,spot=i=>[285+119*cos(Q*i/6),178+119*sin(Q*i/6)],pt=i=>[285+cos(i*.24)*(130-i*2.2),178+sin(i*.24)*(130-i*2.2)]
 let previous=null
 function pipe(x,y){
@@ -4564,6 +4663,7 @@ if(i<k){disc(x,y+4,16,16,'#bd5473',3);disc(x,y,16,16,'#ffe1ac',3);disc(x-2,y-4,1
 else o(x,y,5,I)})
 if(k<46){o(...pt(k),21+sin(t*6)*3,O);pixelCharm('⭐',...pt(k),46,t)}
 else each(6,i=>{let [x,y]=spot(i);o(x,y,26,I);if(fruit[i]){if(!look)food('🍒',x,y,42);else studioPaint(c,{...look,kind:'topping'},x,y,51)}else w('+',x,y,34,W)})
+if(detail?.years)cakeCharm(detail.years,515,80,t,.95)
 if(!studioPaint(c,look,514,157+6*sin(t*3),75))w('🎂',508,157+6*sin(t*3),62);s(k<46?round(k/46*100)+'% frosted':cnt+(look?' / 6 • Tap to decorate':' / 6 • Tap to add cherries'))
 },(x,y)=>{previous=null;if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe,()=>previous=null]})
 make('🍜','The night counter','ramen noodles soup dinner diner spicy order',
@@ -5239,6 +5339,126 @@ u=>{
  return{tap(X,Y){if(X>464&&Y>230){if(aimed&&f>=.99&&h(x-bx,y-by)<76){score(bx,by,'Portraits');f=0;aimed=false;flash=.34}else say(u.g.look?'Keep the subject inside the ring until it turns gold.':'Keep the lens on the owl until it turns gold.')}
  else{x=X;y=Y;aimed=true}},move(X,Y){if(X<475||Y<230){x=X;y=Y;aimed=true}},
  draw(t,b){let i=u.n;bx=295+156*s(.54*t+i*3);by=123+53*k(.85*t+i*5)
+ const memory=u.g.detail
+ if(memory?.train){
+  // The evening local sits just below the perch. The enamel plate belongs
+  // to the carriage, above the pilot's path and clear of the shutter.
+  const railTop=198
+  paperCuts('wild/evening-local',0,railTop,1,600,88,0,0,(box,disc,line,fill,pt)=>{
+   const ink='#38213c',night='#48304c',plum='#70354d',brick='#a73649',coral='#e0514b'
+   const brass='#e79950',gold='#ffcb74',cream='#fff2b2',glass='#ffdc89'
+   // Broken stone, cross ties and the polished running edge.
+   box(0,56,600,10,'#2f153a99');box(0,66,600,11,night)
+   for(let n=0;n<250;n++)box(n*137%600,69+n*29%11,3+n%6,1+n%3,[plum,'#855062','#ad6761',night][n%4])
+   for(let a=-4;a<600;a+=18){
+    box(a,70,12,7,ink);box(a,70,11,4,'#9d5349');box(a,73,9,1,'#dc9263')
+    box(a+3,70,3,2,night);pt(a+4,70,cream)
+   }
+   box(0,66,600,5,ink);box(0,67,600,1,'#ffca7b');box(0,68,600,1,'#a17076')
+   for(let n=0;n<94;n++){
+    const x=round(n*6.5+4*s(n*1.61)),y=round(80+3*k(n*1.9))
+    const green=n%3?'#97ac5d':'#61945f',h=4+n*7%6
+    line('#365249',2,x-4,y-4,x,y,x+3,y-h)
+    line(green,1,x-4,y-5,x,y-2,x+3,y-h-1)
+    if(n%5<2){
+     disc(x,y-h,2,2,['#ea7284','#ab87ce','#ffb646'][n%3])
+     pt(x,y-h-1,cream);pt(x-1,y-h,cream)
+    }
+   }
+   // Bellows and couplers visible in the gaps between coaches.
+   for(let x of [185,407]){
+    box(x,14,18,40,ink);box(x,56,18,5,ink)
+    for(let j=3;j<16;j+=3)box(x+j,17,1,32,'#836072')
+    box(x+4,55,9,2,'#aa6a57')
+   }
+   for(let coach=-1;coach<=1;coach++){
+    const base=194+222*coach
+    const b=(x,y,w,h,color)=>box(base+x,y,w,h,color)
+    // Springs, wheel hubs and footboards.
+    b(5,52,202,6,ink);b(73,56,67,7,ink);b(75,56,63,4,'#69435a')
+    for(let x of [22,162]){
+     for(let u of [x,x+28]){
+      disc(base+u,60,7,7,ink);disc(base+u,60,5,5,'#90647a');disc(base+u,60,4,4,night)
+      b(u-2,58,5,4,ink);b(u-1,59,3,2,brass)
+     }
+     b(x+2,57,24,4,ink);b(x+5,58,19,1,'#986479')
+    }
+    for(let x of [36,149]){b(x,1,25,7,ink);b(x+2,2,21,2,'#a98584');b(x+2,2,14,1,gold)}
+    b(2,9,208,47,ink);b(4,10,204,42,brick)
+    b(4,12,204,22,'#f1a158');b(4,14,204,19,'#ffd690')
+    b(4,34,204,2,plum);b(4,36,204,6,coral);b(4,47,204,3,'#8d2845')
+    b(4,50,204,1,gold);b(4,52,204,2,'#64304a')
+    for(let x=6;x<206;x+=3){b(x,38,1,10,'#b93547');b(x,38,1,3,'#f36b51')}
+    // Passengers looking out through the warm glass.
+    for(let j=0;j<5;j++){
+     const x=29+j*31,n=j+coach*5+5,lit=abs(base+x-198)<96
+     b(x,15,28,18,plum);b(x+1,16,26,16,'#9a4c46')
+     b(x+2,17,24,14,lit?'#ffe8a4':glass);b(x+2,17,24,4,lit?'#ffbc64':'#fb9659');b(x+2,25,24,5,lit?'#fff8c8':cream)
+     b(x+2,16,24,1,'#eb8943');b(x+2,18,4,12,'#f9a14e')
+     b(x+23,18,3,12,'#faac56');b(x+1,32,26,1,'#ae594d')
+     if(n%4!==1){
+      const waving=n===2||n===6||n===12
+      const a=waving?x+11:x+10+n*7%9,e=base+a,v=n%2?'#663048':'#87384b',dir=n%3===2?-1:1
+      // Nose, loose bun or brim, jacket collar and a sliver of reflected sun.
+      disc(e,23,4,4,v);disc(e,31,6,4,v)
+      b(a+4*dir,23,1,2,v);b(a+3*dir,22,1,1,'#ffd285')
+      b(a-2,20,3,1,'#bb5750');b(a-2,26,5,4,v)
+      b(a-3,27,6,1,n%2?'#e67a4c':'#bb5252');b(a-4,28,2,2,'#d65e52')
+      if(n%3===0)disc(e-4,21,2,2,v)
+      if(n%3===1){b(a-4,19,8,3,v);b(a-5,21,11,1,v);b(a-4,20,8,1,'#df8052')}
+      if(n===0||n===8){
+       disc(e+8,26,3,3,plum);disc(e+8,31,4,2,plum);b(a+8,24,2,1,brass)
+      }else if(waving){
+       line(v,2,e+4,29,e+7,28,e+8,25)
+       b(a+7,23,3,3,v);pt(e+8,22,v)
+      }
+     }else{
+      // A parcel on an empty seat.
+      b(x+10,26,9,6,brick);b(x+13,24,3,2,brass)
+      b(x+9,26,11,1,coral);b(x+14,26,1,6,gold)
+     }
+     b(x+2,29,5,2,plum);b(x+22,29,4,2,plum)
+     fill('#cc6747',base+x+2,17,base+x+8,17,base+x+2,23)
+     fill('#d47845',base+x+21,17,base+x+25,17,base+x+25,22)
+     b(x+4,18,1,6,cream);b(x+6,18,2,2,'#fffbe0')
+     b(x,31,28,2,plum);b(x,33,27,1,cream)
+     b(x+4,44,20,1,brass);b(x+11,43,6,3,gold)
+    }
+    for(let x of [8,184]){
+     b(x,13,20,41,ink);b(x+1,14,18,38,'#9a3042');b(x+3,16,14,16,ink)
+     b(x+4,17,12,14,glass);b(x+4,17,12,5,'#ef9254')
+     b(x+6,18,2,10,cream);b(x+4,24,12,1,plum)
+     b(x+3,35,14,15,plum);b(x+4,36,12,13,'#cd4142');b(x+4,48,12,1,brass)
+     b(x+6,41,8,1,brass);b(x+8,42,4,2,gold);b(x+10,44,1,1,gold)
+     b(x+8,40,1,2,cream);b(x+11,40,1,2,cream)
+     b(x+12,34,4,6,plum);b(x+13,34,2,5,gold);b(x+13,34,4,2,cream)
+     b(x-2,53,24,2,brass);b(x,55,20,1,cream)
+    }
+    // Copper sunset on a curved enamel roof.
+    b(5,5,202,8,ink);b(1,8,210,5,ink)
+    b(7,6,198,5,'#a26a70');b(3,9,206,3,'#604261')
+    b(8,6,186,1,'#ffb675');b(9,7,140,1,'#eb8c63')
+    for(let i=11;i<204;i+=21){b(i,7,2,5,night);b(i+2,7,1,4,'#d4876a')}
+    b(3,11,205,1,'#e48756')
+    if(!coach){b(7,6,71,1,gold);b(10,6,24,1,cream);b(4,11,26,1,gold)}
+   }
+   box(228,37,144,24,ink);box(231,35,138,28,ink)
+   box(230,39,140,20,brass);box(233,37,134,24,gold)
+   box(232,40,136,18,night);box(235,38,130,22,ink)
+   for(let x of [236,363]){disc(x,49,2,2,brass);pt(x,48,cream)}
+  })
+  if(!instant){
+   // Two quiet plumes from the vents at the far edges. The middle of the
+   // frame stays still so the moving animal is easy to follow.
+   for(let x of [20,575])for(let j=0;j<5;j++){
+    const age=(t*.29+j/5+x/67)%1
+    const left=round(x-20*age+3*s(t+age*8)),top=railTop-round(2+27*age)
+    const tint='rgba(255,218,165,'+(.49*(1-age))+')'
+    r(left,top,5+round(age*8),3,tint);r(left+2,top-2,3+round(age*5),2,tint)
+   }
+  }
+  fitInk(memory.platform?'Platform '+memory.platform:'Last train',300,railTop+49,116,18,'#ffdc8c',u.g.c)
+ }
  if(u.g.look){
   if(u.g.look.kind==='fish'){u.pond(0);for(let i=0;i<6;i++)ring(bx+51+i*4,by+19-(t*32+i*29)%110,3+i%4,W,1)}
   else{
@@ -5266,9 +5486,13 @@ u=>{
  ring(x,y,76,B,8);ring(x,y,76,f>=.99?Y:W,4)
  let c=u.g.c;c.beginPath();c.arc(x,y,69,-1.57,-1.57+f*6.28);c.lineWidth=8;c.strokeStyle=Y;c.stroke()
  N(u.n,i=>{r(17+i*61,15,55,63,W,5);r(21+i*61,19,47,42,B);if(!studioPaint(u.g.c,u.g.look,44+i*61,41,45,0,i===1?1:0)){d(44+i*61,41,16,'#b88c65');eyes(44+i*61,43,.85)}});r(470,240,112,100,B,26);r(475,245,102,89,f>=.99?Y:'#53416b',21)
+ if(memory?.petName){
+  r(301,300,157,39,'#512337',6);r(305,303,149,31,'#fff3cd',4)
+  fitInk(trimLabel(memory.petName,17),380,319,139,20,B,u.g.c)
+ }
  q('📷',526,286,55)
  if(f>=.99){for(let j of [-1,1])star(526+j*36,266+3*s(t*6),6,W)}
- if(!aimed&&flash===0)u.chip(287,312,'Move the lens')
+ if(!aimed&&flash===0&&u.n===0)u.chip(memory?.petName?192:287,memory?.train?327:312,'Move the lens')
  }}})
 wild('Low tide treasures','🐚','beach shells sand coast sea ocean beachcombing bucket collecting',
 'Below the old lifeguard tower we made a rule that we could only take the prettiest shell home. You picked a chipped one with a tiny spiral inside. I still put it in my coat pocket before long trips.',
@@ -5404,6 +5628,14 @@ u=>{
  else if(j>u.n)say('Find star '+(1+u.n)+' next.')}
  return {tap:trace,move:trace,draw(t){r(0,0,600,360,'#201440ba')
  N(90,i=>d(3+i*137%593,i*93%354,1.8+s(t*4+i),W));let meteor=t*113%940-165;l(meteor,meteor*.28,meteor-51,meteor*.28-14,'#fff8',3);d(meteor,meteor*.28,4,Y)
+ if(u.g.detail?.constellation){
+  const letters=u.g.detail.initials
+  for(let j=0;j<2;j++){
+   const u0=250+100*j
+   glow(u0,181,43,'#ff944c');fitInk(letters[j],u0,181,42,37,W,u.g.c)
+  }
+  star(300,181,8+2*s(3*t),Y)
+ }
  if(u.g.look){
   for(let [a,b] of starLinks(u.g.look.key)){
    const lit=Math.max(a,b)<u.n
@@ -5718,14 +5950,21 @@ const rnd=(i,s)=>{let n=sin(i*185.2+s*75.31)*45672;return n-floor(n)};
 const newMoment=()=>({body:'',place:'',id:-1,fixed:false,feel:-1}),blank=()=>({to:'',from:'',pet:0,suit:0,tone:0,place:0,item:0,joke:'',note:'',stops:[newMoment(),newMoment(),newMoment()]});
 let instant=false;try{instant=matchMedia('(prefers-reduced-motion: reduce)').matches}catch{}
 const charms=['⭐','🍪','🧋','🌷','🍓','🎾','🧸'],charmLabels=['Star','Cookie','Boba','Tulip','Strawberry','Tennis ball','Teddy'];
+// The pilot still uses the original suit and tone slots. A draft without
+// a wardrobe retains the exact two characters shown in previous gifts.
+function standardCrew(gift){
+ return [0,0,0,0,0, (gift.suit+2)%5,(gift.tone+1)%5, 1,1,0,0,0, 0]
+}
+function validCrew(row){
+ const limits=[5,8,7,4,6, 5,5, 5,8,7,4,6, 6]
+ return Array.isArray(row)&&row.length===limits.length&&limits.every((limit,i)=>Number.isInteger(row[i])&&row[i]>=0&&row[i]<limit)
+}
+function uniformFor(gift,other){
+ const row=gift.crew||standardCrew(gift),i=other?7:0
+ return {suit:other?row[5]:gift.suit,tone:other?row[6]:gift.tone,
+  hat:row[i],cut:row[i+1],dye:row[i+2],specs:row[i+3],scarf:row[i+4]}
+}
 let draft=blank(),d=draft,saved=false,storeKey='lantern.flight.3',giftOnly=!!payload;
-if(!payload)try{let x=JSON.parse(localStorage.getItem(storeKey));
- if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x}
- for(const owner of [...draft.stops,draft]){
-  delete owner.demoPrint
-  if(owner.photo&&(!imageSource(owner)||(typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(owner.photo))))delete owner.photo
- }
- saved=true}}catch{}
 function save(){if(!payload)try{localStorage.setItem(storeKey,JSON.stringify(draft));saved=true}catch{saved=false}
  if(site&&$('saved'))$('saved').textContent=saved?'Draft saved in this browser':'Draft in this tab'
 }
@@ -6177,27 +6416,201 @@ const castSprites=(()=>{
   }
   for(let j of [-1,1])disc(8+j*2,-9,.78,.78,W)
  }
- function headpiece(m,tone,alt){
-  const {R,H,D}=colors[m],skin=tint[tone],hair='#54334c',lock='#855265'
-  if(alt){
-   shape(hair,K,2.4,-30,-9,[-41,4,-24,16,-38,32],[-32,32,-29,30],[-35,37],[-20,37,-13,31],[-14,39],[-2,34,0,25],[14,27],[31,34],[28,28],[39,29],[32,21,38,4,28,-11])
-   sew(lock,2,-31,5,[-26,21,-31,27]);sew('#e08b47',1.2,-26,15,[-22,22,-24,27])
+ // F, G and V are the three scarf inks on the collar and the moving tail.
+ const ribbons=[null,
+  {F:'#169993',G:'#175c69',V:'#8ef2d8'},
+  {F:'#e63356',G:'#9c203f',V:'#ffa594'},
+  {F:'#efae32',G:'#b45a29',V:'#fff594'},
+  {F:'#ae80df',G:'#693482',V:'#f1c2fc'},
+  {F:'#4c98ee',G:'#394895',V:'#a9f0ff'}]
+ // Base, lock, shade, and the narrow streaks that catch the light.
+ const salon=[
+  ['#54334c','#855265','#412538','#cb8575'],
+  ['#29233d','#514364','#19162f','#887da0'],
+  ['#874332','#b96542','#562e35','#f39b62'],
+  ['#db6535','#f79242','#923438','#ffd074'],
+  ['#eeb756','#ffda7d','#ac632e','#fff3be'],
+  ['#b9aabb','#efe1d8','#7d7395','#fffde4'],
+  ['#c54b84','#fb82a0','#8c3065','#ffcbbd']
+ ]
+ function bow(x,y,s,m){
+  const {D,R,H}=colors[m]
+  c.save();c.translate(x,y);c.scale(s,s);c.rotate(-.28)
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1)
+   shape(D,K,1.8,0,1,[6,4],[11,11],[5,10],[2,13])
+   shape(wash(-9,9,H,R,D),K,2,0,0,[9,-10,14,-10],[18,-4,15,7],[12,10,0,3])
+   sew(D,2,3,1,[8,-2,11,-1]);sew(W,1.3,8,-4,[11,-6,13,-6])
+   cut(H,5,2,[8,3],[11,5],[7,4])
+   c.restore()
   }
-  // The first pilot's low square chin, straight fringe and big brass visors.
-  shape(wash(-37,17,H,R,D),K,2.55,-36,-1,[-36,-25,-24,-35,-5,-36],[4,-36],[24,-36,33,-23,34,-6],[33,15],[25,24],[-21,25],[-35,13])
+  patch(-4,-4,8,9,3,R,K,1.7);twinkle(-.8,-.5,3,Y);c.restore()
+ }
+ function headphones(m,low){
+  const {D,H,R}=colors[m]
+  const y=low?-30:-39
+  for(const [color,w] of [[K,9],[R,5],[H,1.5]])sew(color,w,-30,1,[-32,y+8,-13,y,2,y],[19,y,31,y+13,32,-7])
+  patch(30,-7,8,19,4,D,K,1.9)
+  patch(-39,-11,21,28,8,wash(-11,17,H,R,D),K,2.4)
+  patch(-32,-12,15,30,6,'#412847',K,1.9)
+  disc(-30,3,9.2,10.7,R,K,2)
+  disc(-30,3,6.4,8,D,H,1.2);twinkle(-30,3,5,Y);disc(-30,3,1.7,1.7,W)
+  sew(W,1.35,-37,-6,[-36,-9,-32,-9])
+ }
+ function eyewear(kind){
+  // Clear lenses keep the pilot's blinks and smile readable in every pose.
+  const round=kind===1,amber=kind===3
+  const rim=amber?'#703743':round?'#40203a':'#212343'
+  sew(rim,2,-19,9,[-14,10]);sew(rim,2,3,11,[8,8,13,11])
+  if(amber)sew('#ffcd51',1,3,10,[8,7,13,10])
+  for(const x of [-5.5,21.5]){
+   const w=x<0?9.6:8.8
+   if(round||amber){
+    disc(x,12,w,amber?7.6:8.75,'#fffacf1f',rim,amber?2.85:2)
+    if(amber)disc(x,12,w-.55,7.2,null,'#ffdb7b',1.4)
+   }else patch(x-w,4.45,w*2,15.3,4.4,'#baf6ff20',rim,2.15)
+   sew('#fff9dfa6',1.2,x-6,10,[x-4,7]);disc(x+4.2,15.9,.82,.82,W)
+  }
+ }
+ function backLocks(style){
+  const {cut:id,dye,suit:m}=style,[hair,lock,shade,shine]=salon[dye]
+  if(id===2){ // Bob with a turned-up edge
+   shape(wash(-11,32,hair,hair,shade),K,2.5,-30,-12,[-36,1,-32,22,-39,25],[-32,32,-15,31],[-11,28],[23,28],[36,30,39,23],[35,20,34,6,32,-10])
+   sew(lock,2.5,-29,-4,[-31,15,-29,19,-34,25]);sew(shine,1.3,-30,21,[-31,24,-32,25])
+  }else if(id===3){
+   // Curly tufts share a dark silhouette rather than separate black rings.
+   for(const side of [-1,1])for(const [x,y,r] of [[28,14,8],[32,6,8],[30,-4,9],[29,-13,8]]){
+    disc(side*x,y,r,r,hair,K,2.1)
+    sew(lock,2,x*side-r*.4,y-2,[x*side-1,y-6,x*side+r*.48,y-4])
+   }
+  }else if(id===4){
+   shape(wash(-22,35,lock,hair,shade),K,2.4,-24,-18,[-48,-31,-57,-16,-57,3],[-58,16,-53,28,-60,32],[-47,34,-39,27,-40,14],[-38,20,-41,23],[-32,18,-34,5,-31,1],[-25,-7])
+   sew(lock,2.2,-40,-14,[-54,-13,-51,7,-52,15])
+   sew(shine,1.8,-51,-7,[-54,-4,-53,1]);sew(lock,1.5,-46,17,[-46,24,-51,27])
+   disc(-37,-9,5.2,10,colors[m].R,K,1.8,-.11)
+   sew(colors[m].H,2,-39,-14,[-40,-10,-39,-6])
+  }else if(id===5){
+   for(const side of [1,-1]){
+    c.save();c.scale(side,1);c.translate(side<0?0:4,0)
+    for(let p=0;p<4;p++){
+     const x=29+(p%2?1.65:-1.4),y=5+p*7
+     disc(x,y,6.8,8.8,p%2?hair:shade,K,1.8,p%2?-.54:.54)
+     sew(lock,2,x-3,y-4,[x-1,y-1,x+2,y+1])
+    }
+    shape(hair,K,1.8,28,30,[34,35,30,43],[28,39],[24,40],[23,35,26,31])
+    patch(23,29,10,5,2,colors[m].R,K,1.6)
+    sew(colors[m].H,1.5,25,31,[28,31])
+    c.restore()
+   }
+  }
+ }
+ function frontLocks(style){
+  const {cut:id,dye}=style,[hair,lock,shade,shine]=salon[dye],free=style.hat>=2
+  if(free){
+   // The crown stays low enough to fit under balloon ropes and scoring rails.
+   if(id===3){
+    for(const [x,y,r] of [[-27,-17,10],[-21,-27,9],[-11,-32,10],[0,-33,11],[12,-30,11],[23,-24,10],[29,-14,9]])disc(x,y,r,r,hair,K,2.4)
+    shape(hair,null,0,-34,-4,[-36,-16,-25,-36,-8,-36],[9,-39,31,-30,34,-9],[31,-3])
+    for(const [x,y] of [[-26,-22],[-14,-31],[-1,-33],[15,-29],[-12,-15],[2,-18],[23,-18]]){
+     sew(lock,3,x-4,y+2,[x-2,y-6,x+6,y-4,x+5,y]);disc(x-1,y-2,1.3,1.3,shine)
+    }
+   }else if(id===6){
+    shape(hair,K,2.4,-35,-4,[-41,-17],[-32,-14],[-34,-27],[-22,-24],[-16,-40],[-8,-33],[5,-44],[7,-35],[22,-38],[20,-31],[34,-28],[30,-24],[39,-14],[30,-11],[30,-6])
+    for(const [x,y] of [[-27,-19],[-18,-27],[0,-32],[10,-30],[22,-23]]){
+     cut(lock,x,y,[x+6,y-4],[x+3,y+3],[x+8,y+8],[x+1,y+5]);sew(shine,1.4,x,y,[x+2,y-1])
+    }
+   }else{
+    cut(hair,-34,-3,[-31,-32,-11,-33],[10,-37,32,-28,33,-2],[30,2],[-28,2])
+    const parted=id===1||id===4||id===5
+    if(parted){
+     sew(shade,2.7,9,-31,[8,-23,19,-14,32,-11])
+     sew(lock,3,6,-31,[-1,-20,-11,-15,-29,-15])
+     sew(lock,2,4,-24,[-6,-12,-18,-10,-24,-9]);sew(lock,2.5,13,-29,[17,-21,26,-18])
+    }else{
+     for(let k=-2;k<=2;k++)sew(lock,2.1,8*k,-31+abs(k)*1.2,[8*k-6,-23,8*k-4,-15])
+    }
+    sew(lock,3,-28,-18,[-21,-30,-8,-30])
+    sew(shine,2,-25,-23,[-21,-28,-17,-28]);disc(-13,-29,1.75,1.24,shine)
+   }
+  }
+  // Only trace the silhouette against the face. A black line across
+  // the crown would make uncovered hair look like a second hat.
+  function fringe(x,y,a,b,...edge){
+   cut(hair,x,y,a,b,...edge)
+   sew(shade,1.55,b.at(-2),b.at(-1),...edge)
+  }
+  if(id===2){
+   fringe(-30,-8,[-25,-16,17,-17,31,-8],[30,4],[24,4],[22,0],[21,4],[-6,4],[-7,1],[-9,4],[-13,4],[-15,20],[-19,25],[-28,21])
+   for(let j=-2;j<=3;j++){
+    sew(lock,1.8,7*j+1,-10,[7*j,-4,7*j+1,.4])
+    if(j<1)sew(shine,1,7*j,-7,[7*j,-5])
+   }
+   sew(lock,2,-24,-8,[-26,8,-22,17]);sew(shine,1.3,-24,1,[-23,5])
+  }else if(id===3){
+   for(const [x,y,r] of [[-24,9,7.4],[-19,0,8],[-8,-2,7],[3,-3,8],[13,-1,7],[23,-3,7],[30,-5,6]]){
+    disc(x,y,r,r,hair,K,1.5)
+    sew(lock,1.9,x-3,y,[x-2,y-5,x+3,y-3,x+2,y-1])
+   }
+  }else if(id===4||id===5){
+   fringe(-30,-9,[-26,-14,-7,-11,7,-20],[14,-13,25,-16,31,-8],[32,4],[18,5,9,-3],[-1,4,-15,3],[-12,13,-20,16],[-26,15])
+   sew(lock,2.3,-18,0,[-5,-1,4,-7]);sew(lock,1.5,15,-7,[20,-1,27,0])
+   sew(shade,1.7,9,-23,[6,-14,9,-3]);sew(lock,1.5,12,-21,[16,-12,27,-8])
+   sew(shine,1.6,-11,-7,[-6,-8,-3,-11]);disc(19,-10,1.4,1,shine)
+  }else if(id===6){
+   fringe(-30,-9,[-6,-14,20,-15,28,-17],[34,2],[27,0],[31,5],[16,1],[13,5],[8,1],[0,6],[1,1],[-16,7],[-15,15],[-26,12])
+   sew(lock,2.2,-10,2,[2,-5]);sew(lock,1.8,14,-2,[23,1])
+   cut(lock,-23,-10,[-13,-13],[-15,-7],[-3,-11],[-16,-3],[-25,-2])
+   sew(shine,1.7,-22,-8,[-18,-9]);sew(shine,1.6,9,-12,[14,-7])
+  }else{
+   // The original fringe leaves the eyes plenty of room to smile.
+   if(free){
+    const parted=id===1
+    if(parted){
+     fringe(-30,-12,[-2,-12,7,-24,7,-24],[19,-13,21,-11,31,-10],[31,4],[24,3,18,1,13,-5],[7,0,-6,5,-13,4],[-12,11,-23,15],[-27,13])
+     sew(lock,2.2,8,-18,[5,-7,-5,-4,-21,-2]);sew(shine,1.3,-16,-4,[-13,-4,-12,-6])
+     sew(lock,1.7,17,-12,[19,-6,27,-2])
+    }else{
+     fringe(-29,-6,[4,-18,23,-16,30,-9],[29,5],[25,3],[23,1],[21,4],[16,4],[13,2],[8,4],[3,5],[5,1],[-3,5],[-8,5],[-13,9],[-15,14],[-19,11],[-20,18],[-26,15])
+     for(let j=-2;j<=3;j++)sew(lock,1.7,7*j+1,-12,[7*j-2,-6,7*j,-1])
+     sew(shine,1.6,-14,-8,[-14,-6]);disc(-7,-8,1.3,1,shine)
+    }
+   }else shape(hair,K,1.4,-29,-9,[30,-8],[29,5],[25,3],[23,1],[21,4],[16,4],[13,2],[8,4],[3,5],[5,1],[-3,5],[-8,5],[-13,9],[-15,14],[-19,11],[-20,18],[-26,15])
+   sew(lock,1.4,-18,2,[-16,7,-18,10]);sew(lock,1.2,-8,2,[-3,2,0,1])
+  }
+ }
+ function bareHead(skin,bare){
+  shape(wash(-26,26,skin.s,skin.d,skin.d),K,2.5,-30,3,[-29,-17,-15,-27,3,-27],[22,-27,33,-14,33,6],[33,17,31,22,22,26],[17,28],[-6,28],[-17,26,-20,20,-22,17],[-28,16,-31,13,-30,3])
+  cut(wash(-22,24,skin.s,skin.s,skin.s),-20,5,[-21,-11,-10,-23,5,-24],[24,-24,31,-11,31,6],[31,23,24,25,14,26],[-5,26],[-14,24,-17,18,-18,13])
+  disc(-21,10,6.1,6.3,skin.s);sew(skin.d,2.5,-26,9,[-24,4,-21,8]);disc(-21,12,2,2,skin.x)
+  if(bare){
+   sew('#fff2c28a',2.7,-17,-12,[-12,-19,-4,-20]);disc(.2,-21,1.66,1.35,'#fff4bd9a')
+   sew(B,1.7,-10,2,[-8,-.4,-4,1]);sew(B,1.7,19,1,[23,-1,25,2])
+  }
+ }
+ function headpiece(m,tone,style){
+  const {R,H,D}=colors[m],skin=tint[tone],[hair,lock,shade,shine]=salon[style.dye]
+  if(style.cut===1){
+   shape(hair,K,2.4,-30,-9,[-41,4,-24,16,-38,32],[-32,32,-29,30],[-35,37],[-20,37,-13,31],[-14,39],[-2,34,0,25],[14,27],[31,34],[28,28],[39,29],[32,21,38,4,28,-11])
+   sew(lock,2,-31,5,[-26,21,-31,27]);sew(style.dye?shine:'#e08b47',1.2,-26,15,[-22,22,-24,27])
+  }
+  // The low square chin and the expression are shared across every look.
+  if(style.cut!==4&&style.cut!==5)backLocks(style)
+  const bare=style.hat>=2,shaved=style.cut===7
+  if(!bare||!shaved)shape(bare?wash(-36,17,lock,hair,shade):wash(-37,17,H,R,D),K,2.55,-36,-1,[-36,-25,-24,-35,-5,-36],[4,-36],[24,-36,33,-23,34,-6],[33,15],[25,24],[-21,25],[-35,13])
+  if(shaved)bareHead(skin,bare)
+  else{
   shape(hair,K,2.5,-26,-8,[32,-7],[33,11],[33,21,28,23,23,26],[17,29],[-8,29],[-26,27,-28,18,-28,10])
   shape(skin.d,K,2,-20,-5,[30,-3],[31.5,13],[31.4,19,28,22,24,24],[19,27],[16,28],[-5,28],[-12,27,-17,22,-18,14])
   cut(wash(2,26,skin.d,skin.s,skin.s),-15,1,[29,1],[30,16],[30,20,24,23],[16,25.5],[-6,25.5],[-13,23,-15,17])
   cut('#fff0c120',-8,13,[27,10],[28,16],[23,22],[14,23],[-7,19])
   cut('#ffe6aa5e',24,22,[29,16],[28,20],[25,22])
-  // Locks curl around the ear and leave generous room for the eyes.
-  shape(hair,K,1.4,-29,-9,[30,-8],[29,5],[25,3],[23,1],[21,4],[16,4],[13,2],[8,4],[3,5],[5,1],[-3,5],[-8,5],[-13,9],[-15,14],[-19,11],[-20,18],[-26,15])
-  sew(lock,1.4,-18,2,[-16,7,-18,10]);sew(lock,1.2,-8,2,[-3,2,0,1])
+  frontLocks(style)
+  }
   for(let x of [-10,25]){
    disc(x,18,5.4,2.55,skin.x)
    sew('#ffc397',1.1,x-2.5,18,[x-1.4,16.9]);sew('#ffc397',.9,x+.1,18.2,[x+1.3,17])
   }
-  if(!alt){
+  if(style.hat===0){
    cut(D,10,-34,[24,-29,32,-19,32,-8],[23,-13],[15,-20])
    sew(H,4.5,-28,-20,[-19,-33,-6,-32]);sew(W,1.7,-26,-24,[-22,-29,-16,-29])
    sew(D,1.2,-7,-35,[-3,-31,-2,-20]);sew(H,.94,-5,-35,[-1,-31,0,-19])
@@ -6209,7 +6622,7 @@ const castSprites=(()=>{
    twinkle(-28,3.1,4.8,'#ffbd47');disc(-28,3,1.5,1.5,W)
    sew('#ffcc72',1.1,-35,-1,[-35,-7,-30,-7])
    goggles()
-  }else{
+  }else if(style.hat===1){
    disc(-6,-36,10,9,'#f4c593',K,2.1)
    disc(-7,-38,8,6.7,W);disc(-4,-40,3,2,'#fff')
    shape(wash(-36,-7,H,R,D),K,2.3,-35,-8,[-34,-29,-24,-36,-6,-36],[2,-36],[20,-36,32,-31,33,-8])
@@ -6222,7 +6635,8 @@ const castSprites=(()=>{
    patch(-36,-12,72,13,4.3,'#eeba92',K,2.6);patch(-35,-11,70,8.4,3.1,W)
    for(let i=-32;i<=32;i+=4)sew('#c28373',.72,i,-9,[i+1,-3])
    disc(26,-5,4.75,4.75,Y,B,1);twinkle(26,-5,3.2)
-  }
+  }else if(style.hat===3)bow(shaved?-16:-23,shaved?-17:-26,1.03,style.suit)
+  else if(style.hat===4)headphones(style.suit,shaved)
  }
  function eye(x,y,blink,gaze,joy=false){
   if(joy||blink>.94){
@@ -6234,9 +6648,20 @@ const castSprites=(()=>{
   disc(.2,2.36,2,1.66,'#a44e39');disc(-.67,-2.35,1.35,1.35,'#fff')
   disc(1.24,2.23,.82,.82,'#ffda87');c.restore()
  }
- function portrait(x,y,t,m,tone,alt,feeling,roll){
+ function portrait(x,y,t,style,feeling,roll){
   c.save();c.translate(x,y);c.rotate(roll)
-  trim('cap'+m+tone+Number(alt),0,0,88,94,44,48,()=>headpiece(m,tone,alt))
+  const {suit:m,tone,cut,dye,hat,specs}=style
+  if(cut===4||cut===5){
+   const pony=cut===4,anchor=pony?-35:0
+   // Give loose ends a little follow-through, hinged at the hair tie.
+   // Rotate the cached layer, never the gameplay hitbox or the camera.
+   c.save();c.translate(anchor,-8)
+   c.rotate(instant?0:-roll*.8+(pony?.091:.055)*sin(t*4.7-.42))
+   c.translate(-anchor,8)
+   trim('tailLocks'+m+cut+dye,0,0,112,88,66,41,()=>backLocks(style))
+   c.restore()
+  }
+  trim('cap'+m+tone+hat+cut+dye,0,0,88,94,44,48,()=>headpiece(m,tone,style))
   const happy=feeling===2,jump=feeling===3
   const blink=instant?0:cap(1-abs((t%3.71)-3.54)*9.8),gaze=instant?0:.62*sin(t*1.6)
   eye(-5.5,12.2,blink,gaze,happy);eye(21.5,12,blink,gaze,happy)
@@ -6244,7 +6669,8 @@ const castSprites=(()=>{
    shape('#7c3142',B,1.1,4,19,[12,19],[12,25,4,25,4,19])
    disc(8,22,2.6,1.1,'#ff8d84');if(happy)sew(W,1,5,19.55,[11,19.55])
   }else sew(B,1.7,4.9,19.7,[7.7,22.5,11.1,19.55])
-  if(!alt&&!instant){
+  if(specs)trim('frames'+specs,0,0,58,27,22,1,()=>eyewear(specs))
+  if(hat===0&&!instant){
    const glint=t%4.7
    if(glint<.73){
     c.save();c.globalAlpha*=sin(PI*glint/.73)
@@ -6262,9 +6688,9 @@ const castSprites=(()=>{
    for(let i=0;i<2;i++)sew(W,1.2,4+i*3,-7.5+i,[2+i*3,-5+i])
   },turn)
  }
- function coat(x,y,m){
-  const {D,H,R,F,V,G}=colors[m]
-  trim('jacket'+m,x,y,68,50,34,25,()=>{
+ function coat(x,y,m,scarf){
+  const {D,H,R}=colors[m],{F,V,G}=ribbons[scarf]||colors[m]
+  trim('jacket'+m+scarf,x,y,68,50,34,25,()=>{
    patch(-30,-14,17,31,5,'#9b4b38',K,2.5)
    patch(-29,-12,15,8,3,'#c97841',B,1.5)
    patch(-26,-7,5,7,1.5,Y,B);patch(-25,-5,3,2,1,B)
@@ -6291,8 +6717,8 @@ const castSprites=(()=>{
   },ang,dir)
  }
  function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null){
-  const m=(d.suit+(alt?2:0))%5,tone=(d.tone+(alt?1:0))%5
-  const {F,G,V}=colors[m],run=pose==='run',jump=pose==='jump',cheer=pose==='cheer',fling=pose==='throw'||pose==='setshot'||pose==='dribble'
+  const style=uniformFor(d,alt),m=style.suit
+  const {F,G,V}=ribbons[style.scarf]||colors[m],run=pose==='run',jump=pose==='jump',cheer=pose==='cheer',fling=pose==='throw'||pose==='setshot'||pose==='dribble'
   const t=instant?0:now*(dock?.36:1)+(alt?.41:0),phase=t*11.4,arc=sin(phase)
   const wave=sin(t*5.2),puff=1.25*sin(t*3.15)
   const reach=cheer?4*pow(max(0,wave),2):0
@@ -6330,17 +6756,27 @@ const castSprites=(()=>{
   const far=dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
   const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
   if(!dock&&!cheer&&!jump&&!fling)arm(1,far)
-  coat(lean,body,m)
+  coat(lean,body,m,style.scarf)
   const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,m,tone,alt,cheer?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
+  portrait(lean+1,head,t,style,cheer?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
   if(dock||cheer||jump||fling)arm(1,far)
   arm(-1,near)
   c.restore()
  }
- function friend(x,y,s=1,dir=1,action='sit'){
+ // Coat, shadow, glint, ear tip and muzzle patch. A white blaze, tabby
+ // stripes and asymmetrical patches remain distinct at balloon size.
+ const pelts=[null,
+  ['#565774','#282343','#8f8da5','#33314d','#49475e'],
+  ['#c1bec8','#716e8f','#fff7f4','#8988a5','#9991ad'],
+  ['#ae6741','#642d3d','#ebae69','#763849','#854033'],
+  ['#fffbef','#e8c7cb','#ffffff','#e7c5cf','#f0dada'],
+  ['#fff3d9','#d89770','#fffdf4','#45354c','#e9873a']]
+ function friend(x,y,s=1,dir=1,action='sit',pattern=d.crew?.[12]||0){
   if(d.pet===3)return
-  const t=instant?0:now*(action==='home'?.32:1),id=d.pet,bun=id===2,pup=id===1,cat=id===0
-  const coat=bun?'#fff5dd':pup?'#ffb859':'#ffad58',fur=bun?'#edb7b2':pup?'#b45932':'#d96137',light=bun?'#fffdf9':'#ffdc86'
+  const t=instant||action==='swatch'?0:now*(action==='home'?.32:1),id=d.pet,bun=id===2,pup=id===1,cat=id===0
+  const p=pelts[pattern],patchy=pattern===5,dusk=pattern===1
+  const [coat,fur,light,tip,spot]=p||[bun?'#fff5dd':pup?'#ffb859':'#ffad58',bun?'#edb7b2':pup?'#b45932':'#d96137',bun?'#fffdf9':'#ffdc86','#c47339','#c77037']
+  const fabric=id+'-'+pattern
   const ribbon=bun?'#ef5486':pup?'#168f89':'#ea354a',deep=bun?'#b83c69':pup?'#24506d':'#a72c49'
   const scamper=action==='run',leg=sin(15*t),wave=action!=='home'&&!scamper&&t%5.87>4.42&&t%5.87<5.6
   const lift=scamper?abs(leg)*5:1.3*sin(4.48*t),yy=-39-lift,tt=sin(t*7)
@@ -6353,7 +6789,7 @@ const castSprites=(()=>{
    if(cat)for(let k of [.34,.65])sew(fur,3.7,tx+dx*(k-1)*.42-3,ty+6+9*k,[tx+dx*(k-1)*.42+3,ty+5+9*k])
    sew(W,8.6,tx,ty,[tx-dx*.42,ty+5])
   }
-  trim('scarf'+id,0,-16-lift,48,40,24,19,()=>{
+  trim('scarf'+fabric,0,-16-lift,48,40,24,19,()=>{
    patch(-16,-10,32,24,9,wash(-8,12,fur,coat),K,2.7)
    disc(2,6,10.7,8,W)
    patch(-18,-10,36,10,4,deep,K,2.4);patch(-16,-9,32,6,3,ribbon)
@@ -6371,25 +6807,38 @@ const castSprites=(()=>{
    }else for(let j=0;j<2;j++)sew('#d59583',1,u+j*3,v+4,[u+j*3,v+2.4])
   }
   c.translate(0,yy);c.rotate(.036*sin(2.2*t)+(wave?.082:0))
-  const ear=side=>trim('ear'+id,side*(pup?22:14),pup?-10:-12,32,55,14,35,()=>{
+  const ear=side=>trim('ear'+fabric+(patchy?side:''),side*(pup?22:14),pup?-10:-12,32,55,14,35,()=>{
    if(bun){
-    shape(W,K,2.6,-7,4,[-10,-27,-4,-32,1,-32],[11,-32,9,-12,6,4])
+    shape(patchy?(side<0?tip:spot):p?coat:W,K,2.6,-7,4,[-10,-27,-4,-32,1,-32],[11,-32,9,-12,6,4])
+    if(pattern===4){
+     cut('#a79db5',-6,-18,[-6,-29,-1,-31,1,-31],[7,-30,8,-26,7,-17],[3,-19],[0,-16])
+     sew('#fef3fe',1.3,-4,-24,[-3,-27,-1,-28])
+    }
     disc(.4,-13,3.6,13,'#ff9fab')
    }else if(cat){
-    shape(coat,K,2.5,-9,-1,[6,-14],[10,-17,11,-11],[10,8])
+    shape(patchy?(side<0?tip:spot):coat,K,2.5,-9,-1,[6,-14],[10,-17,11,-11],[10,8])
     cut('#fd8580',-3,-.6,[7,-10],[7,4])
    }else{
-    shape(wash(-7,18,'#c47339','#843743'),K,2.6,-4,-6,[7,-13,13,-1,11,10],[9,22,1,25,-5,16],[-8,9,-10,0,-4,-6])
-    sew('#e59951',2.5,-2,-3,[4,-7,7,1])
+    shape(wash(-7,18,patchy?(side<0?tip:spot):tip,patchy?(side<0?K:'#b34e2f'):p?fur:'#843743'),K,2.6,-4,-6,[7,-13,13,-1,11,10],[9,22,1,25,-5,16],[-8,9,-10,0,-4,-6])
+    sew(p?light:'#e59951',2.5,-2,-3,[4,-7,7,1])
    }
   },side*((bun?.24:.06)+.08*tt+(scamper?.2*leg:0)),side)
   if(!pup){ear(-1);ear(1)}
-  trim('muzzle'+id,0,0,64,48,32,24,()=>{
+  trim('muzzle'+fabric,0,0,64,48,32,24,()=>{
    shape(wash(-20,17,light,coat,coat,fur),K,2.7,-22,-6,[-20,-18,-12,-20,0,-20],[16,-20,21,-14,23,-5],[25,4,28,10,19,15],[11,20,-10,19,-17,16],[-27,12,-25,6,-22,-6])
-   if(pup)disc(-9,-3,10.2,11.7,'#c77037')
+   if(patchy){
+    // Uneven calico patches wrap around the ears without covering the eyes.
+    cut('#f4923b',-21,-6,[-19,-15,-13,-19,-3,-18],[-2,-12,-7,-11,-7,-6],[-7,1,-15,9,-22,4])
+    cut('#50425a',8,-18,[16,-17,20,-13,21,-6],[20,-3,17,-4,15,-4],[12,-10,5,-10,8,-18])
+    sew('#ffc77c',1.6,-17,-11,[-13,-16,-9,-16]);sew('#847688',1.6,11,-15,[15,-14,17,-11])
+   }else if(dusk){
+    cut(W,-6,7,[-2,3,0,-9,2,-10],[4,-8,4,3,10,7])
+    for(let side of [-1,1])disc(side*9+2,-9,2.6,1.45,'#f3b566',null,0,.29*side)
+   }else if(pup)disc(-9,-3,10.2,11.7,spot)
+   if(pattern===3)for(let side of [-1,1])disc(side*9+2,-9,3.4,1.9,'#ffc36d',null,0,.31*side)
    if(cat){
-    for(let j of [-1,0,1])cut(fur,j*7-2.3,-18,[j*6,-10-abs(j)*2],[j*7+2.3,-18])
-    for(let side of [-1,1])for(let j of [-1,1])sew(B,1.05,18*side,7+j*1.4,[side*29,7+j*4])
+    if(!patchy&&!dusk&&pattern!==4)for(let j of [-1,0,1])cut(fur,j*7-2.3,-18,[j*6,-10-abs(j)*2],[j*7+2.3,-18])
+    for(let side of [-1,1])for(let j of [-1,1])sew(dusk?W:B,1.05,18*side,7+j*1.4,[side*29,7+j*4])
    }
    cut(W,-16,14,[-13,5,-4,6,0,2],[4,-1,8,6,10,6],[17,6,19,12,16,14],[11,19,-9,19,-16,14])
    for(let i of [-1,1]){
@@ -7143,6 +7592,11 @@ else if(u>0){px(x-32,head-70,64,11,ink);px(x-30,head-68,round(60*cap(u)),7,gold)
 add({title:'Room for two',icon:'☂️',tags:'umbrella sharing rain shelter puddle puddles walk walked rainstorm jacket coat held hands kiss hug comfort dancing',example:'Outside the bookstore the rain was coming down sideways. You said the umbrella was “plenty big enough” and tilted it so far toward me that your entire left sleeve went dark. At the crossing I switched sides. You switched the umbrella too.',story:'Two people, one tiny umbrella, and four streets of rain.',ending:'The porch is dry. One of us is still wearing two left gloves.',goal:'Slide the umbrella so both people stay dry. Line up the bar at their feet as the wind shifts. Every three dry seconds saves a heart.',
 build(g){
 let x=300,A=0,time=0,run=false,score=0,step=0;
+const tint=g.detail?.rainColor||g.look?.key
+const canopy=(tint==='rainbow'?['red','orange','yellow','green','blue','purple','pink']:tint?[tint]:[]).map(key=>{
+ const [fabric,edge,glint]=keepsakeColors[key]||['#b4dcf572','#559bc8b0','#e4fcffad']
+ return [[edge,glint,fabric,edge],[edge,fabric,glint,fabric],[edge,glint,fabric,edge]]
+})
 function aim(u){x=cap(u,88,512);run=true}
 return {tap:aim,move:aim,draw(t,dt){
  if(run)time+=dt*(g.easy?.64:1);
@@ -7193,8 +7647,8 @@ return {tap:aim,move:aim,draw(t,dt){
   let u=j*3,frac=abs(j/44),v=frac**1.7,bend=round(rise*frac*Math.sign(j))
   let top=cy-62+3*round(26*v)+bend,edge=joint(u)-3*round(4*abs(cos(u*.0596))),x0=cx+u
   let fold=abs(j)<=9?0:abs(j)<=27?1:2;
-  let shine=fold===1?['#e6ad6c','#fff5be','#ffe6a4','#ffc579']:fold===2?['#821747','#ff7573','#e23a55','#c93252']:['#902557','#ff9281','#fd6158','#e13656']
-  px(x0,top-3,3,edge-top+9,sep)
+  let shine=canopy.length?canopy[floor((j+44)*canopy.length/89)][fold]:fold===1?['#e6ad6c','#fff5be','#ffe6a4','#ffc579']:fold===2?['#821747','#ff7573','#e23a55','#c93252']:['#902557','#ff9281','#fd6158','#e13656']
+  px(x0,top-3,3,edge-top+9,tint==='clear'?'#b9efff24':sep)
   if(edge>top){
    px(x0,top,3,edge-top,shine[2])
    px(x0,top,3,round((edge-top)*.27),shine[1])
@@ -7205,8 +7659,8 @@ return {tap:aim,move:aim,draw(t,dt){
  for(let side of [-1,1]){
   for(let j=0;j<25;j++){
    let v=j/25,h=cy-60+j*3
-   px(cx+side*round(27*v**.37),h+rise*v*.25*side,3,3,'#b63c4e')
-   px(cx+side*round(79*v**.55),h+rise*v*.65*side,3,3,'#ab3551')
+   px(cx+side*round(27*v**.37),h+rise*v*.25*side,3,3,canopy[0]?.[0][0]||'#b63c4e')
+   px(cx+side*round(79*v**.55),h+rise*v*.65*side,3,3,canopy[0]?.[0][0]||'#ab3551')
    if(j<16)px(cx+side*round(71*v**.55),h+rise*v*.65*side,3,3,'#fff6be')
   }
   for(let q of [26,79,131]){
@@ -7251,7 +7705,10 @@ return {tap:aim,move:aim,draw(t,dt){
 add({title:'Still awake?',icon:'🌙',tags:'call phone text time zone overseas sleeping fell asleep long distance apart military goodbye video late chat facetime',example:'The sun had just reached my kitchen window when you called to say goodnight. You propped the phone against your water bottle so I could see the glow-in-the-dark stars above your bed. I ate my cereal very quietly and stayed until I heard you snore.',story:'One of us is eating breakfast. The other has to be up in six hours.',ending:'A tiny green light. Finally, you’re both awake.',goal:'Tap a gold hour on your clock. Add the time difference and tap the matching gold hour on theirs. Schedule three calls.',
 build(g){
 let selected=-1,phase=0,angle=0,lock=0;
-const plans=[[5,[1,2,3],[3,5,8]],[8,[3,7,10],[0,3,8]],[7,[5,8,9],[3,6,9]]];
+const info=g.detail
+const offset=info?.gapHours
+const diff=a=>(offset&&info.clockBackward?'−':'+')+(offset||a)+' h'
+const plans=info?.plans||[[5,[1,2,3],[3,5,8]],[8,[3,7,10],[0,3,8]],[7,[5,8,9],[3,6,9]]];
 function pos(i,j,r=92){return[157+286*j+r*sin(i*PI/6),171-r*cos(i*PI/6)]}
 let other=-1,feedback=''
 return{tap(x,y){if(lock||phase===3)return
@@ -7260,14 +7717,14 @@ return{tap(x,y){if(lock||phase===3)return
  let [a,b,c]=plans[phase],hour=(round(Math.atan2(x-mid,171-y)*6/PI)+12)%12
  if(!right){
   if(!b.includes(hour)){feedback='Pick a gold hour on your clock.';g.tone(47);return}
-  selected=angle=hour;other=-1;feedback='Now add '+a+' hours. Tap their gold hour.';g.tone(57+selected);return
+  selected=angle=hour;other=-1;feedback='Count '+diff(a)+'. Tap their gold hour.';g.tone(57+selected);return
  }
  if(selected<0){feedback='Choose your hour on the left first.';return}
  other=hour
  if(c.includes(hour)&&hour===(selected+a)%12){
   lock=.97;g.fx(300,302,gold);g.tone(79);feedback=''
  }else{
-  g.tone(48);feedback=c.includes((selected+a)%12)?'Try adding '+a+' hours again.':'They’re busy then. Change your hour.'
+  g.tone(48);feedback=c.includes((selected+a)%12)?'Try counting '+diff(a)+' again.':'They’re busy then. Change your hour.'
  }
  },draw(t,dt){
  if(lock){lock=max(0,lock-dt);if(!lock){selected=other=-1;angle=0;if(++phase===3){g.win();return}}}
@@ -7295,7 +7752,9 @@ return{tap(x,y){if(lock||phase===3)return
  if(chosen)dot(u,v,24,lock?aqua:j?'#ff8696':paper)
  dot(u,v,20,lit?gold:ink);text(i||12,u,v,21,lit?ink:paper)}
  let [x,y]=pos(j?other:angle,j,65);if(selected>=0&&(!j||other>=0)){line(X,171,x,y,ink,10);line(X,171,x,y,lock?aqua:paper,5);dot(x,y,6,paper)}
- dot(X,171,8,red);text(j?'Them  +'+a+' h':'You',X,23,21,paper)
+ dot(X,171,8,red)
+ const person=j?(info?.sender||'Them')+'  '+diff(a):info?.recipient||'You'
+ fitInk(person,X,23,172,21,paper,g.c)
  }
  pilot(80,353,1.1);pilot(528,353,1.1,'idle',-1,true);
  for(let k=0;k<22;k++)dot(120+17*k,327+sin(k*.75+t*7)*(lock?11:3),3,lock?aqua:gold)
@@ -13827,7 +14286,7 @@ function wild(meta,create){
   function paint(x,y,size,t=0,dir=1){
    at(x,y,dir,()=>pixelCharm(badgeSymbol(idx),0,0,size,t),0,1)
   }
-  const game=create({look:api.look,easy:api.easy,say,yes,no,win,paint,sound:(n,d=.12)=>api.tone(n,d,0),get time(){return time}})
+  const game=create({look:api.look,detail:api.detail,easy:api.easy,say,yes,no,win,paint,sound:(n,d=.12)=>api.tone(n,d,0),get time(){return time}})
   const out={draw(t,dt,beat=dt){
    const playing=wait<0
    if(playing&&dt>0)time+=dt
@@ -13980,7 +14439,13 @@ wild({
    blossom(vine,tip,1.39,'#f77e86')
   }
   pots.forEach((x,i)=>{
-   if(i<level||watered)sprig(x,266,1.42,t,i%2?S:'#ff8cac')
+   if(u.detail?.plant){
+    const plant=u.detail.plant
+    nameSeedlings(x,t,i,plant,!(i<level||watered))
+    const label=plant[0].toUpperCase()+plant.slice(1)
+    rect(x-45,319,90,32,'#44263a',5);rect(x-42,322,84,25,'#ffe1a9',4)
+    fitInk(label,x,335,79,18,'#662842')
+   }else if(i<level||watered)sprig(x,266,1.42,t,i%2?S:'#ff8cac')
    if(i===level&&!watered){glow(x,273,59);wreath(x,277,49,t)}
    poly(K,x-39,260,x+39,260,x+29,318,x-29,318)
    poly(i<level||watered?G:'#c95443',x-35,260,x+35,260,x+26,314,x-26,314)
@@ -16010,7 +16475,7 @@ function chapter(meta,init){
   const good=(x,y,n=72,col=aqua)=>{warn=0;api.tone(n,.29,0);api.fx(x,y,col);bubbles.push({x,y,col,a:0})}
   const miss=(x,y,s)=>{if(warn<.53){api.tone(45,.15,0);bubbles.push({x:clamp(x,21,579),y:clamp(y,21,339),col:pink,a:0,no:1})}message=s;warn=1.03}
   const win=(x=300,y=180)=>{if(!done){done=true;api.fx(x,y,gold);api.win()}}
-  const action=init({say,good,miss,win,easy:api.easy,note:api.tone,mark:(x,y,z,t=0)=>pixelCharm(badgeSymbol(id),x,y,z,t)})
+  const action=init({say,good,miss,win,detail:api.detail,easy:api.easy,note:api.tone,mark:(x,y,z,t=0)=>pixelCharm(badgeSymbol(id),x,y,z,t)})
   return {
    ...(action.cancel?{cancel(){if(!done)action.cancel()}}:{}),
    tap(x,y){if(!done)action.tap?.(x,y)},move(x,y){if(!done)action.move?.(x,y)},up(x,y){if(!done)action.up?.(x,y)},draw(t,dt,elapsed=dt){
@@ -16469,7 +16934,7 @@ chapter({timed:false,title:'A wish for everyone',group:2,venue:56,icon:'🍰',
  story:'Three cousins want the same number of wishes.',ending:'They blow out their candles in one enormous breath.',
  goal:'Tap three gold marks to cut three slices with equal candle counts. Tap a cut to undo it. Solve both cakes.',
  demo:[[.53,217,41],[1.48,337,249],[2.42,97,249]]},
- ({say,good,miss,win,easy,mark})=>{
+ ({say,good,miss,win,detail,easy,mark})=>{
  const tables=[[0,2,5,7,8,11],[0,1,2,3,5,6,7,9,10]],point=(i,r)=>[217+r*sin(i*PI/6),180-r*cos(i*PI/6)]
  let cuts=[],row=0,hold=0
  function arcs(){return cuts.map((start,i)=>{
@@ -16530,7 +16995,7 @@ chapter({timed:false,title:'A wish for everyone',group:2,venue:56,icon:'🍰',
    let [x,y]=point((start+end)/2,45);gem(x,y,17,count===quota()?aqua:pink);text(count,x,y,20,ink)
   })
   card(499,135,146,229,plum)
-  mark(499,76,79,t);text('3 slices',499,135,21,milk);text(quota()+' candles',499,166,21,gold);text('each',499,191,20,gold)
+  if(detail?.years)cakeCharm(detail.years,499,72,t,.84);else mark(499,76,79,t);text('3 slices',499,135,21,milk);text(quota()+' candles',499,166,21,gold);text('each',499,191,20,gold)
   dots(3,cuts.length,499,223,29)
   button(500,297,133,54,'Reset')
   say('Cake '+(row+1)+' of 2  ·  '+(hold?'Make a wish!':cuts.length===3?'Pink slices need a change. Tap a cut to lift it.':'Give each slice '+quota()+' candles'))
@@ -17150,7 +17615,7 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
  story:'The class has agreed to meet at the top of the sky.',ending:'For one beat the caps hang together above the stadium.',
  goal:'Tap to change each launch beat. Launch plus rise must match the number below. Press Toss. Finish three rounds.',
  demo:[[.51,126,251],[1.03,126,251],[1.63,473,251],[2.21,493,315]]},
- ({say,good,miss,win,note,easy,mark})=>{
+ ({say,good,miss,win,note,easy,mark,detail})=>{
  const flights=[[1,3,2],[2,1,3,4],[4,2,3,1]],targets=[4,5,6]
  let row=0,launch=[1,1,1],time=0,pause=0,tried=false,beat=-1
  const n=()=>launch.length,goal=()=>targets[row],rise=i=>flights[row][i],
@@ -17197,7 +17662,13 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
     text('Rise '+rise(i),x,45,21,milk)
     R(x-2,68,5,20,gold)
    }
-   at(instant?x:x+9*sin(q*PI),v,1,()=>mark(0,0,74,t),instant?0:q*PI*(i%2?-1:1))
+   at(instant?x:x+9*sin(q*PI),v,1,()=>{
+    mark(0,0,74,t)
+    if(detail?.classYear){
+     R(-24,-10,48,19,ink,3);R(-22,-9,44,16,night,2)
+     fitInk(detail.classYear,0,0,39,15,gold)
+    }
+   },instant?0:q*PI*(i%2?-1:1))
    let marked=tried||easy
    button(x,251,min(142,514/n()-10),52,'Launch '+launch[i],marked?(ok(i)?aqua:pink):milk,19)
   })
@@ -17326,7 +17797,7 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
  story:'The jeweler has left three tiny wishes on each band.',ending:'The last two stars meet just as you say yes.',
  goal:'Hold a band to turn its gem. Release just before the gold star so the gem coasts into place. Align three pairs.',
  demo:[[.52,169,181,169,181,.71],[1.75,430,168,430,168,.79]]},
- ({say,good,miss,win,easy,mark})=>{
+ ({say,good,miss,win,easy,mark,detail})=>{
  let k=0,angle=[-PI/2,-PI/2],speed=[0,0],lock=[false,false],held=-1,pause=0
  const target=[[0,-PI],[-PI*.93,-PI*1.73],[-PI*.5,-PI*2.75]],spin=i=>i?-1:1,
  radius=easy?.47:.33,diff=(x,y)=>atan2(sin(x-y),cos(x-y)),X=i=>i?431:169
@@ -17376,7 +17847,18 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
    gem(j,l,18,lock[i]?aqua:sky,deep[3]);star(j,l,10,milk)
    if(lock[i]){check(x,y,2,aqua);heart(x,y+42,3,pink)}
    else if(held===i){text(on?'Release':'Turning',x,y,21,on?aqua:milk);arrow(x,y+31,i?0:2,gold)}
-   else{mark(x,y-15,61,t);text('Hold',x,y+34,20,milk)}
+   else{
+    if(detail?.rings){
+     const letter=detail.initials[i]
+     for(const side of [-1,1]){
+      star(x+side*38,y-14,5+sin(t*3+side),gold)
+      dot(x+side*44,y-5,2,paper)
+     }
+     fitInk(letter,x,y-11,54,46,wood)
+     fitInk(letter,x,y-15,54,46,gold)
+    }else mark(x,y-15,61,t)
+    text('Hold',x,y+34,20,milk)
+   }
   }
   gem(300,170,17,honey);heart(300,169,3,rose)
   if(pause&&!instant)times(12,i=>heart(300+201*cos(i*2.44),45+(i*23+t*72)%235,2.6,pink))
@@ -17394,7 +17876,7 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
  story:'The little brass keys have come apart in the move.',ending:'The last key turns, and someone starts the kettle.',
  goal:'Tap pieces to fill the gold slots exactly once. Pink teeth stick out or overlap. Tap to remove. Make three keys.',
  demo:[[.55,107,200],[1.44,489,200],[2.84,300,198]]},
- ({say,good,miss,win,easy,note,mark})=>{
+ ({say,good,miss,win,easy,note,mark,detail})=>{
  const trays=[['1000101','0110100','0100010','1001100','0011010','1100001'],['1010001','0010100','0010110','1100001','0111000','1001000'],['0100011','1001000','0011001','0010100','0110100','1000011']]
  const goals=['1100111','1011100','1111111'],solutions=[[0,2],[1,5],[0,1,3]]
  let stage=0,selected=[],hold=0,hint=-1
@@ -17456,7 +17938,14 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
    R(x,84,3,23,milk);star(x,88,11,milk)
    for(let i=0;i<7;i++)star(151+36*i,38-9*sin(hold*PI),5+sin(t*6+i),aqua)
   }
-  else R(167,103,167,4,'#ffe297')
+  else{
+   R(167,103,167,4,'#ffe297')
+   if(detail?.unit){
+    R(185,80,142,29,'#663340',5)
+    R(189,83,134,23,'#ffdc84',4)
+    fitInk(detail.unit,256,95,117,19,ink)
+   }
+  }
   tag('Key '+(stage+1)+' of 3',515,48,123,19)
   button(515,110,120,52,'Hint',gold)
   trays[stage].forEach((p,i)=>{
@@ -17609,6 +18098,413 @@ for(const [id,topics] of Object.entries({
 const idx=games.map(g=>({keys:[...new Set((clues[g.id]||'').split('|').map(norms).filter(Boolean))],tags:give(g.tags),memo:give(g.example)}));
 let freq={};for(let m of idx)for(let k of new Set([...m.tags,...m.keys]))freq[k]=(freq[k]||0)+1;
 // Resolve from the two fields already carried in every link. No mutable shared game definitions.
+// Read browser drafts after every game has registered. A valid later stop
+// (including games 102–205) must survive a page reload.
+if(!payload)try{let x=JSON.parse(localStorage.getItem(storeKey));
+ if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x}
+ if(!validCrew(draft.crew))delete draft.crew
+ for(const owner of [...draft.stops,draft]){
+  delete owner.demoPrint
+  if(owner.photo&&(!imageSource(owner)||(typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(owner.photo))))delete owner.photo
+ }
+ saved=true}}catch{}
+// Details are derived again from the snapshot, on this device. No new account,
+// form fields, network calls or personal data in sprite IDs or exported URLs.
+const memoryCache=new Map()
+const keepsakeColors={
+ red:['#ff6258','#c6274c','#ffd79c'],pink:['#ff91b5','#c53371','#fff2d6'],
+ blue:['#60bcfd','#3861bb','#bdffff'],yellow:['#ffdf53','#ed972c','#fff9ba'],
+ green:['#60d89a','#167869','#d6ffbd'],purple:['#c299ff','#7955bb','#ffe6ff'],
+ orange:['#ff9844','#d24c26','#ffeb95'],black:['#56536b','#25233a','#b1acc0'],
+ white:['#fff8da','#beadc4','#ffffff'],teal:['#53d7d0','#16818b','#c3fff5']
+}
+const cnColors={红:'red',粉:'pink',蓝:'blue',黄:'yellow',绿:'green',紫:'purple',橙:'orange',黑:'black',白:'white'}
+function detailScript(value){
+ const map={紙:'纸',車:'车',鶴:'鹤',鵝:'鹅',傘:'伞',紅:'红',黃:'黄',藍:'蓝',綠:'绿',橙:'橙',愛:'爱',貓:'猫',摺:'折',濕:'湿',畫:'画',風:'风',書:'书',儀:'仪',臺:'台',覺:'觉',燈:'灯',餅:'饼',體:'体'}
+ return value.replace(/[紙車鶴鵝傘紅黃藍綠橙愛貓摺濕畫風書儀臺覺燈餅體]/g,ch=>map[ch]||ch)
+}
+function nearbyColor(body,object,local){
+ const adj=body.match(new RegExp('(?:^| )('+Object.keys(keepsakeColors).join('|')+'|golden|navy|lavender|lilac|rainbow|clear|transparent) (?:striped |polka dot |little |tiny |old |small |big |favorite |paper |origami |plastic |broken |bright |new |silk |knitted ){0,3}(?:'+object+')(?:s|es)?(?: |$)'))?.[1]
+ return ({golden:'yellow',navy:'blue',lavender:'purple',lilac:'purple',transparent:'clear'})[adj]||adj||
+  (local?cnColors[body.match(new RegExp('([红粉蓝黄绿紫橙黑白])色?(?:的)?(?:小|大|纸|雨|折叠){0,2}(?:'+local+')'))?.[1]]:'')||''
+}
+function episode(m){
+ const text=String(m.body||'').trim(),place=String(m.place||'').trim(),memo=JSON.stringify([text,place])
+ if(memoryCache.has(memo))return memoryCache.get(memo)
+ const raw=[text,place].filter(Boolean).join(' · '),all=detailScript(normalize(raw)),src=normalize(text)
+ const quoted=text.match(/[“"「『]([^"”」』\n]{1,92})[”"」』]/u)?.[1]||
+  text.match(/(?:^|[\s:])['‘]([^\n‘]{1,85}?)['’](?=[\s.,!?;:]|$)/u)?.[1]||''
+ const line=quoted.replace(/\s+/g,' ').trim()
+ const label=place.slice(0,48),length=Array.from(text).length
+ const train=/\b(?:last|midnight|evening|late night|final) (?:train|subway|metro)\b|末班车|末班火车/.test(all)
+ const platform=raw.match(/\b(?:platform|track)\s*(?:no\.?\s*|#|number\s+)?([0-9]{1,3}[a-z]?)\b/i)?.[1]?.toUpperCase()||''
+ const gate=raw.match(/\b(gate|terminal)\s*(?:#|number\s+)?([a-z]?[0-9]{1,3}[a-z]?)\b/i)
+ const air=gate?gate[1][0].toUpperCase()+gate[1].slice(1).toLowerCase()+' '+gate[2].toUpperCase():''
+ const hasPaper=/\b(paper|origami|napkin|ticket|tickets|receipt|receipts|wrapper|wrappers|boarding pass|newspaper|map|leaflet|gum wrapper|fold|folds|folded|folding|unfolded)\b|折纸|纸|折了|折成|票据/.test(all)
+ const cnShape=all.match(/纸?([天]鹅|鹤|船|蝴蝶|爱心|星星|花)/)?.[1]
+ const englishShape=all.match(/\b(swan|crane|heart|boat|butterfl(?:y|ies)|star|flower)s?\b/)?.[1]?.replace('butterflies','butterfly')
+ const folded=hasPaper&&(/\b(?:origami|fold(?:ed|s|ing)?)\b|\bpaper (?:[a-z]+ )?(?:swan|crane|heart|boat|butterfl(?:y|ies)|star|flower)s?\b|折|纸(?:天鹅|鹤|船|蝴蝶|爱心|星星|花)/.test(all))
+ const shape=folded?(englishShape||({天鹅:'swan',鹤:'crane',船:'boat',蝴蝶:'butterfly',爱心:'heart',星星:'star',花:'flower'})[cnShape]||''):''
+ const stock=all.match(/\b(parking ticket|train ticket|movie ticket|bus ticket|concert ticket|ticket|receipt|gum wrapper|wrapper|napkin|boarding pass|newspaper|map)s?\b/)?.[1]||
+  (/停车票/.test(all)?'parking ticket':/车票/.test(all)?'ticket':'paper')
+ const umbrella=/\b(?:umbrella|umbrellas|parasol|brolly)\b|撑伞|雨伞|把伞|撑.{0,6}伞/.test(all)
+ const rainColor=umbrella?nearbyColor(all,'umbrella|parasol|brolly','伞')||
+  all.match(/\b(?:umbrella|parasol|brolly) (?:was|is|in|looked) (?:bright |light |dark |sunny |pale )?(red|pink|blue|yellow|green|purple|orange|black|white|teal|clear|rainbow)\b/)?.[1]||'':''
+ const paperColor=shape?nearbyColor(all,'paper|origami|ticket|'+shape,'纸|天鹅|鹤|船|蝴蝶|星星|爱心|花'):''
+ const side=all.match(/\b(left|right) (?:shoulder|sleeve|arm|side)\b/)?.[1]
+ const wet=/\b(?:soaked|wet|drenched|soggy|dripping)\b|淋湿|湿透/.test(all)
+ const animal=/\b(cat|kitten|kitty|tabby|dog|pup|puppy|doggy|puppies|retriever|labrador|poodle|beagle|corgi|husky|bunny|rabbit|hamster|bird|parrot|duck|penguin|panda|goldfish|turtle|pet|stray|dachshund|shiba|terrier|chihuahua|kittens|cats|dogs)\b|[猫狗兔]/.test(all)&&!/\bhot dogs?\b/.test(all)
+ let petName=''
+ if(animal){
+  // Only explicit naming language or a proper noun after an animal. A word
+  // like 'called' in 'you called me when the dog ran off' is not a name.
+  const nameWord="[\\p{Lu}][\\p{L}’'\\-]{0,15}"
+  const n=raw.match(new RegExp("(?:\\b(?:[Nn]amed|[Nn]icknamed|[Cc]alled|[Ww]e [Cc]all) (?:him |her |it |them |(?:the |our |my |your )?(?:[a-z]+ ){0,3}(?:cat|kitten|pup|puppy|dog|bunny|retriever) )?|\\b(?:cat|kitten|dog|puppy|pup|retriever|bunny|corgi|hamster|rabbit|goldfish) |\\b(?:[Hh]is|[Hh]er|[Ii]ts) name (?:was|is) )[“\"‘']?("+nameWord+"(?: "+nameWord+"){0,2})","u"))
+  const cn=raw.match(/(?:取名为?|名叫|叫做|叫它|名字是)[“「]?([\p{Script=Han}]{1,5})(?=[”」，。!！？、\s]|$)/u)?.[1]
+  const casual=raw.match(/\b(?:named|nicknamed|called) (?:him |her |it )?([a-z]{2,14})(?=\s*(?:[.,!?]|$))/)?.[1]
+  const petAfter=raw.match(/\b([\p{Lu}][\p{L}’'-]{1,15}), (?:our|my|your) (?:[a-z]+ ){0,2}(?:cat|kitten|dog|puppy|rabbit|bunny|hamster|retriever)\b/u)?.[1]
+  const small=raw.match(/\b(?:named|nicknamed) (?:him |her |it |(?:my |our |that |the |your )?(?:little |fluffy |black |orange |tiny |funny |white ){0,3}(?:cat|kitten|dog|puppy|rabbit|bunny) )(?:(mister|mr|miss|captain|professor|little) )?([a-z]{2,14})(?=[.,!?]|$| (?:and|when|because|as|on|at|in|after|for|before)\b)/)?.slice(1).filter(Boolean)
+  const lower=small&&!/^(?:after|it|he|she|him|her|the|my|our|and|every|when|on|cat|dog|kitty|today|yesterday)$/.test(small.at(-1))?small.map(x=>x[0].toUpperCase()+x.slice(1)).join(' '):''
+  const candidate=n?.[1]||cn||petAfter||lower||(casual&&!/^(me|you|us|it|home|back|him|her|again|over|later|today|yesterday|tonight|and|because|together|dog|cat)$/.test(casual)?casual[0].toUpperCase()+casual.slice(1):'')
+  if(candidate&&candidate.length<=27&&!/^(?:She|He|It|We|You|I|My|That|The|A|When|Who|Every|After|At|And|In|For|On|Last|This|To|His|Her|Our|Back|From|Was|Were|Is|Then|There|Me|But|Together)(?: |$)/.test(candidate))petName=candidate
+ }
+ const timeWords=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty']
+ const quantity='(\\d{1,2}|'+timeWords.slice(1).join('|')+')'
+ const offset=all.match(new RegExp('(?:^| )'+quantity+' (?:hours?|hrs?|h) (?:time )?(apart|ahead|behind|difference|between|time difference)\\b'))
+ const gap=offset&&(+offset[1]||timeWords.indexOf(offset[1]))
+ const gapHours=gap>0&&gap<=23?gap:0
+ const candle=all.match(/\b(\d{1,2})(?:st|nd|th|rd) (?:birthday|bday)\b|\b(?:turned|turning) (\d{1,2})(?: |$)/)
+ const years=+(candle?.[1]||candle?.[2])||0
+ const tuneName=line&&/\b(?:song|played|play|duet|sang|dance|danced|karaoke|rehearsed|concert|lyrics|music|hum|hummed|listened to)\b|弹奏|歌曲|演奏/.test(all)?line.replace(/[,.!?。！]$/,'').slice(0,44):''
+ const voice=line&&/\b(?:called you|called me|nicknamed|said|saying|wrote|say|whispered|whisper|inside joke|shouted|pronounced|texted|note|message|read|told|muttered|yelled|word|joked|wrote|asked|text|scribbled|signed|replied|wrote down|nickname)\b|说|写|秘密|暗号|问/.test(src)
+ const activity=[]
+ const push=(id,power,key)=>{if(!activity.some(v=>v.id===id))activity.push({id,power,key})}
+ // A direct action outranks the incidental setting, snack or an earlier activity
+ // that didn't actually happen. Title-only clues are a last resort.
+ const cue=(id,regex,key,weight=63)=>{
+  const t=src.match(regex)
+  if(!t)return
+  const left=src.slice(0,t.index)
+  if(/(?:^| )(?:never|no|didnt|dont|couldnt|cant|wasnt|instead of|without|not|hated|hate|skipped|missed out on)(?: (?:we|you|play|playing|a|the|our|their|go|to|my|an|favorite|like|try|have|really|ever)){0,4} $/.test(left))return
+  const after=src.slice(t.index+t[0].length)
+  const later=/^ (?:afterwards?|later|on the way (?:back|home)|after (?:that|we finished))\b/.test(after)
+  const change=/\b(?:ended up|so we|but we|instead we|we actually|decided to) $/.test(left)
+  push(id,Math.max(7,weight+(later?-28:change?17:/\b(?:we|us|you|i) $/.test(left)?8:0)),key)
+ }
+ if(shape)push(80,108,'paper '+shape)
+ if(petName&&!/\b(?:washed|muddy|grooming|bath|shampoo|bathed)\b|洗澡/.test(src))push(89,62,'animal portrait')
+ cue(86,/\b(?:pressed|picked|gave|bought|saved|planted|brought|sent|grew|plucked|dried) (?:[a-z]+ ){0,4}(?:flowers?|roses?|tulips?|bouquet|daisies|sunflowers?|lilies)\b|送花|花束/,'flowers',55)
+ if(umbrella&& !/\b(?:no|without|forgot|lost) (?:an? |our |the |my |your )?(?:\w+ )?umbrella\b/.test(all))push(103,65,'umbrella')
+ if(line&&/\b(?:called|nicknamed) (?:me|you|each other)\b/.test(src))push(64,92,'nickname')
+ if(voice&&!tuneName&&line.replace(/[^\p{L}\p{N}]/gu,'').length>=2)push(64,73,'your words')
+ if(gapHours&&/(?:apart|call|distance|time zone|facetime|video|chat|phone|time difference|distance)/.test(all))push(104,80,'time difference')
+ if(air&&/\b(?:fly|airport|plane|boarding|ticket|terminal|flight|departures)\b/.test(all))push(17,67,air)
+ if(platform&&/\b(?:platform|train|rail|station|railway)\b/.test(all))push(27,56,'platform '+platform)
+ cue(27,/\b(?:missed|caught|boarded|took|ran for|waited for|waved at|raced for) (?:a |the |our |your |my )?(?:last |midnight |first |late )?(?:train|metro|subway)\b|末班车|坐火车/,'train',31)
+ cue(104,/\b(?:facetime[d]?|face timed?|video (?:call|chat)(?:s|ed)?|long distance|on the phone|phone calls?)\b|视频聊天|异地恋|时差/,'call',56)
+ cue(105,/\b(?:funeral|grieving|grief|held (?:me|my hand) (?:until|while)|tucked (?:me|you) (?:in|into)|hardest (?:day|night|year)|stayed (?:with|beside) me|sat (?:with|beside) me|was sick|in (?:the )?hospital|panic attack)\b|陪在我身边|照顾我/,'being there',51)
+ cue(204,/\b(?:first|new|our own) (?:flat|home|apartment|house|place)\b|\b(?:keys? to|signed (?:our|the) lease)\b|新家|搬家/,'new home',56)
+ cue(186,/\b(?:(?:first|slow|wedding) dance|slow danced|dancing (?:in|on)|danced (?:to|in|under|with))\b|跳舞/,'dance')
+ cue(21,/\bpaper (?:airplanes?|aeroplanes?|planes?|gliders?)\b|纸飞机/,'paper plane',82)
+ cue(0,/\b(?:(?:shot|shoot|shooting|played|playing) (?:some )?(?:hoops|basketball)|three pointer|free throws?|layup|jump shot|basketball court)\b|篮球|投篮/,'basketball',69)
+ cue(120,/\b(?:swam|learn(?:t|ed|ing) (?:how )?to swim|(?:taught|teaching) (?:me|you) (?:how )?to swim|swim (?:practice|team|meet|lessons?|race)|swimming laps)\b|游泳/,'swimming',83)
+ cue(126,/\b(?:folded|made|making|sealed|filled|wrapped|pinched|steamed) (?:the |our |little |pork |first |homemade ){0,3}(?:dumplings?|gyoza|bao)\b|包饺子/,'dumplings',75)
+ cue(192,/\b(?:blew|blow|blowing) out (?:the |my |your |our |all )*candles?\b|吹蜡烛/,'candles',68)
+ cue(73,/\b(?:decorated|baked|baking|bake|making|frosted|decorating) (?:[a-z]+ ){0,4}cake\b|生日蛋糕/,'cake',68)
+ cue(0,/\b(?:basketball|hoop)\b/,'basketball',9)
+ cue(70,/\b(?:latte|lattes|cappuccino|café|cafe|coffee shop|coffee date)\b|咖啡/,'café',22)
+ cue(68,/巧克力饼干|曲奇饼|烤饼干/,'cookies',68)
+ cue(51,/单簧管|黑管|弹琴/,'music',68)
+ cue(103,/\b(?:drench(?:ed)?|rain-soaked)\b/,'rain',8)
+ for(const [name,id] of [['ping pong|pingpong|table tennis',108],['squash',114],['badminton|tennis|pickleball|padel',4]]){
+  if(id===114&&/squash (?:soup|pie|juice)|butternut squash/.test(src))continue
+  cue(id,new RegExp('\\b(?:played|playing|learned|practiced|practising|tried) (?:some |a little |our first )?('+name+')\\b'),id===4?'rally':id===114?'squash':'table tennis',65)
+ }
+ // Compare actual verbs before using the first object mentioned. Including
+ // the noun alone here would let "after tennis practice" outrank the lesson.
+ if(/\b(?:play(?:ed|ing)?|learnt|learn(?:ed|ing)?|practice[ds]?|practise[ds]?|taught|performed|rehearsed|duet|solo|concert|recital|lesson)\b/.test(src)){
+  for(const [, [name,pattern]] of Object.entries(playersBook)){
+   const english=pattern.split('|').filter(v=>!/[一-龥]/.test(v)).join('|')
+   if(!english)continue
+   const noun='(?:'+english+')'
+   cue(51,new RegExp('\\b(?:play(?:ed|ing)?|learning|learned|learnt|practis(?:ing|ed)|practic(?:ing|ed)|performed|rehearsed|taught)(?: (?:to|the|our|my|a|an|your|new|me|you|his|her|old|first)){0,4} '+noun+'\\b'),name,73)
+   if(tuneName)cue(51,new RegExp('\\b(?:on|with) (?:(?:a|the|your|my|our) )?'+noun+'\\b'),name,68)
+  }
+ }
+ cue(126,/\b(?:gyoza|potstickers?|dumplings?|baozi|xiaolongbao|dim sum)\b/,'dumplings',38)
+ cue(68,/\b(?:made|burned|burnt|baked|bake|baking|decorated|decorating|frosted|dipped|iced) (?:[a-z]+ ){0,4}(?:cookies?|brownies?|biscuits?)\b/,'baking',59)
+ cue(70,/\b(?:shared|brewed|made|spilled|poured|ordered) (?:[a-z]+ ){0,3}(?:cappuccino|hot chocolate|coffee|latte|mocha|tea)\b/,'drinks',43)
+ cue(72,/\b(?:(?:shared|ordered|made|bought|dropped|licked|ate|eating) (?:[a-z]+ ){0,4}(?:ice ?cream|gelato|sorbet)|ice cream melted)\b/,'ice cream',50)
+ cue(87,/\b(?:washed|shampooed|bathed|groomed|scrubbed|dried) (?:[a-z]+ ){0,3}(?:dog|puppy|pup|retriever|cat|kitten|corgi)\b/,'bath',67)
+ cue(157,/\b(?:pack(?:ing|ed)?|sat on|zip(?:ped)?|close(?:d)?) (?:[a-z]+ ){0,3}(?:suitcase|carry on|luggage)\b/,'packing',59)
+ cue(106,/\b(?:skipping|skipped|skimmed|skip|skim) (?:flat |the |smooth |little )*(?:stones?|rocks?|pebbles?)\b/,'stones',66)
+ cue(201,/\b(?:graduation (?:cap|gown|ceremony)|threw (?:up |our |the |my |your )*caps|we graduated|tossed (?:our |the |your )*(?:hats|caps))\b/,'graduation',65)
+ cue(187,/\b(?:sang|singing|sing) (?:karaoke|a song|our song|into the mic|a duet)\b/,'singing',69)
+ // Life events are often described without their catalogue nouns.
+ if(!/\bproposed (?:an? |the |we |to )?(?:plan|meeting|project|idea|change|solution|going|trip)\b/.test(src))cue(203,/\b(?:proposed(?: to (?:me|you|him|her|them))?|got (?:down )?on (?:one|my|his|her) knee|down on one knee|marry (?:me|you|him|her|them)|popped the question|asked for (?:my|your|her|his) hand|said i do|got engaged|our wedding anniversary|exchanged (?:our )?(?:vows|rings))\b(?! (?:a |the |we |to )?(?:plan|meeting|project|idea|change|solution|going|trip))/,'rings',89)
+ cue(201,/\b(?:diplomas?|cap and gown|caps and gowns|commencement|graduation|class of (?:19|20)\d\d|graduated)\b/,'graduation',63)
+ cue(164,/\b(?:parallel park(?:ed|ing)?|parking (?:lesson|practice)|(?:parked|reversed|backed) (?:the |our |my |his |her )?(?:car|van|truck) (?:between|into)|learned (?:how )?to park)\b/,'parking',75)
+ if(!/\b(?:movie|film|tv|series|netflix|gaming|study|show) marathon\b/.test(src))cue(8,/\b(?:half marathon|marathon|ran (?:our |my |your |the |his |her |first |a )*(?:5k|10k|race)|crossed (?:the )?finish line|running (?:race|a race)|raced (?:me |you )?to (?:the )?finish line)\b(?! (?:of|movies?|shows?|episodes?|tv|gaming|watching|study))|马拉松|馬拉松/,'race',78)
+ cue(166,/\b(?:firefl(?:y|ies)|lightning bugs?|glow worms?)\b|萤火虫|螢火蟲/,'fireflies',62)
+ cue(184,/\b(?:sand ?castles?|forts? (?:out )?of sand|castles? (?:out )?of sand|sand sculptures?)\b|沙堡|沙滩城堡/,'sandcastle',71)
+ cue(168,/\b(?:mother duck|ducklings?|baby (?:ducks?|geese)|ducks? (?:crossing|cross(?:ed)? the (?:street|road)|in a (?:row|line)))\b|小鸭子|小鴨子/,'ducklings',63)
+ if(!petName&&!/\b(?:photo|picture|camera|muddy|bath|pictures|portraits?)\b/.test(src)){
+  cue(102,/\b(?:adopted|rescued|brought home|took home|fostered) (?:[a-z]+ ){0,4}(?:kitten|kitty|cat)\b|领养.{0,3}猫|領養.{0,3}貓/,'kitten',76)
+ }
+
+ cue(63,/\b(?:movie|film|tv|series|netflix|show) marathon\b/,'movies',78)
+ cue(186,/\b(?:danced together|danced the|first dance|last dance|dancing together)\b/,'dance',69)
+ cue(203,/\b(?:our|first|second|third|fourth|fifth|tenth|[0-9]{1,2}(?:st|nd|rd|th)) (?:wedding |dating |month |year )?anniversary\b/,'anniversary',57)
+
+ // Chinese has no required spaces between words. Match phrases in the body
+ // only, and keep an exact fragment of the sender's spelling as evidence.
+ if(/\p{Script=Han}/u.test(src)){
+  const chars={
+   殼:'壳',著:'着',薑:'姜',帥:'帅',響:'响',絃:'弦',層:'层',窮:'穷',鬆:'松',穀:'谷',斷:'断',漿:'浆',潑:'泼',鋪:'铺',較:'较',餛:'馄',飩:'饨',漁:'渔',筍:'笋',
+   籃:'篮',壘:'垒',輪:'轮',運:'运',動:'动',場:'场',館:'馆',網:'网',賽:'赛',擊:'击',練:'练',繩:'绳',蕩:'荡',騎:'骑',腳:'脚',車:'车',單:'单',學:'学',會:'会',體:'体',
+   風:'风',機:'机',雙:'双',蟲:'虫',劍:'剑',鐵:'铁',飛:'飞',鏢:'镖',傘:'伞',裏:'里',張:'张',牆:'墙',書:'书',畢:'毕',業:'业',禮:'礼',領:'领',證:'证',課:'课',聯:'联',
+   寫:'写',畫:'画',讀:'读',樂:'乐',鋼:'钢',營:'营',說:'说',詩:'诗',線:'线',燈:'灯',聲:'声',碼:'码',組:'组',視:'视',頻:'频',電:'电',話:'话',訊:'讯',時:'时',區:'区',
+   門:'门',獨:'独',邊:'边',愛:'爱',護:'护',醫:'医',過:'过',鐘:'钟',織:'织',縫:'缝',針:'针',帶:'带',陽:'阳',見:'见',藝:'艺',紙:'纸',鶴:'鹤',貓:'猫',鳥:'鸟',寵:'宠',
+   魚:'鱼',烏:'乌',龜:'龟',雞:'鸡',鴨:'鸭',鵝:'鹅',燭:'烛',節:'节',聖:'圣',誕:'诞',龍:'龙',獅:'狮',臺:'台',灣:'湾',給:'给',團:'团',圓:'圆',紅:'红',煙:'烟',歲:'岁',
+   樹:'树',間:'间',鍋:'锅',餅:'饼',乾:'干',燒:'烧',麵:'面',麥:'麦',醬:'酱',蝦:'虾',飯:'饭',餃:'饺',籠:'笼',湯:'汤',喫:'吃',開:'开',條:'条',漢:'汉',檸:'柠',雲:'云',
+   嚐:'尝',點:'点',買:'买',賣:'卖',苺:'莓',軌:'轨',園:'园',纜:'缆',滿:'满',覽:'览',東:'东',軟:'软',錶:'表',廣:'广',貨:'货',記:'记',島:'岛',號:'号',離:'离',聽:'听',
+   樓:'楼',髮:'发',發:'发',變:'变',長:'长',攝:'摄',雜:'杂',達:'达',陣:'阵',遠:'远',戲:'戏',筆:'笔',計:'计',劃:'划',應:'应',種:'种',還:'还',這:'这',養:'养',窩:'窝',
+   貝:'贝',壽:'寿',盪:'荡',隊:'队',繫:'系',鏡:'镜',鑰:'钥',蹺:'跷',經:'经',將:'将',來:'来',螢:'萤',寶:'宝',媽:'妈',連:'连',換:'换',對:'对',參:'参',遊:'游',橋:'桥',
+   環:'环',餵:'喂',訂:'订',賀:'贺',蠟:'蜡',鈴:'铃',貼:'贴',當:'当',飄:'飘',帳:'帐',趕:'赶',籤:'签',庫:'库',釣:'钓',繪:'绘',麗:'丽',歐:'欧',圖:'图',復:'复',弔:'吊',
+   擁:'拥',數:'数',鎖:'锁',輕:'轻',國:'国',擋:'挡',兩:'两',臥:'卧',隻:'只',嘗:'尝',從:'从',撐:'撑',塗:'涂',題:'题',詞:'词',後:'后',溫:'温',進:'进',劇:'剧',載:'载',
+   搖:'摇',訓:'训',沒:'没',熱:'热',檔:'档',彈:'弹',欖:'榄',紗:'纱',祕:'秘',補:'补',紀:'纪',許:'许',撿:'捡',術:'术',佈:'布',討:'讨',蘆:'芦',疊:'叠',慶:'庆',險:'险',
+   頭:'头',薩:'萨',頂:'顶',駕:'驾',鞦:'秋',韆:'千',觀:'观',掛:'挂',結:'结',嚮:'向',關:'关',櫃:'柜',蓋:'盖',語:'语',價:'价',釘:'钉',爾:'尔',燙:'烫',調:'调',繡:'绣',
+   願:'愿',盤:'盘',紮:'扎',銀:'银',濕:'湿',竪:'竖',豎:'竖',潛:'潜',馬:'马',華:'华',萬:'万',問:'问',裝:'装',曬:'晒',錯:'错',撲:'扑',懷:'怀',約:'约',廚:'厨'
+  }
+  const han=src.replace(/[\u3400-\u9fff]/g,ch=>chars[ch]||ch)
+  function zh(id,pattern,base=52){
+   let peak=0,key=''
+   for(const hit of han.matchAll(pattern)){
+    const start=hit.index,end=start+hit[0].length
+    const left=han.slice(Math.max(0,start-16),start).trimEnd(),right=han.slice(end,end+22).trimStart()
+    if(/(?:没有|没能|没去|没|不是|不想|不敢|不再|不去|从没|别|放弃了?|取消了?)(?:真的|一起|去|再|打|去打|吃|看|学|买|做|玩|练|坐|参加|那场|这场|成|了){0,3}$/.test(left)||/^(?:取消了?|没去成|没吃成|没打成|没开成|被取消)/.test(right))continue
+    if(/本来|原本|原定|打算|说好|计划/.test(left)&&/改成|改去|结果|临时改|最后却|没去成|改吃|只好|还是去/.test(right))continue
+    const doing=/(?:教我|第一次|学会|练习|一起|陪我|带我|比赛|打|踢|骑|弹|吹|玩|看|唱|坐|搭|追|赶|乘|包|烤|煮|吃|尝|喝|喝完|点|做|买|送|拍|租|学|练|堆|采|捡|喂)(?:着|了|过|一场|一碗|一盘|一杯|两杯|那场|一份|一只|一个|一趟|第一次|最爱的|那家|最好吃的){0,3}$/.test(left)
+    const pivot=/(?:临时改|改去|改成|改吃|于是|结果|最后却|只好|反而|索性|干脆|倒是|但是|而是)[^ ]{0,7}$/.test(left)
+    const setting=/^(?:场|馆|店|站|课)?(?:附近|旁边|旁的|门口|外面|边上|路过|对面|后面|楼下|隔壁|结束后|回来后|之后|以后|的时候顺便)/.test(right)||/(?:路过|经过|途经|回程经过)$/.test(left)
+    const v=base+(doing?15:0)+(pivot?19:0)-(setting?38:0)
+    if(v>peak){peak=v;key=src.slice(start,end)}
+   }
+   if(peak>10)push(id,peak,key)
+  }
+  // School, play and sport.
+  zh(0,/篮球|投篮|投进三分|罚球线|上篮|扣篮/g,65)
+  zh(1,/棒球|垒球|全垒打|本垒打|打击笼/g,65)
+  zh(2,/高尔夫|迷你高球|推杆进洞/g,64)
+  zh(3,/足球|踢球|守门员|踢进点球|十二码点球|五人制足球/g,65)
+  zh(4,/网球(?!鞋)|羽毛球|羽球|匹克球|板式网球|混双比赛/g,61)
+  zh(5,/保龄球|保龄馆|连中全倒/g,66)
+  zh(6,/射箭|拉弓搭箭|箭靶/g,63)
+  zh(7,/冰壶|冰上打石壶/g)
+  zh(8,/马拉松|半马|晨跑|夜跑|长跑|短跑|跑步|跑完.{0,3}公里|跨栏|百米冲刺|跑操场/g,57)
+  zh(9,/滑雪板|单板滑雪|雪板公园/g,68)
+  zh(10,/骑行|骑.{0,4}(?:自行车|单车|脚踏车)|自行车赛|脚踏车|自行车|共享单车/g,56)
+  zh(11,/击剑|花剑|重剑|佩剑/g,68)
+  zh(12,/攀岩|抱石|岩壁|攀石|攀爬墙/g,67)
+  zh(13,/台球|桌球室|撞球|斯诺克|美式八球|黑八|球杆进袋/g,68)
+  zh(14,/体操|翻跟斗|翻筋斗|后空翻|蹦床|跳床/g)
+  zh(15,/排球|沙排|垫球|发排球/g,64)
+  zh(16,/拔河|拉大绳/g,67)
+  zh(42,/国际象棋|西洋棋|下象棋|棋盘上的皇后/g)
+  zh(106,/打水漂|打水飘|石子在水面.{0,4}跳/g,70)
+  zh(107,/飞镖|投镖/g)
+  zh(108,/乒乓|桌球(?:赛|拍|课|队|训练)|打桌球|抽球削球/g,67)
+  zh(109,/跳水台|跳板跳水|跳水比赛|跳进泳池/g,71)
+  zh(110,/冲浪板|冲浪(?!上网)|乘浪/g,60)
+  zh(111,/回旋镖|飞去来器/g)
+  zh(112,/板球|三柱门/g,67)
+  zh(113,/匹克球.{0,5}(?:厨房区|禁区)|匹克球吊球/g,91)
+  zh(114,/壁球|打墙球|壁网球/g,69)
+  zh(115,/冰球|冰上曲棍球/g,68)
+  zh(116,/橄榄球|达阵|英式榄球/g,64)
+  zh(117,/拳击|打拳|拳靶|打沙袋|练拳/g,62)
+  zh(118,/滑板场|玩滑板|滑滑板|滑板公园|滑板动作/g,64)
+  zh(119,/走扁带|走钢丝|踩扁带/g)
+  zh(120,/游泳|蛙泳|仰泳|自由泳|蝶泳|泳道|学会换气|游了.{1,4}米/g,63)
+  zh(121,/飞盘|飞碟高尔夫/g,63)
+  zh(122,/跳绳|跳大绳|双摇/g,65)
+  zh(123,/轮滑|溜旱冰|滑旱冰|直排轮|溜轮鞋/g,63)
+  zh(124,/接力棒|接力赛|百米接力|接力跑/g,74)
+  zh(125,/风帆板|帆板运动|滑浪风帆/g,73)
+  zh(193,/图书馆|借书|还书|读书会|书店|书架|一起看书|陪我读书|念故事书|睡前故事/g,47)
+  zh(194,/数学课|算术题|做题|写作业|抄笔记|补习|帮我复习|考前复习|上自习|小纸条|课本.{0,4}画心|书页.{0,4}爱心/g,58)
+  zh(195,/多米诺|骨牌|桌游|打麻将|打牌/g,48)
+  zh(198,/跷跷板|翘翘板|玩秋千|荡秋千|课间操|操场上玩|弹珠游戏/g)
+  zh(201,/毕业|学士帽|学位帽|拨穗|领学位|散学典礼/g,60)
+  // Journeys, transport, weather and outdoor moments.
+  zh(17,/登机口|候机|机场|搭飞机|坐飞机|航班|登机牌|起飞前|送机|接机/g,42)
+  zh(18,/(?:车站|地铁|站台|月台).{0,6}(?:走散|迷路|找不到|钥匙)|坐错地铁/g,76)
+  zh(19,/打车|出租车|的士(?!兵)|计程车|网约车|叫了辆车/g,47)
+  zh(20,/帆船|扬帆|出海航行/g)
+  zh(21,/放风筝|风筝线|纸飞机|滑翔伞/g,70)
+  zh(22,/公交车|公车|巴士|校车|末班公交|末班公车|夜班车|客运大巴/g,49)
+  zh(23,/摆渡船|渡轮|坐船过河|乘船过江|坐渡船|漂流/g)
+  zh(24,/浮潜|潜水|水肺|潜入海里/g,61)
+  zh(25,/滑雪|滑雪场|雪道/g,57)
+  zh(26,/电梯|升降机|电梯停电/g,46)
+  zh(27,/高铁|动车|火车|地铁|捷运|列车|轻轨|夜班火车|坐过站|站台|月台/g,40)
+  zh(28,/吊桥|索桥|绳桥|高空滑索/g)
+  zh(30,/有轨电车|叮叮车|搭电车|电车轨道/g)
+  zh(32,/露营|夏令营|搭帐篷|扎营|营火|篝火|宿营/g,59)
+  zh(33,/运河|贡多拉|威尼斯.{0,3}船/g)
+  zh(29,/火箭升空|登上月球|航天展|太空博物馆|宇航员/g)
+  zh(34,/停电|电闸跳了|万家灯火|整栋楼.{0,3}灯/g,40)
+  zh(48,/(?:行李箱|储物柜|柜子).{0,5}(?:密码|打不开|锁住)|密码锁/g,72)
+  zh(54,/广播电台|收音机|车载电台|调频|车里.{0,4}听歌/g,54)
+  zh(61,/(?:行李|旅行箱|行李箱).{0,5}(?:丢了|不见|忘在|落在|找不到)|丢了.{0,4}行李/g,75)
+  zh(62,/相机|拍下.{0,5}(?:月亮|夕阳|晚霞|日落|日出)|摄影|拍照|拍照片|拍立得|照片|拍月亮/g,39)
+  zh(65,/海边|沙滩|海滩|海风|赶海/g,27)
+  zh(36,/温室|植物园|花房|花展/g,50)
+  zh(77,/全家福|大合照|合影|合照|自拍|拍团体照|拍了张.{0,3}照/g,63)
+  zh(82,/烟花|焰火|放鞭炮|放炮竹|放仙女棒|放爆竹/g,59)
+  zh(85,/钓鱼|垂钓|钓竿|鱼竿|抛竿/g,63)
+  zh(90,/捡.{0,4}贝壳|收集贝壳|找贝壳|海螺壳/g,66)
+  zh(93,/看星星|数星星|满天星|星空|银河|北斗七星|星座|观星/g,49)
+  zh(100,/溜冰|滑冰|冰刀|企鹅/g,58)
+  zh(101,/河狸|海狸|拦河坝/g)
+  zh(103,/雨伞|撑.{0,6}伞|同一把伞|共伞|打伞|给我挡雨|躲雨|避雨|淋雨|淋湿|湿透|冒雨|下大雨|大雨中|雨中漫步|倾盆大雨|下着雨|雨越下越大|暴雨|下雨天/g,52)
+  zh(146,/(?:列车|地铁|火车|高铁|车厢|捷运).{0,7}(?:邻座|换座|座位|座号|靠窗|坐一起|坐在一起|坐我旁边)|卧铺|软卧|买了.{0,3}连座/g,75)
+  zh(147,/自驾游|自驾旅行|盘山公路|山路十八弯|公路旅行|租车旅行|开车兜风|开车环岛/g,60)
+  zh(148,/开合桥|吊起桥面|升降桥/g)
+  zh(149,/约在.{0,6}(?:广场|街口|路口)|迷路|找不到路|看地图|走错路|问路/g,54)
+  zh(150,/博物馆|美术馆|艺术馆|看展|看画展|参观展览|艺术展|画廊/g,53)
+  zh(151,/护照|入境卡|过海关|盖章入境|出入境|签证/g,53)
+  zh(153,/跳岛|环岛旅行|海岛游|游轮旅行|海岛旅行/g)
+  zh(154,/灯塔|信号旗|打旗语/g)
+  zh(156,/缆车|空中吊厢|空中吊椅|高空索道/g,60)
+  zh(157,/收拾行李|整理行李|打包行李|打包衣服|行李箱|旅行箱|登机箱|塞进.{0,3}背包/g,56)
+  zh(158,/骑.{0,3}(?:摩托|机车|电动车|电瓶车)|小摩托/g,59)
+  zh(161,/徒步|登山|爬山|山顶|登顶|越野徒步|健行|爬上山/g)
+  zh(162,/望远镜|天文台|天文馆|看土星/g,67)
+  zh(163,/逛夜市|摆摊|讨价还价|砍价|逛市集|跳蚤市场/g,42)
+  zh(164,/倒车入库|侧方停车|路边停车|找车位|停车位|停车场练|学开车|考驾照|驾校|驾考|教我开车|练车/g,64)
+  zh(165,/天际线|城市夜景|滨海湾|摩天大楼|高楼夜景/g,39)
+  zh(173,/堆雪人|打雪仗|下雪|初雪|第一场雪|剪雪花|雪花|雪地里/g,46)
+  zh(159,/寻宝|藏宝图|沉船探险/g)
+  zh(176,/流星雨|看流星|追流星|许愿的流星/g,68)
+  zh(184,/堆沙堡|沙雕比赛|挖沙子|沙滩城堡|沙子堆/g,66)
+  // Singing, instruments, letters, games, and making things together.
+  zh(38,/铅笔画|素描|画画|涂鸦|速写|画了.{0,4}肖像/g)
+  zh(39,/装饰圣诞树|挂彩灯|缠彩带|系蝴蝶结/g,61)
+  zh(50,/纽扣|扣子掉了|缝扣子|缝衣扣/g,58)
+  zh(51,/钢琴|电子琴|风琴|手风琴|琴键|四手联弹|双手联弹|弹琴|练琴|单簧管|黑管|长笛|竖笛|萨克斯|小号独奏|吹小号|吹口琴|管乐团|乐器合奏/g,66)
+  zh(52,/打鼓|架子鼓|爵士鼓|敲鼓|打击乐|鼓点/g,63)
+  zh(53,/钟楼|钟声|风铃|敲钟/g,48)
+  zh(55,/吉他|小提琴|大提琴|中提琴|竖琴|古筝|琵琶|尤克里里|乌克丽丽|拉二胡/g,65)
+  zh(56,/黑胶|唱片|留声机|唱盘/g,59)
+  zh(57,/手套|连指手套|围巾|配对游戏/g,38)
+  zh(59,/变魔术|扑克牌魔术|杯子戏法|魔术表演/g,60)
+  zh(63,/看电影|电影院|电影票|电影节|首映|午夜场|看了.{0,5}电影|一起追剧|看影片/g,52)
+  zh(64,/明信片|生日卡片|情书|手写信|写.{0,5}信给|给.{0,4}写信|写诗|小情诗|便签|告白信|留言条|冰箱贴|写.{0,3}贺卡/g,53)
+  zh(66,/成语接龙|词语接龙|文字接龙/g)
+  zh(43,/弹珠棋|独立钻石棋/g)
+  zh(67,/填字游戏|填字谜|猜字谜/g)
+  zh(78,/陶艺|陶瓷课|捏陶|拉坯|做陶器|做花瓶|捏泥人/g,65)
+  zh(79,/水彩画|油画|调色盘|颜料|丙烯画|画布|画油画/g,60)
+  zh(80,/折纸|纸鹤|纸船|纸星星|折了.{0,4}纸花|用纸折|折成.{0,4}(?:天鹅|爱心|小船|星星)|千纸鹤/g,74)
+  zh(81,/修表|修钟|手表坏了|钟表匠|修好.{0,4}手表/g)
+  zh(83,/缝补|缝衣服|缝口袋|刺绣|补衣服|绣花|十字绣/g,65)
+  zh(136,/手链|手绳|串珠|项链|手环|编手串|编手链/g,62)
+  zh(137,/彩绘玻璃|彩色玻璃|拼玻璃|做马赛克/g)
+  zh(138,/烛光晚餐|香薰蜡烛|手工蜡烛|点蜡烛|烛光下/g,57)
+  zh(139,/木工|拼家具|钉钉子|组装.{0,4}家具|组装书架|做鸟窝/g)
+  zh(140,/织毛衣|编织|织.{0,4}围巾|织帽子|织布|钩针|毛线团/g,69)
+  zh(141,/扎染|丝网印刷|印.{0,3}班服|印.{0,2}上衣|印.{0,3}t恤/g,58)
+  zh(142,/拼布|被子堡垒|被窝城堡|搭.{0,4}被子帐篷|枕头堡垒/g,66)
+  zh(185,/太阳系|天体轨道|太空旅行/g)
+  zh(186,/跳舞|共舞|舞会|双人舞|跳了.{0,3}舞|华尔兹|跳街舞|跳芭蕾|探戈|舞蹈课/g,62)
+  zh(187,/唱歌|唱了.{0,4}首|唱给我听|唱到.{0,4}哑|卡拉ok|唱\s?k(?:tv)?|去\s?ktv|麦克风|跑调|对唱|点歌|清唱|演唱会/g,63)
+  zh(188,/八音盒|音乐盒|摇篮曲|哄我睡.{0,3}歌/g,60)
+  zh(189,/合唱团|合唱队|大合唱|合唱比赛|和声练习|唱诗班/g,77)
+  zh(190,/摩斯密码|摩尔斯|敲墙|敲了.{0,3}墙|秘密暗号|敲床板|敲暗号/g,68)
+  // Food memories. Keep a dish ahead of the setting it was eaten in.
+  zh(68,/曲奇|饼干|布朗尼|马卡龙|华夫饼|姜饼|巧克力(?!蛋糕|冰淇淋|雪糕|奶茶|牛奶)|甜甜圈|纸杯蛋糕/g,47)
+  zh(69,/披萨|比萨饼|披萨饼|披萨店|披萨外卖|薄饼披萨|薄底披萨/g,61)
+  zh(70,/拿铁|咖啡(?!色|豆|粉)|美式咖啡|卡布奇诺|拉花|热可可|热巧克力|抹茶拿铁/g,42)
+  zh(71,/松饼|煎饼|班戟|铜锣烧|薄煎饼|煎饼果子/g,59)
+  zh(72,/冰淇淋|冰激凌|雪糕|冰棍|甜筒|圣代|冰棒|霜淇淋|冰激淋|冰琪淋|冰淇凌|雪条|冰品/g,49)
+  zh(73,/蛋糕|裱花|吹蛋糕上的蜡烛/g,50)
+  zh(74,/薯条|热狗|墨西哥卷饼|点餐|宵夜|夜宵|深夜食堂/g,39)
+  zh(75,/火锅|麻辣烫|咖喱|炖汤|煲汤|肉骨茶|煮汤|煮粥|鸡汤|关东煮|做饭|学做菜|炖肉|下厨|煮饭/g,52)
+  zh(76,/切西瓜|分西瓜|冰西瓜|吃西瓜|西瓜片|野餐/g,54)
+  zh(84,/奶茶|珍珠奶茶|波霸奶茶|珍奶|奶盖茶|加珍珠|珍珠鲜奶/g,58)
+  zh(126,/饺子|水饺|虾饺|煎饺|锅贴|小笼包|生煎包|叉烧包|蒸包子|包包子|馄饨|云吞|烧卖|港式点心|汤圆|粽子|小笼馒头/g,64)
+  zh(127,/咖啡豆|磨豆机|磨咖啡|手冲咖啡|烘豆|烘焙咖啡|烤咖啡豆/g,69)
+  zh(128,/面条|拉面|乌冬|乌龙面|意大利面|意面|米粉|米线|越南粉|河粉|叻沙|云吞面|牛肉面|拌面|炸酱面|热干面|阳春面|煮面|擀面条|荞麦面|一碗面/g,62)
+  zh(129,/三明治|汉堡|汉堡包|三文治|三明治店|汉堡排/g,61)
+  zh(130,/沙爹|沙嗲|烤肉|烤串|烤鸡翅|烤羊肉|烧烤|串烧|炭烤|烤棉花糖/g,63)
+  zh(131,/揉面|揉面团|发面|酸种|发酵|面包|馒头|吐司|酵母|欧包/g,60)
+  zh(132,/下午茶|茶会|泡茶|沏茶|茶壶|茶艺|茶点|司康|喝早茶/g,56)
+  zh(133,/糖果|软糖|棒棒糖|棉花糖|糖葫芦|水果糖/g,46)
+  zh(134,/寿司|刺身|便当|饭团|紫菜包饭|生鱼片/g,61)
+  zh(135,/可颂|牛角包|牛角面包|酥皮点心/g,58)
+  zh(143,/买菜|买水果|菜市场|杂货铺|逛超市|找零钱|菜摊/g)
+  zh(144,/榨汁|鲜榨|果汁|水果茶|柠檬水|水果冰沙|果昔/g,53)
+  zh(145,/炒粿条|炒果条|炒饭|炒面|炒河粉|炒米粉|炒福建面|福建虾面|福建炒虾面|海南鸡饭|炒菜|颠锅|小贩中心|大排档/g,69)
+  // Family, milestones, seasons and small gestures.
+  zh(86,/种花|养花|送花|花束|送.{0,4}(?:玫瑰|鲜花)|樱花|花店|花园|摘花|种下.{0,4}种子/g,45)
+  zh(104,/异地恋|远距离恋爱|打电话|通电话|打.{0,3}视频|语音聊天|视频通话|视频聊天|视讯|视像电话|跨时区|时差|通话.{0,4}小时|电话粥|聊到天亮/g,62)
+  zh(105,/盖被子|毛毯|同一床被子|抱着我|拥抱|依偎|相拥|陪床|生病|照顾我|发烧|住院|陪我看医生|安慰我|守了我一夜|陪我熬过|陪我度过|外婆的怀里|妈妈怀里/g,44)
+  zh(152,/圣诞老人|圣诞袜|平安夜|圣诞节|过圣诞/g,46)
+  zh(155,/农历新年|过年|年夜饭|春节|除夕|拜年|发红包|拿红包|压岁钱|贴春联|舞龙|舞狮|龙舟|元宵节|中秋节|端午节|花灯|提灯笼|逛庙会|迎财神|年初一/g,50)
+  zh(167,/浇花|浇水|窗台.{0,4}盆栽|种菜|种薄荷|种香草|浇灌|花盆|种番茄|种辣椒|种罗勒/g,61)
+  zh(180,/郁金香|花田|花海|向日葵田|菊花展/g,49)
+  zh(182,/蒲公英|吹飞花絮/g,61)
+  zh(191,/婚礼|伴娘|花童|捧花|走红毯|新娘|婚纱|婚宴/g,57)
+  zh(192,/吹蜡烛|生日会|生日派对|过生日|庆生|生日愿望|生日快乐|许生日愿/g,53)
+  zh(196,/万圣节|不给糖就捣蛋|讨糖|要糖果/g,65)
+  zh(199,/抬沙发|搬沙发|搬家具|沙发.{0,5}(?:卡住|搬不进|进不去|进门)|搬.{0,5}家具/g,74)
+  zh(200,/洗衣房|洗衣机|烘干机|晒衣服|晾衣服|叠衣服|洗衣服|袜子|洗衣店/g,55)
+  zh(202,/圣诞树|交换礼物|拆礼物|包礼物|圣诞礼物|秘密圣诞老人|包装礼物|礼物盒|包装纸/g,66)
+  zh(203,/订婚|求婚|结婚|交换戒指|结婚戒指|婚戒|婚姻纪念日|钻戒|婚礼誓言|结婚纪念|单膝跪地|结婚证|领证/g,67)
+  zh(204,/新家|搬家|租房|新房子|钥匙|乔迁|签下租约|同居|新公寓|搬进.{0,5}家/g,47)
+  zh(205,/倒数跨年|跨年|新年倒数|新年倒计时|新年快乐|元旦|倒计时.{0,4}新年|零点钟声/g,64)
+  // Animals. A grooming action is a better clue than a species alone.
+  zh(87,/(?:小狗|狗狗|小猫|猫咪|猫猫|宠物|狗子|柴犬|金毛|柯基|狗|猫).{0,6}(?:洗澡|洗脚|洗了澡|泡泡浴|一身泥|满身泥|洗个澡|擦爪子)|给.{0,4}(?:猫|狗|宠物)洗/g,83)
+  zh(88,/羊群|小绵羊|牧羊|小羊羔|放羊/g)
+  zh(89,/遛狗|小狗|狗狗|狗子|小犬|狗崽|幼犬|柴犬|金毛犬|拉布拉多|哈士奇|柯基|泰迪犬|大熊猫|鹦鹉|给.{0,5}(?:猫|狗|鸟|宠物)拍照/g,48)
+  zh(91,/养蜂|蜂巢|蜂蜜|蜜蜂/g,46)
+  zh(92,/海龟|小乌龟|放生乌龟/g)
+  zh(94,/松鼠|橡果|捡橡子/g)
+  zh(95,/兔子|兔兔|小白兔|小兔/g,51)
+  zh(96,/蝴蝶(?!结|效应)|捕蝶/g,55)
+  zh(98,/青蛙|蝌蚪|捉青蛙/g)
+  zh(99,/蜘蛛网|蜘蛛结网|小蜘蛛/g)
+  zh(102,/小猫(?!头鹰)|猫咪|猫猫|猫粮|流浪猫|逗猫|撸猫|橘猫|奶猫|领养.{0,5}猫|收养.{0,5}猫/g,42)
+  zh(166,/萤火虫|萤光虫/g,66)
+  zh(170,/果蝠|蝙蝠洞/g)
+  zh(168,/小鸭|鸭子|鸭宝宝|野鸭|天鹅(?!绒)/g,55)
+  zh(169,/刺猬|摘黑莓|采黑莓/g)
+  zh(171,/候鸟|雁群|大雁南飞|雁阵/g)
+  zh(174,/蜗牛|摘草莓|采草莓|草莓园|果园采摘|果酱/g,60)
+  zh(175,/猫头鹰|小鸮/g,60)
+  zh(177,/蚂蚁搬家|蚂蚁窝|小蚂蚁/g,58)
+  zh(179,/水母|海蜇|海月水母/g,61)
+  zh(181,/北极狐|狐狸|雪狐/g)
+ }
+ const plant=Object.entries({mint:/\bmint\b|薄荷/,basil:/\bbasil\b|罗勒|羅勒/,rosemary:/\brosemary\b|迷迭香/,tomato:/\btomato(?:es)?\b|番茄|西红柿/,chili:/\b(?:chili|chilli|jalapeno)(?:s|es)?\b|辣椒/}).find(([key,rx])=>rx.test(all))?.[0]
+ if(plant&&/\b(?:planted|grew|garden|gardening|grow|growing|plants?|pot|pots|seedlings?|watered|watering|balcony|windowsill|seeds?|alive|wilting)\b|花盆|阳台|陽台|枯|种植|種植|养活|養活|种了|種了|浇水|澆水|窗台/.test(src))push(167,74,'herb garden')
+ const unitRaw=raw.match(/\b(?:apartment|apt\.?|flat|unit|room)\s*#?([a-z]?\d{1,4}[a-z]?)\b/i)
+ const unit=unitRaw?unitRaw[1].toUpperCase():''
+ if(unit&&/\b(?:moved|our first|keys?|signed|lease|new home|new place|rented)\b/.test(src))push(204,66,'keys')
+ const lightsOut=/\b(?:(?:court |flood|street)?lights? (?:went|were|turned|shut|cut|switched|gone) (?:out|off|dark)|dark court|after dark|in the dark|lights? out|phone (?:as|for) (?:a |the )?(?:light|torch)|flashlights?)\b|熄灯|关灯/.test(all)
+ const kitchen=/\b(?:forgot|forget|left out|without|missed|no|skipped|didnt add) (?:all |to add )?(?:the |any )?sugar\b|忘了放糖|没放糖/.test(all)?'sugar':
+  /(?:salt[^.]{0,36}sugar|sugar[^.]{0,36}salt|too salty)/.test(all)?'salt':/\b(?:burnt|burned|charred|burning|burn)\b|烤焦/.test(all)?'burn':''
+ const heart=/\bheart (?:shaped|shape|cookies|pancakes)|\bshape of (?:a )?heart\b|爱心|心形/.test(all)
+ const gift={label,plant,unit,train,platform,air,shape,stock,umbrella,rainColor,paperColor,side,wet,petName,animal,
+  length,all,src,line,gapHours,years,tuneName,voice,lightsOut,kitchen,heart,activity,
+  clockBackward:offset?.[2]==='behind',callSign:/\b(?:phone|flashlight|torch)\b/.test(all),
+  dashboard:/\bdashboard\b|仪表盘/.test(all),singular:/\b(?:joke|saying|catchphrase|line|word|text)\b/.test(all)}
+ if(memoryCache.size>=36)memoryCache.clear()
+ memoryCache.set(memo,gift)
+ return gift
+}
+
 const studioLooks=new Map(), studioMemo=new Map()
 const flavorBook={
  strawberry:['Strawberry','#ff5570','#b31845','strawberr(?:y|ies)|strawbery|草莓'],
@@ -17828,6 +18724,20 @@ function studioRead(m){
    if(kind==='sky')named(93,38,label+' in the stars','One point of light at a time, a familiar shape appears.','I’ll look for it again when we’re apart.','Follow the numbers from 1 to '+skyPaths[key].length+'. Tap the stars or slide between them.')
   }
  }
+ if(/\b(?:fold(?:ed|ing|s)?|origami|paper|ticket|receipt|wrapper|napkin|map)\b|折|纸|紙|摺/.test(src)){
+  const shape=episode(m).shape
+  if(shape){
+   const title='Paper '+shape
+   addLook(80,'paper',shape,title,0,57,episode(m).paperColor,title,'Four creases to bring the '+shape+' to life.','One last crease and it’s yours to keep.','Drag each gold tip to the middle and release. Make four folds.')
+  }
+ }
+ if(/\b(?:brolly|umbrellas?|parasols?)\b|伞|傘/.test(src)){
+  const hue=episode(m).rainColor
+  if(hue&&/^(?:red|pink|blue|green|purple|orange|teal|white|yellow|black|rainbow|clear)$/.test(hue)){
+   const label=hue[0].toUpperCase()+hue.slice(1)+' umbrella'
+   addLook(103,'canopy',hue,label,0,23,'',label,'One umbrella. Just enough room if you walk close together.','Both of you made it through the rain.')
+  }
+ }
  const tea=pos('bubble tea|bobas?|milk teas?|pearl tea|tapioca tea|bubble milk tea|奶茶|珍珠奶茶')
  if(tea>=0){
   const f=flavor(tea,/brown sugar|黑糖/.test(src)?'caramel':'classic')
@@ -17856,12 +18766,644 @@ function styledGame(g,v){
  return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
 }
+// Play a short, unaltered piece of the sender's own language. Each round
+// contains only 2–4 magnets. Long memories remain whole on the revealed card.
+function bitsOf(text){
+ const plain=String(text||'').trim().replace(/\s+/gu,' ')
+ if(!plain)return {join:' ',words:[]}
+ const spaced=plain.split(' ')
+ if(spaced.length>=2&&spaced.filter(s=>/[\p{L}\p{N}]/u.test(s)).length>=2)return {join:' ',words:spaced}
+ const graphemes=typeof Intl!=='undefined'&&Intl.Segmenter?
+  Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(plain),g=>g.segment):Array.from(plain)
+ const words=[]
+ for(const bit of graphemes){
+  if(words.length&&/^[\p{P}\s]$/u.test(bit))words[words.length-1]+=bit
+  else words.push(bit)
+ }
+ return {join:'',words}
+}
+function phraseFor(m,h){
+ const whole=m.body.trim().split(/(?<=[.!?。！？])\s+/u).find(s=>bitsOf(s).words.length>=2)||m.body
+ const quote=h.voice&&bitsOf(h.line).words.length>=2?h.line:''
+ const {join,words}=bitsOf(quote||whole)
+ // Five to eight short words fit on one card if we keep adjacent words
+ // together. Never split a character or re-punctuate the original line.
+ if(words.length>4&&words.length<=8&&words.join(join).length<=44){
+  const n=words.length>6?4:3,chunks=[]
+  for(let i=0;i<n;i++)chunks.push(words.slice(Math.round(words.length*i/n),Math.round(words.length*(i+1)/n)).join(join))
+  if(chunks.every(q=>q.length<=16))return {join,lines:[chunks],quote}
+ }
+ const a=words.slice(0,12)
+ // For an excerpt, end at a natural pause if one is available.
+ if(words.length>12){
+  for(let i=11;i>=6;i--)if(/[,;:，、。！？…—]$/u.test(a[i])){a.splice(i+1);break}
+ }
+ const lines=[]
+ while(a.length){
+  let k=a.length===5?3:min(4,a.length)
+  while(k>2&&a.slice(0,k).join(join).length>36&&a.length-k!==1)k--
+  if(a.length===k+1&&k>2)k--
+  if(a.length===k+1&&k===2)k=3
+  lines.push(a.splice(0,k))
+ }
+ return {join,lines,quote}
+}
+function initialOf(name){
+ return String(name||'').match(/[\p{L}\p{N}]/u)?.[0].toLocaleUpperCase()||'♥'
+}
+function fitInk(caption,x,y,width,size,color='#3b1e3b',ctx=c){
+ const s=String(caption)
+ ctx.save();ctx.fillStyle=color;ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.font='800 '+size+'px DM,system-ui,sans-serif'
+ const w=ctx.measureText(s).width
+ if(w>width)ctx.font='800 '+max(12,Math.floor(size*width/w))+'px DM,system-ui,sans-serif'
+ ctx.fillText(s,x,y,width);ctx.restore()
+}
+function trimLabel(value,limit=18){
+ const pts=Array.from(value||'')
+ return pts.length>limit?pts.slice(0,limit-1).join('')+'…':pts.join('')
+}
+function paperWords(api,piece){
+ const {rect:r,dot:o,line:l,c}=api,{lines,join}=piece
+ const ink='#4b203b',card='#fff8de',warm='#ffd575',red='#c53c44',mint='#98edc6'
+ let row=0,showing=true,order=[],step=0,gone=[],wrong=-1,pulse=0,turning=0,last='',finished=false
+ const say=s=>{if(s!==last){api.say(s);last=s}}
+ const phrase=()=>lines[row]
+ const layout=i=>[phrase().length===2||i!==2||phrase().length!==3?174+252*(i%2):300,phrase().length===2?258:223+80*Math.floor(i/2)]
+ function deal(){
+  showing=true;gone=[];step=0;wrong=-1;turning=0;pulse=0
+  const n=phrase().length
+  order=Array.from({length:n},(_,i)=>(i+row%(n-1)+1)%n)
+  if(n===4&&row%2===0)order=[2,0,3,1]
+ }
+ function tab(x,y,w,h,bg,txt,size,active=true){
+  r(x-w/2-2,y-h/2+1,w+4,h+5,ink,9)
+  r(x-w/2,y-h/2,w,h,bg,7)
+  r(x-w/2+6,y-h/2+4,w-12,3,'#fff8d796',1)
+  if(active)fitInk(txt,x,y,w-17,size,ink)
+ }
+ deal()
+ return {tap(x,y){
+  if(finished||turning>0)return
+  if(showing){
+   if(Math.abs(x-300)<143&&Math.abs(y-262)<41){showing=false;api.tone(67);say('Tap the first remaining piece.')}
+   return
+  }
+  if(x>=434&&x<=582&&y<66){showing=true;wrong=-1;return}
+  const i=order.findIndex((_,i)=>!gone[i]&&Math.abs(x-layout(i)[0])<115&&Math.abs(y-layout(i)[1])<35)
+  if(i<0)return
+  if(phrase()[order[i]]!==phrase()[step]){
+   wrong=i;pulse=.42;api.tone(49,.1);say('Try another piece or tap Peek.');return
+  }
+  gone[i]=true;wrong=-1;step++
+  api.tone(62+step*3);api.fx(...layout(i),mint)
+  if(step===phrase().length){
+   turning=.62;say(row===lines.length-1?'Just the way you wrote it.':'That line is back together.')
+  }else say(step+' of '+phrase().length+' · What comes next?')
+ },draw(t,dt,elapsed=dt){
+  if(instant)t=0
+  if(turning>0&&!finished){
+   turning=max(0,turning-min(.2,elapsed))
+   if(!turning){
+    if(row===lines.length-1){finished=true;api.win()}
+    else {row++;deal()}
+   }
+  }
+  pulse=max(0,pulse-dt)
+  const q=phrase(),done=q.slice(0,step).join(join),full=q.join(join)
+  r(20,10,560,339,'#442038db',15)
+  r(24,14,552,331,'#784355',11);r(29,19,542,321,'#f5c797',8)
+  for(let y=36;y<340;y+=24)l(31,y,569,y,'#b2745a32',2)
+  r(42,63,516,115,ink,6);r(46,66,508,107,card,4)
+  for(let i=0;i<3;i++)l(49,92+i*31,550,92+i*31,'#7b9fb54a',1.3)
+  r(52,71,3,95,'#edaba480')
+  for(const [x,y] of [[64,65],[536,65]]){o(x,y+2,9,ink);o(x,y,8,red);o(x-2,y-2,3,'#fff09c')}
+  const top=lines.length>1?'Part '+(row+1)+' / '+lines.length:'Our words'
+  fitInk(top,128,41,142,19,ink)
+  for(let i=0;i<q.length;i++){
+   let x=301+30*(i-(q.length-1)/2)
+   o(x,42,9,ink);o(x,42,6,i<step?mint:'#ffecd6')
+  }
+  const display=showing||turning||finished?full:done?done+' …':'…'
+  if(display.length>27&&q.length>1){
+   const k=Math.ceil(q.length/2)
+   const visible=showing||turning||finished?q:q.slice(0,step)
+   fitInk(visible.slice(0,k).join(join),300,102,465,24,ink)
+   fitInk(visible.slice(k).join(join)+(showing||turning||finished?'':' …'),300,136,465,24,ink)
+  }else fitInk(display,300,121,466,29,ink)
+  if(showing){
+   pixelCharm('♥',300,213,38+2*sin(t*3),t)
+   tab(300,263,264,63,warm,step?'Keep going':'Mix the pieces',24)
+   if(!step)say('Remember the line, then mix it up.')
+   api.showHint?.(300,262)
+  }else{
+   tab(503,39,115,36,warm,'Peek',18)
+   for(const [i,v] of order.entries()){
+    const [X,Y]=layout(i)
+    if(gone[i]){r(X-108,Y-25,216,54,'#b5776069',6);pixelCharm('♥',X,Y,25,t);continue}
+    const offset=wrong===i&&pulse&&!instant?3*sin(39*pulse):0
+    tab(X+offset,Y,221,59,wrong===i&&pulse?'#ffb198':[card,'#b9e5e3','#ffd990','#ffcccc'][i],q[v],25)
+   }
+   const pick=order.findIndex((k,i)=>!gone[i]&&q[k]===q[step])
+   if(pick>=0&&api.showHint)api.showHint(...layout(pick))
+  }
+ }}
+}
+// The authored four-corner workshop and the new paper keepsakes share the same
+// drag targets. A second tap can finish any crease without a continuous drag.
+function foldKeepsake(api,g,h){
+ const {rect:r,dot:o,line:l,text:w,c}=api,ink='#48223a',cream='#fff9db',sun='#ffcc59',berry='#c53b49'
+ const [base,shade,light]=keepsakeColors[h.paperColor]||['#fff1c6','#efa08c','#fffdeb']
+ const stock=h.stock==='paper'?'':h.stock.toUpperCase()
+ const X=304,Y=177
+ let n=0,drag=false,chosen=false,progress=0,goal=0,closed=false,seal=0,tip='',miss=0
+ const status=s=>{if(tip!==s){tip=s;api.say(s)}}
+ const corner=i=>[X+144*cos(i*PI/2),Y+144*sin(i*PI/2)]
+ const near=(x,y,pt,range=47)=>Math.hypot(x-pt[0],y-pt[1])<=range
+ function doFold(){
+  if(closed||n>3)return
+  const i=n++
+  chosen=drag=false;goal=progress=0;miss=0
+  api.tone(63+3*i,.21);api.fx(X,Y,sun)
+  if(n===4){closed=true;status('One '+h.shape+', folded by you.')}
+ }
+ function bend(x,y){
+  if(drag)goal=near(x,y,[X,Y],api.easy?65:48)?1:cap(1-Math.hypot(x-X,y-Y)/144,0,.91)
+ }
+ const marks=[[1,0,3],[2,1,4],[4,2,2],[5,3,4],[6,1,2],[8,3,1],[9,0,3],[11,1,2],[12,2,3]]
+ function ticket(x,y){
+  at(x,y,1,()=>{
+   r(-51,-71,102,145,'#351d35ac',8);r(-50,-72,100,142,ink,7);r(-47,-69,94,135,'#fff5d7',4)
+   r(-44,-64,88,30,'#ce4056',3)
+   fitInk(stock||'PAPER',0,-49,81,15,'#fff7de')
+   if(/PARKING/.test(stock)){
+    r(-19,-27,38,39,'#255774',6);fitInk('P',0,-7,32,31,cream)
+   }else if(/RECEIPT/.test(stock)){
+    for(let i=0;i<4;i++){r(-34,-24+i*9,28+(i*11)%26,3,ink);r(19,-24+i*9,16,3,ink)}
+   }else pixelCharm(/TRAIN|BUS/.test(stock)?'🚆':'♥',0,-6,35)
+   for(let j=0;j<8;j++)r(-42+j*11,19,7,2,'#b99976')
+   for(let [i,a,b] of marks)r(-38+i*5,27+a, b,19-a,ink)
+   r(-33,53,66,3,'#d49475')
+   o(-47,20,5,ink);o(47,20,5,ink)
+  },-.13)
+ }
+ const edge=(x,y,z,t,i)=>{
+  c.save();c.translate(x,y);c.rotate(i*PI/2)
+  const B=144*(1-z)
+  // Two faces of each hinged flap. The moving edge disappears exactly once at the fold.
+  const back=B<72
+  poly(ink,71,-76,B+(back?-4:4),0,71,76)
+  poly(back?shade:base,72,-71,B,0,72,71)
+  if(B>74){
+   poly(light,72,-69,B-2,0,72,-8)
+   for(let j=0;j<4;j++){
+    const x=75+j*12
+    if(x<B-8){const h=(B-x)/(B-72)*45;r(x,-h/2,3,h,'#7532444f')}
+   }
+  }
+  if(B<70){
+   poly(i%2?base:light,72,65,B+3,0,72,-3)
+   l(B+3,0,70,-1,'#5426366b',1.2)
+   if(z>.95)for(let j=0;j<6;j++)r(66,-49+18*j,2,9,'#7c354d88')
+  }
+  l(72,-70,72,70,ink,2.8)
+  if(i===n){
+   if(B>50)for(let j=0;j<4;j++)o(28+(B-48)*j/4,0,3+sin(t*4+j),ink)
+   o(B,0,21,ink);o(B,0,17,goal===1?'#74edba':sun);o(B-4,-5,5,cream)
+   if(!instant)for(let j=0;j<3;j++)o(B+23+5*sin(t*3+j),-14+14*j,2.2,cream)
+  }
+  c.restore()
+ }
+ return {
+  tap(x,y){
+   if(closed)return
+   if(chosen&&near(x,y,[X,Y],55)){doFold();return}
+   if(near(x,y,corner(n))){drag=chosen=true;goal=0;miss=0}
+   else{drag=false;miss=1.35}
+  },
+  move:bend,
+  up(x,y){
+   if(!drag||closed)return
+   bend(x,y);drag=false
+   if(goal===1)doFold()
+   else {goal=0;chosen=true}
+  },
+  cancel(){drag=chosen=false;goal=0},
+  draw(t,dt,elapsed=dt){
+   if(instant)t=0
+   miss=max(0,miss-dt);progress+=min(1,dt*18)*(goal-progress)
+   r(0,0,600,360,'#38113239')
+   r(11,289,578,56,'#532341ab',9)
+   for(let j=0;j<4;j++){
+    const a=236+j*43
+    o(a,330,10,ink);o(a,330,7,j<n?'#75f3cd':'#c98e69')
+    if(j<n)pin(a,330,5,cream)
+   }
+   if(stock)ticket(87,158)
+   else{r(26,95,116,118,ink,8);r(30,98,108,110,'#fff4de',7)
+    studioPaint(c,g.look,84,149,83);fitInk('Fold '+min(4,n+1)+' / 4',84,192,100,16,ink)}
+   // Show the finished shape on a small pinned swatch as a visual target.
+   if(!closed&&stock){
+    r(474,95,110,123,ink,6);r(478,99,102,115,'#fff5db',3);r(506,91,45,14,'#dc8764')
+    studioPaint(c,g.look,529,152,88);fitInk(h.shape,529,199,96,17,ink)
+   }
+   if(!closed||seal<.33){
+    c.save()
+    if(closed){c.globalAlpha=1-cap(seal/.33);c.translate(X,Y);c.scale(1-seal,1-seal);c.translate(-X,-Y)}
+    r(X-76,Y-76,152,152,ink,4);r(X-73,Y-73,146,146,base)
+    for(let j=0;j<4;j++)edge(X,Y,j<n?1:j===n?progress:0,t,j)
+    o(X,Y,28,ink);o(X,Y,24,goal===1?'#73e7bd':cream)
+    if(goal===1)w('✓',X,Y,30,ink)
+    else studioPaint(c,g.look,X,Y,42)
+    c.restore()
+   }
+   if(closed){
+    const before=seal;seal=min(1,seal+(instant?1:min(.17,elapsed)))
+    const u=smooth(seal/.37)
+    glow(X,Y,93*u,'#ffe493');studioPaint(c,g.look,X,Y-17*u,232*u,instant?0:.055*sin(seal*5))
+    if(before<1&&seal>=1)api.win()
+   }else{
+    const go=corner(n);api.showHint?.(...go)
+    status(miss?'Start at the gold tip.':(n+1)+' / 4 · '+(goal===1?'Release to fold':chosen?'Tap the middle or drag the tip in':'Fold the gold tip inward'))
+   }
+  }
+ }
+}
+// Personal names, clock labels and words stay on the stop. Look keys contain
+// only known artwork tokens, never user-provided markup or free text.
+// Small, hand-drawn props illustrate a detail while keeping each game's
+// existing touch area. Coordinates are in the 600 by 360 game space.
+function syrupHeart(x,y,w,h,baked=false){
+ const rows=[
+  '   oooo     oooo   ',
+  '  ohhhho   ohhhho  ',
+  ' ohhfffhooohffffho ',
+  'ohhffffffffffffffho',
+  'ohfffffffffffffffho',
+  'ohffffffffffffffffo',
+  'ohfffffffffffffffoo',
+  ' offffffffffffffso ',
+  ' offhffffffffffsso ',
+  '  offfffffffffsso  ',
+  '   offfffffffsso   ',
+  '    offfffffsso    ',
+  '     offfffsso     ',
+  '      offfsso      ',
+  '       ofsso       ',
+  '        oso        ',
+  '         o         ']
+ const pal=baked?{o:'#643234',h:'#ffdea1',f:'#eea359',s:'#be633b'}:{o:'#64243b',h:'#ffdda2',f:'#ffca63',s:'#ce7044'}
+ const px=w/19,py=h/17
+ c.save();c.translate(round(x-w/2),round(y-h/2))
+ for(let i=0;i<rows.length;i++){
+  for(let j=0;j<19;){
+   let k=j+1
+   while(k<19&&rows[i][k]===rows[i][j])k++
+   const col=pal[rows[i][j]]
+   if(col){c.fillStyle=col;c.fillRect(round(px*j),round(py*i),round(px*k)-round(px*j),max(1,round(py*(i+1))-round(py*i)))}
+   j=k
+  }
+ }
+ const flecks=baked?[[4,5],[8,8],[11,5],[14,7],[9,12],[11,10],[5,9],[15,4]]:[[3,5],[10,8],[14,4],[12,10],[8,6],[9,11]]
+ for(const [u,v] of flecks){
+  c.fillStyle=baked?'#673336':'#c5713b'
+  c.fillRect(round(px*u),round(py*v),max(2,round(px*1.4)),max(2,round(py*1.4)))
+ }
+ c.restore()
+}
+function cakeCharm(age,x,y,t,size=1){
+ c.save();c.translate(x,y);c.scale(size,size)
+ const dark='#552239',gold='#ffbb58',cream='#fff4c1'
+ for(let j of [-1,1]){
+  rect(j*25-4,12,8,45,dark)
+  rect(j*25-2,13,4,44,cream)
+ }
+ rect(-47,-24,94,53,dark,9);rect(-43,-20,86,44,'#bd3753',7)
+ rect(-41,-18,82,35,'#eb5665',6);rect(-32,-17,64,3,'#ffa77e')
+ for(let j of [-1,1]){
+  star(31*j,2,5+sin(2*t+j),gold)
+  dot(31*j,2,2,cream)
+ }
+ fitInk(age,0,4,48,31,dark);fitInk(age,0,1,48,31,cream)
+ for(let j=0;j<2;j++){
+  const X=14*(2*j-1)
+  rect(X-5,-43,11,21,dark);rect(X-3,-42,7,20,cream)
+  for(let q=0;q<3;q++)rect(X-3,-40+q*6,7,3,j?'#62c5ce':'#ff7590')
+  const v=sin(t*6+j*3)
+  dot(X,-50,8,'#ff9247')
+  rect(X+round(2*v)-3,-59,6,11,gold,2);dot(X,-48,5,cream)
+ }
+ c.restore()
+}
+function departureLabel(msg,x,y,w=170){
+ const ink='#291b38',lemon='#ffdf8b'
+ for(let i of [-1,1]){
+  rect(x+i*(w/2-11)-2,0,5,y-14,ink)
+  rect(x+i*(w/2-11),0,2,y-14,'#bd876b')
+ }
+ rect(x-w/2-2,y-22,w+4,47,ink,4);rect(x-w/2+1,y-20,w-2,41,'#eaad68',3);rect(x-w/2+4,y-17,w-8,35,ink,3)
+ for(let i of [-1,1])dot(x+i*(w/2-11),y,2,lemon)
+ fitInk(msg,x,y,w-33,22,lemon)
+}
+
+// Preserve the order of the scoops the sender described. Choose from
+// existing ingredient illustrations only and exclude negated ingredients.
+function sharedScoops(h){
+ const items=[]
+ const source=h.src.replace(/\bicecream(s)?\b/g,'ice cream')
+ const dessert=/\b(?:gelatos?|ice creams?|sorbets?|froyo|sundaes?|frozen yogurts?|soft serve)\b|冰淇淋|冰激凌/g
+ const anchors=[...source.matchAll(dessert)].map(m=>m.index)
+ if(!anchors.length)return []
+ for(const [key,[label,,,rx]] of Object.entries(flavorBook)){
+  const patterns=rx.split('|'),en=patterns.filter(s=>!/[一-龥]/.test(s)),zh=patterns.filter(s=>/[一-龥]/.test(s))
+  const expression=new RegExp('\\b(?:'+en.join('|')+')\\b'+(zh.length?'|'+zh.join('|'):''),'g')
+  for(const hit of source.matchAll(expression)){
+   const i=hit.index,before=source.slice(0,i),after=source.slice(i+hit[0].length)
+   if(/\b(?:no|without|not|hate|hated|skipped|instead of|allergic to|dont like)(?: (?:any|the|a|eating))? $|不喜欢$|不要$|讨厌$/.test(before))continue
+   if(/^(?: (?:cat|kitten|dog|shirt|car|tea|trees?|latte|shop|cookies?|pie|jacket|umbrella|cake|socks?))\b/.test(after))continue
+   if(!anchors.some(j=>Math.abs(j-i)<66&&!/\b(?:after|before|earlier|later|went to|on the way|then we|played|while)\b/.test(source.slice(Math.min(i,j),Math.max(i,j)))))continue
+   items.push({key,i,label});break
+  }
+ }
+ return items.sort((a,b)=>a.i-b.i).slice(0,4)
+}
+// A number on the key and a nursery label for the balcony pots.
+function nameSeedlings(x,t,index,key,thirsty){
+ const light={mint:'#aff8a3',basil:'#dcf772',rosemary:'#adeace',tomato:'#c1ee75',chili:'#acf386'}[key]
+ const shade=key==='rosemary'?'#328e78':'#398b46',rim='#283d3a'
+ const length=thirsty?24:49+index%2*7,tilt=thirsty?7:round(3*sin(t*1.6+index)),top=253-length
+ const xx=x+tilt
+ line(x,254,xx,top,rim,6);line(x,254,xx,top,shade,3)
+ for(let i=0;i<(thirsty?1:3);i++){
+  const yy=top+i*13,origin=xx-tilt*i*.27,span=thirsty?18:i===0?14:22
+  for(let a of [-1,1]){
+   const lean=thirsty?6:-11+(key==='rosemary'?-9:i*2)
+   const u=round(origin+a*span),v=yy+lean
+   if(key==='rosemary'){
+    for(let j=0;j<3;j++)line(origin,yy,u-a*j*6,v-3*j,j===0?rim:j===1?shade:light,4)
+   }else{
+    const h=key==='basil'?10:7,mid=round((origin+u)/2)
+    poly(rim,origin,yy+1,mid,v-h-2,u+2*a,v-2,u-3*a,v+h-3,mid,v+h+4,origin,yy+5)
+    poly(shade,origin,yy,mid,v-h,u,v,u-3*a,v+h-4,mid,v+h+2,origin,yy+3)
+    line(origin,yy,u-a*5,v,light,3)
+    rect(u-5,v-4,5,3,light)
+   }
+  }
+ }
+ if(!thirsty&&(key==='tomato'||key==='chili')){
+  for(let a of [-1,1]){
+   const u=xx+14*a,v=top+16+6*a
+   if(key==='tomato'){dot(u,v,9,rim);dot(u,v,7,'#f54849');rect(u-4,v-5,4,3,'#ffad73')}
+   else{poly(rim,u-6,v-4,u+7,v-3,u+3,v+15,u-8,v+22);poly('#ff5949',u-4,v-2,u+4,v-1,u+1,v+13,u-6,v+17)}
+   rect(u-2,v-9,5,6,shade)
+  }
+ }
+}
+
+function personalize(base,m){
+ if(!base||!m?.body?.trim())return base
+ const h=episode(m),{petName:name,train,shape,stock,rainColor,platform,air,all,years,lightsOut,kitchen,tuneName}=h
+ const g={...base,detail:h}
+ const title=s=>trimLabel(s,38)
+ const names=String(d.to||'').trim(),signature=String(d.from||'').trim()
+ const initials=[initialOf(names),initialOf(signature)]
+ const live={...h,initials,recipient:trimLabel(names,13),sender:trimLabel(signature,13)}
+ const use=(name,story,ending,goal)=>{
+  if(name)g.title=title(name)
+  if(story)g.story=story
+  if(ending)g.ending=ending
+  if(goal)g.goal=goal
+ }
+ let custom=null
+ switch(g.id){
+  case 80:
+   if(shape){
+    const paper=stock==='paper'?'paper':stock
+    const article=/^[aeiou]/i.test(paper)?'an':'a'
+    use(stock==='paper'?'A paper '+shape:'The '+stock+' '+shape,
+     'Turn '+article+' '+paper+' into a '+shape+' in four little folds.',
+     h.dashboard?'One little '+shape+' for the dashboard.':'One last crease. A '+shape+' to keep.',
+     'Drag the gold tip into the middle and release, or tap the tip and then the center. Make four folds.')
+    g.demo=[[.57,448,177,304,177,.65],[1.94,304,321,304,177,.65],[3.15,160,177,304,177,.65],[4.42,304,33,304,177,.65]]
+    custom=api=>foldKeepsake(api,g,live)
+   }
+   break
+  case 89:
+   if(name){
+    use((train?'Find ':'Portraits of ')+name,
+     train?'Can you get three photos of '+name+' before the last train leaves?':
+      name+' keeps moving just as the camera clicks.',
+     train?'The train can go. We got the pictures.':'Three pictures of '+name+'. Which one would you keep?',
+     'Slide the lens over '+name+'. Tap the camera when the ring turns gold. Take three pictures.')
+   }
+   break
+  case 87:
+   if(name)use('Bath time for '+name,'All those muddy footprints lead to '+name+'.',
+    name+' is clean. The bathroom is another story.','Rub all six muddy patches until they bubble. Tap the shower to rinse '+name+'.')
+   break
+  case 102:
+   if(!name&&/\b(?:kitten|adopted|shelter|rescued)\b/.test(all))use('A kitten comes home','The first toy is a ball of yarn.','One tired kitten, finally home.')
+   else if(name)use('Five more minutes with '+name,name+' has one eye on that ball of yarn.',
+    name+' is finally ready for a nap.','Put the yarn just ahead of '+name+'. Leave a small gap and hold still for four pounces.')
+   break
+  case 103:
+   if(h.umbrella||h.wet){
+    const cover=rainColor?rainColor+' umbrella':'umbrella'
+    use(rainColor?'Under the '+cover:'Room for two',
+     h.wet?'This time, let’s get both of us home dry.':'Just the two of us and one '+cover+'.',
+     h.wet?'Even the '+(h.side?h.side+' ':'')+(/sleeve/.test(all)?'sleeve':'shoulder')+' stayed dry this time.':'One '+cover+' was enough after all.',
+     'Slide the '+cover+' over both people. Watch the wind and line up the bar at their feet. Save four hearts.')
+   }
+   break
+  case 64:{
+   const piece=phraseFor(m,h)
+   if(piece.lines[0]?.length<2||!piece.lines.length||piece.lines.some(a=>a.length<2||a.some(x=>Array.from(x).length>23)))break
+   use(piece.quote?'That thing you said':'In your own words',
+    piece.quote?'Can you put that line back together?':'A few words from this memory came loose.',
+    piece.quote?'I can hear you saying it.':'Every word, right where it belongs.',
+    'Read the line and mix the pieces. Tap them in order. Use Peek whenever you need it.')
+   g.demo=[[.54,300,262],[1.28,-1,-1],[2.07,-1,-1]]
+   if(piece.lines[0].length>2)g.demo.push([2.86,-1,-1])
+   if(piece.lines[0].length>3)g.demo.push([3.64,-1,-1])
+   custom=api=>paperWords(api,piece)
+   break
+  }
+  case 57:
+   if(!g.look&&!/\b(mittens?|gloves?|snow|winter|socks?|christmas)\b/.test(all)){
+    const tokens=bitsOf(m.body).words.map(w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''))
+    const unique=[...new Set(tokens.filter(x=>x.length&&Array.from(x).length<=9))]
+    const words=[...new Set([...unique.filter(x=>!common.has(normalize(x))),...unique,...initials,'♥','★','♫','☂','☾'])]
+    live.pairs=words.slice(0,5)
+    use('Words we kept','Five pairs from a moment we shared.','Every pair found its way back.','Turn over two cards at a time. Find all five matching pairs.')
+   }
+   break
+  case 93:
+   if(!g.look&&!/\bfox\b/.test(all)){
+    live.constellation=true
+    const v={kind:'sky',key:'heart',label:'Heart',title:'Our little constellation'}
+    g.look=v
+    g.demo=skyPaths.heart.map(([x,y],i)=>[.55+.61*i,x,y])
+    custom=api=>base.build({...api,look:v,detail:live})
+    use('Our little constellation','Draw a heart around our initials.','We can both look up and find it.','Tap the stars in order from 1 to 8, or slide along the trail.')
+   }
+   break
+  case 203:{
+   const anniversary=all.match(/\b(\d{1,2})(?:st|nd|rd|th) (?:wedding )?anniversary\b/)?.[1]
+   live.rings=true
+   use(anniversary?'Year '+anniversary+' together':'Our two rings',
+     'Our initials are on the bands. Bring the two gems together.',
+     anniversary?'Another year and here we are.':'The stars on our rings line up.')
+   break
+  }
+  case 201:
+   live.classYear=all.match(/\b(?:graduated|class of|graduation|diploma)[^\d]{0,30}((?:19|20)\d{2})\b/)?.[1]||
+    (all.match(/\b(?:19|20)\d{2}\b/g)?.length===1?all.match(/\b(?:19|20)\d{2}\b/)?.[0]:null)
+   if(live.classYear)use('Class of '+live.classYear,'One last countdown for the class of '+live.classYear+'.','We’re in the air together.')
+   else if(/\b(?:diplomas?|graduation|graduate[ds]?|commencement)\b/.test(all))use('Caps in the air','Find the moment when every cap can reach the sky together.','I was looking for you in the crowd.')
+   break
+  case 8:
+   if(/\b(?:marathon|5k|10k)\b/.test(all)){
+    const run=all.match(/\b(?:half marathon|marathon|5k|10k)\b/)[0].replace('k','K')
+    use('Our '+run,/\b(?:holding hands|hand in hand)\b/.test(all)?'Let’s finish together, hand in hand.':'One last stretch. You can see the finish line.','Across the line together.')
+   }
+   break
+  case 164:
+   if(/\bparallel park/.test(all))use('That parking lesson','A few more tries at parallel parking.','Right between the lines.')
+   break
+  case 166:
+   if(/\b(?:jar|jars|bottles?|caught|catching|lightning bugs?)\b/.test(all))use('Lights in a jar','Find the fireflies that flash together.','Time to let the last two fly away.')
+   break
+  case 184:
+   if(/\b(?:sand ?castles?|tide)\b/.test(all))use('Rebuild the sandcastle','A bucket of sand for every tower.','Just enough time before the tide comes back.')
+   break
+  case 168:
+   if(/\b(?:traffic|cross|crossed|crossing|road|street|cars?)\b/.test(all))use('Everyone across','Help the ducklings find their way back together.','Every little beak made it to the other side.')
+   break
+  case 104:
+   if(h.gapHours){
+    const hours=h.gapHours+' hour'+(h.gapHours===1?'':'s')
+    use(hours+' apart','Find a time when we’re both awake.',
+     'A little time in the day that belongs to us.',
+     'Tap a gold hour on the left. '+(h.clockBackward?'Count back ':'Count ahead ')+hours+' and tap the matching gold hour on the right. Connect three calls.')
+    const gap=(h.clockBackward?-1:1)*h.gapHours,step=(gap+24)%12
+    live.plans=[[1,2,3],[3,7,10],[5,8,9]].map((set,j)=>{
+     const target=(set[(j+1)%3]+step)%12
+     const slots=[target]
+     for(let z=1;z<12&&slots.length<3;z++){
+      const at=(target+3+z*5)%12
+      if(!slots.includes(at)&&!set.some(x=>(x+step)%12===at))slots.push(at)
+     }
+     return [step,set,slots]
+    })
+    const position=(i,j)=>[157+286*j+92*sin(i*PI/6),171-92*cos(i*PI/6)]
+    g.demo=live.plans.flatMap(([,set,slots],i)=>[[.41+i*2.02,...position(set[(i+1)%3],0)],[1.12+i*2.02,...position(slots[0],1)]])
+   }else if(/\b(?:sleep|asleep|awake|bedtime|facetime|phone|call|video|called|time zones)\b/.test(all))use('Still awake?','Find a few minutes when we can both pick up.','One more call before we say goodnight.')
+   break
+  case 105:
+   if(/\b(?:grief|grieving|sick|passed away|funeral|hospital|hardest|stayed|held|sat|loss|hard time|panic|crying)\b|陪在我身边|照顾我/.test(all))use('Right here with you','A little warmth, one square at a time.','Thank you for staying.')
+   break
+  case 0:
+   if(lightsOut)use('After the lights went out',h.callSign?'I’ll hold the light. You take the last three shots.':'There’s just enough light for three more shots.','One more shot turned into three.')
+   else if(/\brematch\b/.test(all))use('That rematch','Three baskets to settle it.','Same time next week?')
+   break
+  case 17:
+   if(air)use(air,'A letter for you is waiting above '+air+'.','A little bit of home for the flight.')
+   break
+  case 27:
+   if(platform||train||/\bmissed (?:our |the |my )?train\b/.test(all)){
+    use(platform?'Platform '+platform:'The last train',
+     platform?'Start from platform '+platform+'. Five stops until we meet again.':'The last train is pulling in. Let’s catch it this time.',
+     'This time we made it.')
+   }
+   break
+  case 51:case 186:case 187:
+   if(tuneName){
+    const short=trimLabel(tuneName,29),song='“'+short+'”'
+    const instrument=g.look?.label||'piano'
+    use(g.id===51?instrument+' · '+short:short,
+     g.id===186?'One more dance for '+song+'.':g.id===187?'Your turn at the mic for '+song+'.':'A little '+instrument.toLowerCase()+' duet to remember '+song+'.',
+     'That last note is still hanging in the air.')
+   }
+   break
+  case 68:
+   if(kitchen==='sugar')use('The missing sugar','This batch gets the sugar we forgot.','They taste like cookies this time.')
+   else if(kitchen==='salt')use('Check the label','Check the label first. We’re baking another batch.','Sweet, exactly as planned.')
+   else if(kitchen==='burn')use('A second batch','Let’s rescue these before the edges turn black.','Six little treats, none of them burnt.')
+   else if(h.heart)use('A tray of hearts','Six little hearts in the oven.','Every heart made it out in time.')
+   if(['sugar','salt'].includes(kitchen)){
+    g.goal='Tap the sugar jar. Then tap each of the six treats when its rim turns gold.'
+    g.demo=[[.64,kitchen==='salt'?201:428,194],[2.94,183,95],[3.93,457,95],[4.92,320,95]]
+   }
+   break
+  case 70:
+   live.foam=/\b(?:foam|latte art|drew a heart|little faces)\b/.test(all)
+   live.cupName=m.body.match(/\b(?:wrote|put|scribbled)\s+[“"']?([\p{Lu}][\p{L}’-]{0,13})[”"']?\s+(?:on|instead of)\b/u)?.[1]
+   if(live.cupName)use('A cup for '+live.cupName,'They wrote '+live.cupName+' on the cup. I kept it.','I’d know that cup anywhere.')
+   else if(live.foam)use('A little foam art','Leave a little room for the drawing on top.','A little heart in the last cup.')
+   break
+  case 71:
+   if(h.heart)use('Pancake hearts','Catch the heart before it lands on the stove.','A plate of hearts for breakfast.')
+   break
+  case 72:{
+   if(!g.look)break
+   const shared=sharedScoops(h)
+   if(shared.length<2)break
+   const keys=shared.map(v=>v.key)
+   live.scoops=[...new Set([...keys,'strawberry','lemon','cocoa','blueberry','mint'])].slice(0,4)
+   live.orders=[[0,1,keys.length>=3?2:0],[1,3,0],[2,1,0]]
+   const order=shared.slice(0,3).map(v=>v.label.toLowerCase())
+   const duo=order.slice(0,-1).join(', ')+' and '+order.at(-1)
+   use(order.length===2?order.map(s=>s[0].toUpperCase()+s.slice(1)).join(' & '):'The scoops we shared',
+    'Start with '+duo+'. Three sundaes to share.',
+    'Save the last spoonful for me.')
+   // Pick the moving copy that reaches the middle first, never an offscreen scoop.
+   let time=.9
+   g.demo=[]
+   for(const item of live.orders[0]){
+    const at=tt=>[item,item+4].map(i=>(tt*75+i*101)%808-95).find(x=>x>72&&x<516)
+    for(let j=0;j<28&&!at(time);j++)time+=.1
+    const x=at(time)
+    if(x)g.demo.push([time,x,284])
+    time+=1.27
+   }
+   break
+  }
+  case 167:{
+   const plant=h.plant
+   if(plant){
+    use('Our '+plant+' garden','Help the '+plant+' grow on the windowsill.',
+     'Four little pots, all growing again.')
+   }
+   break
+  }
+  case 204:{
+   if(h.unit)use('Keys to '+h.unit,'Put our keys back together, one tooth at a time.','The key turns. We’re home.')
+   break
+  }
+  case 73:case 192:
+   if(years)use('Birthday '+years,'A wish for year '+years+'.','Happy birthday, '+(names||'you')+'!')
+   break
+  case 86:
+   if(/\b(?:pressed|pages?|books?)\b/.test(all))use('Between the pages','Grow a flower to keep between the pages.','The petals are safe inside the book.')
+   break
+  case 4:case 108:case 114:
+   if(g.id===4&&g.look?.key==='tennis'){
+    live.surface=/\b(?:red )?clay(?: court)?s?\b|红土|紅土/.test(all)?'clay':/\bgrass courts?\b|草地/.test(all)?'grass':''
+    if(live.surface)use(live.surface==='clay'?'Tennis on red clay':'Grass court tennis',live.surface==='clay'?'Let’s leave a few more footprints in the clay.':'Just one more rally on the grass.',live.surface==='clay'?'We’ll be shaking clay out of our shoes for days.':'The grass still smells like summer.')
+   }
+   if(/\brematch\b/.test(all))use((g.look?.label||'Our')+' rematch','Time for that rematch.','We both know there’ll be another one.')
+   break
+ }
+ return {...g,detail:live,build:custom||((api)=>base.build({...api,detail:live}))}
+}
+
 function storyGame(m){
- const variants=studioRead(m),g=styledGame(games[m.id],variants.get(m.id))
+ const variants=studioRead(m),g=personalize(styledGame(games[m.id],variants.get(m.id)),m)
  if(!g)return g
  // Let a second, separate detail follow the player onto the memory card.
  // Flavor ingredients already depicted on the first stamp are not repeated.
  for(const v of variants.values()){
+  if(v.kind==='fruit'&&['animal','pet','canopy','paper'].includes(g.look?.kind)&&v.key==='orange'&&/\borange (?:cat|tabby|kitten|umbrella|paper|puppy|dog)\b/.test(g.detail?.all||''))continue
   if(v===g.look||v.flavor&&v.flavor===g.look?.flavor)continue
   if(g.look&&([v.kind,g.look.kind].every(k=>['fish','animal','pet'].includes(k))||v.key===g.look.key))continue
   if(g.look&&[v.kind,g.look.kind].every(k=>['boba','fruit','slice','bowl','drink','scoop','cake','bake'].includes(k)))continue
@@ -18080,7 +19622,42 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
   function topping(){
    if(Object.keys(flavorBook).indexOf(f)<14)return fruit(f)
    if(f==='cocoa'){box(15,17,70,66,T,5,I);for(let i=0;i<4;i++){let x=20+i%2*32,y=21+(i>>1)*30;box(x,y,28,25,C,3,I);box(x+3,y+3,18,3,'#efa780')}}
-   else if(f==='matcha'||f==='mint'||f==='pistachio'){q('M14 83Q10 12 89 11Q89 92 14 83',C);l('M13 84L74 24M34 64L33 42M53 46L72 48',T,5)}
+   else if(f==='pistachio'){
+    q('M45 91C7 82 4 29 32 10L47 28L67 5C98 27 85 77 54 91Z','#ffdfa3',I,5)
+    q('M47 82C16 67 22 29 43 24Q72 21 69 47Q66 71 47 82',C,I,5)
+    q('M28 42Q35 72 48 75Q68 65 68 43Q55 60 28 42',T,T,2)
+    l('M25 23Q11 54 36 77M70 17Q85 48 62 74',W,5)
+   }
+   else if(f==='matcha'){
+    q('M7 38H93Q91 76 63 80H37Q11 75 7 38','#53b1ab',I,5)
+    q('M34 81H66V89H34Z',W,I,4)
+    q('M7 38C8 13 91 13 93 38C94 64 6 64 7 38',W,I,4)
+    q('M14 39C15 20 85 20 86 39C85 55 15 55 14 39',T,T,2)
+    l('M24 35Q38 25 58 32',C,5);dot(67,36,4,C);l('M24 60L32 67',W,5)
+   }
+   else if(f==='caramel'){
+    q('M25 29L5 16L9 61L31 55M77 45L97 34L91 83L74 68',H,I,4)
+    q('M32 16L84 38L69 86L17 64Z',T,I,5);q('M32 16L80 37L70 72L20 53Z',C,I,4)
+    l('M32 40L37 27L61 36',H,6)
+   }
+   else if(f==='taro'){
+    q('M20 20C47 11 92 21 92 52C92 92 38 96 19 68C5 47 4 28 20 20','#8a5439',I,5)
+    l('M66 26Q95 42 75 67M51 26Q80 41 60 73','#f2ac85',4)
+    q('M37 18C4 15 1 60 22 73C59 92 68 20 37 18',C,I,5)
+    for(const [x,y] of [[26,31],[27,54],[41,45],[37,63]])l('M'+x+' '+y+'l4 -3',T,5)
+   }
+   else if(f==='peanut'){
+    q('M54 12C78 -1 103 22 87 44C76 61 63 52 58 70C55 101 3 94 9 63C12 45 38 52 39 35Q40 19 54 12',C,I,5)
+    l('M22 61Q25 50 43 57M55 24L76 43M69 16L86 29M19 69L35 82M36 60L49 72',T,5)
+    l('M16 56L28 51M48 31L54 22',H,4)
+   }
+   else if(f==='coconut'){
+    q('M8 38H92Q92 87 52 87Q12 87 8 38','#a45738',I,5)
+    q('M8 38C8 4 92 4 92 38C92 72 8 72 8 38',W,I,5)
+    q('M21 38C21 19 79 19 79 38C79 57 21 57 21 38','#8f503d',I,4)
+    l('M26 37Q42 27 61 34','#f8cda2',4)
+   }
+   else if(f==='mint'){q('M14 83Q10 12 89 11Q89 92 14 83',C);l('M13 84L74 24M34 64L33 42M53 46L72 48',T,5)}
    else if(f==='oreo'){dot(50,50,37,T,37,I);dot(50,54,31,W);dot(50,45,31,K,30,I);dot(50,45,18,T,18,S)}
    else if(f==='coffee'){dot(50,51,30,C,40,I);l('M46 12C14 48 92 59 50 91',T,8)}
    else{for(let i=0;i<5;i++)at(50,50,1,i*1.257,()=>dot(50,28,14,C,22,T));dot(50,50,11,G,11,I)}
@@ -18308,7 +19885,76 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
    if(k==='kiwi'||k==='orange'||k==='lemon')dot(50,50,k==='kiwi'?13:6,W)
    shine(22,31)
   }
-  if(kind==='animal'||kind==='pet')portrait()
+  // The folded edge and rear layer use different values of the same paper.
+  // Keep the inked outline open around interior creases at map scale.
+  function origami(){
+   const shades=keepsakeColors[f]||['#fff0ba','#fe9182','#fffdf1']
+   const [base,shade,light]=shades,edge='#572138'
+   const fold=(d,col=base,w=2.3)=>q(d,col,edge,w)
+   if(k==='swan'){
+    fold('M8 43L32 53L67 44L63 18L76 6L90 13L91 23L78 21L75 25L87 59L76 79L39 86L19 65Z',base,3.1)
+    fold('M76 6L90 13L78 21L63 18Z',light)
+    fold('M90 13L98 23L82 20Z','#ff903c')
+    fold('M63 18L75 25L87 59L75 64Z',shade,1.7)
+    fold('M17 30L70 55L41 78L30 57Z',light)
+    fold('M17 30L43 62L70 55Z',base,1.6)
+    fold('M8 43L43 62L75 64L39 86L19 65Z')
+    fold('M43 62L39 86L19 65Z',shade,1.6)
+    fold('M39 86L87 59L76 79Z',light,2)
+    dot(81,14,2.2,edge)
+    l('M23 88H36M67 88H88M40 94H60','#61d2ee',3)
+   }else if(k==='crane'){
+    fold('M4 17L23 20L48 54L82 16L62 57L94 34L69 72L42 79L16 37L15 25Z',base,3)
+    fold('M13 16L24 20L15 26L4 17Z','#ff8450')
+    fold('M8 34L49 50L43 79Z',light)
+    fold('M8 34L37 62L43 79Z',shade,1.6)
+    fold('M43 79L50 51L94 35L69 73Z',light)
+    fold('M94 35L58 67L43 79L69 73Z',shade,2)
+    dot(20,24,1.8,I)
+   }else if(k==='boat'){
+    fold('M49 11L52 63L17 56Z',light)
+    fold('M54 18L87 50L57 53Z',base)
+    fold('M5 52L52 62L94 46L74 78L28 80Z',base,3)
+    fold('M5 52L32 71L74 78L28 80Z',shade,1.6)
+    fold('M52 62L94 46L71 70Z',light,1.8)
+    l('M8 85H34M43 90H60M67 85H92','#48c1e0',3)
+   }else if(k==='heart'){
+    fold('M8 25L23 10H37L50 22L63 10H77L92 25V50L50 91L8 50Z',f?base:'#ff607d',3)
+    fold('M8 25L36 25L50 90L8 50Z',f?shade:'#e12e61',1.9)
+    fold('M8 25L23 10L36 25Z',f?light:'#ffae95')
+    fold('M50 22L65 43L92 25L77 10L63 10Z',f?light:'#ff968e',1.9)
+    fold('M36 25L65 43L50 91Z',f?base:'#ff778b',1.8)
+   }else if(k==='butterfly'){
+    for(let side of [-1,1]){
+     p.save();p.translate(50,0);p.scale(side,1)
+     fold('M0 43L40 10L46 37L27 53L40 80L18 88L0 64Z',base,3)
+     fold('M0 43L40 10L26 41L0 57Z',light,1.7)
+     fold('M0 59L26 53L40 80Z',shade)
+     l('M0 44L10 22');dot(10,22,3,I);p.restore()
+    }
+    fold('M45 43L50 39L55 43L50 77Z',G)
+   }else if(k==='star'){
+    fold('M50 4L64 33L96 38L73 60L79 92L50 77L21 92L27 60L4 38L36 33Z',base,3)
+    fold('M50 4V51L36 33Z',light);fold('M50 51L96 38L73 60Z',shade)
+    fold('M50 51L50 77L21 92Z',shade);fold('M50 51L4 38L27 60Z',light)
+   }else{
+    for(let j=0;j<4;j++)at(50,50,1,j*PI/2,()=>{fold('M50 50L27 26L50 6L73 26Z',j%2?light:base);fold('M50 50L50 6L73 26Z',shade,1.7)})
+    dot(50,50,10,G,10,I)
+   }
+  }
+  function littleUmbrella(){
+   const [a,b,h]=keepsakeColors[k]||['#f47c73','#d23a56','#ffe18a']
+   l('M50 8V81Q49 98 36 90L32 84',I,7)
+   l('M50 8V81Q49 98 36 90L32 84',G,3)
+   q('M5 55Q10 13 50 13Q90 13 95 55Q84 46 73 55Q50 44 27 55Q15 46 5 55',b,I,3)
+   q('M27 55Q30 23 50 13Q70 23 73 55Q50 44 27 55',a)
+   q('M6 53Q12 18 50 13Q28 22 27 55Q15 47 6 53',k==='rainbow'?'#5ee0d4':h,I,2)
+   l('M42 29L48 22',h,4);dot(40,34,2,h)
+   for(const [x,y] of [[13,68],[84,63],[71,80]])q('M'+x+' '+y+'l-5 8q3 8 8 1Z','#82e5f5',I,1.8)
+  }
+  if(kind==='paper')origami()
+  else if(kind==='canopy')littleUmbrella()
+  else if(kind==='animal'||kind==='pet')portrait()
   else if(kind==='sea')treasure()
   else if(kind==='fish')aquatic()
   else if(kind==='bus'||kind==='road')carriage()
@@ -18385,8 +20031,15 @@ function sameScene(p,id,looks){
  const other=studioRead(p).get(id),look=looks.get(id)
  return !look||other?.code===look.code
 }
+const authoredExamples=new Map(games.map(g=>[normalize(g.example),g.id]))
+function wordsGame(m){
+ const raw=(m.body||'').trim()
+ return (raw.match(/[\p{L}\p{N}]+/gu)||[]).length>=2||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3}/u.test(raw)
+}
 function rank(m,slot=0,stops=draft.stops){
  const looks=studioRead(m),best=looks.keys().next().value
+ const context=episode(m),exact=authoredExamples.get(context.src)
+ const intent=new Map(context.activity.map(h=>[h.id,h])),canSpell=wordsGame(m)
  const activity=normalize(m.body).match(/\b(?:played|playing|practicing|play|went|watching|practiced|learning|learned|learnt) (?:the )?(basketball|soccer|baseball|volleyball|football|skiing|swimming|bowling|golf|hockey|karaoke|hiking|skating|surfing|fishing)\b/)?.[1]
  const src=m.body+' '+m.place,joined=' '+norms(src)+' ',tokens=give(src);
  let ranked=games.map(g=>{
@@ -18414,7 +20067,20 @@ function rank(m,slot=0,stops=draft.stops){
  if(n===114&&!looks.has(n)&&/squash/.test(joined))score=0
  if(n===75&&/squash soup|butternut squash/.test(joined))record(20,'soup')
  if(n===4&&!looks.has(n)&&/(table tennis|tennis (shoes?|sneakers?|bracelet))/.test(joined))score=0
- if(normalize(m.body)===normalize(g.example))record(130,'example');
+ // Literal activities and their common figurative uses select different scenes.
+ if(n===203&&/\bproposed (?:an? |the |we |to )?(?:plan|meeting|project|idea|change|solution|going|trip)\b/.test(context.src))score=0
+ if(n===8&&/\b(?:movie|film|tv|series|netflix|gaming|study|show) marathon\b/.test(context.src))score=0
+ if(/\b(?:never got to|didnt get to|were supposed to|planned to|couldnt|cancelled|canceled) (?:play |go |try )?(?:the )?/.test(context.src)&&/\b(?:instead|so we|but we|ended up)\b/.test(context.src)){
+   const unplayed=context.src.match(/\b(?:never got to|didnt get to|were supposed to|planned to|couldnt|cancelled|canceled) (?:play |go |try )?(?:the )?(tennis|badminton|squash|bowling|basketball|golf|swimming|skating|baseball|football|soccer|skiing)\b/)?.[1]
+   if(unplayed&&(keys.includes(unplayed)||tags.has(unplayed)||looks.get(n)?.label.toLowerCase()===unplayed))score=0
+ }
+ const cue=intent.get(n)
+ if(cue){score+=cue.power;hits.push([cue.key,cue.power])}
+ if(exact===n){score+=400;hits.push(['example',400])}
+ // Weak overlaps like "morning", "hallway" or "pocket" should not turn
+ // an intimate note into a bus timetable. Keep explicit activities intact.
+ if(!cue&&n!==exact&&n!==best&&m.feel!==g.group&&canSpell&&score<8&&
+   !(hits.some(([key,v])=>v>=7.4&&!/^(?:pocket|pockets|seat|door|laugh|lights?|moved|windows?|first|street|fr(y|ies)|home|school|sleep|day|ice|name|letter|funny|little|blue|talk|late|park|together|dinner|friend|friends|room)$/i.test(key)))){score=0;hits=[]}
  if([35,44,60].includes(n)&&!/\b(stamp|postcard|nonogram|jigsaw|grid|mosaic|puzzle|pen pal)\b/.test(joined))score=0;
  hits.sort((a,b)=>b[1]-a[1]);let evidence=score>=3.5&&hits[0]?.[1]>2.5;
  if(m.feel>=0&&g.group===m.feel){score+=32}
@@ -18439,6 +20105,16 @@ function rank(m,slot=0,stops=draft.stops){
  else if(it.g.group===first.g.group){it.score=min(first.score-.2,1.9+it.score*.18);it.why='More from '+groups[it.g.group]}
  else it.score*=.5}
  ranked.sort((a,b)=>b.score-a.score)}
+ // If the action is too vague to illustrate, make the sender’s own
+ // phrasing playable. Vary the mechanics when several such stops coexist.
+ if(!has&&wordsGame(m)){
+  const custom=[64,57,93].map(id=>ranked.find(x=>x.g.id===id)).find(x=>x&&x.score>-10)
+  if(custom){
+   custom.score=12;custom.why='Made from your words';custom.evidence=true
+   ranked.splice(ranked.indexOf(custom),1);ranked.unshift(custom)
+   good=custom;has=true
+  }
+ }
  const options=[];for(let pass=0;pass<2;pass++)for(let it of ranked){if(options.length>=4)break;if(it.score<-10||options.includes(it))continue;if(pass===0&&!it.evidence&&it.why==='A different way to play'&&options.some(j=>j.g.group===it.g.group))continue;options.push(it)}
  return {options,has,choice:has?(m.feel>=0?ranked[0]:good).g.id:-1}
 }
@@ -19574,6 +21250,22 @@ function giftTrim(){
 }
 
 const JOURNEY_STYLE=`
+body #lantern .match-ticket .match-story{color:#89283c;font:700 17px/1.4 DM,system-ui,sans-serif;overflow-wrap:anywhere}
+body #lantern .match-ticket .match-title :is(h3,div){min-width:0;overflow-wrap:anywhere}
+body #lantern .match-ticket .row{flex-wrap:wrap}
+
+body #lantern .flight h2[tabindex="-1"]:focus{outline:none}
+body #lantern .flight button:focus-visible{outline:3px solid #fff6d5;box-shadow:0 0 0 6px #306870}
+body #lantern .home-stars{font:700 15px/1.3 DM,system-ui,sans-serif;color:#804435}
+body #lantern .home-stars span{color:#b33f36}
+body #lantern .flight.voyage #lf-cue{overflow-wrap:anywhere}
+body #lantern .flight.voyage #lf-read,body #lantern .flight #lf-flyon{min-height:42px}
+@media(max-width:680px){
+ body #lantern .flight.voyage .stack.cap>.row:last-child{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;align-items:center}
+ body #lantern .flight.voyage .stack.cap>.row:last-child button:is(#lf-read,#lf-touchdown){margin-left:0;flex:auto;padding:10px 7px;line-height:1.25;font-size:14px}
+ body #lantern .flight.voyage #lf-read{order:-1}
+}
+
 /* This stitched line stays in the same relative position for all three stops. */
 body #lantern .skyline-route{display:flex;align-items:center;justify-content:space-between;position:relative;gap:0;margin:0 7px 0 0;padding:0;list-style:none;flex:0 0 auto;width:clamp(152px,16vw,240px);isolation:isolate}
 body #lantern .skyline-route li{display:block;position:relative;flex:1;padding:0;margin:0}
@@ -19848,7 +21540,7 @@ function shell(html,mode,paint,ttl){
  if(site)site.appear(mode);
  const nav=giftOnly||site||mode==='flight'?'':'<div class="trim"></div><div class="nav">'+btn('<span style="color:#d5444a">♥</span> PlayYourStory',home,'bare brand')+'<div class="row">'+btn('Games',()=>shelf(),'bare')+btn('Make a gift',()=>edit(0),'hot')+'</div></div>';
  page=mode;onKey=onBackground=null;update=null;painting=paint;turn++;particles=[];last=0;thumbs=[];track=[];showAt=0;
- root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+printStyles+giftTrim()+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
+ root.innerHTML='<style>'+CSS+PIXEL_CSS+(mode==='style'?dressingCSS:'')+JOURNEY_STYLE+printStyles+giftTrim()+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
  cv=$('world');c=cv?.getContext('2d');view=normalBounds;
  cine=html.match(/class="flight ([a-z]+)"/)?.[1]||'';
  inTransit=html.includes('id="lf-sky-score"');musicPaused=false;gameFrozen=false
@@ -19857,6 +21549,10 @@ function shell(html,mode,paint,ttl){
  fillTokens();
  if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your pilot on the lantern route')}
  transition?.()
+ if(cine&&root.querySelector){
+  const heading=root.querySelector('.enter:not(.departed) .flight h2')
+  if(heading?.focus){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true})}
+ }
  if((site||giftOnly)&&typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);else if(shown&&root.getBoundingClientRect().top<-12)root.scrollIntoView({block:'start',behavior:'instant'});shown=true
  for(let k in handlers)if(!root.querySelector('[data-run="'+k+'"]'))delete handlers[k]
 }
@@ -19889,8 +21585,8 @@ function thumbnail(el,id,t,game){
  stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');
  const obj=game||games[id].build(gameAPI());c.save();obj.draw(instant?0:t,instant?0:.04);c.restore();c.restore();c=C;view=prevView
 }
-function previews(container=root){thumbs=[];let C=c;for(let el of container.querySelectorAll('canvas[data-cover]')){let id=+el.dataset.cover;c=el.getContext('2d');let game=styledGame(games[id],studioLooks.get(el.dataset.ink)).build(gameAPI());thumbnail(el,id,0,game);if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})}c=C}
-function cover(g){return '<canvas width="600" height="360" data-cover="'+g.id+'" data-ink="'+(g.look?.code||'')+'" aria-label="'+esc(g.title)+'" role="img"></canvas>'}
+function previews(container=root){thumbs=[];let C=c;for(let el of container.querySelectorAll('canvas[data-cover]')){let id=+el.dataset.cover;c=el.getContext('2d');const m=d.stops[+el.dataset.stop];let game=(m&&m.id===id?storyGame(m):styledGame(games[id],studioLooks.get(el.dataset.ink))).build(gameAPI());thumbnail(el,id,0,game);if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})}c=C}
+function cover(g,slot=-1){return '<canvas width="600" height="360" data-cover="'+g.id+'"'+(Number.isInteger(slot)&&slot>=0&&slot<3?' data-stop="'+slot+'"':'')+' data-ink="'+(g.look?.code||'')+'" aria-label="'+esc(g.title)+'" role="img"></canvas>'}
 function cards(ls,fn){return '<div class="tiles">'+ls.map(g=>btn(cover(g)+'<div>'+esc(g.title)+'<span>'+groups[g.group]+' · Play</span></div>',()=>fn(g),'tile','aria-label="Play '+esc(g.title)+'"')).join('')+'</div>'}
 function home(){
  if(site)return site.go('home');
@@ -19915,7 +21611,7 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
    const title=norms(g.title), keywords=norms([g.tags,groups[g.group],clues[g.id]].join(' '));
    const context=norms([g.goal,g.example].join(' '));
    const score=terms.reduce((a,k)=>a+(title.includes(k)?9:0)+(keywords.includes(k)?5:0)+(idx[g.id].keys.includes(k)?8:0)+(context.includes(k)?1:0),0);
-   if(memory)g=styledGame(g,studioRead(memory).get(g.id))
+   if(memory)g=storyGame({...memory,id:g.id})
    const v=picks.get(g.id)
    const exact=!!full&&normalize(q)===normalize(g.title)
    if(!exact&&g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
@@ -19923,7 +21619,7 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
   }).filter(z=>!full||z.n).sort((a,b)=>b.exact-a.exact||b.n-a.n).map(z=>z.g);
   const end=Math.min(shown.length,offset+pageSize);
   const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
-  $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
+  $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null,memory)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
   if(root.querySelector)for(const key of Object.keys(handlers))if(!root.querySelector('[data-run="'+key+'"]'))delete handlers[key]
   previews()
  };
@@ -19936,7 +21632,176 @@ function sample(){
  let ex=blank();Object.assign(ex,{from:'Leo',to:'Mia',pet:0,place:0,tone:1,joke:'the lucky mitten',note:'Mia,\n\nI kept the ticket from that train we missed. It’s in my coat pocket with the mitten you said I’d lose. Every time I put my hand in there I get that whole night back.\n\nIf you’re free on Saturday, let’s take the long way home again. I’ll bring the sheet music.'});
  ex.stops=[{place:'Behind the school',id:0,body:'We said just one last shot, then another and another. The light over the basketball court went out. You held up your phone for me to see the hoop, with my red mitten between your teeth.'},{place:'The station piano',id:51,body:games[51].example},{place:'The walk home',id:32,body:'We cut through the park with the streetlights behind us, looking for the other mitten. You kept pointing out fireflies with your phone until I realized the lights were moving exactly when you did.'}];return ex
 }
-function swatches(field,colors,labels){return '<div class="mini">'+colors.map((v,i)=>btn('',()=>{draft[field]=i;save();edit(0)},'swatch '+(draft[field]===i?'chosen':''),'style="background:'+v+'" aria-label="'+labels[i]+'" aria-pressed="'+(draft[field]===i)+'"')).join('')+'</div>'}
+const dressingCSS=`
+ #lantern .look-box{display:grid;gap:9px;min-width:0;scroll-margin-top:14px}
+ #lantern .look-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #lantern .look-card{display:grid;align-items:center;grid-template-columns:minmax(0,43%) minmax(0,1fr);gap:6px;padding:8px 9px 8px 3px;color:#50283e;background:#fff3e6;text-align:left;border-radius:15px;border:1.5px solid #e5c6ac;min-height:94px}
+ #lantern .look-card:nth-child(2){background-color:#f2effc;border-color:#dcc9e5}
+ #lantern .look-card[aria-expanded=true]{box-shadow:0 0 0 2px var(--mint);border-color:#fff;background-color:#e7f7ef}
+ #lantern .look-card canvas{width:100%;max-width:85px;justify-self:center;height:auto}
+ #lantern .look-card>span{min-width:0}
+ #lantern .look-card :is(small,b,em){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #lantern .look-card small{font-size:12px;color:#724157}
+ #lantern .look-card b{font:700 clamp(16px,2cqw,20px)/1.4 Story,Georgia,serif}
+ #lantern .look-card em{margin-top:6px;color:var(--rose);font:700 13px/1.3 DM,system-ui,sans-serif}
+ #lantern .look-card svg{vertical-align:-1px;margin-right:2px}
+ #lantern .look-editor{background:#fffdf7;display:grid;gap:10px;border:1px solid #e2cdba;border-radius:16px;padding:14px}
+ #lantern .look-box [hidden],#lantern #lf-fur[hidden]{display:none!important}
+ #lantern .look-menus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #lantern .look-menus label,#lantern .look-palette b{font-size:14px}
+ #lantern .look-menus select{font-size:16px;padding-left:9px;min-height:44px}
+ #lantern .look-palette{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px;min-width:0}
+ #lantern .look-palette>div{width:min(100%,calc(var(--n)*43px));display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+ #lantern .look-palette .pigment{display:grid;place-items:center;min-height:44px;padding:4px;border:none;background:transparent;box-shadow:none}
+ #lantern .look-palette .pigment i{display:block;aspect-ratio:1;width:min(34px,100%);border-radius:50%;border:3px solid white;box-shadow:0 0 0 1px #e5d5c5}
+ #lantern .look-palette [aria-pressed=true] i{box-shadow:0 0 0 2.5px var(--ink)}
+ @media(forced-colors:active){
+  #lantern .pigment i{forced-color-adjust:none}
+  #lantern .look-palette button[aria-pressed=true],#lantern button.look-card[aria-expanded=true]{outline:3px solid Highlight;outline-offset:-2px}
+ }
+ #lantern .look-palette .fur-choice{min-height:44px;display:grid;place-items:center;padding:1px;background:#fff8ec;border:2px solid transparent;border-radius:10px}
+ #lantern .look-palette .fur-choice[aria-pressed=true]{background:#ffe1d8;border-color:var(--rose)}
+ #lantern .look-palette .fur-choice canvas{max-width:44px;justify-self:center}
+ #lantern #lf-fur{column-gap:5px}
+ #lantern #lf-fur>div{width:min(100%,calc(var(--n)*51px));gap:4px}
+ #lantern .look-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #lantern .look-actions .bare{padding:6px 2px;font-size:14px;color:var(--rose)}
+ @container(max-width:390px){
+  #lantern .look-card{gap:1px;padding-right:5px}
+  #lantern .look-editor{padding:10px}
+  #lantern .look-menus{gap:8px}
+  #lantern .look-menus select{padding-left:6px;padding-right:28px;background-position:calc(100% - 14px) 50%,calc(100% - 8px) 50%}
+ }
+ `
+// The two portraits are the same sprites used in the games and on the pier.
+// All clothing inputs are optional. Repaint just the portraits and the live
+// scene on change so a tap never jumps a short screen back to the heading.
+function dressingRoom(){
+ const roles=['Pilot','At home']
+ const swatches={
+  tone:['Skin tone',skins,['Light','Warm','Medium','Brown','Deep']],
+  suit:['Coat',coats,['Cherry','Ocean','Lilac','Honey','Indigo']],
+  dye:['Hair color',['#54334c','#29233d','#874332','#db6535','#eeb756','#b9aabb','#c54b84'],['Cocoa','Ink','Chestnut','Copper','Honey','Silver','Rose']]
+ }
+ const menus={
+  cut:['Hair style',['Short','Waves','Bob','Curls','Ponytail','Braids','Tousled','No hair']],
+  hat:['Headwear',['Aviator','Knit hat','No hat','Bow','Headset']],
+  specs:['Glasses',['None','Round','Square','Gold']],
+  scarf:['Scarf',['Auto','Mint','Cherry','Gold','Lilac','Blue']]
+ }
+ const pencil='<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M8 0h2v1h1v1h1v2h-1v1h-1V4H9V3H8V2H7V1h1zM6 2h1v1h1v1h1v1h1v1H9v1H8v1H7v1H6v1H5v1H3v1H0V9h1V7h1V6h1V5h1V4h1V3h1z"/><path fill="#fff4cd" d="M1 9h1V8h1v1h1v1H3v1H1z"/></svg>'
+ let person=-1
+ const card=(title,i)=>btn('<canvas width="176" height="188" id="lf-figure'+i+'" aria-hidden="true"></canvas><span><small>'+title+'</small><b id="lf-who'+i+'"></b><em>'+pencil+' Edit</em></span>',()=>open(person===i?-1:i),'look-card','id="lf-person'+i+'" aria-controls="lf-dressing" aria-expanded="false"')
+ const menu=([title,options],k)=>'<label>'+title+'<select id="lf-fit-'+k+'">'+options.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select></label>'
+ const palette=([title,inks,labels],k)=>'<div class="look-palette" id="lf-palette-'+k+'"><b>'+title+'</b><div role="group" aria-label="'+title+'" style="--n:'+inks.length+'">'+inks.map((ink,i)=>btn('<i aria-hidden="true" style="background:'+ink+'"></i>',()=>change(k,i),'pigment','id="lf-fit-'+k+i+'" aria-pressed="false" title="'+labels[i]+'" aria-label="'+labels[i]+' '+title.toLowerCase()+'"')).join('')+'</div></div>'
+ const furNames=['Classic','Tuxedo','Silver','Chestnut','Snow','Calico']
+ const buddies=['Cat','Pup','Rabbit','Solo']
+ const travel='<div class="stack tight"><div class="row spread"><b>Travel buddy</b><div class="mini" role="group" aria-label="Travel buddy">'+buddies.map((s,i)=>btn(s,()=>choose('pet',i,buddies.length),i===d.pet?'selected':'','id="lf-pet'+i+'" aria-pressed="'+(d.pet===i)+'"')).join('')+'</div></div>'+
+  '<div id="lf-fur" class="look-palette"><b>Fur</b><div role="group" aria-label="Fur pattern" style="--n:6">'+furNames.map((s,i)=>btn('<canvas aria-hidden="true" width="92" height="92" id="lf-coat'+i+'"></canvas>',()=>fur(i),'fur-choice','id="lf-fur'+i+'" title="'+s+'" aria-label="'+s+' fur" aria-pressed="false"')).join('')+'</div></div></div>'
+ function fur(i){
+  if(d.pet===3)return
+  d.crew??=standardCrew(d)
+  d.crew[12]=i
+  saveClothes()
+  furOptions(false)
+ }
+ function furOptions(draw=true){
+  $('fur').hidden=d.pet===3
+  if(d.pet===3)return
+  for(let i=0;i<furNames.length;i++){
+   $('fur'+i).setAttribute('aria-pressed',String(i===(d.crew?.[12]||0)))
+   const canvas=$('coat'+i),prev=c
+   if(!draw||!canvas?.getContext)continue
+   try{
+    c=canvas.getContext('2d')
+    if(!c?.ellipse)continue
+    c.clearRect(0,0,92,92)
+    castSprites.friend(49,86,d.pet===2?1.95:2.28,1,'swatch',i)
+   }finally{c=prev}
+  }
+ }
+ function saveClothes(){
+  if(standardCrew(d).every((v,i)=>v===d.crew[i]))delete d.crew
+  save()
+ }
+ const html='<div class="look-box" id="lf-looks"><div><b>Dress your characters</b><p class="muted">They fly the balloon. You meet them at the end.</p></div><div class="look-cards">'+roles.map(card).join('')+'</div>'+
+  '<div class="look-editor" id="lf-dressing" role="group" hidden><div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
+  Object.entries(swatches).map(([k,v])=>palette(v,k)).join('')+'<div class="look-actions">'+btn('Reset look',resetLook,'bare')+btn('Done',()=>open(-1),'green')+'</div></div></div>'+
+  travel+
+  '<div class="stack tight"><b>Catch these on the way home</b><div class="mini charms">'+charms.map((item,i)=>btn('<canvas aria-hidden="true" data-catch="'+i+'" width="32" height="32"></canvas>',()=>choose('item',i,charms.length),(d.item||0)===i?'selected':'','id="lf-item'+i+'" aria-label="'+charmLabels[i]+'" aria-pressed="'+((d.item||0)===i)+'"')).join('')+'</div></div>'
+ function choose(field,i,count){
+  d[field]=i
+  for(let j=0;j<count;j++){
+   const el=$(field+j)
+   el.className=j===i?'selected':'';el.setAttribute('aria-pressed',String(j===i))
+  }
+  if(field==='pet')furOptions()
+  if(field==='item')$('dest').textContent=places[d.place]+' · '+charms[i]+' '+(d.joke||charmLabels[i])
+  save()
+ }
+ function names(){
+  $('world')?.setAttribute('aria-label',(d.to.trim()||'Your recipient')+' flies the balloon to meet '+(d.from.trim()||'you')+'.')
+  for(let i=0;i<2;i++){
+   const name=(i?d.from:d.to).trim()||(i?'You':'Them')
+   $('who'+i).textContent=name
+   $('person'+i).setAttribute('aria-label','Edit '+name+' · '+(i?'Waiting at home':'Flying the balloon'))
+   if(i===person)$('dressing').setAttribute('aria-label','Appearance for '+name)
+  }
+ }
+ function paint(i){
+  const el=$('figure'+i),prev=c,time=now
+  if(!el?.getContext)return
+  try{
+   c=el.getContext('2d')
+   if(!c?.ellipse)return
+   now=.82
+   c.clearRect(0,0,el.width,el.height)
+   oval(88,172,48,7,i?'#7e61a12b':'#ae583632')
+   pilot(i?72:104,172,2.61,'idle',i?-1:1,!!i)
+  }finally{c=prev;now=time}
+ }
+ function open(i){
+  const old=person
+  person=i
+  $('dressing').hidden=i<0
+  for(let j=0;j<2;j++)$('person'+j).setAttribute('aria-expanded',String(i===j))
+  if(i<0){$('person'+old)?.focus?.({preventScroll:true});return}
+  names();sync()
+  const box=$('looks')
+  const y=box.getBoundingClientRect?.().top
+  if(y>160||y<68)box.scrollIntoView?.({block:'start',behavior:'instant'})
+ }
+ function sync(){
+  const style=uniformFor(d,person)
+  for(const k in menus)$('fit-'+k).value=String(style[k])
+  for(const [k,[,palette]] of Object.entries(swatches)){
+   $('palette-'+k).hidden=k==='dye'&&style.cut===7
+   palette.forEach((ink,i)=>$('fit-'+k+i).setAttribute('aria-pressed',String(style[k]===i)))
+  }
+ }
+ function apply(style){
+  const {suit,tone,hat,cut,dye,specs,scarf}=style
+  // Copy the old second character before changing the first. Editing one
+  // person's skin or coat must never silently recolor the other person.
+  d.crew??=standardCrew(d)
+  if(person===0){d.suit=suit;d.tone=tone}
+  else{d.crew[5]=suit;d.crew[6]=tone}
+  d.crew.splice(person===0?0:7,5,hat,cut,dye,specs,scarf)
+  saveClothes();sync();paint(person)
+ }
+ function change(k,v){
+  const allowed=(menus[k]||swatches[k])[1].length
+  if(person<0||!Number.isInteger(v)||v<0||v>=allowed)return
+  const style=uniformFor(d,person)
+  if(style[k]!==v){style[k]=v;apply(style)}
+ }
+ function resetLook(){if(person>=0)apply(uniformFor({suit:0,tone:0},person))}
+ function mount(){
+  for(const k in menus)$('fit-'+k).onchange=e=>change(k,+e.target.value)
+  paint(0);paint(1);furOptions()
+ }
+ return {html,mount,names}
+}
 function field(name,title,value,limit,ph=''){return '<label>'+title+'<input maxlength="'+limit+'" id="lf-'+name+'" value="'+esc(value)+'" placeholder="'+esc(ph)+'"></label>'}
 function formError(s){$('err').textContent=s;if(s&&site)$('err').scrollIntoView({block:'nearest'})}
 const validMoment=m=>m.body.trim()&&games[m.id];
@@ -19946,12 +21811,16 @@ function edit(step=0){
  let top='<div class="row station">'+['Pilot','1st stop','2nd stop','3rd stop','Letter','Review'].map((s,i)=>btn(s,()=>edit(i),step===i?'selected':'bare')).join('')+'</div><section class="pad stack">';
  let end='<div role="alert" id="lf-err" class="notice"></div></section>';
  if(!step){
- shell(top+'<div class="studio"><section class="stack"><h2>Who’s flying?</h2>'+(site?'<p class="muted" data-price>Free previews · $11.99 USD per gift</p>':'')+'<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div><label>Where will you meet?<select id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select></label><div class="stack tight"><b>Choose a coat</b>'+swatches('suit',coats,['Cherry','Ocean','Lilac','Honey','Indigo'])+'<b>Skin tone</b>'+swatches('tone',skins,['Light','Warm','Medium','Brown','Deep'])+'</div><div class="mini">'+['Cat','Pup','Rabbit','Solo'].map((s,i)=>btn(s,()=>{d.pet=i;save();edit(0)},i===d.pet?'selected':'')).join('')+'</div><div class="stack tight"><b>Catch these on the way home</b><div class="mini charms">'+charms.map((item,i)=>btn('<canvas aria-hidden="true" data-catch="'+i+'" width="32" height="32"></canvas>',()=>{d.item=i;save();edit(0)},(d.item||0)===i?'selected':'','aria-label="'+charmLabels[i]+'" aria-pressed="'+((d.item||0)===i)+'"')).join('')+'</div></div>'+field('joke','Name your collectible (optional)',d.joke,38,'the lucky mitten')+'</section><div class="stack proof"><div class="polaroid">'+canvas()+'<h3 id="lf-names"></h3><span id="lf-dest" class="muted"></span></div><div class="row spread">'+btn('Back',home,'bare')+btn('Add a memory',()=>{if(!d.from.trim()||!d.to.trim())return formError('Add both names to print your ticket.');edit(1)},'hot')+'</div>'+(site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div></div>'+end,'style',t=>{
+ const dressing=dressingRoom()
+ shell(top+'<div class="studio"><section class="stack"><h2>Who’s flying?</h2>'+(site?'<p class="muted" data-price>Free previews · $11.99 USD per gift</p>':'')+'<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div><label>Where will you meet?<select id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'+dressing.html+field('joke','Name your collectible (optional)',d.joke,38,'the lucky mitten')+'</section><div class="stack proof"><div class="polaroid">'+canvas()+'<h3 id="lf-names"></h3><span id="lf-dest" class="muted"></span></div><div class="row spread">'+btn('Back',home,'bare')+btn('Add a memory',()=>{if(!d.from.trim()||!d.to.trim())return formError('Add both names to print your ticket.');edit(1)},'hot')+'</div>'+(site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div></div>'+end,'style',t=>{
  stage(0,instant?0:t,d.place);let b=instant?0:sin(t*1.75);
- balloon(161,288+7*b,.98,false);pilot(328,313,2.23,'idle');pet(420,313,1.82,-1);lamp(247,161+b*4,.97);stardust(433,203,t,11,54,42);text(charms[d.item||0],433,203+5*b,39)
+ balloon(125,283+7*b,.94,false);lamp(222,148+b*4,.94)
+ pilot(309,312,2.2,'idle');pilot(491,312,2.2,'idle',-1,true);pet(401,312,1.72,-1)
+ stardust(401,151,instant?0:t,11,46,44);text(charms[d.item||0],401,151+5*b,38)
  });
  if(site)site.pricing(root);
- function names(){$('names').textContent='For '+(d.to||'someone special')+' · From '+(d.from||'you');$('dest').textContent=places[d.place]+' · '+charms[d.item||0]+' '+(d.joke||charmLabels[d.item||0])}
+ dressing.mount()
+ function names(){dressing.names();$('names').textContent='For '+(d.to||'someone special')+' · From '+(d.from||'you');$('dest').textContent=places[d.place]+' · '+charms[d.item||0]+' '+(d.joke||charmLabels[d.item||0])}
  for(let k of ['to','from','joke','place'])$(k).oninput=e=>{d[k]=k==='place'?+e.target.value:e.target.value;names();save()};names();return
  }
  if(m){
@@ -20033,7 +21902,7 @@ function edit(step=0){
     /\b(date|met|stranger|crush|together)\b/.test(words)?[70,186,103,93]:
     [[32,93,188],[77,194,59],[105,203,103]][of]
   const relevant=r.options.filter(a=>a.evidence||a.why!=='A different way to play').map(a=>a.g.id)
-  return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>styledGame(games[i],looks.get(i)))
+  return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>storyGame({...m,id:i}))
  }
  function draw(another){
   if(drawing)return
@@ -20071,14 +21940,17 @@ function edit(step=0){
   const g=storyGame(m)
   const play=()=>trial({...g,example:m.body},back,()=>set(g),m)
   box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
-   btn(cover(g)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
-   '<p class="muted">'+esc(g.goal)+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
+   btn(cover(g,of)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
+   (g.detail&&(g.story!==games[g.id].story||g.id===64)?'<p class="match-story">'+esc(g.story)+'</p>':'')+'<p class="muted">'+esc(g.goal)+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
   fillTokens();previews(box)
   if(fresh){$('continue').focus({preventScroll:true});scrollPanel()}
  }
  function change(){
   const target=box.querySelector('.match-ticket .row')
-  target.innerHTML=btn('Try another',()=>draw(true),'green')+btn('Browse games',()=>shelf(back,g=>set(g),-1,'',0,m))+btn('Cancel',()=>reveal(),'bare')
+  // Offer one meaningful alternate detail before a random reshuffle.
+  const candidate=shortlist().find(g=>g.id!==m.id&&(episode(m).activity.some(a=>a.id===g.id)||studioRead(m).has(g.id)))
+  const swap=candidate?btn('Try '+esc(trimLabel(storyGame({...m,id:candidate.id}).title,27)),()=>set(candidate),'bare moment-link'):''
+  target.innerHTML=swap+btn('Try another',()=>draw(true),'green')+btn('Browse games',()=>shelf(back,g=>set(g),-1,'',0,m))+btn('Cancel',()=>reveal(),'bare')
   target.querySelector('button').focus({preventScroll:true})
  }
  let pending=0,searchTerm='',offset=0
@@ -20547,7 +22419,7 @@ function vignette(g,elapsed,finish=false){
  if(!instant&&t<.72)fogPass(t,.5+t/.72*.5,!!(route&&route.n!==1))
 }
 function landing(elapsed,letter=false){
- const t=instant?9:elapsed*.5+(letter?8.6:0)
+ const t=instant?9:letter?elapsed*.5+8.6:elapsed*.72
  const ground=narrow?260:282,feet=ground-2
  if(t<2.14){
   backdrop(27,t,.52+.13*t,1.08);currents(t,true,11-24*t)
@@ -20635,8 +22507,10 @@ function recordFlight(n,score){
  route.haul??=[0,0]
  route.haul[n-1]=max(route.haul[n-1],score)
 }
-function starStrip(){
+function starStrip(letter=false){
  const n=collected()
+ if(!n)return ''
+ if(letter)return '<span class="home-stars"><span aria-hidden="true">✦</span> '+(n===1?'One star':n+' stars')+' came home with you.</span>' 
  const label=n+' of 10 stars'
  return '<div class="flight-score" aria-label="'+label+'"><span aria-hidden="true">'+
   Array.from({length:10},(_,i)=>'<i class="'+(i<n?'lit':'')+'">★</i>').join('')+
@@ -20700,14 +22574,14 @@ function flightCourse(n){
 }
 function crossing(n,retry=false){
  const f=flightCourse(n),night=n===2
- const introTime=instant||retry?0:5.16
+ const introTime=instant||retry?0:2.85
  const title=night?'The midnight current':'The apricot sky'
  const item=d.item||0
  let reachedAt=null,held=null,seen=0,done=false,paused=false,shownTip=''
  const goal='Drag up or down to fly through five '+(item?'gold rings. Catch '+(d.joke?'“'+esc(d.joke)+'”':'the '+charmLabels[item].toLowerCase())+' in each one to earn a star.':'stars. Keep the center of the balloon on their path.')
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
- // Waiting at the gate is the only opportunity to opt out. The route
- // continues to the next marker after the fifth ring leaves the screen.
+ // Optional throughout, including the map, a paused flight and the return.
+ // Only the collected portion is retained when the player chooses to skip.
  let gate=null,ready=instant||retry,skyTime=0
  function offer(next){
   if(next===gate)return
@@ -20717,32 +22591,32 @@ function crossing(n,retry=false){
   button.style.visibility=button.disabled?'hidden':''
   if(next==='land'){
    button.className='hot';button.textContent='Land at stop '+(n+1)
-   $('flightdetail').textContent='At '+stopName(n)+' · '+collected()+' of 10 stars collected.'
+   $('flightdetail').textContent='Next · '+stopName(n)+(collected()?' · '+collected()+' of 10 stars collected.':'')
   }
  }
  const proceed=()=>{
-  if(gate==='closed'||paused||(!done&&f.started))return
+  if(gate==='closed')return
   offer('closed');recordFlight(n,f.score);intro()
  }
  function setCourse(y){
-  offer('closed')
+  offer('skip')
   if(!f.started){
    last=0
    $('flightdetail').textContent='Tap a height or drag to steer. Use ↑ and ↓ on a keyboard.'
   }
   f.steer(y)
  }
- const scoreLine=()=>'Flight '+n+' of 2 · '+f.score+' of 5 stars'
+ const scoreLine=()=>done&&!f.score?'Your next memory is ready':'Flight '+n+' of 2 · '+f.score+' of 5 stars'
  const help=stamp(current(),'On the way to stop '+(n+1))+'<p class="to-stop">Next · '+esc(stopName(n))+'</p>'+'<p id="lf-fly-help" class="writing">'+goal+'</p><p class="muted" id="lf-flightdetail">Tap the sky or use ↑ and ↓. Flying is optional.</p>'
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
  shell(sky+'<div class="hud" role="status" id="lf-sky-score">Touch the sky to begin · 0 of 5</div>'+closeup(help,bar),'flight',paint,title+' · '+goal)
- offer('closed')
+ offer('skip')
  if(!ready)$('piloting').style.visibility='hidden'
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
  function pause(){
   if(done||!ready)return
-  paused=!paused;musicPaused=paused;syncScore();last=0;held=null;if(paused)offer('closed');$('flightpause').textContent=paused?'Resume':'Pause'
+  paused=!paused;musicPaused=paused;syncScore();last=0;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
  }
  function steer(e){
   const box=cv.getBoundingClientRect()
@@ -20772,9 +22646,9 @@ function crossing(n,retry=false){
   done=true;recordFlight(n,f.score)
   const best=route.haul[n-1]
   $('fly-help').textContent=f.score===5?'All five stars! A perfect flight.':f.score?'Your stars will shine over '+places[d.place]+'.':'The wind carried us safely across.'
-  $('flightdetail').textContent='Best flight here · '+best+' of 5 stars. Your total is '+collected()+' of 10.'
+  $('flightdetail').textContent=best?'Best flight here · '+best+' of 5 stars. Your total is '+collected()+' of 10.':'Your next memory is ready.'
   $('piloting').innerHTML=btn('Fly again',()=>crossing(n,true))
-  if(instant)offer('land')
+  offer('land')
   tune(f.score===5?[64,67,71,76,79]:[60,64,67],.11)
  }
  // Sample the pilot's actual path. A climb leaves the gold wake below the basket.
@@ -20852,11 +22726,11 @@ function crossing(n,retry=false){
    if(shownTip!=='chart'){
     shownTip='chart';$('sky-score').textContent='Flying to stop '+(n+1)+' of 3'
    }
-   flightAtlas(t*.5,n,smooth((t-.44)/3.96)*.57,false)
+   flightAtlas(t*.82,n,smooth((t-.12)/2.2)*.57,false)
    if(t>introTime-.96)fogPass(t,(t-introTime+.96)/1.92,night)
    return
   }
-  if(!ready&&t>=introTime+.65){ready=true;$('piloting').style.visibility=''}
+  if(!ready&&t>=introTime+.26){ready=true;$('piloting').style.visibility=''}
   if(!f.started&&!paused&&ready)offer('skip')
   if(!instant&&!paused)skyTime+=dt
   const clock=skyTime
@@ -20878,11 +22752,11 @@ function crossing(n,retry=false){
    let p=(clock*.23+j*.37)%1,x=(873-(p*1098+j*157)%910),y=25+j*57+p*84
    for(let k=0;k<10;k++)pin(x+k*7,y-k*2,4-k*.4,k%2?'#cdadff':'#fff9c7')
   }
-  if(done&&!instant&&t-reachedAt>3.3){
-   const beat=(t-reachedAt-3.3)*.5
+  if(done&&!instant&&t-reachedAt>1.39){
+   const beat=(t-reachedAt-1.39)*.84
    const position=.57+.43*smooth(beat/1.31)
    flightAtlas(beat+2.59,n,position,false)
-   if(position===1)offer('land')
+   // Landing stays available while the map draws.
    for(let j=0;j<5;j++){
     const x=224+38*j,y=319-6*sin(j*PI/4)
     dot(x,y,17,'#48203bd9')
@@ -20935,7 +22809,7 @@ function crossing(n,retry=false){
    railSign(196,260,276,51);text(paused?'Tap to resume':'Tap or drag to fly',334,285,21,'#fff8db')
   }
   if(!done)starMeter(clock)
-  if(done&&!instant&&t-reachedAt>2.34)fogPass(t,(t-reachedAt-2.34)/1.92,night,true)
+  if(done&&!instant&&t-reachedAt>.82)fogPass(t,(t-reachedAt-.82)/1.14,night,true)
   if(!f.started&&!instant&&!retry&&!paused&&t<introTime+.96)fogPass(t,.5+(t-introTime)/1.92,night)
  }
 }
@@ -21136,8 +23010,11 @@ function start(gift,back){
  stopScore();scoreAt=0;d=gift;warmScenes(d);route={back,solo:false,n:0,passes:[],q:null};launch(0)
 }
 function trial(g,back,use=null,source=null){
- let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:g.example,place:source?.place||'',photo:source?.photo};
- d=ex;plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,preview:g};intro()
+ let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,crew:draft.crew,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:source?.body?.trim()?source.body:g.example,place:source?.place||'',photo:source?.photo};
+ d=ex
+ const own=!!source?.body?.trim()
+ if(own)g=storyGame(ex.stops[0])
+ plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,own,preview:g};intro()
 }
 function current(){return route.preview||storyGame(d.stops[route.n])}
 // One itinerary follows the player from the boarding scene to the last letter.
@@ -21169,7 +23046,7 @@ function keepScene(mode,html){
  }
  parent.style.cssText='position:fixed!important;inset:auto!important;left:'+bounds.left+'px!important;top:'+bounds.top+'px!important;width:'+bounds.width+'px!important;height:'+bounds.height+'px!important;pointer-events:none!important;overflow:hidden!important;z-index:22!important;animation:none!important;isolation:isolate!important;'
  parent.classList.add('departed')
- const speed=next==='playing'&&!html.includes('lf-sky-score')?550:1110
+ const speed=next==='playing'&&!html.includes('lf-sky-score')?235:route?.reading?330:540
  return ()=>{
   root.appendChild(parent)
   const fades=parent.animate([{opacity:1,offset:0},{opacity:.99,offset:.06},{opacity:0,offset:1}],{duration:speed,easing:'cubic-bezier(.35,0,.29,1)',fill:'forwards'})
@@ -21470,7 +23347,7 @@ function flightAtlas(t,leg,progress,full){
 }
 const WARM_WHITE='#fff9dd'
 function boarding(elapsed){
- const t=elapsed*.5
+ const t=elapsed*.75
  if(instant){flightAtlas(2,0,1,true);return}
  if(t<2.69)departure(t,0)
  else flightAtlas(t-2.69,0,1,true)
@@ -21483,33 +23360,35 @@ function titlebar(title,desc,lit,kind='voyage',between=false){
 +btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(master)master.gain.value=muted?0:1;if(!muted){wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
 function closeup(html,buttons){return '<div class="stack cap">'+html+'<div class="row spread">'+buttons+'</div></div></div></div>'}
-function playclip(title,kicker,body,button,fn,paint,lit,delay,ns){
- let landed=instant
- const land=btn(button,()=>{if(landed)fn()},'hot','id="lf-touchdown"'+(landed?'':' disabled'))
- shell(titlebar(title,kicker,lit)+closeup(body,'<span class="muted" role="status" id="lf-cue"></span>'+land),'flight',paint,title)
- if(!instant)tune(ns,.2)
- update=t=>{
-  if(instant||t>=delay){
-   landed=true;$('touchdown').disabled=false;$('cue').textContent='First · '+stopName(0);update=null
-   return
-  }
-  const hint=t<2.68?'Boarding…':t<5.38?'Lifting off…':t<7.06?'Tracing your route…':'First · '+stopName(0)
-  if($('cue').textContent!==hint)$('cue').textContent=hint
- }
-}
 function launch(n){
  route.n=n;route.q=null;
- if(n>0)return crossing(n);
- const msg='Three stops. One lantern at each. Light all three to find your way home to '+esc(places[d.place])+'.'
- const line='<p class="writing">'+msg+'</p><p class="muted">Look for '+esc(d.joke||charmLabels[d.item||0])+' '+charms[d.item||0]+' between stops to light up the sky.</p>'
- playclip('All aboard, '+d.to+'!','A gift from '+d.from,line,'Land at stop 1',intro,boarding,0,7.96,[55,62,67,71,74,79])
+ if(n>0)return crossing(n)
+ playclip()
+}
+function playclip(){
+ const msg='Light three lanterns on the way to '+esc(places[d.place])+'. A letter is waiting at the end.'
+ const charm=d.joke||charmLabels[d.item||0].toLowerCase()
+ const line='<p class="writing">'+msg+'</p><p class="muted" id="lf-cue">'+(d.item||d.joke?'Look for '+esc(charm)+' '+charms[d.item||0]+' on the way.':'You can play or just read the memories.')+'</p>'
+ const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read the story',()=>readStop(0),'bare','id="lf-read"')
+ shell(titlebar('All aboard, '+d.to+'!','A gift from '+d.from,0)+closeup(line,actions),'flight',boarding,'The three stops on your way to '+places[d.place])
+ if(!instant)tune([55,62,67,71,74,79],.2)
+ update=t=>{
+  if(instant||t>=5.28){$('cue').textContent='First · '+stopName(0);update=null}
+ }
+}
+// A reader opens the same photo cards in order. They can join the game at any
+// stop, without losing a photo, replaying the boarding screen or earning points.
+function readStop(n){
+ route.reading=true;route.n=n;route.q=null
+ winScene(true)
 }
 function intro(){
+ route.reading=false
  const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo;
  let tag=solo?groups[g.group]+' · Game preview':'Stop '+(route.n+1)+' of 3 · '+(m.place||groups[g.group]);
  let first=m.body.trim().split(/(?<=[.!?。])\s+/)[0]||'',fresh=first.length<120?first:first.slice(0,117).replace(/\s+\S*$/,'')+'…';
- let words=stamp(g,'At this stop')+(!solo&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+'<p class="writing">'+esc(g.story)+'</p><p>'+esc(g.goal)+'</p>';
- if(solo)words+='<details><summary style="cursor:pointer">Read an example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
+ let words=stamp(g,'At this stop')+((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+'<p class="writing">'+esc(g.story)+'</p><p>'+esc(g.goal)+'</p>';
+ if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Read an example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
  let preview,alter=false;
  shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent='Demo · '+demoTip(g.id)}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
 }
@@ -21603,14 +23482,17 @@ function winScene(skip){
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
  const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
  let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn('Replay',intro)+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
- shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?'We carried this light together.':g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.solo?'Example memory':'A memory from '+d.from)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
+ if(route.reading){
+  action=btn('Play this stop',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
+ }
+ shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?(m.place?.trim()||['The first lantern','The second lantern','The last lantern'][n-1]):g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.own?'Your memory':route.solo?'Example memory':'A memory from '+d.from)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
  tune([55,62,67,71,74,76+route.n],.14)
 }
 function arrive(){
  let msg=['Three lanterns. One last descent.','Someone left the porch light on.','Look who’s waiting for you.','You made it, '+d.to+'.'];
  shell(titlebar(places[d.place],'3 of 3 · The last mile',3,'arrival')+closeup('<p id="lf-caption" class="writing">'+esc(msg[0])+'</p>'+starStrip(),btn('Replay landing',arrive,'bare')+btn('Open the letter',readLetter,'hot')),'flight',t=>landing(t), 'The balloon descends, the lights return, and two friends reunite');
  tune([48,55,60,64,67,72],.32);let beat=0,capN=-1;
- update=t=>{let i=instant?3:t<5.6?0:t<9.4?1:t<14.8?2:3;
+ update=t=>{let i=instant?3:t<3.9?0:t<6.55?1:t<10.3?2:3;
  if(i!==capN){capN=i;$('caption').textContent=msg[i]}
  // Advance the fallback melody even while muted. Never play a backlog of notes.
  const index=Math.floor((t-4.8)/.9)
@@ -21624,7 +23506,7 @@ function arrive(){
 }
 function readLetter(){
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
- shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip()+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
+ shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
@@ -21714,7 +23596,7 @@ function storefront(){
   use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}},
   play(gift,back=home){start(gift||sample(),back)},
   choose(place){draft.place=place;save();site.go('create')},
-  hasDraft(){return !!(draft.from||draft.to||draft.note||draft.photo||draft.stops.some(s=>s.body.trim()||s.photo))},
+  hasDraft(){return !!(draft.from||draft.to||draft.note||draft.photo||draft.crew||draft.joke||draft.stops.some(s=>s.body.trim()||s.photo||s.place?.trim()||s.id>=0))},
   adopt(gift){
    if(this.hasDraft()&&!confirm('Use this story in place of the current draft? Your names will stay.'))return;
    draft=d={...gift,to:draft.to,from:draft.from,stops:gift.stops.map(m=>({...m}))};
