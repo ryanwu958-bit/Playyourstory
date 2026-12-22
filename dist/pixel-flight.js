@@ -15850,12 +15850,14 @@ function chapter(meta,init){
   const action=init({say,good,miss,win,easy:api.easy,note:api.tone,mark:(x,y,z,t=0)=>pixelCharm(badgeSymbol(id),x,y,z,t)})
   return {
    ...(action.cancel?{cancel(){if(!done)action.cancel()}}:{}),
-   tap(x,y){if(!done)action.tap?.(x,y)},move(x,y){if(!done)action.move?.(x,y)},up(x,y){if(!done)action.up?.(x,y)},draw(t,dt){
-   time+=dt;warn=max(0,warn-dt)
-   if(!done)action.draw(time,dt)
+   tap(x,y){if(!done)action.tap?.(x,y)},move(x,y){if(!done)action.move?.(x,y)},up(x,y){if(!done)action.up?.(x,y)},draw(t,dt,elapsed=dt){
+   // Keep skill inputs on small steps. Use foreground time for replies and reveals.
+   const beat=dt?min(elapsed,1.25):0
+   time+=dt;warn=max(0,warn-beat)
+   if(!done)action.draw(instant?0:time,dt,beat)
    if(message!==last){api.say(message);last=message}
    bubbles=bubbles.filter(p=>{
-    p.a+=dt*2.7
+    p.a+=(p.a?beat:dt)*2.7
     if(p.a>=1)return false
     if(p.no){
      const x=instant?p.x:p.x+4*sin(21*p.a),y=instant?p.y:p.y-p.a*15
@@ -15900,8 +15902,8 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
    row++;k=0;note(79,.35,.14)
   }
  }
- return {tap(x,y){hold=[x,y]},move:drag,up(x,y){drag(x,y);hold=null},draw(t,d){
-  beat=max(0,beat-d)
+ return {tap(x,y){hold=[x,y]},move:drag,cancel(){hold=null},up(x,y){drag(x,y);hold=null},draw(t,d,elapsed){
+  beat=max(0,beat-elapsed)
   for(let a of [-1,1]){
    let x=300+a*260,y=58+5*sin(t*2+a)
    let u=x-a*151+sin(t*1.8+a)*49
@@ -15920,7 +15922,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
    }
    py+=h
   }
-  if(beat>0){
+  if(beat>0&&!instant){
    const f=1-beat*2
    for(let j=0;j<16;j++){
     let a=j*PI/8
@@ -15930,7 +15932,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
   times(4,i=>{let u=73+450*(i%2),q=(t*.57+i*.24)%1
    pixelCharm('♫',u+18*sin(q*7+i),207-76*q,24+14*q,t)
   })
-  let f=sin(beat*TAU),u=300+off,v=264-f*(motion===3?40:motion===1?-20:10)
+  let f=instant?0:sin(beat*TAU),u=300+off,v=264-f*(motion===3?40:motion===1?-20:10)
   glow(u,v-49,118,'#ffb244')
   for(let a of [-1,1]){
    let x=u+a*(55-10*f),y=v-5*max(0,sin(t*4+a))
@@ -16008,7 +16010,7 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
  example:'Grandma’s music box only had half a lullaby left in it. You wrote a melody for the missing half on the back of the electricity bill.',
  story:'Grandma’s music box has lost two lines of its lullaby.',ending:'The tiny brass dancer remembers her steps.',
  goal:'Tap one hole per column to copy each tune. In the second tune, read from right to left. Press Play.',
- demo:[[.63,99,235],[1.27,166,184],[1.96,233,133],[2.7,300,82]]},
+ demo:[[.53,99,235],[.95,166,184],[1.37,233,133],[1.79,300,82],[2.21,367,133],[2.63,434,184],[3.2,524,245]]},
  ({say,good,miss,win,note,easy,mark})=>{
  let row=0,pins=times(6,()=>-1),play=0,atNote=-1,matched=false,show=false
  const seq=[[3,2,1,0,1,2],[2,3,1,2,0,1]],X=i=>99+i*67,Y=j=>82+j*51,keys=[72,69,67,64],proper=i=>seq[row][row?5-i:i]
@@ -16021,9 +16023,10 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
   }
   if(i<0||i>5||j<0||j>3||abs(Y(j)-y)>27)return
   pins[i]=j;note(keys[j],.32,0)
- },draw(t,d){
+ },draw(t,d,elapsed){
   if(play&&d){
-   play+=d
+   // Always sound the first pin, then advance at most one column per frame.
+   play+=min(atNote<0?.14:.29,elapsed)
    let idx=floor(play/.29)
    if(idx<6&&idx!==atNote){atNote=idx;note(keys[pins[idx]],.5,0)}
    if(idx>=6){
@@ -16091,8 +16094,8 @@ chapter({title:'Back row choir',group:3,venue:7,icon:'🐥',
   if(abs(age-limit())<=extra){good(x,187,76,gold);if(++k===8)win(x,155)}
   else miss(x,145,'A little longer · wait for green')
   age=0;on=false;again=.21
- },draw(t,d){
-  again=max(0,again-d)
+ },draw(t,d,elapsed){
+  again=max(0,again-elapsed)
   if(on&&d){
    age+=d
    if(floor(age/.26)!==beat){beat=floor(age/.26);note([62,66,69][order[k]]+(beat%3===2?5:0),.42,0)}
@@ -16152,8 +16155,8 @@ chapter({title:'Knocks through the wall',group:6,venue:19,icon:'📟',
    else if(k%3===0){echo=.78;note(76,.1,.13);note(76,.1,.28);note(76,.3,.43)}
   }else miss(300,235,len>=cut?'Just a quick tap for this dot':'Hold longer to send a dash')
   len=0
- },draw(t,d){
-  echo=max(0,echo-d)
+ },draw(t,d,elapsed){
+  echo=max(0,echo-elapsed)
   if(down&&d){len+=d;if(len>=cut&&!sounded){sounded=1;note(72,.37,0)}}
   floorboards(267)
   for(let j=0;j<2;j++){
@@ -16233,9 +16236,9 @@ chapter({timed:false,title:'A ribbon for the bouquet',group:6,venue:47,icon:'�
   ;[strands[i],strands[1]]=[strands[1],strands[i]]
   good(228,286,60+k*2)
   if(++k===targets.length)win(230,92)
- },draw(t,d){
+ },draw(t,d,elapsed){
   if(instant)t=0
-  twist=max(0,twist-d)
+  twist=max(0,twist-elapsed)
   let tail=79+k*14
   confetti(t,22,18,3,550,350)
   for(let side of [-1,1]){
@@ -16322,8 +16325,8 @@ chapter({timed:false,title:'A wish for everyone',group:2,venue:56,icon:'🍰',
   else cuts.push(k)
   cuts.sort((a,b)=>a-b);good(...point(k,139),62+cuts.length*3,gold)
   if(cuts.length===3&&arcs().every(a=>a.count===quota())){hold=.81;if(row===1)win(217,180)}
- },draw(t,d){
-  if(hold&&d&&(hold=max(0,hold-d))===0&&row===0){cuts=[];row=1}
+ },draw(t,d,elapsed){
+  if(hold&&d&&(hold=max(0,hold-elapsed))===0&&row===0){cuts=[];row=1}
   oval(217,197,166,151,'#60233b80')
   ;[[163,ink,7],[158,paper,7],[154,milk,2],[136,auburn,6],[134,pink,1],[119,milk,1],[106,'#ffe3cb',0]].forEach(([r,c,b])=>dot(217,180+b,r,c))
   for(let i=0;i<76;i++){
@@ -16405,13 +16408,13 @@ chapter({timed:false,title:'Library cart',group:2,venue:12,icon:'📚',
   if(hit(u,v,126,311,147,59)){s=before=decks[row];steps=0;hint=null;if(easy)help();return}
   let i=round((u-x(0))/82)
   if(v<74||v>262||i<1||i>=s.length)return miss(u,v,'Tap any book except the leftmost one')
-  before=s;s=reverse(s,i);last=i;steps++;flip=.45;hint=null
+  before=s;s=reverse(s,i);last=i;steps++;flip=instant?0:.45;hint=null
   good(x(i),215,61+i*2)
   if(solved(s)){hold=.81;if(row===1)win()}
   else if(easy)help()
- },draw(t,d){
-  flip=max(0,flip-d)
-  if(d&&hold&&(hold=max(0,hold-d))===0&&row===0){row++;steps=0;s=before=decks[row];hint=null;if(easy)help()}
+ },draw(t,d,elapsed){
+  flip=max(0,flip-elapsed)
+  if(d&&hold&&(hold=max(0,hold-elapsed))===0&&row===0){row++;steps=0;s=before=decks[row];hint=null;if(easy)help()}
   card(300,164,529,185,'#3b1b37dc')
   for(let i=0;i<19;i++){
    let x=45+i*28
@@ -16474,8 +16477,8 @@ chapter({timed:false,title:'A heart in the margins',group:2,venue:54,icon:'💟'
   }
   hint=hot=-1;if(easy)find()
   if(A.size===5&&clues.every(ok))win(201,179)
- },draw(t,d){
-  if(glint&&d&&(glint=max(0,glint-d))===0)hot=-1
+ },draw(t,d,elapsed){
+  if(glint&&d&&(glint=max(0,glint-elapsed))===0)hot=-1
   card(203,179,314,315,paper)
   R(50,24,6,308,auburn)
   times(12,j=>{
@@ -16540,11 +16543,11 @@ chapter({timed:false,title:'Domino night',group:6,venue:35,icon:'🎲',
   let n=step([tail(),used],i)
   if(!n)return miss(x,y,'Choose a domino with '+tail()+' on one end')
   played.push([tail(),n[0],i]);used=n[1];hint=null;good(x,y,58+2*played.length,gold)
-  flight=.32;blocked=!sol(n)&&!next(n).length
+  flight=instant?0:.32;blocked=!sol(n)&&!next(n).length
   if(sol(n))win()
   else if(easy)help()
- },draw(t,d){
-  flight=max(0,flight-d)
+ },draw(t,d,elapsed){
+  flight=max(0,flight-elapsed)
   card(300,244,552,171,'#286462')
   // Felt texture and wooden inlay.
   times(88,i=>{let x=38+i*73%521,y=169+i*47%148
@@ -16587,10 +16590,10 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
  clues:'trick or treat|trick or treating|halloween candy|candy bowl|last sweet|party favors|last piece of candy',
  example:'You emptied your Halloween candy on my carpet and pushed all the strawberry ones over to me. I knew you liked those best because your mouth was pink.',
  story:'One strawberry sweet gets saved for the winner.',ending:'We split the final sweet into two very sticky halves.',
- goal:'Take turns with the pup. Tap how many sweets to take. Take the last one to win each bowl.',
+ goal:'Take turns with your friend. Tap how many sweets to take. Take the last one to win each bowl.',
  demo:[[.65,385,304],[2.31,215,304]]},
  ({say,good,miss,win,easy,note,mark})=>{
- const amount=[11,14],per=[3,4]
+ const amount=[11,14],per=[3,4],buddy=['Kitty','Pup','Bunny'][d.pet]||'Friend'
  let bowl=0,left=amount[0],turn=0,mode=0,tip=easy,who='Your turn',fly=[],p=0
  const maxTake=()=>per[bowl],size=()=>maxTake()+1,S=i=>[165+(i%6)*54+(floor(i/6)%2)*23,203-floor(i/6)*48],
  X=i=>300+(i-(maxTake()+1)/2)*85
@@ -16602,11 +16605,11 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
   else note(58,.25,0)
   turn=.9
   if(!left){
-   mode=theirs?3:2;turn=1.19;who=theirs?'Pup gets this one':'You got it!'
+   mode=theirs?3:2;turn=1.19;who=theirs?buddy+' wins!':'You got it!'
    if(theirs)tip=true
    return
   }
-  mode=theirs?0:1;who=theirs?'Pup took '+k:'Pup’s turn'
+  mode=theirs?0:1;who=theirs?buddy+' took '+k:buddy+'’s turn'
   if(theirs)turn=.47
  }
  return {tap(x,y){
@@ -16615,8 +16618,8 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
   const k=times(maxTake(),i=>i+1).find(i=>hit(x,y,X(i),304,82,68))
   if(!k||k>left)return miss(x,y,'Pick a number below the bowl')
   take(k,false)
- },draw(t,d){
-  if(d&&turn&&(turn=max(0,turn-d))===0){
+ },draw(t,d,elapsed){
+  if(d&&turn&&(turn=max(0,turn-elapsed))===0){
    if(mode===1)take(left%size()||1+(p+bowl)%maxTake(),true)
    else if(mode===2){if(bowl===1)win();else{bowl++;reset()}}
    else if(mode===3)reset()
@@ -16636,17 +16639,18 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
   for(let side of [-1,1]){let x=300+side*255
    glow(x,293,60,'#ffac33');pumpkin(x,297,4);star(x,252,4+sin(t*4)*2,gold)
   }
-  pilot(54,229,1.62,mode===2?'cheer':'idle');pet(548,227-(mode===1?6*abs(sin(t*8)):0),1.53,-1)
+  pilot(54,229,1.62,mode===2?'cheer':'idle');if(buddy==='Friend')pilot(548,229,1.62,mode===3?'cheer':'idle',-1,true)
+  else pet(548,227-(mode===1?6*abs(sin(t*8)):0),1.53,-1)
   oval(300,224,196,43,ink);oval(300,218,191,41,wood);oval(300,209,196,42,ink);oval(300,207,190,37,paper)
   oval(300,204,171,27,auburn)
   times(left,i=>{let [x,y]=S(i);mark(x,y+1.6*sin(t*4+i),52,t+i)})
-  fly=fly.filter(o=>{o.v+=d*1.65;let f=max(0,o.v);if(f>1)return false
+  fly=fly.filter(o=>{o.v+=elapsed*1.65;let f=max(0,o.v);if(f>1)return false
    mark(o.src[0]+((o.theirs?546:54)-o.src[0])*f,o.src[1]*(1-f)+172*f-94*sin(PI*f),44,t);return true
   })
   tag(left+' left  ·  '+who,291,36,331,20)
   button(533,40,96,50,tip?'Hide':'Hint',gold,19)
   if(tip&&!mode){let goodTake=left%size()
-   tag(goodTake?'Leave '+(left-goodTake)+' for the pup':'Try leaving a multiple of '+size(),300,76,320,18,aqua)}
+   tag(goodTake?'Leave '+(left-goodTake)+' for '+buddy:'Try leaving a multiple of '+size(),300,76,320,18,aqua)}
   for(let i=1;i<=maxTake();i++){
    const active=!turn&&!mode&&left>=i;button(X(i),304,72,62,i,active?(tip&&i===left%size()?aqua:gold):'#b5a3aa',26)
   }
@@ -16679,16 +16683,16 @@ chapter({timed:false,title:'Nine paper bags',group:2,venue:58,icon:'🛍️',
   if(i!==wanted()){bounce=.42;return miss(x,y,wanted()===2?'Level pans! Try the spare bags':'The lighter side rises')}
   good(504,292,picks.length===9?67:74)
   hold=.63
- },draw(t,d){
-  start+=d
-  if(hold&&d&&(hold=max(0,hold-d))===0){
+ },draw(t,d,elapsed){
+  start+=elapsed
+  if(hold&&d&&(hold=max(0,hold-elapsed))===0){
    if(picks.length===3){if(k===2)win();else{k++;picks=times(9,i=>i+1)}}
    else picks=tiles(wanted())
    start=0
   }
   let target=wanted()===2?0:wanted()===0?-32:32
   angle=instant?target:target+sin(13*start)*17*Math.exp(-4*start)
-  bounce=max(0,bounce-d)
+  bounce=max(0,bounce-elapsed)
   floorboards(256)
   R(284,88,32,166,ink,6);R(290,88,20,161,wood);R(295,110,5,129,gold)
   R(255,229,90,17,ink,6);R(258,231,84,9,honey)
@@ -16850,9 +16854,9 @@ chapter({timed:false,title:'Through the front door',group:2,venue:21,icon:'🛋�
   if(hit(x,y,479,298,160,55)){s=rooms[stage].slice();hint=null;if(easy)help();return}
   let j=s.findIndex((v,i)=>hit(x,y,(X(v)+X(v+step(i)))/2,(Y(v)+Y(v+step(i)))/2,step(i)===1?120:60,step(i)===1?60:120))
   drag=j<0?null:{j,x,y,steps:0}
- },move,up(x,y){move(x,y);drag=null},draw(t,d){
-  pulse=max(0,pulse-d)
-  if(hold&&d&&(hold=max(0,hold-d))===0&&stage===0){stage++;s=rooms[stage].slice();if(easy)help()}
+ },move,cancel(){drag=null},up(x,y){move(x,y);drag=null},draw(t,d,elapsed){
+  pulse=max(0,pulse-elapsed)
+  if(hold&&d&&(hold=max(0,hold-elapsed))===0&&stage===0){stage++;s=rooms[stage].slice();if(easy)help()}
   card(196,178,308,308,auburn)
   times(25,i=>{
    let x=X(i),y=Y(i)
@@ -16938,8 +16942,8 @@ chapter({title:'One sock short',group:6,venue:21,icon:'🧦',
    if(r<nearest){nearest=r;n=i}
   }
   if(n!=null)hand={n,x,y}
- },move(x,y){if(hand){hand.x=x;hand.y=y}},up:drop,draw(t,d){
-  age=max(0,age-d)
+ },move(x,y){if(hand){hand.x=x;hand.y=y}},cancel(){hand=null},up:drop,draw(t,d,elapsed){
+  age=max(0,age-elapsed)
   if(moving&&!hand)angle+=d*(easy?.27:.56)*(1+k*.068)
   card(208,181,326,319,'#83b7c5')
   times(3,i=>{let x=61+i*15;dot(x,39,6,ink);dot(x,38,4,pastels[i])})
@@ -16961,7 +16965,7 @@ chapter({title:'One sock short',group:6,venue:21,icon:'🧦',
   mark(207,183,66,t)
   card(492,93,146,126,paper)
   text('Find me',493,53,20,ink);sock(493,107,order[k]??0,1.19)
-  let soft=hand&&hand.x>409&&hand.y>180
+  let soft=hand&&hit(hand.x,hand.y,494,263,193,158)
   if(soft)glow(494,236,104,'#fff28c')
   oval(493,242,87,31,ink);oval(493,238,80,22,auburn)
   order.slice(0,k).forEach((n,i)=>sock(449+31*(i%4),231-12*floor(i/4)-(i===k-1?48*age:0),n,.65,sin(i)*.5))
@@ -16995,8 +16999,8 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
   let i=launch.findIndex((_,j)=>hit(x,y,xOf(j),180,524/n(),205))
   if(i<0)return miss(x,y,'Change the launch numbers below the caps')
   launch[i]=launch[i]%(goal()-1)+1;note(60+launch[i]*3,.22,0)
- },draw(t,d){
-  if(pause&&d&&(pause=max(0,pause-d))===0){
+ },draw(t,d,elapsed){
+  if(pause&&d&&(pause=max(0,pause-elapsed))===0){
    if(launch.every((_,i)=>ok(i))){
     if(row===2)win(300,78)
     else{row++;launch=flights[row].map(()=>1);tried=false}
@@ -17004,7 +17008,7 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
    time=0
   }
   if(time&&d&&!pause){
-   time=min(goal(),time+d*2)
+   time=min(goal(),time+min(beat<0?.24:.5,elapsed)*2)
    if(floor(time)!==beat){beat=floor(time);note(60+beat*3,.18,0)}
    if(time===goal()){
     pause=1.03;tried=true
@@ -17018,7 +17022,7 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
   bunting(t,-13)
   if(pause&&aligned&&!instant)confetti(t,76,4,12,588,215)
   times(n(),i=>{
-   let x=xOf(i),delta=max(0,time-launch[i]),q=clamp(delta/rise(i),0,2),v=115-64*q*(2-q)
+   let x=xOf(i),delta=max(0,time-launch[i]),q=clamp(delta/rise(i),0,2),v=instant?(pause&&ok(i)?51:115):115-64*q*(2-q)
    oval(x,209,39,8,'#36162d80')
    pilot(x,211,1.28,q>0&&q<2?'cheer':'idle',i%2?-1:1,i%2===1)
    if(time){
@@ -17115,14 +17119,14 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
     miss(x,y,(f?'Tags':'Papers')+(set===f?' need to match':' must all be different'))
    }else{pause=.93;good(X(i),Y(i),76,gold)}
   }else if(easy)help()
- },draw(t,d){
-  unwrap=max(0,unwrap-d)
-  if(d&&bad&&(bad=max(0,bad-d))===0){
+ },draw(t,d,elapsed){
+  unwrap=max(0,unwrap-elapsed)
+  if(d&&bad&&(bad=max(0,bad-elapsed))===0){
    // Rewrap a failed trio in a new arrangement. Both rules still have a solution.
    if(!easy){const row=boxes[set];row.push(...row.splice(0,1+picks[0]%4))}
    picks=[];if(easy)help()
   }
-  if(d&&pause&&(pause=max(0,pause-d))===0){
+  if(d&&pause&&(pause=max(0,pause-elapsed))===0){
    if(set===2)win()
    else{set++;picks=[];if(easy)help()}
   }
@@ -17168,8 +17172,8 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
   let j=x>300?1:0
   if(lock[j])return miss(x,y,'Turn the other ring now')
   held=j
- },up(){held=-1},cancel(){if(held>=0)speed[held]=0;held=-1},draw(t,d){
-  if(d&&pause&&(pause=max(0,pause-d))===0){
+ },up(){held=-1},cancel(){if(held>=0)speed[held]=0;held=-1},draw(t,d,elapsed){
+  if(d&&pause&&(pause=max(0,pause-elapsed))===0){
    if(k===2)win()
    else{k++;lock.fill(false);held=-1}
   }
@@ -17264,8 +17268,8 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
    else if(times(7,j=>count(j)>+goals[stage][j]).some(Boolean))miss(x,y,'Remove a piece with a pink tooth')
   }
   if(easy)help()
- },draw(t,d){
-  if(hold&&d&&(hold=max(0,hold-d))===0){
+ },draw(t,d,elapsed){
+  if(hold&&d&&(hold=max(0,hold-elapsed))===0){
    if(stage===2)win(224,88)
    else{stage++;selected=[];if(easy)help()}
   }
@@ -17310,52 +17314,95 @@ chapter({title:'Ten seconds to midnight',group:6,venue:3,icon:'🎈',
  example:'The balloons came loose during our New Year’s Eve countdown and got caught in the ceiling fan. At midnight you were still standing on a chair with a wooden spoon.',
  story:'Tonight the last balloon brings in the new year.',ending:'The city lights up a whole second before our watches.',
  goal:'Tap balloons from 5 to 1, then from 10 to 1. When numbers fade, tap Peek to light them up.',
- demo:[[.58,102,130],[1.26,396,130],[2.03,202,130],[2.9,498,130]]},
+ demo:[[.58,102,130],[1.26,396,130],[2.03,202,130],[2.62,498,130],[3.25,300,140]]},
  ({say,good,miss,win,note,easy,mark})=>{
  let roundNo=0,next=5,light=0,wait=0,started=false,burst=[],pop=0
  const values=[[5,3,1,4,2],[4,7,1,9,6,2,10,5,8,3]],X=(i,t)=>100+100*(i%5)+7*sin(1.6*t+i*4),Y=(i,t)=>roundNo?91+floor(i/5)*121+6*sin(2*t+i*2):140+9*sin(2*t+i*2)
  let phase=0
+ function balloon(x,y,i,v,t){
+  const c=pastels[i%6],edge=deep[i%6]
+  times(13,j=>{
+   const a=x+3*sin(j*.69+t*4),b=y+44+j*3
+   R(a-2,b,4,4,'#46163f');R(a-1,b,2,3,paper)
+  })
+  poly(ink,x,y+33,x-8,y+51,x+8,y+51);poly(c,x,y+36,x-5,y+49,x+5,y+49)
+  oval(x,y,40,46,ink);oval(x,y,37,43,edge)
+  oval(x-2,y-4,35,38,c);oval(x-3,y-10,31,31,'#fff6e52c')
+  for(let side of [-1,1]){
+   times(6,j=>R(x+side*(29-j*2)-1,y+18+3*j,3,2,j%2?'#ffefd696':edge))
+   R(x+side*26-3,y+5,7,3,'#ff677b99')
+  }
+  for(const [a,b,w,h] of [[-26,-20,4,8],[-23,-24,5,6],[-19,-27,7,5],[-12,-30,6,4],[5,-32,4,3]])R(x+a,y+b,w,h,milk)
+  star(x+20,y-22,4+sin(t*3+i),milk)
+  if(!roundNo||!started||light>0||easy){
+   text(v,x,y+3,30,milk);text(v,x,y+1,30,ink)
+  }else{
+   for(let s of [-1,1]){
+    R(x+s*13-3,y-5,6,9,ink,2);R(x+s*13-2,y-4,2,3,milk)
+    R(x+s*19-4,y+6,8,4,'#d5506888')
+    R(x+s*4-1,y+5,3,3,ink)
+   }
+   R(x-3,y+8,7,2,ink)
+   heart(x,y+21,1.45,edge)
+  }
+ }
+ function midnight(){
+  // Stagger four blooms. The still frame keeps the same constellation.
+  R(0,0,600,360,'#240d3e42')
+  for(const [j,[x,y]] of [[92,91],[502,108],[212,67],[381,77]].entries()){
+   let q=instant?.54:clamp((1.56-wait-j*.17)/1.15,0,1)
+   if(q<=0||q>=1)continue
+   let r=(j<2?94:64)*(1-(1-q)**3),col=[gold,pink,aqua,'#ffb472'][j]
+   glow(x,y,47*(1-q)+10,'#ffd261')
+   times(21,i=>{
+    const a=i*TAU/21+j*.53,b=r*(i%3?1:.64)
+    times(5,k=>{
+     const radius=b*(1-.05*k),u=round(x+cos(a)*radius),v=round(y+sin(a)*radius+44*q*q)
+     const z=max(1,round((1-q)*5-k*.48))
+     R(u,v,z,z,k?col:milk)
+     if(!k&&i%4===0)star(u,v,3+4*(1-q),milk)
+    })
+   })
+   heart(x,y,2.6*(1-q)+1,pink)
+  }
+ }
  return {tap(x,y){
   if(wait||pop>.13)return
   if(roundNo&&hit(x,y,476,314,145,64)){light=easy?5:2.45;note(74,.26,0);return}
-  let i=values[roundNo].findIndex((v,j)=>v<=next&&hypot(X(j,phase)-x,Y(j,phase)-y)<51)
+  let i=-1,near=51
+  values[roundNo].forEach((v,j)=>{
+   const r=hypot(X(j,phase)-x,Y(j,phase)-y)
+   if(v<=next&&r<near){near=r;i=j}
+  })
   if(i<0)return
   if(values[roundNo][i]!==next){light=1.67;return miss(x,y,'Find number '+next+' first')}
-  good(X(i,phase),Y(i,phase),81-next*2,pastels[i%6]);burst.push({x,y,i,age:0});pop=.2
+  x=X(i,phase);y=Y(i,phase)
+  good(x,y,81-next*2,pastels[i%6]);pop=.2
+  if(!instant)burst.push({x,y,i,age:0})
   if(!started){started=true;light=easy?9:2.74}
-  if(--next===0)wait=.94
- },draw(t,d){
-  phase=t;light=max(0,light-d);pop=max(0,pop-d)
-  if(wait&&d&&(wait=max(0,wait-d))===0){
+  if(--next===0)wait=roundNo?1.56:.94
+ },draw(t,d,elapsed){
+  phase=t;light=max(0,light-elapsed);pop=max(0,pop-elapsed)
+  if(wait&&d&&(wait=max(0,wait-elapsed))===0){
    if(roundNo)win()
    else{roundNo=1;next=10;started=false;burst=[];light=0}
   }
   bunting(t,-6)
   values[roundNo].forEach((v,i)=>{
    if(v>next)return
-   let x=X(i,t),y=Y(i,t),c=pastels[i%6]
-   times(13,j=>R(x+4*sin(j*.7+t*4)-1,y+42+j*3,3,4,milk))
-   poly(ink,x,y+33,x-8,y+50,x+8,y+50);poly(c,x,y+33,x-5,y+47,x+5,y+47)
-   oval(x,y,40,46,ink);oval(x,y,37,43,deep[i%6]);oval(x-3,y-4,33,38,c)
-   R(x-23,y-26,12,5,milk);R(x-26,y-21,5,11,milk)
-   if(!roundNo||!started||light>0||easy)text(v,x+1,y+2,29,ink)
-   else heart(x,y,3.7,deep[i%6])
+   balloon(X(i,t),Y(i,t),i,v,t)
   })
   burst=burst.filter(p=>{
-   p.age+=d;let h=p.age;if(h>1)return false
+   p.age+=p.age?elapsed:min(.12,elapsed);let h=p.age;if(h>1)return false
    times(28,i=>{let a=i*2.4,r=(75+i%5*22)*h,x=p.x+sin(a)*r,y=p.y+cos(a)*r+88*h*h
     R(x,y,6,9-6*h,pastels[(i+p.i)%6])
    });return true
   })
-  if(wait){
-   if(roundNo){
-    for(let j=0;j<4;j++){
-     let x=76+j*149,y=85+67*(j%2),p=1-wait/.94,r=92*sin(p*1.5)
-     times(18,i=>{let a=i*TAU/18;star(x+r*sin(a),y+r*cos(a)+45*p*p,3+4*wait,pastels[(j+i)%6])})
-     glow(x,y,50*wait,'#fff3a9')
-    }
-   }
+  if(!next){
+   if(roundNo)midnight()
    glow(300,157,94,'#ffe14a');tag(roundNo?'Happy New Year!':'Here we go!',300,157,253,23)
+   pair(300,302,64,1.62,t,true);pet(300,302,1.28)
+   return say(roundNo?'Happy New Year!':'Ready for ten?')
   }
   if(!roundNo){pair(300,306,64,1.32,t,true);pet(300,306,1.1)}
   else{
@@ -17365,8 +17412,8 @@ chapter({title:'Ten seconds to midnight',group:6,venue:3,icon:'🎈',
     R(417,331,114*clamp(light/2.74,0,1),2,light<.68?rose:milk)
    }
   }
-  tag('Next   '+(next||'★'),roundNo?176:300,roundNo?316:330,165,22)
-  say(next?'Tap '+next+(roundNo?'  ·  Peek for another look':'  ·  Count down from five'):'A little confetti for everyone')
+  tag('Next   '+next,roundNo?176:300,roundNo?316:330,165,22)
+  say('Tap '+next+(roundNo?'  ·  Peek for another look':'  ·  Count down from five'))
  }}
 })
 })();
@@ -20504,6 +20551,7 @@ function crossing(n,retry=false){
   gate=next
   const button=$('flyon')
   button.disabled=next==='closed'
+  button.style.visibility=button.disabled?'hidden':''
   if(next==='land'){
    button.className='hot';button.textContent='Land at stop '+(n+1)
    $('flightdetail').textContent='At '+stopName(n)+' · '+collected()+' of 10 stars collected.'
@@ -20515,7 +20563,10 @@ function crossing(n,retry=false){
  }
  function setCourse(y){
   offer('closed')
-  if(!f.started)last=0
+  if(!f.started){
+   last=0
+   $('flightdetail').textContent='Tap a height or drag to steer. Use ↑ and ↓ on a keyboard.'
+  }
   f.steer(y)
  }
  const scoreLine=()=>'Flight '+n+' of 2 · '+f.score+' of 5 stars'
@@ -20541,12 +20592,18 @@ function crossing(n,retry=false){
   steer(e)
  }
  cv.onpointermove=e=>{if(!done&&!paused&&held!==null&&e.pointerId===held)steer(e)}
- cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(e.pointerId===held)held=null}
+ cv.onpointerup=e=>{if(e.pointerId===held)held=null}
+ // A phone interruption must not leave the balloon flying without its pilot.
+ cv.onpointercancel=cv.onlostpointercapture=e=>{
+  if(e.pointerId!==held)return
+  held=null
+  if(!done&&!paused&&f.started)pause()
+ }
  onKey=e=>{
   if(!ready||done||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.key==='Escape'&&!e.repeat){pause();return}
   const way=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0
-  if(way){e.preventDefault();if(paused)pause();setCourse(f.goal+way*(e.repeat?14:36))}
+  if(way){e.preventDefault();if(paused&&e.repeat)return;if(paused)pause();setCourse(f.goal+way*(e.repeat?14:36))}
  }
  function finish(){
   done=true;recordFlight(n,f.score)
@@ -20844,9 +20901,9 @@ function coach(g){
  if(t<4.7||instant){vignette(g,t);return}
  if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
  // Keep the first gesture clear of the opening dissolve.
- // Tap-only travel and nature previews can advance between taps on sparse displays.
+ // Tap-only illustrated previews can advance between taps on sparse displays.
  // Stop precisely at each contact. Drags and timed challenges retain small steps.
- if(g.id>=146&&g.id<=185&&g.timed===false&&!events.some(e=>e[5])){
+ if(g.id>=146&&g.id<=205&&g.timed===false&&!events.some(e=>e[5])){
   const next=events[count]
   dt=min(.17,dt,next&&!pending?max(0,next[0]-T):.17,max(0,t-5.57))
  }else dt=min(.049,dt,max(0,t-5.57))
