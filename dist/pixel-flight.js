@@ -11427,7 +11427,7 @@ function roadCar(x,y,k=1,col=rose,v=0,a=0){
   for(let u of [-25,25]){dot(u,-5,9,plum);dot(u,-5,5,cream);dot(u+cos(v)*2,-5+sin(v)*2,2,mid)}
  },a)
 }
-function ship(x,y,s,t,col=rose){
+function ship(x,y,s,t,col=rose,captain=false){
  at(x,y+sin(3*t)*2,s,()=>{
   oval(1,2,54,5,'#3b255755');rect(-19,-34,32,25,plum,7);rect(-16,-31,26,19,cream)
   rect(-12,-26,8,7,sky);rect(0,-26,9,7,sky);rect(-9,-48,4,15,plum)
@@ -11437,6 +11437,10 @@ function ship(x,y,s,t,col=rose){
   for(let m=0;m<3;m++){
    const u=(m*.32+t*.55)%1
    dot(-26-u*15,-31-u*21,3+3*u,u<.7?'#f1f5fa77':'#fff1df42')
+  }
+  if(captain){
+   // A tiny deckhand salutes from the bow, tucked behind the gunwale.
+   at(24,-17,.46,()=>buddy(0,0,1,instant?0:2*t,sea,1))
   }
   poly(plum,-42,-18,46,-18,29,2,-31,2);poly(col,-36,-15,39,-15,26,-2,-28,-2)
   rect(-32,-14,65,3,cream);rect(-27,-5,55,3,'#54274475')
@@ -11533,11 +11537,11 @@ function buddy(x,y,s,t,col=amber,hat=0){
 
 // HUD feedback lasts across frames and pauses with the game.
 function journal(api){
- let hold=0,msg='',prev='',done=false
+ let hold=0,fresh=false,msg='',prev='',done=false
  return {
-  good(x,y,words='',n=68){api.fx(x,y,mint);api.tone(n,.24,0);api.tone(n+5,.23,.10);hold=.84;msg=words},
-  bad(x,y,words){api.fx(x,y,'#ff9276');api.tone(47,.16,0);hold=1.35;msg=words},
-  tick(dt,fallback){hold=max(0,hold-dt);const v=hold>0&&msg?msg:fallback;if(v!==prev){api.say(v);prev=v}},
+  good(x,y,words='',n=68){api.fx(x,y,mint);api.tone(n,.24,0);api.tone(n+5,.23,.10);fresh=true;hold=.84;msg=words},
+  bad(x,y,words){api.fx(x,y,'#ff9276');api.tone(47,.16,0);fresh=true;hold=1.35;msg=words},
+  tick(dt,fallback){if(!fresh)hold=max(0,hold-dt);fresh=false;const v=hold>0&&msg?msg:fallback;if(v!==prev){api.say(v);prev=v}},
   win(){if(!done){done=true;api.win()}}
  }
 }
@@ -11584,8 +11588,8 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
     if(!choices.includes(a)){tip=choices[0];return j.bad(x,y,'That leaves a friend alone. Try the gold pair.')}
     pairs.push([a,b]);j.good(x,y,'All aboard!',62+2*pairs.length);if(pairs.length===5)delay=.76
    },
-   draw(t,dt){
-    if(delay>0&&(delay-=dt)<=0){if(level===1){j.win();delay=0}else{level++;pairs=[];delay=0}}
+   draw(t,dt,beat=dt){
+    if(delay>0&&(delay-=beat)<=0){if(level===1){j.win();delay=0}else{level++;pairs=[];delay=0}}
     paint(35,32,389,296,'#9b5657');paint(61,54,349,252,'#512f48')
     each(3,r=>{
      const y=95+r*85
@@ -11631,7 +11635,7 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
      buddy(x,y+15,.63,t,colors[min(4,pairs.length)],pairs.length)
     })
     tag('Hint',501,289,139,56,sea)
-    j.tick(dt,pairs.length+' / 5 pairs · '+(vert?'Up and down':'Side by side'))
+    j.tick(beat,pairs.length+' / 5 pairs · '+(vert?'Up and down':'Side by side'))
    }
   }
  }
@@ -11653,9 +11657,9 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
   const y=u=>212+27*sin(u/119)+12*sin(.022*u)
   return {
    tap(){run=gas=true},up(){gas=false},
-   draw(t,dt){
+   draw(t,dt,beat=dt){
     const tol=api.easy?18:12
-    if(wait>0)wait=max(0,wait-dt)
+    if(wait>0)wait=max(0,wait-beat)
     else if(run&&n<6){
      const d=dt*(api.easy?.77:1)
      // Sample speed as the axle crosses the post, including a speed limit mid-frame.
@@ -11679,7 +11683,7 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
      }
     }
     const target=targets[min(n,5)],rise=x=>y(x+car-117),color=abs(v-target)<=tol?mint:lemon
-    miss=max(0,miss-dt)
+    miss=max(0,miss-beat)
     each(9,i=>{const x=i*101-(car*.65%101)-76
      const z=i+floor(car*.65/101)
      if(z%3===1){
@@ -11737,7 +11741,7 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
     rect(55,68,318,4,'#171832');rect(55,68,318*cap(car/gap-n),4,amber)
     tag(!run?'Hold to drive':gas?'Gas':'Coast',467,307,195,55,gas?sea:wine)
     tag(miss?'Try again':abs(v-target)<=tol?'On target':v<target?'More gas':'Let go',166,307,235,55,plum,color)
-    j.tick(dt,n+' / 6 bends · Aim for '+(target-tol)+' to '+(target+tol))
+    j.tick(beat,n+' / 6 bends · Aim for '+(target-tol)+' to '+(target+tol))
    }
   }
  }
@@ -11758,7 +11762,7 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
   return {
    tap(x,y){
     if(moving>=0||n>=6)return
-    if(hit(x,y,300,316,200,66)){pending=-1;goal=1-goal;api.tone(goal?64:54,.33,0);return}
+    if(hit(x,y,300,316,200,66)){if(pending>=0)return;goal=1-goal;api.tone(goal?64:54,.33,0);return}
     const pick=hit(x,y,300,247,144,72)?2:hit(x,y,106,155,150,98)?0:hit(x,y,494,155,150,98)?1:-1
     if(pick<0)return
     if(pending>=0)return
@@ -11769,21 +11773,47 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
     if(abs(lift-(pick===2?1:0))>.01||lift!==goal)return j.bad(x,y,pick===2?'Lift the bridge all the way.':'Road first. Lower the bridge.')
     moving=pick;progress=0;api.tone(71,.21,0)
    },
-   draw(t,dt){
-    flash=max(0,flash-dt)
-    lift+=cap(goal-lift,-dt*1.5,dt*1.5)
+   draw(t,dt,beat=dt){
+    flash=max(0,flash-beat)
+    // Only the time remaining after the bridge opens belongs to the boat.
+    const raising=instant?0:abs(goal-lift)/1.5
+    lift=raising<=beat?goal:lift+Math.sign(goal-lift)*beat*1.5
     if(pending>=0&&lift===goal&&dt>0){moving=pending;pending=-1;progress=0;api.tone(71,.21,0)}
     if(moving>=0){
-     progress=min(1,progress+dt*.79)
-     if(progress===1){j.good(300,142,'Made it across.',62+n*2);moving=-1;if(++n===6)j.win()}
+     progress=min(1,progress+max(0,beat-raising)*.79)
+     if(progress===1){j.good(300,142,'',62+n*2);moving=-1;if(++n===6)j.win()}
     }
+    const clock=instant?0:t,needsLift=queue[n]===2,adjust=n<6&&goal!==Number(needsLift)
+    // Continue the water behind the raised bridge. Stagger the quay lights
+    // and shorten reflections with distance to the far bank.
+    poly(plum,174,192,267,99,333,99,426,192)
+    poly(grad(101,192,'#cf8a93','#35648a'),183,190,268,103,332,103,417,190)
+    for(const side of [-1,1]){
+     for(const d of [6,19,39,67]){
+      const x=300+side*(32+d),y=103+d,h=6+d*.24
+      rect(x-2,y-h,4,h,plum);dot(x,y-h,4,plum);dot(x,y-h,2.6,lemon)
+      glow(x,y-h,11+d*.14,amber)
+      each(5,r=>rect(x-side*5-4+2*sin(clock*3+r+d),y+r*3,8-r,2,r%2?'#ffe69a':'#ffb45c88'))
+     }
+    }
+    each(19,r=>{
+     const y=108+4*r,x=300+sin(41*r+clock*.56)*(18+r*3)
+     rect(x,y,5+r*.44,1.5,r%3?'#f9d6b659':'#b1edff88')
+    })
     rect(0,187,600,176,grad(187,360,'#35648a','#153452'))
-    each(44,i=>rect((i*73+sin(t+i)*8+600)%600,195+i*11%154,9+i%3*6,3,i%3?'#86d5df66':'#ffcf8b88'))
+    each(44,i=>rect((i*73+sin(clock+i)*8+600)%600,195+i*11%154,9+i%3*6,3,i%3?'#86d5df66':'#ffcf8b88'))
     for(let q of [0,1])each(5,i=>{
-     const x=[95,504][q]+sin(t*3+i)*6
+     const x=[95,504][q]+sin(clock*3+i)*6
      rect(x-23,287+i*9,51-i*3,4,'#ffc97477')
     })
-    if(moving===2)ship(300,250-200*progress,1.11-progress*.43,t)
+    if(moving===2){
+     const u=instant?.55:smooth(progress),y=255-148*u,size=1.26-1.02*u
+     if(!instant)each(8,r=>{
+      const f=((r/8+progress*2)%1)
+      for(const side of [-1,1])rect(297+side*(26+f*26)*size,y+4+f*30*size,7-5*f,2,f<.5?'#f6fff9':'#a2eeee88')
+     })
+     ship(300,y,size,clock,rose,true)
+    }
     for(const dir of [1,-1])at(dir===1?0:600,182,dir,()=>{
      rect(0,0,202,103,plum);rect(0,8,197,88,'#a45554')
      each(5,i=>{
@@ -11805,7 +11835,7 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
      rect(0,92,201,8,'#462844')
      rect(39,87,90,45,'#1e3754')
      glow(84,71,39,amber);rect(75,48,18,24,plum,4);rect(79,51,10,16,lemon,4);rect(82,41,4,8,plum)
-     each(5,i=>rect(65+sin(t*3+i)*5,87+i*8,37-i*3,3,'#ffba6999'))
+     each(5,i=>rect(65+sin(clock*3+i)*5,87+i*8,37-i*3,3,'#ffba6999'))
      rect(166,23,23,93,plum);rect(169,24,16,88,'#8e594f');rect(169,34,16,12,'#ecd092')
      rect(169,38,16,3,wine);rect(172,62,3,42,'#c98e64')
      for(const u of [4,49,95,141]){
@@ -11830,17 +11860,18 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
       return
      }
      const x=[104,496,300][i],y=i===2?255:169
-     if(i===queue[n]&&(api.easy||n<2||flash||pending===i))glow(x,y-15,68,lemon)
+     if(i===queue[n]&&!adjust&&(api.easy||n<2||flash||pending===i))glow(x,y-15,68,lemon)
      if(flash&&wrong===i)oval(x,y,48,10,rose)
-     if(i===2){ship(x,y,1.26,t);if(i===queue[n])arrow(x-82+3*sin(t*5),237,0,.95,lemon)}
-     else {at(x,y+3,i===0?1:-1,()=>roadCar(0,0,1.25,i?sky:rose),0,1);if(i===queue[n])arrow(x,99+4*sin(t*5),PI/2,.89,lemon)}
+     if(i===2){ship(x,y,1.26,clock,rose,true);if(i===queue[n]&&!adjust&&pending<0)arrow(x-82+3*sin(clock*5),237,0,.95,lemon)}
+     else {at(x,y+3,i===0?1:-1,()=>roadCar(0,0,1.25,i?sky:rose),0,1);if(i===queue[n]&&!adjust&&pending<0)arrow(x,99+4*sin(clock*5),PI/2,.89,lemon)}
     })
-    if(moving>=0&&moving<2)at(moving===0?104+555*progress:496-555*progress,172,moving===0?1:-1,()=>roadCar(0,0,1.2,moving===0?rose:sky,progress*28),0,1)
-    tag('Next ticket',119,43,152,46,mid)
+    if(moving>=0&&moving<2)at(instant?300:moving===0?104+555*progress:496-555*progress,172,moving===0?1:-1,()=>roadCar(0,0,1.2,moving===0?rose:sky,instant?0:progress*28),0,1)
+    if(adjust)arrow(177+4*sin(clock*5),315,0,1,lemon)
+    tag(moving>=0?'In transit':pending>=0?'Queued':'Next ticket',119,43,152,46,mid)
     tag(n===6?'Home!':names[queue[n]],302,43,187,46,cream,plum,23)
     tag(n+' / 6',493,43,112)
-    tag(moving>=0?'Crossing…':goal?'Lower bridge':'Lift bridge',300,315,192,56,moving>=0?mid:goal?sea:wine)
-    j.tick(dt,n+' / 6 across · '+(moving>=0?'On the way':pending>=0?'Queued · waiting for bridge':lift!==goal?'Bridge moving':lift?'Ready for boats':'Ready for cars'))
+    tag(moving>=0?'Crossing…':pending>=0?'Please wait':goal?'Lower bridge':'Lift bridge',300,315,192,56,moving>=0?mid:goal?sea:wine)
+    j.tick(beat,n===6?'Everyone is across!':n+' / 6 across · '+(moving>=0?'On the way':pending>=0?'Queued · waiting for bridge':lift!==goal?'Bridge moving':adjust?needsLift?'Lift for the boat':'Lower for the car':lift?'Ready for boats':'Ready for cars'))
    }
   }
  }
@@ -11905,12 +11936,12 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
     api.tone(61+k*2,.14,0)
     if(done(where)){clock=.81;j.good(...pos(0,where[0]),'We found each other!');api.fx(...pos(1,where[1]),mint)}
    },
-   draw(t,dt){
-    if(clock>0&&(clock-=dt)<=0){
+   draw(t,dt,beat=dt){
+    if(clock>0&&(clock-=beat)<=0){
      if(roundNo===1){clock=0;j.win()}
      else {roundNo++;origin=null;where=maps[roundNo].map(m=>m[0]);steps=0;clock=0;hint=-1}
     }
-    slide=max(0,slide-dt)
+    slide=max(0,slide-beat)
     if(api.easy&&hint<0&&!clock&&slide===0)hint=solve()
     each(2,s=>{
      const m=maps[roundNo][s]
@@ -11944,7 +11975,7 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
     buttons.forEach((x,i)=>{paint(x-35,290,70,53,hint===i?amber:mid);arrow(x,316,[PI,-PI/2,PI/2,0][i],1.28,hint===i?plum:cream)})
     tag('Hint',504,316,110,53,sea)
     tag(roundNo+1+' / 2',58,317,77,45)
-    j.tick(dt,'Square '+(roundNo+1)+' · '+(steps?steps+(steps===1?' step · ':' steps · '):'')+'Both hearts at once')
+    j.tick(beat,'Square '+(roundNo+1)+' · '+(steps?steps+(steps===1?' step · ':' steps · '):'')+'Both hearts at once')
    }
   }
  }
@@ -11964,14 +11995,14 @@ ticket({title:'Quiet feet',venue:33,icon:'🏛️',
   let x=51,last=0,phase=0,k=0,hold=false,run=false,error=0,scared=false
   return {
    tap(){run=hold=true},up(){hold=false;scared=false},
-   draw(t,dt){
+   draw(t,dt,beat=dt){
     const extra=api.easy?.37:0
     if(run&&x<542){
      phase+=dt
      if(phase>=lengths[k]+extra+1.65){phase-=lengths[k]+extra+1.65;k=(k+1)%lengths.length}
     }
     const rest=lengths[k]+extra-phase,watching=rest<-(.67+extra),warn=!watching&&rest<=0
-    error=max(0,error-dt)
+    error=max(0,error-beat)
     if(hold&&watching&&!scared&&dt>0&&x<542){
      error=.5;scared=true;x=rugs[last];j.bad(x,255,'Spotted! Release until green.')
     }else if(hold&&!scared&&!watching&&x<542&&dt>0){
@@ -12031,7 +12062,7 @@ ticket({title:'Quiet feet',venue:33,icon:'🏛️',
     if(error)star(x+18,194,11,rose)
     tag(!run?'Hold to tiptoe':scared?'Let go':watching?'Freeze!':warn?'Let go':'Tiptoe',300,311,234,52,col,plum,23)
     tag(last+' / 4',503,311,97)
-    j.tick(dt,(4-last)+(last===3?' rug left · ':' rugs left · ')+(scared?'Release to reset':watching?'Stay still':warn?'Eyes opening':'Eyes closed'))
+    j.tick(beat,(4-last)+(last===3?' rug left · ':' rugs left · ')+(scared?'Release to reset':watching?'Stay still':warn?'Eyes opening':'Eyes closed'))
    }
   }
  }
@@ -12070,9 +12101,9 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
     }
     stamped=.63;j.good(x,y,faults[n]?'Corrected!':'Welcome!',60+n)
    },
-   draw(t,dt){
-    miss=max(0,miss-dt)
-    if(stamped>0&&(stamped-=dt)<=0){stamped=0;if(++n===8)j.win()}
+   draw(t,dt,beat=dt){
+    miss=max(0,miss-beat)
+    if(stamped>0&&(stamped-=beat)<=0){stamped=0;if(++n===8)j.win()}
     const h=min(7,n)
     each(2,i=>{
      let x=i?427:173,f=i&&!stamped&&n<8?faults[h]:0
@@ -12104,7 +12135,7 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
      arrow(476,306+3*sin(5*t),-PI/2,.95,mint)
     }
     else {tag('Stamp',186,306,198,57,sea,cream,23);tag('Fix',414,306,198,57,wine,cream,23)}
-    j.tick(dt,n+' / 8 travelers · '+(fix?'Which detail needs fixing?':'Compare the emblem, number and name'))
+    j.tick(beat,n+' / 8 travelers · '+(fix?'Which detail needs fixing?':'Compare the emblem, number and name'))
    }
   }
  }
@@ -12131,8 +12162,8 @@ ticket({title:'Chimney service',venue:0,icon:'🪂',
   return {
    tap(x){if(n===4||pause)return;aim=x;hold=true;if(!box){box={x:300+231*sin(phase),y:103,v:32*cos(phase)};api.tone(72,.3,0)}},
    move(x){if(hold)aim=x},up(){hold=false},
-   draw(t,dt){
-    phase+=dt*(api.easy?.62:.88);pause=max(0,pause-dt)
+   draw(t,dt,beat=dt){
+    phase+=dt*(api.easy?.62:.88);pause=max(0,pause-beat)
     const X=300+231*sin(phase),dest=home(order[min(3,n)]),w=wind[min(3,n)]
     if(box&&dt){
      const d=min(dt,(265-box.y)/(78*fall))
@@ -12208,7 +12239,7 @@ ticket({title:'Chimney service',venue:0,icon:'🪂',
     tag('Wind',side,43,138,43,mid,cream,18);arrow(side+43*Math.sign(w),44,w>0?0:PI,.71,mint)
     const a=side-Math.sign(w)*11
     for(let i=0;i<3;i++)rect(a+Math.sign(w)*i*7-2,71,5,6+i*3,i<round(abs(w)/18)?lemon:'#37203680')
-    j.tick(dt,n+' / 4 parcels · '+(box?'Hold on either side to steer':'Tap to drop • watch the wind'))
+    j.tick(beat,n+' / 4 parcels · '+(box?'Hold on either side to steer':'Tap to drop • watch the wind'))
    }
   }
  }
@@ -12260,12 +12291,12 @@ ticket({timed:false,title:'Seven little islands',venue:39,icon:'🏝️',
     }
     path.push(to);spent.push(cost);tip=-1;flight=.55;api.tone(60,.22,0)
    },
-   draw(t,dt){
-    if(celebrate>0&&(celebrate-=dt)<=0){
+   draw(t,dt,beat=dt){
+    if(celebrate>0&&(celebrate-=beat)<=0){
      celebrate=0;if(stageNo===2)j.win();else {stageNo++;path=[0];spent=[];tip=-1}
     }
     const now=path.at(-1),prev=path.at(-2)??0
-    if(flight>0&&(flight-=dt)<=0){
+    if(flight>0&&(flight-=beat)<=0){
      flight=0;j.good(...sites[now],now===6?'Made the ferry!':'Land ahoy!',65+now)
      if(now===6)celebrate=.72
     }
@@ -12313,7 +12344,7 @@ ticket({timed:false,title:'Seven little islands',venue:39,icon:'🏝️',
     ship(mix(sites[prev][0],sites[now][0],u),mix(sites[prev][1],sites[now][1],u)+22,.65,t)
     tag('Trip '+(stageNo+1),60,35,100,39);tag('Undo',101,315,125,53,path.length>1?wine:mid);tag('Hint',500,315,125,53,sea)
     tag(cash()+(cash()===1?' coin':' coins'),300,315,172,53,lemon,plum,23)
-    j.tick(dt,'Trip '+(stageNo+1)+' / 3 · '+(missing().length?missing().length+(missing().length===1?' star left':' stars left'):'Sail to the flag'))
+    j.tick(beat,'Trip '+(stageNo+1)+' / 3 · '+(missing().length?missing().length+(missing().length===1?' star left':' stars left'):'Sail to the flag'))
    }
   }
  }
@@ -12344,9 +12375,9 @@ ticket({timed:false,title:'Through the fog',venue:14,icon:'🚨',
      return
     }
    },
-   draw(t,dt){
-    if(wait>0&&(wait-=dt)<=0){wait=0;chosen=[-1,-1];if(++n===6)j.win()}
-    shake=max(0,shake-dt)
+   draw(t,dt,beat=dt){
+    if(wait>0&&(wait-=beat)<=0){wait=0;chosen=[-1,-1];if(++n===6)j.win()}
+    shake=max(0,shake-beat)
     const answer=signals[min(n,5)]
     rect(0,266,600,94,grad(266,360,'#5d9cba','#302c5c'))
     each(15,k=>{let x=29+k*44,y=262+sin(t*3+k)*4;oval(x,y,27,6,sky);rect(x-17,y-4,25,3,cream)})
@@ -12388,7 +12419,7 @@ ticket({timed:false,title:'Through the fog',venue:14,icon:'🚨',
      if(wait)heart(X,117,4,mint)
     })
     tag(min(n,6)+' / 6',300,318,101)
-    j.tick(dt,n+' / 6 signals · Red on your left, gold on your right')
+    j.tick(beat,n+' / 6 signals · Red on your left, gold on your right')
    }
   }
  }
@@ -12412,7 +12443,7 @@ ticket({title:'A dragon down our street',venue:25,icon:'🐲',
   const release=()=>{target=null}
   return {
    tap(x,y){target=[x,y]},move(x,y){if(target)target=[x,y]},up:release,
-   draw(t,dt){
+   draw(t,dt,beat=dt){
     clang=max(0,clang-dt)
     if(target&&dt&&n<8){
      const [x,y]=path[0],distance=dist(x,y,...target)
@@ -12484,7 +12515,7 @@ ticket({title:'A dragon down our street',venue:25,icon:'🐲',
      }
      rect(11,-9,15,18,amber,6);for(const a of [-1,1])dot(21,4*a,2,plum)
     },face)
-    j.tick(dt,n+' / 8 lit · '+(target?'Avoid the striped roofs':'Drag toward the next gold lantern'))
+    j.tick(beat,n+' / 8 lit · '+(target?'Avoid the striped roofs':'Drag toward the next gold lantern'))
    }
   }
  }
@@ -12505,7 +12536,7 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
   const set=x=>{shift=cap((x-300)/207,-1,1)}
   return {
    tap(x,y){if(y>237){hold=run=true;set(x)}},move(x){if(hold)set(x)},up(){hold=false},
-   draw(t,dt){
+   draw(t,dt,beat=dt){
     const k=min(4,floor(travel/2)),passenger=load[k],tolerance=api.easy?.15:.097
     const d=run?dt:0
     omega+=d*(-21*(theta+.43*(passenger+shift))-6.6*omega)
@@ -12571,7 +12602,7 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
     each(9,i=>rect(92+i*51.75,300,3,14,lemon))
     if(!aligned&&(api.easy||stalled>3)){const X=300-passenger*207;glow(X,306,42,mint);rect(X-28,300,56,14,mint,6)}
     pixelCharm('🧳',300+207*shift,303,63,t)
-    j.tick(dt,floor(travel)+' / 10 seconds · '+(okay?'Level!':aligned?'Keep still while it settles':passenger+shift>0?'Move the suitcase left':'Move the suitcase right'))
+    j.tick(beat,floor(travel)+' / 10 seconds · '+(okay?'Level!':aligned?'Keep still while it settles':passenger+shift>0?'Move the suitcase left':'Move the suitcase right'))
    }
   }
  }
@@ -12643,12 +12674,12 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
     }
     placed[selected]=q;selected=-1;hint=-1;j.good(x,y,'A perfect fit!');if(!others.length)wait=.75
    },
-   draw(t,dt){
-    if(wait>0&&(wait-=dt)<=0){
+   draw(t,dt,beat=dt){
+    if(wait>0&&(wait-=beat)<=0){
      wait=0;if(k===1)j.win()
      else{k++;placed=[null,null,null,null];hint=-1;selected=-1}
     }
-    miss=max(0,miss-dt)
+    miss=max(0,miss-beat)
     const top=y0()-43,bottom=top+rows()*70+20
     rect(134,top-17,90,38,plum,9);rect(142,top-10,74,22,cream,7)
     paint(23,top,311,bottom-top,'#a95454');paint(34,top+6,289,bottom-top-14,mid)
@@ -12678,7 +12709,7 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
      })
     })
     tag('Show a spot',461,317,217,48,sea)
-    j.tick(dt,placed.filter(Boolean).length+' / 4 packed · '+(selected<0?'Choose a piece':'Place its white dot'))
+    j.tick(beat,placed.filter(Boolean).length+' / 4 packed · '+(selected<0?'Choose a piece':'Place its white dot'))
    }
   }
  }
@@ -12722,9 +12753,9 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
     drive(i);return true
    },
    tap(x,y){drive(signs.findIndex((s,k)=>hit(x,y,89+k*141,315,137,63)))},
-   draw(t,dt){
-    if(slide>0&&(slide-=dt)<=0)arriveBlock()
-    delay=max(0,delay-dt)
+   draw(t,dt,beat=dt){
+    if(slide>0&&(slide-=beat)<=0)arriveBlock()
+    delay=max(0,delay-beat)
     paint(46,9,508,274,mid)
     each(4,i=>{
      const [x]=pos(i),[,y]=pos(i*4)
@@ -12781,7 +12812,7 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
      arrow(X-42,314,(d-1)*PI/2,.78,good?mint:'#9b8593')
      text(s,X+15,315,19,good?cream:'#d0acb5')
     })
-    j.tick(dt,n+' / 5 delivered · Mint arrows show where you’ll go')
+    j.tick(beat,n+' / 5 delivered · Mint arrows show where you’ll go')
    }
   }
  }
@@ -12812,9 +12843,9 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
     pings.push({i,r,age:0});if(pings.length>3)pings.shift()
     bump=instant?0:.39;api.tone(75-r/13,.45,0)
    },
-   draw(t,dt){
-    bump=max(0,bump-dt)
-    if(wait>0&&(wait-=dt)<=0){wait=0;pings=[];if(++n===3)j.win()}
+   draw(t,dt,beat=dt){
+    bump=max(0,bump-beat)
+    if(wait>0&&(wait-=beat)<=0){wait=0;pings=[];if(++n===3)j.win()}
     rect(0,0,600,360,'#11284177')
     each(17,i=>{
      const x=12+(i*191)%565+sin(i+t)*6,y=350-((i*43+t*(19+i%4))%354)
@@ -12835,7 +12866,7 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
      dot(x,y,5,plum);dot(x,y,2,cream)
     })
     pings.forEach((p,i)=>{
-     p.age+=dt
+     p.age+=beat
      const [x,y]=pos(p.i),r=instant?p.r:p.r*smooth(p.age/.39)
      const c=api.c
      c.beginPath();c.arc(x,y,r,0,PI*2);c.lineWidth=7;c.strokeStyle='#17183d99';c.stroke()
@@ -12848,7 +12879,7 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
      dot(x,y,28,mid);pixelCharm('🔑',x,y,48,t)
     }
     if(pings.length&&!wait)tag(pings.length===1?'Try the edge of the ring':'Find where the rings cross',300,339,334,36,mid,cream,19)
-    j.tick(dt,n+' / 3 keys · '+(!pings.length?'Pick any shell':pings.length===1?'Try the edge of this ring':'Find a crossing on a shell'))
+    j.tick(beat,n+' / 3 keys · '+(!pings.length?'Pick any shell':pings.length===1?'Try the edge of this ring':'Find a crossing on a shell'))
    }
   }
  }
@@ -12902,9 +12933,9 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
     scroll=down+(abs(dx)>=45?Math.sign(dx)*max(1,round(abs(dx)/206)):0)
     if(walk<11&&abs(dx)<11)choose(x,y)
    },
-   draw(t,dt){
-    wrong=max(0,wrong-dt)
-    if(wait>0&&(wait-=dt)<=0){wait=0;if(++n===4)j.win()}
+   draw(t,dt,beat=dt){
+    wrong=max(0,wrong-beat)
+    if(wait>0&&(wait-=beat)<=0){wait=0;if(++n===4)j.win()}
     const target=wants[min(3,n)]
     rect(0,300,600,60,'#70465b');rect(0,306,600,7,'#c4847d')
     each(3,k=>each(8,i=>{const x=i*85-65+40*(k%2);rect(x,315+k*16,80,3,'#c0807770');rect(x,316+k*16,3,13,'#55284677')}))
@@ -12951,7 +12982,7 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
     canopy(199,40,106,palette[target%2]);pixelCharm(sign[(target>>1)&1],309,51,56,t);pixelCharm(plant[target>>2],404,49,56,t)
     tag(min(4,n+1)+' / 4',65,48,92)
     if(!wait){for(const a of [126,473])paint(a-39,312,78,40,mid);arrow(126,332,PI,1,lemon);arrow(473,332,0,1,lemon);tag('Swipe to explore',300,332,240,38,wine,cream,21)}
-    j.tick(dt,n+' / 4 places · Match all three clues')
+    j.tick(beat,n+' / 4 places · Match all three clues')
    }
   }
  }
@@ -12999,10 +13030,10 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
     flash=0;bad=-1;walk.push(k);stock.push(s);hint=-1;j.good(x,y,'',61+2*i)
     if(i===5)timer=.7
    },
-   draw(t,dt){
-    if(timer>0&&(timer-=dt)<=0){j.win();timer=0}
+   draw(t,dt,beat=dt){
+    if(timer>0&&(timer-=beat)<=0){j.win();timer=0}
     const n=walk.length,s=stock.at(-1)
-    flash=max(0,flash-dt)
+    flash=max(0,flash-beat)
     if(api.easy&&n<6&&hint<0)hint=solve(s,n)
     each(2,h=>{
      let x=39+h*269
@@ -13035,7 +13066,7 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
     rect(172,313,254,6,plum);each(7,i=>dot(172+i*42,316,7,i<=n?mint:cream))
     poly(plum,388,323,411,293,440,323);poly(amber,393,320,412,298,433,320);poly(wine,406,320,413,303,419,320)
     fir(434,318,.56);buddy(172+42*n,311,.76,t,amber,1)
-    j.tick(dt,n+' / 6 miles · '+(n<6&&solve(s,n)<0?'Undo and choose another route':'Choose one gold card'))
+    j.tick(beat,n+' / 6 miles · '+(n<6&&solve(s,n)<0?'Undo and choose another route':'Choose one gold card'))
    }
   }
  }
@@ -13071,16 +13102,16 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
     if(mode===2&&Number.isFinite(y))move(x,y)
     mode=0
    },cancel(){mode=0},
-   draw(t,dt){
-    if(wait>0&&(wait-=dt)<=0){wait=0;close=0;angle=0;zoom=1;if(++n===3)j.win()}
+   draw(t,dt,beat=dt){
+    if(wait>0&&(wait-=beat)<=0){wait=0;close=0;angle=0;zoom=1;if(++n===3)j.win()}
     const k=min(n,2),goal=angles[k],size=scales[k]
     const error=Math.atan2(sin(goal-angle),cos(goal-angle)),aim=abs(error)<(api.easy?.23:.135),focus=abs(zoom-size)<(api.easy?.175:.116)
     const ready=aim&&focus
     if(!wait){
-     close=ready?min(.37,close+dt):0
+     close=ready?min(.37,close+min(.2,beat)):0
      if(close>=.37){wait=.72;mode=0;angle=goal;zoom=size;j.good(245,178,'Sharp and clear!',66+3*n)}
     }
-    if(mode&&!ready&&dt>0){pulse+=dt;if(pulse>3.2){pulse=0;j.bad(245,178,aim?'Use the zoom slider.':'Follow the little arrow on the rim.')}}
+    if(mode&&!ready&&dt>0){pulse+=beat;if(pulse>3.2){pulse=0;j.bad(245,178,aim?'Use the zoom slider.':'Follow the little arrow on the rim.')}}
     else pulse=0
     for(let i=0;i<8;i++){
      const a=i*PI/4,x=245+154*cos(a),y=178+154*sin(a)
@@ -13121,7 +13152,7 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
     each(5,i=>rect(477+12*i,Y-6,4,11,'#51264275'))
     tag((k+1)+' / 3',55,43,81)
     rect(462,293,82,9,plum);rect(464,295,78*cap(close/.37),5,mint)
-    j.tick(dt,n+' / 3 skies · '+(ready?'Hold it there':!aim?'Drag around the rim':'Slide the zoom to the mint marker'))
+    j.tick(beat,n+' / 3 skies · '+(ready?'Hold it there':!aim?'Drag around the rim':'Slide the zoom to the mint marker'))
    }
   }
  }
@@ -13189,12 +13220,12 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
     hint=-1;miss=false;history.push(q);j.good(x,y,'',61+i*4)
     if(ready(q))wait=.89
    },
-   draw(t,dt){
-    if(wait>0&&(wait-=dt)<=0){
+   draw(t,dt,beat=dt){
+    if(wait>0&&(wait-=beat)<=0){
      wait=0;if(++n===3)j.win()
      else history=[visits[n][0]]
     }
-    flash=max(0,flash-dt)
+    flash=max(0,flash-beat)
     const my=history.at(-1),want=visits[min(2,n)][1]
     if(api.easy&&!wait&&hint<0&&n<3)hint=best(my)
     paint(34,12,532,63,mid)
@@ -13246,7 +13277,7 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
     }
     if(undoNeeded)glow(71,309,72,lemon)
     tag('Undo',71,309,113,57,undoNeeded?lemon:wine,undoNeeded?plum:cream);tag('Hint',530,309,111,57,sea)
-    j.tick(dt,short>=2?'Check the highlighted supplies in your basket. Tap one.':undoNeeded?'Tap Undo to take back your last trade.':min(n+1,3)+' / 3 visits · Match your basket to the list above')
+    j.tick(beat,short>=2?'Check the highlighted supplies in your basket. Tap one.':undoNeeded?'Tap Undo to take back your last trade.':min(n+1,3)+' / 3 visits · Match your basket to the list above')
    }
   }
  }
@@ -13319,9 +13350,9 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
      else j.bad(x,y,'Point the car the same way as the arrow.')
     }
    },
-   draw(t,dt){
-    pause=max(0,pause-dt);flash=max(0,flash-dt)
-    if(park>0&&(park-=dt)<=0){park=0;if(++n===3)j.win();else reset()}
+   draw(t,dt,beat=dt){
+    pause=max(0,pause-beat);flash=max(0,flash-beat)
+    if(park>0&&(park-=beat)<=0){park=0;if(++n===3)j.win();else reset()}
     const target=spaces[min(n,2)],[X,Y,A]=target
     if(k>=0&&dt&&!park){
      tick+=dt
@@ -13383,7 +13414,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
      if(i===0||i===2){rect(midX-38,328,76,4,a1);arrow(midX+(i===0?-42:42),306,i===0?PI:0,.59,a1)}
      else each(3,z=>rect(midX-18+14*z,328,9,4,'#eef1ce77'))
     })
-    j.tick(dt,n+' / 3 parked · '+(ready?wasDriving?'Release to park':'Tap to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
+    j.tick(beat,n+' / 3 parked · '+(ready?wasDriving?'Release to park':'Tap to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
    }
   }
  }
@@ -13441,9 +13472,9 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
      else j.bad(521,33,b<v?'Uncover more roofs on the right.':'Hide more roofs on the right.')
     }
    },
-   draw(t,dt){
-    slide=max(0,slide-dt)
-    if(wait>0&&(wait-=dt)<=0){
+   draw(t,dt,beat=dt){
+    slide=max(0,slide-beat)
+    if(wait>0&&(wait-=beat)<=0){
      wait=0;if(++n===3)j.win()
      else {towers=starts[n].slice();attempts=0}
     }
@@ -13494,7 +13525,7 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
     })
     tag(min(3,n+1)+' / 3',300,27,104,38)
     tag('Hint',300,319,124,50,sea)
-    j.tick(dt,'Blue marks the left view · Gold marks the right')
+    j.tick(beat,'Blue marks the left view · Gold marks the right')
    }
   }
  }
@@ -20741,7 +20772,13 @@ function coach(g){
  if(t<4.7||instant){vignette(g,t);return}
  if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
  // Keep the first gesture clear of the opening dissolve.
- dt=min(.049,dt,max(0,t-5.57));T+=dt;
+ // Tap-only travel previews can advance between taps on sparse displays.
+ // Stop precisely at each contact. Drags and timed challenges retain small steps.
+ if(g.id>=146&&g.id<=165&&g.timed===false&&!events.some(e=>e[5])){
+  const next=events[count]
+  dt=min(.17,dt,next&&!pending?max(0,next[0]-T):.17,max(0,t-5.57))
+ }else dt=min(.049,dt,max(0,t-5.57))
+ T+=dt;
  stage(g.id,instant?0:T);rect(0,0,600,360,'#2a13342e');
  c.save();state.draw(T,dt);c.restore();
  if(t<5.96){c.save();c.globalAlpha=1-smooth((t-4.7)/1.26);vignette(g,t);c.restore()}
