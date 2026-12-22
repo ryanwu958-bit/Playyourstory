@@ -12433,15 +12433,16 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
     const d=run?dt:0
     omega+=d*(-21*(theta+.43*(passenger+shift))-6.6*omega)
     theta+=omega*d
-    const okay=abs(theta)<tolerance&&abs(passenger+shift)<(api.easy?.38:.25)
+    const aligned=abs(passenger+shift)<(api.easy?.38:.225)
+    const okay=abs(theta)<tolerance&&aligned
     if(d>0&&travel<10){
      steady=okay?steady+d:0
      stalled=okay?0:stalled+d
      if(steady>.23){
       travel=min(10,travel+d)
-      if(floor(travel/2)>k){j.good(300,78,'Level!',64+k*2);if(travel===10)j.win()}
+      if(floor(travel/2)>k){j.good(300,78,'',64+k*2);if(travel===10)j.win()}
       warn=0
-     }else if(!warn&&abs(theta)>.35){
+     }else if(!aligned&&!warn&&abs(theta)>.35){
       j.bad(300,200,'Move the case toward the high side.');warn=1
      }
     }
@@ -12457,7 +12458,10 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
      rect(-110,130,220,3,'#7a5253')
      each(3,i=>{const x=-83+i*77;poly('#fff7ee50',x,67,x+22,67,x-8,123,x-27,123)})
      buddy(0,132,1.1,t,rose)
-     buddy(110*passenger,132,1.15,t,amber,1)
+     // Keep faces in the side windows, including the last passenger.
+     const seat=Math.sign(passenger)*(54+abs(passenger)*32)
+     buddy(seat,132,1.08,t,amber,1)
+     if(okay)heart(seat*.49,75,1.9,rose)
      for(let x of [-37,37])rect(x-4,53,8,87,plum)
      rect(-116,133,232,32,rose,6);rect(-111,143,222,5,cream)
      rect(-110,154,220,23,plum)
@@ -12469,22 +12473,28 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
       rect(z*59-3,147,6,10,wine)
      }
      each(4,i=>{const xx=-87+i*52;rect(xx,49,20,4,'#df9662')})
-    },-theta)
+    },instant?-.25*theta:-theta)
     dot(300,43,14,plum);dot(300,43,7,amber)
     tag(floor(travel)+' / 10 s',89,35,124,46,mid)
     rect(43,49,95,4,plum);rect(43,49,95*travel/10,4,mint)
     paint(463,60,116,47,plum);rect(521-90*tolerance,69,180*tolerance,29,mint)
     rect(518+cap(theta*90,-47,47),68,7,30,cream)
-    if(!okay){
+    each(5,i=>{
+     const x=224+38*i
+     rect(x-14,250,29,8,plum)
+     rect(x-12,252,25*cap(travel/2-i),4,mint)
+    })
+    if(!aligned){
      const dir=passenger+shift>0?-1:1,X=300+dir*202,Y=174+3*sin(t*4)
      dot(X,Y,28,plum);arrow(X,Y,dir<0?PI:0,1.37,lemon)
     }
-    else heart(511,161+sin(t*5)*4,5,mint)
+    else if(okay)heart(511,161+(instant?0:sin(t*5)*4),5,mint)
+    else tag('Steady…',511,159,132,38,mid,cream,18)
     paint(44,270,512,70,mid);rect(93,303,414,8,plum);rect(93,304,414,3,cream)
     each(9,i=>rect(92+i*51.75,300,3,14,lemon))
-    if(api.easy||stalled>3){const X=300-passenger*207;glow(X,306,42,mint);rect(X-28,300,56,14,mint,6)}
+    if(!aligned&&(api.easy||stalled>3)){const X=300-passenger*207;glow(X,306,42,mint);rect(X-28,300,56,14,mint,6)}
     pixelCharm('🧳',300+207*shift,303,63,t)
-    j.tick(dt,floor(travel)+' / 10 seconds · '+(okay?'Level!':passenger+shift>0?'Move the suitcase left':'Move the suitcase right'))
+    j.tick(dt,floor(travel)+' / 10 seconds · '+(okay?'Level!':aligned?'Keep still while it settles':passenger+shift>0?'Move the suitcase left':'Move the suitcase right'))
    }
   }
  }
@@ -12497,7 +12507,7 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
  clues:'packing list|pack a bag|packing|suitcase|carry on|carryon|backpack|packed our bags|packed my bag|overpacked|packing together|backpacking',
  example:'I packed two sweaters for our weekend away. You managed to fit a whole bag of oranges into the same carry-on, down to the very last one in the toe of a shoe.',
  story:'Can we get the lid closed with all our souvenirs inside?',ending:'The zipper slid shut with one very satisfying click.',
- goal:'Tap a piece, then a square for its white dot. Fit all four pieces in each suitcase. Tap a packed piece to lift it.',
+ goal:'Tap a piece, then a square for its white dot. Fit all four pieces in each suitcase. Tap a packed piece with empty hands to lift it. Tap the selected piece to put it back.',
  demo:[[.43,401,119],[1.02,73,112],[1.7,518,119],[2.31,283,112]],
  build(api){
   const j=journal(api)
@@ -12534,11 +12544,20 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
     if(wait)return
     const p=pads.findIndex(([u,v])=>hit(x,y,u,v,110,110))
     if(hit(x,y,461,317,218,56)){choose();api.tone(68,.15,0);return}
-    if(p>=0){selected=p;placed[p]=null;hint=-1;api.tone(62+p,.14,0);if(api.easy)choose();return}
+    if(p>=0){
+     miss=0;hint=-1
+     if(placed[p]&&selected>=0)return j.bad(x,y,'Put your piece back before lifting another.')
+     selected=selected===p?-1:p;placed[p]=null;api.tone(62+p,.14,0)
+     if(api.easy&&selected>=0)choose()
+     return
+    }
     const c=round((x-73)/70),r=round((y-y0())/70)
     if(c<0||c>=4||r<0||r>=rows())return
     const n=c+r*4,prev=placed.findIndex(a=>a?.includes(n))
-    if(prev>=0){placed[prev]=null;selected=prev;hint=-1;api.tone(58,.18,0);return}
+    if(prev>=0){
+     if(selected>=0){miss=.36;return j.bad(x,y,'Already packed. Choose an empty square.')}
+     placed[prev]=null;selected=prev;hint=-1;api.tone(58,.18,0);return
+    }
     if(selected<0)return j.bad(x,y,'Pick a piece on the right first.')
     const q=cells(selected,n),used=placed.flat(),others=[0,1,2,3].filter(i=>!placed[i]&&i!==selected)
     if(!q||q.some(v=>used.includes(v))){miss=.47;return j.bad(x,y,'The white dot marks the anchor square.')}
@@ -12563,7 +12582,11 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
      rect(x-32,y-32,64,64,p>=0?colors[p]:'#48527c',8)
      if(p<0){rect(x-23,y-23,11,3,'#acb2db55');rect(x-23,y-20,3,8,'#acb2db55');rect(x+13,y+21,11,3,'#29346077');rect(x+21,y+13,3,8,'#29346077')}
      if(p>=0){rect(x-31,y-31,62,6,'#fff8d356');rect(x-30,y+22,60,8,'#3c234557');if(placed[p][0]===n)pixelCharm(['🧣','🍪','📷','🐰'][p],x,y,46,t)}
-     if(n===hint){glow(x,y,40,mint);dot(x,y,14+sin(5*t)*2,cream);dot(x,y,7,sea)}
+     if(hint>=0&&cells(selected,hint)?.includes(n)){
+      rect(x-28,y-28,56,56,colors[selected],6)
+      rect(x-23,y-23,46,46,mid,4)
+      if(n===hint){glow(x,y,40,mint);dot(x,y,14+(instant?0:sin(5*t)*2),cream);dot(x,y,7,sea)}
+     }
     })
     tag('Bag '+(k+1)+' / 2',465,27,169,36)
     pads.forEach(([x,y],i)=>{
@@ -12592,7 +12615,7 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
  clues:'scooter|vespa|moped|delivery driver|turn left|turn right|driving around|italy|lisbon|rome|city streets|street corners',
  example:'On the scooter in Lisbon, I kept calling out directions a block too late. We passed the same bakery four times before you pulled over and bought us two custard tarts.',
  story:'Our pastry delivery list starts at the far end of town.',ending:'Five warm boxes delivered and a custard tart for the road.',
- goal:'Give directions from the rider’s seat. Each button turns the scooter and moves one block. Visit five gold addresses.',
+ goal:'Use the buttons or arrow keys from the rider’s seat. Up goes ahead. Down makes a U-turn. Visit five gold addresses.',
  demo:[[.38,212,316],[1.06,212,316],[1.74,212,316],[2.43,338,316]],
  build(api){
   const j=journal(api),orders=[1,6,11,8,2],deltas=[-4,1,4,-1],signs=['Left','Ahead','Right','U-turn'],turns=[-1,0,1,2]
@@ -12600,17 +12623,30 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
   let loc=12,old=12,dir=0,oldDir=0,slide=0,n=0,bump=-1,delay=0
   const valid=(p,d)=>{let next=p+deltas[d];return next>=0&&next<16&&abs(next%4-p%4)<=1}
   const metric=p=>abs(p%4-orders[n]%4)+abs(floor(p/4)-floor(orders[n]/4))
-  return {
-   tap(x,y){
-    if(n===5||slide>0)return
-    let i=signs.findIndex((s,k)=>hit(x,y,89+k*141,315,137,63))
-    if(i<0)return
+  // Finish the current block exactly once, even if another turn comes early.
+  function arriveBlock(){
+   slide=0
+   if(loc===orders[n]){j.good(...pos(loc),'Delivered!',63+n);if(++n===5)j.win()}
+  }
+  function drive(i){
+    if(i<0||n===5)return
+    const x=89+i*141,y=315
     const d=(dir+turns[i]+4)%4
     if(!valid(loc,d)){delay=.46;bump=i;return j.bad(x,y,'That way runs into the river.')}
-    old=loc;oldDir=d-turns[i];dir=d;loc+=deltas[dir];slide=.46;api.tone(60+i,.2,0)
+    if(slide>0)arriveBlock()
+    if(n===5)return
+    old=loc;oldDir=d-turns[i];dir=d;loc+=deltas[dir];slide=.46;delay=0;api.tone(60+i,.2,0)
+    if(instant)arriveBlock()
+  }
+  return {
+   key(name){
+    const i=['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].indexOf(name)
+    if(i<0)return false
+    drive(i);return true
    },
+   tap(x,y){drive(signs.findIndex((s,k)=>hit(x,y,89+k*141,315,137,63)))},
    draw(t,dt){
-    if(slide>0&&(slide-=dt)<=0){slide=0;if(loc===orders[n]){j.good(...pos(loc),'Delivered!',63+n);if(++n===5)j.win()}}
+    if(slide>0&&(slide-=dt)<=0)arriveBlock()
     delay=max(0,delay-dt)
     paint(46,9,508,274,mid)
     each(4,i=>{
@@ -12697,9 +12733,7 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
     if(pings.find(p=>p.i===i))return j.bad(x,y,'Try a different shell on the ring.')
     const r=dist(...pos(i),...pos(keys[n]))
     pings.push({i,r,age:0});if(pings.length>3)pings.shift()
-    bump=.42;api.tone(75-r/13,.45,0)
-    if(pings.length>1&&!pings.slice(0,-1).every(p=>abs(dist(...pos(p.i),...pos(i))-p.r)<.001))
-     j.bad(x,y,'Try a shell on both circles.')
+    bump=instant?0:.39;api.tone(75-r/13,.45,0)
    },
    draw(t,dt){
     bump=max(0,bump-dt)
@@ -12714,7 +12748,7 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
      const hint=(api.easy||pings.length===3)&&pings.length&&fits(i)
      if(hint)glow(x,y,38,lemon)
      oval(x,y+11,24,10,'#21203b99')
-     if(wait&&keys[n]===i){glow(x,y,42,lemon);pixelCharm('🔑',x,y-8,52,t);return}
+     if(wait&&keys[n]===i){glow(x,y,42,lemon);return}
      for(let r=-2;r<=2;r++)at(x,y+11,.95,()=>{
       rect(-7,-28,14,28,plum,6)
       rect(-5,-26,10,24,ping?'#45708a':hint?lemon:['#efaaa1','#b5aadf','#e89790','#f6c88c'][i%4],4)
@@ -12725,14 +12759,18 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
     })
     pings.forEach((p,i)=>{
      p.age+=dt
-     const [x,y]=pos(p.i),r=p.r*smooth(p.age/.39)
+     const [x,y]=pos(p.i),r=instant?p.r:p.r*smooth(p.age/.39)
      const c=api.c
      c.beginPath();c.arc(x,y,r,0,PI*2);c.lineWidth=7;c.strokeStyle='#17183d99';c.stroke()
      c.lineWidth=4;c.strokeStyle=colors[i];c.stroke()
      dot(x,y,7,plum);dot(x,y,4,colors[i])
     })
     tag(n+' / 3 keys',300,24,150,36)
-    if(pings.length)tag(pings.length===1?'Try the edge of the ring':'Find where the rings cross',300,339,334,36,mid,cream,19)
+    if(wait){
+     const [x,y]=pos(keys[n])
+     dot(x,y,28,mid);pixelCharm('🔑',x,y,48,t)
+    }
+    if(pings.length&&!wait)tag(pings.length===1?'Try the edge of the ring':'Find where the rings cross',300,339,334,36,mid,cream,19)
     j.tick(dt,n+' / 3 keys · '+(!pings.length?'Pick any shell':pings.length===1?'Try the edge of this ring':'Find a crossing on a shell'))
    }
   }
@@ -12746,11 +12784,11 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
  clues:'street cafe|sidewalk cafe|little cafe|our cafe|paris|patisserie|french bakery|window shopping|shopping street|old town|strolling|street market|street café',
  example:'In Paris we walked the length of our street twice before we found the little café again. You remembered the awning and I remembered the tulips in an empty jar of mustard.',
  story:'Four scribbled addresses are missing their house numbers.',ending:'Our table was still free beside the geraniums.',
- goal:'Swipe the street left or right. Find the striped awning, sign and planter on the card, then tap the shop door. Find four places.',
- demo:[[.38,421,213,235,215,.46],[1.07,438,214,245,209,.43],[1.82,305,233],[2.65,187,219,383,220,.49]],
+ goal:'Swipe or tap the arrows. Match the awning, sign and planter, then tap the door. Find four places.',
+ demo:[[.38,421,213,235,215,.46],[1.07,438,214,245,209,.43],[1.82,361,233],[2.65,187,219,383,220,.49]],
  build(api){
   const j=journal(api),wants=[2,7,4,1],sign=['☕','🍪'],plant=['🌷','🌿'],palette=['#e8575e','#236b91']
-  let n=0,scroll=0,start=0,drag=false,down=0,wait=0,wrong=0,walk=0
+  let n=0,scroll=0,start=0,startY=0,drag=false,down=0,wait=0,wrong=0,walk=0,missed=0
   function canopy(x,y,w,c){
    const u=w/9
    for(let i=0;i<9;i++){
@@ -12761,15 +12799,32 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
   }
   const loop=i=>(i%8+8)%8
   function choose(x,y){
-   if(y<109||y>312)return
+   if(y>=310){
+    if(hit(x,y,126,332,87,49))scroll--
+    if(hit(x,y,473,332,87,49))scroll++
+    return
+   }
    const i=round(scroll+(x-300)/206)
-   if(loop(i)===wants[n]){scroll=i;wait=.78;j.good(x,y,'We found it!',65+n)}
-   else {wrong=.78;j.bad(x,y,'Check the awning, the sign and the plant.')}
+   if(!hit(x,y,361+(i-scroll)*206,230,83,154))return
+   if(loop(i)===wants[n]){wrong=0;scroll=i;wait=.78;j.good(x,y,'We found it!',65+n)}
+   else {
+    wrong=1.05;missed=loop(i)^wants[n]
+    const clue=missed&1?'awning':missed&2?'sign':'planter'
+    j.bad(x,y,'Look again at the '+clue+'.')
+   }
   }
   return {
-   tap(x,y){if(wait||n===4)return;start=x;down=scroll;drag=true;walk=0},
-   move(x){if(drag){walk=max(walk,abs(x-start));scroll=down+(start-x)/206}},
-   up(x,y){if(!drag)return;drag=false;scroll=round(scroll);if(walk<11&&abs(x-start)<11)choose(x,y)},
+   tap(x,y){if(wait||n===4||y<96)return;start=x;startY=y;down=scroll;drag=true;walk=0},
+   move(x,y){if(drag){walk=max(walk,dist(start,startY,x,y));scroll=down+(start-x)/206}},
+   cancel(){if(drag)scroll=down;drag=false},
+   up(x,y){
+    if(!drag)return
+    drag=false
+    const dx=start-x,dy=y-startY
+    if(abs(dy)>abs(dx)&&abs(dy)>=11){scroll=down;return}
+    scroll=down+(abs(dx)>=45?Math.sign(dx)*max(1,round(abs(dx)/206)):0)
+    if(walk<11&&abs(dx)<11)choose(x,y)
+   },
    draw(t,dt){
     wrong=max(0,wrong-dt)
     if(wait>0&&(wait-=dt)<=0){wait=0;if(++n===4)j.win()}
@@ -12801,13 +12856,24 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
      each(5,u=>{rect(x-66+14*u,282,9,14,'#ba6755');rect(x-65+14*u,282,2,12,'#efb178')})
      for(let r=-1;r<=1;r++)pixelCharm(plant[v>>2],x-32+23*r,260+sin(t+r)*3,36,t)
      if(match&&(api.easy||wait))glow(x+61,222,44,mint)
-     if(match&&wait)heart(x+61,197,5)
+     if(match&&wait){
+      rect(x+39,167,43,129,'#452441')
+      rect(x+41,169,39,125,'#824658')
+      glow(x+60,249,40,amber)
+      buddy(x+60,291,.89,t,rose,1)
+      heart(x+61,197-(instant?0:6*smooth(1-wait/.78)),4.5)
+     }
     }
-    paint(121,7,358,87,wrong?amber:cream)
+    paint(121,7,358,87,cream)
+    if(wrong)each(3,k=>{
+     const width=[111,72,80][k],left=[199,309,404][k]-width/2
+     rect(left,80,width,6,plum,3)
+     rect(left+2,81,width-4,3,missed&(1<<k)?rose:mint)
+    })
     each(5,k=>{rect(261,20+k*13,3,6,'#c99872');rect(356,20+k*13,3,6,'#c99872')})
     canopy(199,40,106,palette[target%2]);pixelCharm(sign[(target>>1)&1],309,51,56,t);pixelCharm(plant[target>>2],404,49,56,t)
     tag(min(4,n+1)+' / 4',65,48,92)
-    if(!wait){arrow(126,332,PI,1,lemon);arrow(473,332,0,1,lemon);tag('Swipe to explore',300,332,240,38,wine,cream,21)}
+    if(!wait){for(const a of [126,473])paint(a-39,312,78,40,mid);arrow(126,332,PI,1,lemon);arrow(473,332,0,1,lemon);tag('Swipe to explore',300,332,240,38,wine,cream,21)}
     j.tick(dt,n+' / 4 places · Match all three clues')
    }
   }
@@ -12840,7 +12906,7 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
     if(timer||walk.length===6)return
     const i=walk.length
     if(hit(x,y,76,312,127,57)){
-     if(i){walk.pop();stock.pop();api.tone(54,.2,0)}
+     if(i){walk.pop();stock.pop();flash=0;bad=-1;j.good(76,312,'Back to mile '+(i-1)+' · supplies restored',54)}
      hint=-1;return
     }
     if(hit(x,y,525,312,126,57)){
@@ -12853,7 +12919,7 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
     if(k<0)return
     const s=next(stock.at(-1),route[i][k])
     if(min(...s)<0){bad=k;flash=.63;return j.bad(x,y,s[0]<0?'Too little water. Try the other card or Undo.':'Not enough snacks. Try the other card or Undo.')}
-    walk.push(k);stock.push(s);hint=-1;j.good(x,y,'',61+2*i)
+    flash=0;bad=-1;walk.push(k);stock.push(s);hint=-1;j.good(x,y,'',61+2*i)
     if(i===5)timer=.7
    },
    draw(t,dt){
@@ -12881,11 +12947,14 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
       each(2,h=>{
        const Y=y-17+h*32
        pixelCharm(h?'🍪':'💧',x-18,Y,27,t)
-       text((cost[h]>=0?'+':'')+cost[h],x+15,Y,21,active?plum:cream)
+       if(active&&s[h]+cost[h]<0){
+        rect(x-1,Y-13,34,26,wine,5)
+        text(cost[h],x+15,Y,21,cream)
+       }else text((cost[h]>=0?'+':'')+cost[h],x+15,Y,21,active?plum:cream)
       })
      })
     })
-    tag('Undo',76,312,118,47,wine);tag('Hint',525,312,118,47,sea)
+    tag('Undo',76,312,118,47,n?wine:mid);tag('Hint',525,312,118,47,sea)
     rect(172,313,254,6,plum);each(7,i=>dot(172+i*42,316,7,i<=n?mint:cream))
     poly(plum,388,323,411,293,440,323);poly(amber,393,320,412,298,433,320);poly(wine,406,320,413,303,419,320)
     fir(434,318,.56);buddy(172+42*n,311,.76,t,amber,1)
@@ -12909,17 +12978,22 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
   const angles=[-PI/2,.97,-2.3],scales=[1.27,.69,1.16]
   let angle=0,zoom=1,n=0,mode=0,prev=0,wait=0,close=0,pulse=0
   const move=(x,y)=>{
-   if(mode===1&&dist(x,y,245,178)>22){
+   if(mode===1){
+    if(dist(x,y,245,178)<36){prev=null;return}
     let a=Math.atan2(y-178,x-245)
-    angle+=Math.atan2(sin(a-prev),cos(a-prev));prev=a
+    if(prev!==null)angle+=Math.atan2(sin(a-prev),cos(a-prev))
+    prev=a
    }else if(mode===2)zoom=cap(1+(178-y)/240,.56,1.44)
   }
   return {
    tap(x,y){
     if(wait||n===3)return
-    if(x>=425){mode=2;move(x,y)}
-    else if(dist(x,y,245,178)>23){mode=1;prev=Math.atan2(y-178,x-245)}
-   },move,up(){mode=0},
+    if(hit(x,y,503,178,116,226)){mode=2;move(x,y)}
+    else if(dist(x,y,245,178)>=36&&dist(x,y,245,178)<=171){mode=1;prev=Math.atan2(y-178,x-245)}
+   },move,up(x,y){
+    if(mode===2&&Number.isFinite(y))move(x,y)
+    mode=0
+   },cancel(){mode=0},
    draw(t,dt){
     if(wait>0&&(wait-=dt)<=0){wait=0;close=0;angle=0;zoom=1;if(++n===3)j.win()}
     const k=min(n,2),goal=angles[k],size=scales[k]
@@ -12969,6 +13043,7 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
     paint(464,Y-12,78,24,focus?mint:amber)
     each(5,i=>rect(477+12*i,Y-6,4,11,'#51264275'))
     tag((k+1)+' / 3',55,43,81)
+    rect(462,293,82,9,plum);rect(464,295,78*cap(close/.37),5,mint)
     j.tick(dt,n+' / 3 skies · '+(ready?'Hold it there':!aim?'Drag around the rim':'Slide the zoom to the mint marker'))
    }
   }
@@ -13116,7 +13191,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
   let guide=false
   let x=85,y=155,a=0,k=-1,n=0,pause=0,park=0,flash=0,wasDriving=false,trail=[],tick=0
   function reset(){[x,y,a]=starts[n];k=-1;wasDriving=false;trail=[]}
-  function button(X,Y){return Y>=256?min(3,max(0,floor((X-22)/139))):-1}
+  function button(X,Y){return buttons.findIndex((_,i)=>hit(X,Y,91+139*i,306,138,85))}
   const angleOk=A=>abs(Math.atan2(sin(a-A),cos(a-A)))<(api.easy?.78:.52)
   const inside=(X,Y,A)=>{const u=(x-X)*cos(A)+(y-Y)*sin(A),v=(y-Y)*cos(A)-(x-X)*sin(A);return abs(u)<(api.easy?52:39)&&abs(v)<(api.easy?36:24)}
   function advance(X,Y,A,ds,key){
@@ -13152,10 +13227,13 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
    tap(X,Y){
     if(n>=3||pause||park)return
     if(hit(X,Y,521,27,124,49)){reset();api.tone(58,.15,0);return}
-    if(hit(X,Y,290,27,239,49)&&!(inside(...spaces[n])&&angleOk(spaces[n][2]))){guide=!guide;api.tone(guide?69:55,.15,0);return}
+    if(hit(X,Y,290,27,239,49)){
+     if(inside(...spaces[n])&&angleOk(spaces[n][2])){wasDriving=true;return}
+     guide=!guide;api.tone(guide?69:55,.15,0);return}
     k=button(X,Y);wasDriving=k>=0
    },
-   move(X,Y){if(wasDriving&&Y>=250)k=button(X,Y)},
+   move(X,Y){if(wasDriving)k=button(X,Y)},
+   cancel(){wasDriving=false;k=-1},
    up(){
     if(!wasDriving||pause||park||n===3)return
     wasDriving=false;k=-1
@@ -13219,7 +13297,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
     topCar(x,y,a,flash?wine:rose,true)
     if(ready)glow(x,y,55,mint)
     tag('Lot '+min(n+1,3)+' / 3',75,26,127,40)
-    tag(park?'Parked!':ready?'Release here':guide?'Hide route':'Show route',290,26,237,40,ready||guide?sea:mid)
+    tag(park?'Parked!':ready?wasDriving?'Release here':'Tap to park':guide?'Hide route':'Show route',290,26,237,40,ready||guide?sea:mid)
     tag('Reset',520,26,118,40,wine)
     buttons.forEach((s,i)=>{
      const a1=i===0?sky:i===2?amber:cream
@@ -13228,7 +13306,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
      if(i===0||i===2){rect(midX-38,328,76,4,a1);arrow(midX+(i===0?-42:42),306,i===0?PI:0,.59,a1)}
      else each(3,z=>rect(midX-18+14*z,328,9,4,'#eef1ce77'))
     })
-    j.tick(dt,n+' / 3 parked · '+(ready?'Release to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
+    j.tick(dt,n+' / 3 parked · '+(ready?wasDriving?'Release to park':'Tap to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
    }
   }
  }
@@ -13268,14 +13346,14 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
   const X=i=>110+76*i
   return {
    tap(x,y){
-    if(wait||slide||n===3)return
-    if(hit(x,y,300,320,132,59)){hint=advice();sel=-1;api.tone(73,.21,0);return}
+    if(wait||n===3)return
+    if(hit(x,y,300,320,132,59)){hint=advice();if(!hint.includes(sel))sel=-1;api.tone(73,.21,0);return}
     let i=round((x-110)/76)
     if(i<0||i>=6||y<67||y>287)return
     if(sel===i){sel=-1;return}
-    if(sel<0){sel=i;api.tone(59+towers[i],.21,0);return}
+    if(sel<0){if(!hint.includes(i))hint=[];sel=i;api.tone(59+towers[i],.21,0);return}
     const old=towers[sel],before=totals(towers)
-    towers[sel]=towers[i];towers[i]=old;swapped=[sel,i];slide=.39;sel=-1;hint=[];attempts++
+    towers[sel]=towers[i];towers[i]=old;swapped=[sel,i];slide=instant?0:.39;sel=-1;hint=[];attempts++
     if(solved(towers)){wait=1.19;j.good(300,120,'The view is perfect!',66+n)}
     else {
      const [a,b]=totals(towers),[u,v]=cards[n]
@@ -13322,6 +13400,7 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
      rect(x-25,232,51,30,'#1c1d4166',7)
      rect(x-26,229,52,3,'#fff4d766')
      text(h,x,247,23,cream)
+     if(sel===i){rect(x-25,258,50,6,plum);rect(x-22,259,44,3,mint)}
      if(visible[0][i])arrow(x-16,y-18,PI,.67,sky)
      if(visible[1][i])arrow(x+16,y-18,0,.67,amber)
      each(8,k=>{
@@ -20140,7 +20219,7 @@ function flightCourse(n){
  const heights=night?[233,92,187,257,121]:[112,230,143,82,240]
  const times=night?[2.5,4.56,6.36,8.18,10.26]:[2.8,5.1,7.1,9.2,11.5]
  const speed=night?161:144
- const tokens=times.map((t,i)=>({t,x:0,y:heights[i],got:false,miss:false}))
+ const tokens=times.map((t,i)=>({t,x:0,y:heights[i],crossY:heights[i],got:false,miss:false}))
  const flight={x:132,y:174,goal:174,t:0,started:false,finished:false,score:0,tokens,
   steer(y){
    if(this.finished)return
@@ -20256,7 +20335,7 @@ function crossing(n,retry=false){
  function flyRing(a,t){
   const {x,y}=a
   if(x>650||x< -42)return
-  const bright=abs(y-f.y)<33&&!a.miss
+  const bright=abs(a.crossY-f.y)<33&&!a.miss
   const rim=bright?'#76ffe5':'#ffd261',r=26+1.1*sin(t*3)
   c.save()
   c.globalAlpha*=a.miss?.38:1
@@ -20355,7 +20434,7 @@ function crossing(n,retry=false){
    for(const a of f.tokens)if(!a.got)flyRing(a,clock)
    const nearest=f.tokens.find(a=>!a.miss&&!a.got)
    if(nearest){
-    const diff=nearest.y-Y
+    const diff=nearest.crossY-Y
     // Show the projected rise or drop without covering the collectible.
     const length=nearest.x-X
     // A small fixed marker tells a touch player which height the ship is steering toward.
@@ -20368,10 +20447,11 @@ function crossing(n,retry=false){
     }
     if(length>89)for(let j=0;j<=10;j++){
      const u=(j+(instant?0:(1-(clock*1.6)%1)))/11
-     const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff
+     // Trace the crossing height, curving just the far end toward the moving ring.
+     const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff+smooth((u-.68)/.32)*(nearest.y-nearest.crossY)
      dot(xx,h,2.3,'#53214277');dot(xx,h,1.52,abs(diff)<33?'#88ffe9':'#fff5ba')
     }
-    if(abs(diff)>32){
+    if(length>60&&abs(diff)>32&&abs(nearest.crossY-f.goal)>20){
      let dir=Math.sign(diff),h=Y+dir*44
      for(let j=0;j<2;j++)poly(j?gold:'#572740',X+46+j*4,h,X+72-j*4,h,X+59,h+dir*(16-j*5))
     }
