@@ -4776,7 +4776,12 @@ let instant=false;try{instant=matchMedia('(prefers-reduced-motion: reduce)').mat
 const charms=['⭐','🍪','🧋','🌷','🍓','🎾','🧸'],charmLabels=['Star','Cookie','Boba','Tulip','Strawberry','Tennis ball','Teddy'];
 let draft=blank(),d=draft,saved=false,storeKey='lantern.flight.3',giftOnly=!!payload;
 if(!payload)try{let x=JSON.parse(localStorage.getItem(storeKey));
- if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x};saved=true}}catch{}
+ if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x}
+ for(const owner of [...draft.stops,draft]){
+  delete owner.demoPrint
+  if(owner.photo&&(!imageSource(owner)||(typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(owner.photo))))delete owner.photo
+ }
+ saved=true}}catch{}
 function save(){if(!payload)try{localStorage.setItem(storeKey,JSON.stringify(draft));saved=true}catch{saved=false}
  if(site&&$('saved'))$('saved').textContent=saved?'Draft saved in this browser':'Draft in this tab'
 }
@@ -17549,12 +17554,174 @@ body #lantern :is(#lf-flyon,#lf-touchdown):disabled{visibility:hidden!important;
 body #lantern .departed :is(.hot,.bare,button){pointer-events:none!important}
 body #lantern .flight .frame:has(canvas[tabindex]){touch-action:none}
 `
+// The photo and letter travel inside the same gift. This code also ships in
+// offline games. Only previews staged by the storefront use sample artwork.
+const printStyles=`
+body #lantern .print-slot{min-width:0}
+body #lantern .print-slot .attach,body #lantern .print-tools{
+ display:flex;align-items:center;gap:14px;width:100%;padding:12px 15px;text-align:left;
+ border:1.5px dashed #cea78d;border-radius:14px;background:#fff6e7;color:#79304a
+}
+body #lantern .print-slot .attach:hover,body #lantern .print-slot.hover :is(.attach,.print-tools){border-color:#ad2542;background:#ffeddf}
+body #lantern .print-slot svg{width:42px;flex:none}
+body #lantern .print-slot strong{display:block;font-size:16px;line-height:1.4}
+body #lantern .print-slot small{display:block;font:400 14px/1.4 DM,system-ui,sans-serif;color:#76505b}
+body #lantern .print-slot .photo-message:not(:empty){margin-top:8px;color:#792e48;font-size:14px}
+body #lantern .print-tools{border:1px solid #ead3ba;padding:12px 15px;gap:20px}
+body #lantern .print-tools .row{gap:4px 12px}
+body #lantern .print-slot .print-tools .bare{font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:0;min-height:36px}
+body #lantern .print-tools .replace{color:#166056}
+body #lantern .print-tools .remove{color:#9e2841}
+body #lantern .with-print{display:flow-root;overflow-wrap:anywhere;min-width:0}
+body #lantern .with-print :is(p,.writing){white-space:pre-wrap}
+body #lantern button.print,body #lantern .flight .stack.cap button.print{
+ --lean:-4deg;position:relative;display:block;width:fit-content;flex:none;max-width:100%;
+ min-height:0;padding:6px 6px 15px;color:#773a4b;background:#fffdf7;border:1px solid #ecd6bd;
+ border-radius:2px;box-shadow:0 2px 0 #caa58b,1px 6px 12px #62263438;cursor:zoom-in;
+ transform:rotate(var(--lean));transition:transform .21s ease;isolation:isolate
+}
+body #lantern .print img{display:block;max-width:100%;width:auto;height:auto;object-fit:contain;image-rendering:auto}
+body #lantern .print:before{
+ content:"";position:absolute;width:46%;max-width:84px;left:27%;top:-7px;height:16px;transform:rotate(3deg);
+ background:repeating-linear-gradient(118deg,#fbd499cf 0 6px,#ffe6b8d9 6px 12px);
+ clip-path:polygon(0 0,100% 0,97% 24%,100% 50%,97% 74%,100% 100%,0 100%,3% 75%,0 50%,3% 25%)
+}
+body #lantern .print:after{
+ content:"";position:absolute;bottom:3px;left:calc(50% - 5px);width:10px;height:9px;background:#cb3950;
+ clip-path:polygon(0 16%,16% 16%,16% 0,40% 0,40% 16%,60% 16%,60% 0,84% 0,84% 16%,100% 16%,100% 56%,82% 56%,82% 72%,66% 72%,66% 87%,56% 87%,56% 100%,44% 100%,44% 87%,32% 87%,32% 72%,16% 72%,16% 56%,0 56%)
+}
+body #lantern .print-tools .print img,body #lantern .review-print .print img{max-height:90px;max-width:min(112px,24vw)}
+body #lantern .review-print .print{float:left;margin:10px 19px 10px 5px}
+body #lantern .flight .stack.cap .with-print .print{
+ float:left;margin:12px 21px 13px 3px;max-width:44%;animation:printArrives .55s .15s backwards cubic-bezier(.22,.94,.32,1.1)
+}
+body #lantern .flight .stack.cap .with-print .print img{max-width:100%;max-height:clamp(144px,21vh,236px)}
+body #lantern .flight .stack.cap .print[data-slot="1"],body #lantern .flight .stack.cap .print[data-slot="3"]{
+ --lean:4deg;float:right;margin:10px 4px 12px 20px
+}
+body #lantern .flight .stack.cap .paper .with-print{padding-top:10px}
+body #lantern .flight .stack.cap .paper .print img{max-height:124px}
+body #lantern .flight .stack.cap .print:hover,body #lantern button.print:hover:not(:disabled){transform:rotate(0) scale(1.04);z-index:1;filter:none}
+@keyframes printArrives{from{opacity:0;transform:rotate(-10deg) translateY(-14px) scale(.93)}}
+body #lantern .print-view{
+ color:#56223c;background:#fffaf0;border:0;box-shadow:0 18px 65px #27091e77;padding:clamp(8px,1.6vw,16px);
+ max-width:94vw;max-height:94dvh;border-radius:5px;margin:auto;overscroll-behavior:contain
+}
+body #lantern .print-view::backdrop{background:#2d112ac9;backdrop-filter:blur(5px)}
+body #lantern .print-view img{display:block;margin:auto;max-width:min(88vw,1100px);max-height:calc(90dvh - 98px);object-fit:contain;image-rendering:auto}
+body #lantern .print-view div{padding:12px 4px 0;display:flex;align-items:center;justify-content:space-between;gap:16px}
+body #lantern .print-view span{font:700 clamp(18px,2.5vw,27px)/1.1 Postscript,Georgia,serif;max-width:60vw;overflow-wrap:anywhere}
+body #lantern .print-view button{background:#fff2db;color:#84213f;border-color:#e7b797}
+html:has(#lf-view:modal){overflow:hidden}
+@media(max-width:600px){
+ body #lantern .print-slot .attach,body #lantern .print-tools{padding:10px;gap:12px}
+ body #lantern .print-tools .print img{max-height:76px;max-width:22vw}
+ body #lantern .flight .stack.cap .with-print .print{margin:9px 14px 9px 4px}
+ body #lantern .flight .stack.cap .with-print .print:is([data-slot="1"],[data-slot="3"]){margin:9px 4px 9px 14px}
+ body #lantern .flight .stack.cap .with-print .print img{max-height:152px}
+ body #lantern .flight:is(.memory,.letterview):has(.print) .row.cap{min-height:39svh}
+}
+@media(max-width:365px){body #lantern .print-slot .attach svg{width:32px}}
+`
+const cameraArt='<svg aria-hidden="true" viewBox="0 0 32 27" shape-rendering="crispEdges"><path fill="#57243e" d="M1 7h2V4h6V2h2V0h11v2h2v3h5v2h2v17h-2v2H3v-2H1z"/><path fill="#fa5966" d="M3 8h26v15H3z"/><path fill="#b12546" d="M3 20h26v4H3z"/><path fill="#ffdca6" d="M3 7h8V4h2V2h7v2h2v3h7v4H3z"/><path fill="#57243e" d="M9 11h2V9h2V7h7v2h2v2h2v8h-2v2h-2v2h-7v-2h-2v-2H9z"/><path fill="#8cdac9" d="M11 12h2v-2h7v2h2v6h-2v2h-7v-2h-2z"/><path fill="#3c607c" d="M13 13h2v-1h4v2h1v4h-7z"/><path fill="#fffce9" d="M13 12h3v3h-3zM24 8h4v2h-4zM4 7h4v1H4z"/></svg>'
+function imageSource(owner){
+ // No external images or arbitrary URL schemes in gifts.
+ const s=owner?.photo
+ if(typeof s==='string'&&s.length<=146691&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s))return s
+ if(site&&owner?.demoPrint&&/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(owner.demoPrint))return owner.demoPrint
+ return ''
+}
+function viewPrint(src,title){
+ const modal=document.createElement('dialog')
+ modal.className='print-view';modal.id='lf-view';modal.setAttribute('aria-label',title)
+ modal.innerHTML='<img><div><span></span><button type="button" autofocus>Close</button></div>'
+ const img=modal.querySelector('img')
+ img.alt=title;img.src=src
+ modal.querySelector('span').textContent=title
+ modal.querySelector('button').onclick=()=>modal.close()
+ modal.onclick=e=>{if(e.target===modal||e.target===img)modal.close()}
+ modal.onclose=()=>modal.remove()
+ root.appendChild(modal);modal.showModal()
+}
+function printPhoto(owner,n){
+ const src=imageSource(owner)
+ if(!src)return ''
+ const title=n===3?'A photo for '+(owner.to||'the letter'):owner.place||'Memory '+(n+1)
+ return btn('<img alt="" src="'+src+'">',()=>viewPrint(src,title),'print','data-slot="'+n+'" aria-label="Enlarge photo · '+esc(title)+'" title="Enlarge photo"')
+}
+function illustrated(owner,n,text,review=false){
+ const print=printPhoto(owner,n)
+ return print?'<div class="with-print'+(review?' review-print':'')+'">'+print+text+'</div>':text
+}
+async function preparePrint(file){
+ if(!file||file.size>25*1024*1024)throw Error('Choose a photo smaller than 25 MB.')
+ const unsupported='Choose a JPG, PNG or WebP photo. If it’s a HEIC, try exporting as JPG.'
+ if(!file.size||!/^image\/(jpeg|png|webp|avif|heic|heif)$/i.test(file.type))throw Error(unsupported)
+ const url=URL.createObjectURL(file),img=new Image(),page=document.createElement('canvas')
+ try{
+  img.src=url
+  try{await img.decode()}catch{throw Error(unsupported)}
+  const w=img.naturalWidth,h=img.naturalHeight
+  if(!w||!h||w*h>64000000)throw Error('Try a smaller photo, up to 64 megapixels.')
+  // Preserve orientation and the entire composition. Re-encoding the pixels
+  // drops EXIF location and filenames before local storage or checkout.
+  const ctx=page.getContext('2d',{alpha:false})
+  for(const [edge,quality] of [[1200,.86],[1080,.78],[960,.72],[840,.67],[720,.60],[600,.55],[480,.5],[360,.5]]){
+   const scale=Math.min(1,edge/Math.max(w,h))
+   page.width=Math.max(1,Math.round(w*scale));page.height=Math.max(1,Math.round(h*scale))
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+   ctx.fillStyle='#fffaf2';ctx.fillRect(0,0,page.width,page.height);ctx.drawImage(img,0,0,page.width,page.height)
+   const src=page.toDataURL('image/jpeg',quality)
+   if(src.length<=146687&&src.startsWith('data:image/jpeg;base64,')&&
+    (typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(src)))return src
+  }
+  throw Error('This photo couldn’t be resized. Try another JPG or PNG.')
+ }finally{URL.revokeObjectURL(url);page.width=page.height=1}
+}
+const printField='<div class="print-slot" id="lf-prints"><input type="file" id="lf-photo" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" aria-label="Choose a photo"><div id="lf-print-actions"></div><p id="lf-print-message" class="photo-message" role="status"></p></div>'
+function photoEditor(owner,n,notify=()=>{}){
+ const panel=$('prints'),file=$('photo'),actions=$('print-actions'),message=$('print-message')
+ if(!panel||!file||!actions)return
+ let busy=false
+ const choose=()=>file.click()
+ function update(){
+  const photo=printPhoto(owner,n)
+  actions.innerHTML=photo?'<div class="print-tools">'+photo+'<div><strong>'+(n===3?'Letter photo':'Memory photo')+'</strong><div class="row">'+btn('Replace',choose,'bare replace')+btn('Remove',()=>commit(''),'bare remove')+'</div></div></div>':
+   btn(cameraArt+'<span><strong>Add a photo</strong><small>Optional · '+(n===3?'Revealed with your letter':'Revealed after this game')+'</small></span>',choose,'attach')
+ }
+ function commit(src){
+  if(src)owner.photo=src
+  else delete owner.photo
+  save();update();notify()
+  message.textContent=saved?(src?'':'Photo removed.'):'This draft is only in this tab. Free up browser storage to keep it after closing.'
+  actions.querySelector('button')?.focus({preventScroll:true})
+ }
+ async function receive(image){
+  if(!image||busy)return
+  busy=true;message.textContent='Preparing your photo…'
+  const lock=[...root.querySelectorAll('button:not(:disabled)')]
+  lock.forEach(b=>b.disabled=true)
+  try{
+   const src=await preparePrint(image)
+   if(panel.isConnected)commit(src)
+  }catch(err){
+   if(panel.isConnected)message.textContent=err instanceof Error&&err.name==='Error'?err.message:'Couldn’t read this photo. Try a smaller JPG or PNG.'
+  }finally{lock.forEach(b=>b.disabled=false);busy=false}
+ }
+ file.onchange=()=>{const image=file.files[0];file.value='';receive(image)}
+ panel.ondragover=e=>{e.preventDefault();panel.classList.add('hover')}
+ panel.ondragleave=()=>panel.classList.remove('hover')
+ panel.ondrop=e=>{e.preventDefault();panel.classList.remove('hover');receive(e.dataTransfer.files[0])}
+ panel.onpaste=e=>{if(e.clipboardData?.files?.length){e.preventDefault();receive(e.clipboardData.files[0])}}
+ update()
+}
+
 function shell(html,mode,paint,ttl){
  const transition=keepScene(mode,html)
  if(site)site.appear(mode);
  const nav=giftOnly||site||mode==='flight'?'':'<div class="trim"></div><div class="nav">'+btn('<span style="color:#d5444a">♥</span> PlayYourStory',home,'bare brand')+'<div class="row">'+btn('Games',()=>shelf(),'bare')+btn('Make a gift',()=>edit(0),'hot')+'</div></div>';
  page=mode;onKey=onBackground=null;update=null;painting=paint;turn++;particles=[];last=0;thumbs=[];track=[];showAt=0;
- root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+giftTrim()+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
+ root.innerHTML='<style>'+CSS+PIXEL_CSS+JOURNEY_STYLE+printStyles+giftTrim()+(packed?'':'@font-face{font-family:Postscript;src:url(pixel/Caveat_700Bold.ttf);font-weight:700;font-display:swap}')+'</style>'+nav+'<div class="enter">'+html+'</div>';
  cv=$('world');c=cv?.getContext('2d');view=normalBounds;
  cine=html.match(/class="flight ([a-z]+)"/)?.[1]||'';
  inTransit=html.includes('id="lf-sky-score"');musicPaused=false
@@ -17670,7 +17837,7 @@ function edit(step=0){
   '<label>Your memory<textarea id="lf-body" rows="5" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
  const tools='<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
  const scene=()=>'<div class="postcard-scene">'+canvas()+'<div id="lf-draw-label" role="status">A game for '+esc(d.to||'your person')+'</div></div>'
- shell(top+'<div class="studio wide moments">'+lead+fields+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
+ shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
  const box=$('panel'),area=$('body'),place=$('loc')
  function meter(){
   const n=written()?m.body.trim().split(/\s+/).length:0
@@ -17770,7 +17937,7 @@ function edit(step=0){
  function reveal(fresh=false){
   painting=null;cv=null;thumbs=[]
   const g=storyGame(m)
-  const play=()=>trial({...g,example:m.body},back,()=>set(g))
+  const play=()=>trial({...g,example:m.body},back,()=>set(g),m)
   box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
    btn(cover(g)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
    '<p class="muted">'+esc(g.goal)+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
@@ -17812,15 +17979,15 @@ function edit(step=0){
   save();meter()
  }
  area.oninput=place.oninput=changed
- meter();nav()
+ meter();nav();photoEditor(m,of,meter)
  if(active)reveal()
  return
  }
  if(step===4){
- shell(top+'<div class="studio wide"><div class="stack"><div class="label">Waiting at the door</div><h2>A letter for '+esc(d.to||'them')+'</h2><label>Write what you want them to take home<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label></div><div class="stack paper"><h3>Need a first line?</h3><p class="muted">Tap to add one. Finish it in your own words.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');$('letter').oninput=e=>{d.note=e.target.value;save()};return
+ shell(top+'<div class="studio wide"><div class="stack"><div class="label">Waiting at the door</div><h2>A letter for '+esc(d.to||'them')+'</h2><label>Write what you want them to take home<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label>'+printField+'</div><div class="stack paper"><h3>Need a first line?</h3><p class="muted">Tap to add one. Finish it in your own words.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');photoEditor(d,3);$('letter').oninput=e=>{d.note=e.target.value;save()};return
  }
  const missing=!d.to.trim()||!d.from.trim()?0:d.stops.some(m=>!validMoment(m))?1+d.stops.findIndex(m=>!validMoment(m)):!d.note.trim()?4:-1;
- shell(top+'<h2>Your flight plan</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||storyGame(m)?.title||'Add a memory')+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div><p>'+esc(m.body)+'</p><b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div><p class="writing">'+esc(d.note)+'</p></div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">The downloaded file plays in a browser without an account. Anyone with the file can read the memories and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
+ shell(top+'<h2>Your flight plan</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||storyGame(m)?.title||'Add a memory')+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div>'+illustrated(m,i,'<p>'+esc(m.body)+'</p>',true)+'<b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>',true)+'</div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">The downloaded file plays in a browser without an account. Anyone with the file can read the memories, photos and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
  if(site&&missing<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
 }
 
@@ -18479,8 +18646,8 @@ let route=null;
 function start(gift,back){
  stopScore();scoreAt=0;d=gift;warmScenes(d);route={back,solo:false,n:0,passes:[],q:null};launch(0)
 }
-function trial(g,back,use=null){
- let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:g.example,place:''};
+function trial(g,back,use=null,source=null){
+ let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:g.example,place:source?.place||'',photo:source?.photo};
  d=ex;plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,preview:g};intro()
 }
 function current(){return route.preview||storyGame(d.stops[route.n])}
@@ -18894,7 +19061,7 @@ function winScene(skip){
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
  const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
  let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn('Replay',intro)+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
- shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?'We carried this light together.':g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.solo?'Example memory':'A memory from '+d.from)+'</span></div><p class="writing">'+esc(m.body)+'</p></article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
+ shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?'We carried this light together.':g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.solo?'Example memory':'A memory from '+d.from)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
  tune([55,62,67,71,74,76+route.n],.14)
 }
 function arrive(){
@@ -18907,11 +19074,11 @@ function arrive(){
 }
 function readLetter(){
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
- shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div><p class="writing">'+esc(d.note)+'</p><h3>'+esc(d.from)+'</h3>'+starStrip()+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary><p class="writing" style="padding-top:10px">'+esc(m.body)+'</p></details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
+ shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip()+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
- const target=$('export');
+ const target=$('export')||document.createElement('span');
  const artwork={};
  if(typeof FileReader!=='undefined'&&typeof fetch!=='undefined'){
   target.textContent='Packing the scenery for your flight…';
@@ -18997,10 +19164,12 @@ function storefront(){
   use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}},
   play(gift,back=home){start(gift||sample(),back)},
   choose(place){draft.place=place;save();site.go('create')},
-  hasDraft(){return !!(draft.from||draft.to||draft.note||draft.stops.some(s=>s.body.trim()))},
+  hasDraft(){return !!(draft.from||draft.to||draft.note||draft.photo||draft.stops.some(s=>s.body.trim()||s.photo))},
   adopt(gift){
    if(this.hasDraft()&&!confirm('Use this story in place of the current draft? Your names will stay.'))return;
-   draft=d={...gift,to:draft.to,from:draft.from};save();site.go('create')
+   draft=d={...gift,to:draft.to,from:draft.from,stops:gift.stops.map(m=>({...m}))};
+   for(const owner of [...draft.stops,draft])delete owner.demoPrint
+   save();site.go('create')
   }
  }
 }
