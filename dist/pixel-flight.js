@@ -8288,13 +8288,16 @@ function game(details,total,make){
   }
   const body=make(kit)
   const input=name=>(x,y)=>{if(score<total)body[name]?.(x,y)}
-  return {tap:input('tap'),move:input('move'),up:input('up'),...(body.cancel?{cancel:input('cancel')}:{}),draw(t,dt,beat=dt){
+  return {tap:input('tap'),move:input('move'),up:input('up'),
+   ...(body.key?{key:k=>score<total&&body.key(k)}:{}),...(body.cancel?{cancel:input('cancel')}:{}),draw(t,dt,beat=dt){
    time=t
    const end=score>=total
    // The foreground clock advances committed shots and recovery only.
    // Keep the first frame of a new score visible even after a long stall.
    const previous=mark
-   body.draw(t,end?0:dt,end?0:beat)
+   // Keep decorative water, leaves and glints still. Fielders and obstacles
+   // use the play clock even when the scenery is motionless.
+   body.draw(instant?0:t,end?0:dt,end?0:beat)
    const w=clamp(total*10,62,75)
    rect(11,10,w+58,40,I,10);rect(15,14,w+50,31,'#51375b',8)
    block(18,14,w+44,2,'#865379')
@@ -8312,10 +8315,10 @@ function game(details,total,make){
    }
    if(mark){
     const {s,x,y,good,age}=mark,b=hi(88,s.length*10.8+24)
-    const bx=stamp===124?300:clamp(x,b*.5+5,595-b*.5)
-    const by=stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
+    const bx=stamp===124||stamp===114?300:clamp(x,b*.5+5,595-b*.5)
+    const by=stamp===114?30:stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
     // Squash keeps the message in the court rail, clear of the front-wall star.
-    if(stamp!==114)badge(s,bx,by,b,good?G:'#943c54',W,18)
+    if(stamp!==114||s==='Other wall')badge(s,bx,by,b,good?G:'#943c54',W,18)
     if(beat){
      mark.age+=previous===mark&&mark.age>0?beat:dt
      if(score>=total&&!won&&mark.age>.51){won=true;api.win()}
@@ -8332,7 +8335,7 @@ game({
  clues:'skipping rocks|skipping stones|skipped stones|skipped rocks|stone skipping|rock skipping|skimmed stones|skimming stones|flat pebble|skipping pebbles',
  example:'You sorted the flat stones by size along the dock while I rolled up my sleeves. My first pebble skipped once. You insisted the little wobble at the end counted as two.',
  story:'There are seven sleeping ripples between our dock and the reeds.',ending:'Even the last reed felt that one.',
- goal:'Tap to throw. Tap again each time the next ripple glows. Make seven skips across any number of throws.',
+ goal:'Tap or press S to throw. Repeat when the next ripple glows. Make seven skips across any number of throws.',
  demo:[[.45,158,167],[1.52,204,237],[2.51,307,237]],
  art:'....wwwii.../..wwinnnna../.winnaaavvl./innaaavvlllk/aaavvvlllllk/.vllllllkkk./....kkk...../............/..sstmmmmts./mm........mt/.ttmmMMmmtt./....sssss...'
 },7,q=>{
@@ -8340,7 +8343,7 @@ game({
  const sx=()=>96+index*109,duration=()=>q.easy?1.38:1.15-index*.07
  const cue=()=>1-(q.easy?.38:.28+lo(q.misses,3)*.035)
  function toss(){u=0;phase=1;bounced=false;q.sound(54)}
- return {tap(){
+ return {key(k){if(k.toLowerCase()!=='s')return false;this.tap();return true},tap(){
   if(!phase){index=0;toss();q.tell('Tap when the ring glows');return}
   if(phase!==1||bounced)return
   if(u<cue()){
@@ -8353,7 +8356,7 @@ game({
    u+=dt/duration()
    if((phase===1||phase===3)&&u>=(bounced?1:1.09)){
     sprayAge=0;sprayX=sx()+109
-    echoes.push({x:sprayX,t,good:bounced})
+    if(!instant)echoes.push({x:sprayX,t,good:bounced})
     if(phase===1&&bounced){
      q.ok(sprayX,238,['Plink!','Two!','Ripple!','Across!'][index]);index++
      if(index<4&&q.n<7)toss();else{phase=2;u=0}
@@ -8407,7 +8410,7 @@ game({
    const [x,y]=path(lo(1,u));oval(x,241,12,3,'#12335291')
    at(x,y,1,()=>{oval(0,0,14,7,I);oval(0,-1,12,5,'#9088ae');block(-7,-5,10,3,W)},S(18*t)*.26)
   }
-  badge(!phase?'Tap to throw':phase===2?'New stone':phase===3?'Wait for the glow':bounced?'Ready!':u>=cue()?'Tap now':'Watch the ripple',331,312,208,bounced||u>=cue()&&phase===1?G:I)
+  badge(!phase?'Tap to throw':phase===2?'New stone':phase===3?'Wait for the glow':bounced?'Ready!':u>=cue()?'Tap now':'Watch the ripple',331,312,208,phase===1&&(bounced||u>=cue())?G:I)
  }}
 })
 
@@ -8424,22 +8427,25 @@ game({
  let aim=null,flight=null,cool=0,angle=-1.35,origin=null,steady=0
  const pin=(i,a=angle)=>[319+C(a+1.257*i)*91,181+S(a+1.257*i)*91]
  const rad=()=>q.easy?42:34
- function set(x,y){aim=[clamp(x,137,510),clamp(y-42,43,308)]}
+ const unsteady=(x,y)=>steady<.13&&H(x-origin[0],y-origin[1])>68
+ let moving=false
+ function set(x,y){aim=[clamp(x,137,510),clamp(y-42,43,308)];moving=unsteady(x,y)}
  function dart(x,y,r){at(x,y,r,()=>{stick(0,0,31,-27,I,7);stick(1,-1,28,-25,Y,3);block(16,-36,16,15,I);block(21,-31,16,15,I);block(18,-34,11,12,R);block(24,-28,11,10,'#c32754');stick(18,-17,35,-34,Y,3);block(22,-33,4,5,W)})}
  return {tap(x,y){if(!flight&&!cool){origin=[x,y];steady=0;set(x,y);q.tell('Aim ahead of the gold number')}},move(x,y){if(aim)set(x,y)},cancel(){if(aim){origin=aim=null;steady=0;q.tell("Aim again at the gold number")}},up(x,y){
   if(!aim)return
-  if(steady<.13&&H(x-origin[0],y-origin[1])>68){
+  if(unsteady(x,y)){
    aim=null;cool=.31;q.bad(x,y,'Steady the sight');return
   }
   set(x,y);flight=[...aim,0];aim=null;q.sound(57)
  },draw(t,dt){
   if(dt){
    if(aim)steady+=dt
-   angle+=dt*(q.easy?.34:.43+.065*q.n);cool=hi(0,cool-dt)
+   const omega=q.easy?.34:.43+.065*q.n
+   angle+=dt*omega;cool=hi(0,cool-dt)
    if(flight){
     flight[2]+=dt
     if(flight[2]>=.26){
-     let [x,y]=flight,[u,v]=pin(q.n)
+     let [x,y]=flight,[u,v]=pin(q.n,angle-omega*(flight[2]-.26))
      if(H(x-u,y-v)<rad()){q.ok(u,v,'On target');cool=.38}
      else{q.bad(x,y,'Aim ahead');cool=.18}
      flight=null
@@ -8474,7 +8480,8 @@ game({
   }else if(flight){
    let [x,y,d]=flight,v=d/.26;dart(98+(x-98)*v,mix(251,y,v)-86*v*(1-v),2-v)
   }else dart(100,249,1.34)
-  badge(aim?'Release':'Drag',79,325,aim?115:90,aim?G:I)
+  if(steady>=.13)moving=false
+  badge(aim?moving?'Steady…':'Release':flight?'Flying':cool?'Wait':'Drag',79,325,aim?115:90,aim&&!moving?G:I)
  }}
 })
 
@@ -8484,7 +8491,7 @@ game({
  clues:'ping pong|pingpong|table tennis|tabletennis|ping pong table|ping pong ball|table tennis club|ping pong paddle',
  example:'We stretched a scarf between two cans to make a ping pong net. You kept bouncing the ball off the pepper shaker and calling it a trick shot.',
  story:'The pepper shaker has claimed one side of the table.',ending:'Five clean winners and not a grain of pepper spilled.',
- goal:'Tap to serve. As the ball bounces near you, swipe left or right toward the gold corner. Win five points.',
+ goal:'Tap or press S to serve. On the bounce, swipe or use ← → toward gold. Win five points.',
  demo:[[.45,307,252],[1.57,239,275,117,242,.28],[2.86,326,274]],
  art:'...hhrrR...ww./..hpprrrR..*i./.hr*rrrrRR..../hrrrrrrrRR..../hrrrrrrRRR..../rrrrrrRRRR..../rrrrrRRRRR..../RrrRRRRRR...../.RRRRRyy....../..RRR..zdo..../........zdo.../.........zdo../..........zb..'
 },5,q=>{
@@ -8498,7 +8505,7 @@ game({
  function swipe(x){
   if(press===null||phase!==1||A(x-press)<(q.easy?22:32))return
   answer=Math.sign(x-press);press=null
-  if(!bounce())return fail('Wait for bounce')
+  if(!bounce())return fail(u<.73?'Wait for bounce':'Swipe sooner')
   contact=u;phase=2;u=0;q.sound(74)
  }
  function bat(x,y,s,rot,k){at(x,y,s,()=>{
@@ -8507,7 +8514,12 @@ game({
   for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(i*i+j*j<=5)block(i*6,j*7-4,2,2,'#ffffff33')
   block(-12,-17,14,3,'#fff9');block(-15,-14,4,6,'#fff8');block(-7,13,14,3,'#43233e62')
  },rot)}
- return {tap(x){if(!phase)start();else if(phase===1)press=x},move(x){swipe(x)},up(x){swipe(x);press=null},draw(t,dt,beat=dt){
+ return {key(k){
+  if(k.toLowerCase()==='s'){if(!phase)start();return true}
+  if(k!=='ArrowLeft'&&k!=='ArrowRight')return false
+  if(phase===1&&press===null){press=300;swipe(k==='ArrowLeft'?200:400)}
+  return true
+ },tap(x){if(!phase)start();else if(phase===1)press=x},cancel(){press=null},move(x){swipe(x)},up(x){swipe(x);press=null},draw(t,dt,beat=dt){
   if(dt&&phase){
    const old=u;u+=phase===1?dt*speed():lo(.45,beat)*1.56
    if(phase===1){if(old<.84&&u>=.84)q.sound(65);if(u>1.46)fail('Missed it')}
@@ -8554,7 +8566,7 @@ game({
   const p=phase===1?u:phase===2?1-u:0,x=phase===2?mix(swipeX,300+127*answer,u):mix(327,x0,p)
   const y=phase===2?mix(incoming(contact),127,u)-322*u*(1-u):phase===1?incoming(u):93
   if(phase!==3){shadow(x,120+131*p,.85);bead(x,y,13,W)}
-  badge(!phase?'Tap to serve':phase===1&&bounce()?side<0?'Swipe left':'Swipe right':phase===2?'Spin!':'Watch the ball',300,327,187,phase===1&&bounce()?G:I)
+  badge(!phase?'Tap to serve':phase===1&&bounce()?side<0?'Swipe left':'Swipe right':phase===2?'Spin!':phase===3?'Next serve':'Watch the ball',300,327,187,phase===1&&bounce()?G:I)
  }}
 })
 
@@ -8636,7 +8648,27 @@ game({
    if(falling()&&!tuck)glow(x,y-17,45,M)
    at(x,y-26,1,()=>pilot(0,26,1.22-.27*p,tuck?'jump':'throw'),mix(-.16+air*.16,.58,p))
   }
-  if(wet<.7){splash(x,264,wet);splash(x-15,268,wet*.8);splash(x+14,263,wet)}
+  if(wet<.7&&!instant){splash(x,264,wet);splash(x-15,268,wet*.8);splash(x+14,263,wet)}
+  // The little pool marshal ducks under the splash, then cheers a clean tuck.
+  const happy=phase===3&&tuck&&A(x-landedAt)<w
+  const dip=instant||phase!==3?0:7*S(PI*unit(wet/.42))
+  const bob=instant?0:2*S(t*3.2)
+  oval(203,282,27,4,'#196c9c')
+  at(203,279+bob+dip,1,()=>{
+   oval(-3,-6,20,10,I);oval(-3,-7,18,8,'#ffbd39')
+   block(-25,-15,8,8,I);block(-22,-13,6,6,Y)
+   oval(7,-19,13,13,I);oval(7,-19,11,11,Y)
+   block(4,-32,4,4,I);block(0,-34,5,4,I);block(2,-33,3,2,Y)
+   block(2,-27,6,2,W);block(0,-25,3,2,W)
+   block(15,-19,12,7,I);block(17,-17,8,3,'#ff763a')
+   block(3,-16,5,2,'#fc8862')
+   if(happy){block(7,-22,5,2,I);block(6,-20,2,2,I);block(11,-20,2,2,I)}
+   else if(dip>3)block(7,-20,6,2,I)
+   else{block(8,-23,4,6,I);block(8,-23,2,2,W)}
+   oval(-7,-8,10,6,'#dc8035');oval(-7,-10,10,5,Y);block(-13,-13,9,2,W)
+   block(-21,0,42,3,M);block(3,4,14,2,W)
+   if(happy)heart(7,-44,2.1,R)
+  })
   badge(['Hold to spring',aim()?'Release!':'Line up the arc',tuck?'Tucked in':falling()?'Tap to tuck':'Ready…','Splash!'][phase],339,304,222,(phase===1&&aim())||(phase===2&&falling())?G:I)
  }}
 })
@@ -8651,17 +8683,22 @@ game({
  demo:[[.5,140,207,140,197,.55],[1.66,176,220,176,220,.68],[2.86,182,232,182,232,.45]],
  art:'.........wi../.......wizz../.....wwzzzo../....wwzzzr.../...wwzzrrr.../..wzzrrro...w/.wzzzzro..wms/yzzzo...ssmmB/zz...ssmmMBB./o..ssmmMBB.../..mmMMBB.....'
 },7,q=>{
- let y=213,vy=0,held=false,go=false,offset=0,i=0,mark=0,trail=[]
+ let y=213,vy=0,held=false,go=false,offset=0,i=0,mark=0,trail=[],wakeAge=0
  const levels=[171,236,126,207,141,222,157,181,159,217]
  const speed=()=>q.easy?109:135+q.n*4
  function water(t,x,back){return 94+back*37+11*S(t*3+x*.021)+9*C(t*2+x*.034)+hi(0,145-x)*-.24}
  return {tap(){held=go=true;q.tell('Hold to rise, release to drop')},up(){held=false},draw(t,dt){
   if(dt&&go){
    offset+=dt*speed()
-   vy+=((held?-123:112)-vy)*lo(1,dt*7)
-   y=clamp(y+vy*dt,94,288)
+   const target=held?-123:112,decay=Math.exp(-7.8*dt),oldY=y
+   y=clamp(y+target*dt+(vy-target)*(1-decay)/7.8,94,288)
+   vy=target+(vy-target)*decay
    if(y===94&&vy<0||y===288&&vy>0)vy=0
-   trail.unshift(y);if(trail.length>31)trail.pop()
+   wakeAge+=dt
+   while(wakeAge>=1/30){
+    wakeAge-=1/30;trail.unshift(mix(oldY,y,1-wakeAge/dt))
+    if(trail.length>25)trail.pop()
+   }
    let targetY=levels[i%10]
    if(!mark&&H(213-offset,targetY-y)<(q.easy?54:39)){q.ok(158,targetY,'Sunshine');mark=1}
    if(offset>267){
@@ -8711,7 +8748,7 @@ game({
    block(x-4,v+4,2,2,I);block(x+2,v+4,2,2,I);block(x-2,v+6,4,2,I)
   }
   for(let j=0;j<25;j++){
-   let x=121-5*j,v=(trail[j]||y)+7+S(t*8+j)*3
+   let x=121-5*j,v=(!j?y:trail[j-1]??trail.at(-1)??y)+7+S(t*8+j)*3
    block(x,v-1,9,5,M);block(x,v-4,7,4,W);if(j%2===0)block(x,v-10-23*A(S(t*4+j)),5,5,W)
   }
   at(158,y,1,()=>{
@@ -8764,7 +8801,8 @@ game({
  function reset(ok,msg){state=3;wait=.68;if(ok)q.ok(115,230,msg);else q.bad(142,230,msg)}
  return {tap(x,y){
   if(state===2){
-   if(u>(q.easy?.69:.78)&&hit)caught=true
+   if(caught)return
+   if(u>(q.easy?.69:.78)&&hit){caught=true;q.tell('Caught!')}
    else if(u>.52)reset(false,hit?'Wait a bit':'Missed bell')
   }else if(!state){state=1;set(x,y);q.tell('Line up the dotted loop with the bell')}
  },move(x,y){if(state===1)set(x,y)},cancel(){if(state===1){state=0;q.tell("Aim again at the bell")}},up(x,y){if(state===1){set(x,y);contact=intercept();state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
@@ -8775,7 +8813,7 @@ game({
    if(u>1)reset(hit&&caught,hit?caught?'Got it!':'Catch on green':'Missed bell')
   }
   if(dt&&state===3&&(wait-=dt)<=0){state=0;hit=false}
-  const [x,y]=bell(),lit=state===2?hit:state<2&&intercept()!==null,ready=state===2&&hit&&u>(q.easy?.69:.78)
+  const [x,y]=bell(),lit=state===2?hit:state<2&&intercept()!==null,ready=state===2&&!caught&&hit&&u>(q.easy?.69:.78)
   grass(277,t)
   for(let i=0;i<7;i++){
    let a=(57+91*i+t*17)%650-20,b=(i*41+t*12)%259
@@ -8867,7 +8905,7 @@ game({
    time+=dt
    if(run<0)run=lo(0,run+dt*2.2)
    else if(run>0){run+=dt/length()
-    if(run>=1&&left()>=0){run=0;across=1-across;runs++;q.ok(across?475:123,241,['One run','Two runs','Three!'][lo(2,runs-1)])}
+    if(run>=1&&left()+(run-1)*length()>=-1e-9){run=0;across=1-across;runs++;q.ok(across?475:123,241,['One run','Two runs','Three!'][lo(2,runs-1)])}
    }
    if(left()<=0){
     if(run>0)q.bad(300,230,'Run out')
@@ -8892,10 +8930,10 @@ game({
   for(let i=0;i<8;i++)block(i*80,140,41,169,'#86d15231')
   for(let y=0;y<8;y++)block(0,142+y*3,600,1,'#c9f1a918')
   for(let x=65;x<560;x+=10){
-   const gap=howFar(x,play?turn:t)
+   const gap=howFar(x,play?turn:q.t)
    block(x,144,9,9,gap>52?M:gap>31?Y:R)
   }
-  const fielders=field(play?turn:t)
+  const fielders=field(play?turn:q.t)
   const closest=fielders.reduce((a,b)=>A(a-ballX)<=A(b-ballX)?a:b)
   const chase=play?smooth(unit(time/limit*2)):0
   for(let x of fielders){
@@ -8931,7 +8969,7 @@ game({
     dot(a,b,7-j,j%2?'#f67a56ad':'#fff8ca95')
    }
    shadow(x,245-118*s);bead(x,y,11,R);block(x-4,y+1,11,2,W)
-   const can=left()>=length(),bar=across?298:44,button=runButton()
+   const can=left()>=length()*(1-hi(0,run)),bar=across?298:44,button=runButton()
    rect(bar,313,258,24,I,7);rect(bar+5,318,248*unit(left()/limit),14,can?M:R,5)
    block(bar+5+248*unit(length()/limit),310,4,30,Y)
    if(can&&!run){
@@ -8991,7 +9029,7 @@ game({
     const [x,y]=shot()
     impact={x,y,good:near()}
     if(impact.good)q.ok(x,y,'Soft touch')
-    else q.bad(x<300?437:163,155,y>166?'Over the net':y>plate()[1]+20?'More depth':y<plate()[1]-20?'Less depth':'Aim sideways')
+    else q.bad(x,y,y>166?'Over the net':y>plate()[1]+20?'More depth':y<plate()[1]-20?'Less depth':'Aim sideways')
     rest=.56;flight=0;power=[-52,78]
    }
   }
@@ -9223,7 +9261,7 @@ game({
   let [x,y]=mark(),[a,b]=glove,inReach=covered(),k=inReach&&cover>=secure?M:Y
   if(phase!==2){
    for(let j=0;j<26;j++){
-    let angle=j*PI/13+t*.73,r=radius()*(1.13-.13*u)
+    let angle=j*PI/13+t*.73,r=radius()
     let x1=x+C(angle)*r,y1=y+S(angle)*r
     block(x1-5,y1-5,10,10,I);block(x1-3,y1-3,6,6,inReach&&j<26*cover/secure?M:k)
    }
@@ -9266,7 +9304,7 @@ game({
  clues:'rugby|rugby match|rugby practice|scrum|rugby ball|rugby game|touch rugby|rugby team|playing rugby|rugby field',
  example:'I was so pleased with my first rugby try that I forgot to put the ball down. You chased me ten yards past the line yelling, “It still counts if you stop now!”',
  story:'Every few strides a new gap opens on the wing.',ending:'We get the ball down just inside the chalk.',
- goal:'Tap to pass to the teammate in the gold lane. Stay put if you’re already there. Beat six defensive lines.',
+ goal:'Tap the gold lane or press 1–3 to pass. Stay put if you’re already there. Beat six defensive lines.',
  demo:[[.68,171,130],[3.89,163,294]],
  art:'.......wwcccc../.....wwzzddbb../...wwwzzddcbbw./..wwwzzwcccbbww/.wwwwzwcccbbwwi/.wwzzwwwbbwwwwi/wwzzzwwwcwwwwi./wzooowwwwiwwi../wooooccwwwww.../wobccbbwww...../bbbbbbww.......'
 },6,q=>{
@@ -9275,21 +9313,23 @@ game({
  function rugby(x,y,a){
   at(x,y,1,()=>{oval(0,0,21,13,I);oval(0,0,18,10,'#af543c');block(-11,-7,4,14,W);block(7,-7,4,14,W);block(-5,-3,10,2,W);for(let j=-1;j<=1;j++)block(j*4-1,-5,2,6,W)},a)
  }
- return {tap(px,py){
+ return {key(k){if(!/^[123]$/.test(k))return false;this.tap(71,row(+k-1));return true},tap(px,py){
   if(wait||change||counted)return
   go=true
   const n=clamp(roundP((py-136)/79),0,2)
-  if(n===lane){q.tell('Stay here for this flag');return}
+  if(n===lane){q.tell(lane===free()?'Stay here for this flag':'Pass to the gold lane');return}
   change=[lane,n,0];q.sound(65);q.tell('Carry it through the flagged lane')
  },draw(t,dt,beat=dt){
   if(dt&&go){
    if(wait){wait=hi(0,wait-beat);if(!wait){x=559;step=q.n;counted=false}}
    else{
+    const speed=q.easy?132:174+q.n*10
+    const late=change&&change[2]+hi(0,x-274)*3.7/speed<1
     if(change){change[2]+=dt*3.7;if(change[2]>=1){lane=change[1];change=null;q.sound(72)}}
-    x-=dt*(q.easy?132:174+q.n*10)
+    x-=dt*speed
     if(!counted&&x<274){
      counted=true
-     if(lane===free()&&!change)q.ok(268,row(lane),'Breakaway')
+     if(lane===free()&&!change&&!late)q.ok(268,row(lane),'Breakaway')
      else q.bad(250,row(lane),'Tackled')
     }
     if(x<119)wait=.29
@@ -9340,7 +9380,7 @@ game({
  clues:'boxing|kickboxing|punching bag|boxing ring|boxing gloves|hit the mitts|pad work|boxing class|martial arts|sparring',
  example:'I bought red boxing gloves the same week you bought blue. Sometimes we still settle who does the dishes with thirty seconds of very serious shadowboxing.',
  story:'Your coach has drawn a tiny star on each practice mitt.',ending:'Gloves together, then a very sweaty hug.',
- goal:'Tap the gold mitts in order. When both turn red, swipe down to duck. Finish six combinations.',
+ goal:'Tap the gold mitts in order. When both turn red, swipe down to duck. Or use ← → ↓. Finish six combinations.',
  demo:[[.53,174,142],[1.6,419,131],[2.11,180,147]],
  art:'...hhhrrr.../.hppprrrrrR./.h*prrrrrrRR/hppprrrrRRRR/hrprrrrrRDRR/hrRRrrrrDDRR/.rRDrrrRDDRR/..RrrrrDDRR./..RRRRDDRR../...wwwwwi.../...wiRiiw.../...RRRRRD...'
 },6,q=>{
@@ -9355,7 +9395,7 @@ game({
   q.sound(i===2?58:71)
   k++;clock=0
   if(k===sets[q.n].length){q.ok(300,167,i===2?'Nice slip!':q.n===0?'Nice jab!':'Combo!');rest=.67;k=0}
-  else{rest=.17;q.tell('One more move')}
+  else{rest=.17;q.tell(sets[q.n].length-k===2?'Two moves left':'One more move')}
  }
  function slip(x,y){if(press&&y-press[1]>(q.easy?24:38)&&y-press[1]>A(x-press[0])*.84){press=null;hit(2)}}
  function mitt(x,y,i,t){
@@ -9369,14 +9409,19 @@ game({
    else if(cue()===2){stick(-16,-5,0,15,W,8);stick(16,-5,0,15,W,8)}
   },(i?1:-1)*.15)
  }
- return {tap(x,y){
+ return {key(name){
+   const i=['ArrowLeft','ArrowRight','ArrowDown'].indexOf(name)
+   if(i<0)return false
+   if(!press)hit(i)
+   return true
+  },cancel(){press=null},tap(x,y){
    if(rest)return
    if(cue()===2){press=[x,y];return}
    if(H(x-(x<300?173:427),y-148)<94)hit(x<300?0:1)
   },move(x,y){slip(x,y)},up(x,y){slip(x,y);press=null},draw(t,dt){
    if(dt){
     impact=hi(0,impact-dt);duck=hi(0,duck-dt);rest=hi(0,rest-dt)
-    if(go&&!rest&&(clock+=dt)>(q.easy?4.3:2.75)){clock=0;rest=.45;k=0;q.bad(300,193,'Try again')}
+    if(go&&!rest&&(clock+=dt)>(q.easy?4.3:2.75)){clock=0;rest=.45;k=0;press=null;q.bad(300,193,'Try again')}
    }
    for(let s of [-1,1]){
     let x=300+s*258
@@ -9401,7 +9446,7 @@ game({
     rect(x-42,y-39,84,85,I,25);rect(x-37,y-36,74,78,R,24);rect(x-27,y-31,55,16,'#ff9888',12);block(x-35,y+6,70,7,W)
    }
    if(go&&!rest){const f=unit(1-clock/(q.easy?4.3:2.75));rect(211,55,178,10,I,4);rect(214,58,172*f,4,f<.23?R:M,2)}
-   if(impact>0&&fling!==2){
+   if(!instant&&impact>0&&fling!==2){
     const p=1-impact/.28
     for(let j=0;j<14;j++){let a=j*PI/7;block((fling?427:173)+(31+41*p)*C(a),149+(46+53*p)*S(a),7-5*p,7-5*p,j%2?W:Y)}
    }
@@ -9451,7 +9496,10 @@ game({
      if(flying>=1){flying=0;dir*=-1;u=0;charge=0;ready=false;issued=false}
     }else{
      u+=dt*rate()*(recovering()?1.82:1)
-     if(held&&dist()<=65)charge+=dt
+     if(held){
+      const edge=Math.acos(-65/223)/PI
+      charge+=clamp(dt+(edge-u)/rate(),0,dt)
+     }
      if(u>=1){
       u=1;held=false
       if(ready){flying=.001;q.ok(xAt(1),133,'Air time!')}
@@ -9515,7 +9563,7 @@ game({
  clues:'slackline|slack line|slacklining|tightrope|tight rope|balancing on a rope|balance beam|rope walk',
  example:'Our first slackline was barely a foot above the grass. You held out one finger for me to lean on. Halfway across I noticed you were holding it an inch below my hand.',
  story:'It is only twelve steps from our tree to the picnic blanket.',ending:'There are two cold peaches waiting at the far end.',
- goal:'Tap left or right to nudge the gold bead into the mint band. Let it settle between taps to take twelve steps.',
+ goal:'Tap either side or use ← → to nudge the gold bead into the mint band. Let it settle between taps to take twelve steps.',
  demo:[[.45,168,260],[1.42,150,265],[3.24,454,285],[4.29,453,313],[5.29,421,295]],
  art:'ww...........wi/cc...........bc/dc....wyy....bc/dc....yzo....bc/ww.....o.....ww/wst.........stw/dcstm.....stmcb/dc.mmtttttmm.cb/dc..MMMMMMM..cb/bb...........bb'
 },12,q=>{
@@ -9524,7 +9572,10 @@ game({
  const wind=()=>[1,-1,-1,1,-1,1,1,-1][fl(flow/1.72)%8]
  const player=()=>89+35*(q.n+step)
  function rope(x){return 190+47*(1-((x-300)/247)**2)}
- return {tap(x){
+ return {key(k){
+   if(k!=='ArrowLeft'&&k!=='ArrowRight')return false
+   this.tap(k==='ArrowLeft'?156:444);return true
+  },tap(x){
    if(stun)return;go=true
    const d=x<300?-1:1
    lean=clamp(lean+d*(q.easy?.305:.37),-1.25,1.25)
@@ -9568,7 +9619,7 @@ game({
     pilot(0,0,1.4,stun?'jump':step>.46?'run':'idle')
    },lean*.63)
    rect(150,42,300,37,I,9);block(158,54,284,11,'#aa405c')
-   block(300-width()*138,51,width()*276,17,M);block(298,51,4,17,W)
+   block(300-width()*134,51,width()*268,17,M);block(298,51,4,17,W)
    const pointer=300+clamp(lean,-1,1)*134
    if(go&&active>0&&A(lean)<width()&&!stun){
     const settle=unit((1.58-active)/.34)
@@ -9669,8 +9720,8 @@ game({
    block(x-50-z*56,y+8-71*z*(1-z)*(1+stroke),6,5,W)
   }
   block(x-49,y+11,83,5,W);block(x-25,y+18,45,3,M)
-  const pts=form()
-  for(let j=1;j<pts.length;j++){let a=pts[j-1],b=pts[j];line(...a,...b,I,10);line(...a,...b,j<index?M:W,5)}
+  const pts=rest?forms[q.n-1]:form(),completed=rest?pts.length:index
+  for(let j=1;j<pts.length;j++){let a=pts[j-1],b=pts[j];line(...a,...b,I,10);line(...a,...b,j<completed?M:W,5)}
   if(hand){
    line(...pts[index-1],...hand,M,8)
    for(let j=0;j<6;j++){
@@ -9679,8 +9730,8 @@ game({
    }
   }
   pts.forEach(([a,b],j)=>{
-   if(j===index){glow(a,b,35,Y);glints(a,b,t,1.2)}
-   bead(a,b,j===index?21:16,j<index?M:j===index?Y:W)
+   if(j===completed){glow(a,b,35,Y);glints(a,b,t,1.2)}
+   bead(a,b,j===completed?21:16,j<completed?M:j===completed?Y:W)
    text(j+1,a,b,18,I)
   })
   badge(rest?'Breathe…':drag?'Keep tracing':'Start on gold',310,328,192,drag?G:I)
@@ -9702,7 +9753,8 @@ game({
   {start:[70,126],end:[501,111],trees:[[175,131,53],[366,207,39],[351,106,43]]},
   {start:[75,279],end:[519,128],trees:[[205,226,44],[308,155,37],[403,242,49],[459,309,33]]}
  ]
- const hole=()=>holes[lo(2,q.n)]
+ const hole=()=>holes[lo(2,q.n-(sunk?1:0))]
+ let sunk=false
  let from=hole().start,to=null,u=0,rest=0,hit=null,preview=null
  const radius=()=>q.easy?250:205
  function aim(x,y){
@@ -9745,13 +9797,14 @@ game({
  },draw(t,dt,beat=dt){
   if(dt){
    rest=hi(0,rest-beat)
+   if(sunk&&!rest){sunk=false;from=hole().start}
    if(to){
     u=lo(1,u+lo(.44,beat)*1.39)
     const [x,y]=point(u)
     if(inTheWay([x,y])){
      q.bad(x,y,'Around the pine');hit=[x,y];to=null;rest=.48
     }else if(u===1){
-     if(near(x,y)){q.ok(x,y,'Chains!');from=hole().start;rest=.71}
+     if(near(x,y)){from=hole().end;sunk=true;q.ok(x,y,'Chains!');rest=.71}
      else{from=to;q.sound(69)}
      to=null
     }
@@ -9879,15 +9932,17 @@ game({
   rope(clock,Y,0,false);if(pair())rope(clock,M,.302,false)
   shadow(300,274,1.61-.62*high());pilot(300,273-high()*76,1.83,air?'jump':'idle')
   rope(clock,Y,0,true);if(pair())rope(clock,M,.302,true)
-  const w=340,x=130,v=clock/period(),mark=130+w*.78
+  const w=340,x=130,v=clock/period()
   rect(120,293,360,42,I,10);block(130,311,340,6,'#64496f')
-  rect(mark-(q.easy?66:79),301,q.easy?76:89,26,'#997233',7);block(mark-4,300,8,28,Y)
+  const open=q.easy?.75:.704,close=1-.04/period()
+  const left=x+w*.78*open,right=x+w*.78*close
+  rect(left,301,right-left,26,'#997233',6);block(right-3,300,4,28,Y)
   for(let j=0;j<=pair();j++){
    let p=x+w*.78*unit((clock-j*.302)/period())
    if(clock<period()+j*.302+.03)bead(p,314,10,j?M:Y)
    if(j<hits&&phase===1)star(488+j*22,312,9,j?M:Y)
   }
-  const ready=v>=(q.easy?.75:.704)&&clock<=period()-.04
+  const ready=phase===1&&!jumped&&!failed&&v>=open&&v<=close
   badge(!phase?'Tap to turn':phase===2?'Next round':failed?'Try again':hits>pair()?'Clear!':jumped&&held&&pair()?'Keep holding':jumped?(air?'In the air':'Next try'):ready?pair()?'Jump and hold':'Jump now':pair()?'Two ropes':'One rope',306,53,225,ready?G:I)
  }}
 })
@@ -9918,17 +9973,18 @@ game({
   running=true;steer(x);q.tell('Hold until you pass the star')
  },move(x){if(held)steer(x)},cancel(){held=false;coast=0;desired=lane},up(){held=false},draw(t,dt){
   if(dt&&running){
+   const glide=held?dt:lo(coast,dt)
    if(held)coast=q.easy?.25:.14
    else coast=hi(0,coast-dt)
    const prevLane=lane,diff=desired-lane
    lane+=clamp(diff,-dt*4.5,dt*4.5)
    collision=hi(0,collision-dt)
-   const advance=coast?dt*(q.easy?.74:1.02+.073*q.n):0
+   const advance=glide*(q.easy?.74:1.02+.073*q.n)
    angle+=advance;dist+=advance
    // The blocker guards an arc, so crossing the track into a star at the last instant clips it.
    const entry=clamp(dist-(spacing-approach),0,advance)
    const atGate=prevLane+clamp(diff,-4.5*dt*(1-entry/(advance||1)),4.5*dt*(1-entry/(advance||1)))
-   if(coast&&dist>=spacing-approach&&!blocked&&hi(A(atGate-next(0)),A(lane-next(0)))>(q.easy?.60:.46)){
+   if(advance&&dist>=spacing-approach&&!blocked&&hi(A(atGate-next(0)),A(lane-next(0)))>(q.easy?.60:.46)){
     const [x,y]=loc(angle,lane)
     blocked=true;collision=.43;q.bad(x,y,'Clipped!')
    }
@@ -9997,7 +10053,7 @@ game({
  demo:[[.53,199,183,372,182,.76],[2.51,205,169,444,189,.94]],
  art:'....*........y/....wi......yz/....i......yzr/.........wyor./........wzor../.......wyor.../......wyor..w./.....wyor..iw./....wyor....../...wyor......./..wyor......../.wyor........./byor..........'
 },4,q=>{
- let drag=null,rest=0,clock=0,drop=0
+ let drag=null,rest=0,clock=0,drop=0,pass=null
  const get=()=>[199+13*S(clock*2),180+12*S(clock*3)]
  const dest=()=>[392+54*C(clock*1.53+q.n),174+(27+11*q.n)*S(2.1*clock-.28)]
  const lit=(x,y)=>{const [u,v]=dest();return H(x-u,y-v)<(q.easy?55:39)}
@@ -10012,33 +10068,42 @@ game({
   else q.bad(x,y,'Grab orange')
  },move(x,y){if(drag)drag=[x,y]},cancel(){if(drag){drag=null;q.tell("Pick up the baton again")}},up(x,y){
   if(!drag)return
-  if(lit(x,y)){q.ok(x,y,'Clean pass');rest=.82;drop=0}
+  const good=lit(x,y)
+  pass={x,y,good,target:dest()}
+  if(good){q.ok(x,y,'Clean pass');rest=.82;drop=0}
   else{q.bad(x,y,'Try again');drop=.49;rest=.5}
   drag=null
  },draw(t,dt){
   if(dt){
-   clock+=dt*(q.easy?.61:.88+q.n*.12);drop=hi(0,drop-dt);rest=hi(0,rest-dt)
+   clock+=dt*(q.easy?.61:.88+q.n*.12)
+   drop=hi(0,drop-dt);rest=hi(0,rest-dt)
+   if(!rest)pass=null
   }
-  const [x,y]=get(),[u,v]=dest(),hit=drag&&lit(...drag)
+  // The next runner keeps pace while this one takes the baton.
+  const [x,y]=get(),[nx,ny]=dest(),hit=drag&&lit(...drag)
+  const glide=pass?.good&&!instant?smooth(unit(1-rest/.36)):0
+  const u=pass?.good?mix(pass.target[0],nx,glide):nx
+  const v=pass?.good?mix(pass.target[1],ny,glide):ny
+  const scroll=instant?0:clock
   stand(204,t,3)
   rect(0,211,600,149,grad(211,360,'#df814f','#ab4052'))
   for(let j=0;j<45;j++){
-   let x=(j*193+731-clock*94%701)%701-60,h=221+j*67%128
+   let x=(j*193+731-scroll*94%701)%701-60,h=221+j*67%128
    block(x,h,22,2,'#99394462');block(x+15,h+2,17,2,'#eaad7977')
   }
   for(let j=0;j<4;j++)block(0,212+45*j,600,4,W)
   for(let j=0;j<5;j++){
-   let a=(1000+j*200-clock*113%200)%1000-90
+   let a=(1000+j*200-scroll*113%200)%1000-90
    poly('#ffeeae88',a,215,a+12,215,a-55,348,a-68,348)
   }
   for(let j=0;j<3;j++)block(262+29*j,256,17,4,Y)
-  shadow(x-39,y+52,1.6);pilot(x-39,y+51,1.86,rest&&!drop?'cheer':'run')
-  shadow(u+48,v+53,1.6);pilot(u+48,v+52,1.84,rest&&!drop?'cheer':'run',-1,true)
+  shadow(x-39,y+52,1.6);pilot(x-39,y+51,1.86,pass?.good?'cheer':'run')
+  shadow(u+48,v+53,1.6);pilot(u+48,v+52,1.84,pass?.good?'cheer':'run',-1,true)
   stick(x-19,y+14,x+1,y+1,I,12);stick(x-19,y+14,x+1,y+1,O,7)
   stick(u+30,v+19,u,v,I,13);stick(u+30,v+19,u,v+1,O,8)
   trace(a=>[mix(x,u,a),mix(y,v,a)-27*S(a*PI)],0,1,Y,.09)
-  if(!rest||drop){
-   const r=q.easy?52:38
+  if(!rest){
+   const r=q.easy?55:39
    for(let j=0;j<19;j++){
     let a=(instant?0:t*1.6)+2*PI*j/19;bead(u+r*C(a),v+r*S(a),4,hit?M:Y)
    }
@@ -10049,10 +10114,16 @@ game({
    if(gap>51){const n=lo(8,fl(gap/14));for(let j=0;j<n;j++)block(mix(drag[0],u,j/n)-2,mix(drag[1],v,j/n)-2,4,4,W)}
    baton(...drag,.75)
   }
-  else if(drop)baton(x+48,y+86-104*drop,12*drop)
-  else if(rest)baton(u,v,-.56)
+  else if(pass?.good){
+   const p=instant?1:smooth(unit((.82-rest)/.17))
+   baton(mix(pass.x,u,p),mix(pass.y,v,p),mix(.75,-.56,p))
+   heart(u-18,v-52-(instant?0:13*(1-rest/.82)),2.9,red)
+  }else if(pass){
+   const p=instant?1:unit(1-drop/.49)
+   baton(pass.x,mix(pass.y,clamp(pass.y+83,252,315),p*p),.75+3*p)
+  }
   else{if(!instant)glints(x,y,t,1.3);baton(x,y,.39)}
-  badge(hit?'Release!':drag?'Into the circle':rest&&!drop?'Next runner':'Drag the baton',300,312,212,hit?G:I)
+  badge(hit?'Release!':drag?'Into the circle':pass?.good?q.n===4?'Home!':'Next runner':rest?'Dropped':'Drag the baton',300,312,212,hit?G:I)
  }}
 })
 
@@ -10076,6 +10147,7 @@ game({
  return {tap(x,y){
   if(H(x-148,y-191)>121){q.tell('Touch the round dial to steer');return}
   go=held=true;move(x,y);q.sound(56);q.tell('Keep the yellow handle inside mint')},move,up(x,y){move(x,y);held=false},
+ cancel(){if(held){held=go=false;charge=0;q.tell('Set the sail again')}},
  draw(t,dt){
   if(dt){
    if(go)turn+=dt
@@ -23062,7 +23134,7 @@ function crossing(n,retry=false){
   }
   const tip=!ready?'Flying to stop '+(n+1)+' of 3':paused?'Flight paused':done?scoreLine():!f.started?'Touch the sky to begin · 0 of 5':scoreLine()
   if(tip!==shownTip){$('sky-score').textContent=shownTip=tip}
-  backdrop(night?27:26,clock,.1+.77*cap(f.t/12),1.13)
+  backdrop(night?27:26,clock,instant?.5:.1+.77*cap(f.t/12),1.13)
   currents(clock,night);weather(night?27:26,clock,.74)
   if(!instant&&night)for(let j=0;j<4;j++){
    let p=(clock*.23+j*.37)%1,x=(873-(p*1098+j*157)%910),y=25+j*57+p*84
@@ -23104,8 +23176,10 @@ function crossing(n,retry=false){
      const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff+smooth((u-.68)/.32)*(nearest.y-nearest.crossY)
      dot(xx,h,2.3,'#53214277');dot(xx,h,1.52,abs(diff)<33?'#88ffe9':'#fff5ba')
     }
-    if(length>60&&abs(diff)>32&&abs(nearest.crossY-f.goal)>20){
-     let dir=Math.sign(diff),h=Y+dir*44
+    // Correct the selected altitude, even while the balloon is still catching up.
+    const correction=nearest.crossY-f.goal
+    if(length>60&&abs(correction)>32){
+     let dir=Math.sign(correction),h=cap(Y+dir*44,63,300)
      for(let j=0;j<2;j++)poly(j?gold:'#572740',X+46+j*4,h,X+72-j*4,h,X+59,h+dir*(16-j*5))
     }
    }
