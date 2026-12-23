@@ -2867,7 +2867,7 @@ trip('Trolley Splice','🚋','railroad ride train tram trolley station city vaca
 'The festival tram is missing half its carriages.','The last carriage clicks into place and the whole town climbs aboard.',
 'Drag each marked carriage onto its matching moving outline. Couple two carriages per trip over three trips.',
 ({N,r,p,l,d,w,q,hit,tone,e})=>{
-let k=-1,x=0,y=0,t=0,u=0,phase=0,coupled=0,colors=[red,lake,'#187760']
+let k=-1,x=0,y=0,t=0,u=0,phase=0,coupled=0,aligned=false,colors=[red,lake,'#187760']
 // Draw the same badge on both halves of every match, even without a symbol font.
 function crest(i,x,y){
  d(x,y,20,ink);d(x,y,18,'#683149');d(x,y,17,'#311e40')
@@ -2897,10 +2897,12 @@ r(a-52,b-32,104,2,cream)
  }
  crest(i,a,b-4)
 }
-return{tap(a,b){if(!coupled&&b>=207&&b<=345&&A((a%200)-100)<=90){k=B(Math.floor(a/200),0,2);x=a;y=b;tone(63)}},
+// Keep the drop cue and release tolerance identical, including the finger offset.
+const fits=(i,a,b)=>i===N()%3&&A(a-u)<(e?82:65)&&A(b-120)<(e?65:49)
+return{tap(a,b){aligned=false;if(!coupled&&b>=207&&b<=345&&A((a%200)-100)<=90){k=B(Math.floor(a/200),0,2);x=a;y=b;tone(63)}},
 move(a,b){x=a;y=b},cancel(){k=-1},up(a=x,b=y){if(k<0)return
 let j=k;k=-1
-if(j===N()%3&&A(a-u)<(e?82:65)&&A(b-120)<(e?65:49)){
+if(fits(j,a,b)){
  if(N()%2){coupled=.5;tone(74)}else hit(u,102,6)
 }
 else tone(48,j===N()%3?'Center the carriage on the outline':'Find the matching symbol')},
@@ -2930,55 +2932,90 @@ each(4,i=>d(h+22-i*16,44-i*7+S(t*5+i)*4,4+i,cream))
 if(coupled||N()===6){
   car(N()===6?2:N()%3,h-272,102)
   heart(h-204,65,3.1)
-  q('Trip '+(1+Math.floor(N()/2))+' of 3 · All aboard!')
+  q('Trip '+M(3,1+Math.floor(N()/2))+' of 3 · All aboard!')
   return
 }
 r(u-63,58,126,88,mint,14);r(u-58,63,116,78,ink,11)
 each(6,j=>{let x=u-49+(j*16+t*32)%96;r(x,65,9,3,mint);r(x,136,9,3,mint)})
 crest(N()%3,u,102)
 each(3,i=>{let a=100+200*i;r(a-81,217,162,116,ink,18);if(i!==k)car(i,a,271)})
-if(k>=0)car(k,x,y-18)
+if(k>=0){
+ const ready=fits(k,x,y)
+ if(ready&&!aligned)tone(70)
+ aligned=ready
+ car(k,x,y-18)
+ // Outside the finger and carriage, bracket the actual coupling point.
+ for(const side of [-1,1]){
+  const z=u+side*68,col=ready?sun:mint
+  r(z-3,69,6,66,ink);r(z-2,71,4,62,col)
+  for(const row of [69,131])r(z-(side>0?13:2),row,16,5,col)
+ }
+ if(ready){
+  r(u-59,8,118,39,ink,9);w('Release',u,28,23,sun)
+  q('Release to couple');return
+ }
+}
 q((1+Math.floor(N()/2))+'/3 trips · Couple the '+['sun','heart','star'][N()%3])
 }}
 })
 trip('Under the Boardwalk','🛹','skateboard skating pier boardwalk park beach seaside festival',
 'The rental shop only had one skateboard left. You gave it to me and jogged the length of the boardwalk holding the back of my jacket. I felt fearless until I noticed you had let go.',
 'The boardwalk is filling up with flags and beach toys.','We roll to a stop at the end of the pier.',
-'Tap above the rail to jump over cones. Hold below it to duck under bunting. Clear six obstacles.',
+'Tap to roll. Tap above the rail to jump when the cone reaches gold. Hold below the rail to duck under flags. Clear six obstacles.',
 ({N,r,d,l,p,w,hit,q,tone,e})=>{
-let j=0,k=0,x=560,go=0,miss=0,scroll=0
-return{tap(i,y){go=1;if(y<181){k=0;if(!j){j=.96;tone(65)}}else k=1},up(){k=0},draw(t,b){
+let j=0,k=0,x=560,go=0,miss=0,scroll=0,resume=false,called=false,land=0
+return{tap(i,y){
+ go=1;resume=false
+ if(y<181){k=0;if(!j){j=.96;tone(65)}}else if(!j){k=1;tone(56)}
+},up(){k=0},cancel(){resume=!!k;k=0},wantsHold(){return resume},draw(t,b){
 let low=[1,0,0,1,0,1][N()]
-if(go){const stride=b*(e?153:X(146,180+N()*14-miss*24));x-=stride;if(!instant)scroll+=stride}
-j=X(0,j-b);let y=278-103*S(PI*j/.96)
+const speed=e?153:X(146,180+N()*14-miss*24),eta=(x-149)/speed
+const height=left=>278-112*S(PI*X(0,left)/.96)
+const crossing=go&&eta<=b
+// Sample at the axle crossing rather than the end of a slow frame.
+const clearance=height(j-eta)
+if(go){x-=speed*b;if(!instant)scroll+=speed*b}
+land=!instant&&j&&j<=b?.14:X(0,land-b)
+j=X(0,j-b);let y=height(j)
+const prompt=go&&eta<=.71&&eta>=.25
+if(prompt&&!called){called=true;tone(low?72:60)}
 r(0,192,600,102,'#287caa');each(26,i=>r((i*83+(instant?0:t*18))%667-45,203+i*17%81,24,3,'#87d2ed'));each(8,i=>{let u=(i*89-scroll*.7%712+712)%712-51;r(u,172,11,123,'#935a42');r(u-4,163,19,14,cream,4)});l(0,182,600,182,'#513241',9);r(0,294,600,66,'#996340');each(14,i=>{
  let x=(i*52-scroll%728+728)%728-40;l(x,296,x-8,357,'#5a3940',4)
  l(x+3,296,x-5,357,'#eeaa66',2);d(x+10,307,2,ink);d(x+35,344,2,ink)
  each(3,a=>r(x+12,314+9*a,25,2,'#78403777'))
 })
 r(0,294,600,4,'#ffbc75')
-l(0,182,600,182,'#ffffff99');r(16,95,140,38,ink,12);w('↑  Jump',86,115,23,cream)
+l(0,182,600,182,'#ffffff99');r(16,30,140,42,ink,12);w('↑  Jump',86,51,23,cream)
 r(16,310,140,38,ink,12);w('↓  Hold',86,329,23,cream)
+if(low){
+ const start=149+.25*speed,end=149+.71*speed
+ r(start-4,299,end-start+8,16,ink,4);r(start,302,end-start,10,sun)
+ for(let i=start+5;i<end-5;i+=13)r(i,303,5,8,cream)
+ if(prompt&&!j){r(x-5,294,10,24,ink);r(x-3,295,6,21,mint)}
+}
 if(low){each(7,i=>r(x-6-i*3,232+i*9,12+i*6,9,i===3?cream:red));r(x-31,289,62,6,ink)}
-else {l(x,59,x,240,cream,7);each(6,i=>r(x-35+5*i,201+i*9,70-10*i,9,i%2?sun:red))}
-p(148,y,k?.5:1.16,j?'jump':'idle')
+else {l(x,59,x,206,ink,9);l(x,59,x,206,cream,4)
+ each(6,i=>{const Y=174+i*9;r(x-35+5*i,Y,70-10*i,9,i%2?sun:red);r(x-30+5*i,Y,5,8,cream);r(x+26-5*i,Y,6,9,'#98384288')})}
+if(k)p(148,y,.97,'tuck')
+else p(148,y+(land?2:0),1.16,j?'jump':'idle')
+if(land)for(let side of [-1,1])each(3,i=>r(148+side*(44+(.14-land)*150+i*6),283-i*4,5,3,cream))
 r(104,y,88,9,sun,5)
 for(let i of [-1,1]){
  const X=148+i*27;d(X,y+11,9,ink);d(X,y+11,6,cream);d(X+3*S(scroll/9),y+11,3,red)
  l(148+i*42,y+4,148+i*51,y-3,sun,6)
 }
 if(!instant&&go&&!j)each(4,i=>r(58+14*i,264+(i%2)*13,10,2,cream))
-q(N()+'/6 · '+(!go?'Tap to roll':low?'Jump over the cone':'Hold low for the flag'))
-if(x<149){x=574;if(low?y<229:k&&!j){miss=0;hit(148,y,6)}else{miss++;tone(46,low?'Jump a little before the cone.':'Hold below the rail until you pass.')}}
+q(N()+'/6 · '+(!go?'Tap to roll':low?j?'Airborne':prompt?'Jump now!':'Jump on the gold strip':k?'Stay low…':'Hold low for the flag'))
+if(crossing){x=574+speed*(eta-b);called=false;if(low?clearance<213:k&&!j){miss=0;hit(148,y,6)}else{miss++;tone(46,low?'Jump a little before the cone.':'Hold below the rail until you pass.')}}
 }}
 })
 trip('Lantern Patrol','🔦','camping hiking night forest trail campsite lantern torch dark park',
 'Walking back from the camp showers, we tried turning off both flashlights for one whole minute. We lasted about six seconds. The first thing your beam landed on was my hand reaching for yours.',
 'Our little campsite has lost its light.','A trail of lanterns leads back to the tent.',
-'Drag the beam to find eight lost lanterns. Keep each in the light until it glows on its own.',
-({N,r,p,d,w,l,hit,q,e})=>{
-let x=137,y=136,K=[[480,90],[102,215],[334,165],[520,277]],F=[0,0,0,0],second=0
-function aim(i,j){x=B(i,15,585);y=B(j,15,330)}
+'Tap a firefly or drag the beam. You can lift your finger while each lantern lights. Find eight across two trails.',
+({N,r,p,d,w,l,hit,q,e,tone})=>{
+let lit=-1,aimed=false,x=137,y=136,K=[[480,90],[102,215],[334,165],[520,277]],F=[0,0,0,0],second=0
+function aim(i,j){aimed=true;x=B(i,15,585);y=B(j,15,330)}
 return{tap:aim,move:aim,draw(t,b,elapsed){
 if(instant)t=0
 r(0,0,600,360,grad(0,360,'#30173d75','#32275777','#27153073'))
@@ -2995,25 +3032,35 @@ for(let j=0;j<4;j++){
 }
 glow(x,y,88,'#fff3a1');
 each(18,j=>{const f=j*PI/9+.31*t,u=x+56*C(f),v=y+56*S(f);r(u,v,3,3,j%2?'#ffe58c':'#fff8dd')});
-let closest=600;if(N()===4&&!second){second=1;K=[[92,132],[233,256],[453,207],[322,63]];F.fill(0)}
+let closest=600,focus=-1;if(N()===4&&!second){second=1;aimed=false;K=[[92,132],[233,256],[453,207],[322,63]];F.fill(0)}
 K.forEach(([i,j],k)=>{
 let f=F[k];if(f<1&&!instant){i+=S(t*1.4+k)*(second?44:15);j+=C(t+k)*(second?20:13)}let h=H(i-x,j-y)
 if(f<1){
- closest=M(closest,h)
- if(h<(e?71:56)){
+ if(aimed&&h<(e?71:56)){
+  focus=k
+  if(lit!==k)tone(64+k)
+
   F[k]+=M(.18,elapsed)*.92
-  if(F[k]>=1){K[k]=[i,j];hit(i,j,8)}
+  if(F[k]>=1){K[k]=[i,j];hit(i,j,8);focus=-1}
  }else if(!e)F[k]=X(0,F[k]-M(.18,elapsed)*.44)
 }
-if(f||h<(e?88:76)){
- lamp(i,j,.83+.28*M(1,f),f>.45);
- if(f<1){r(i-26,j+24,52,8,'#623856',3);r(i-24,j+26,48*f,4,mint)}
+if(F[k]<1)closest=M(closest,h)
+if(F[k]||aimed&&h<(e?88:76)){
+ const charge=M(1,F[k])
+ lamp(i,j,.83+.28*charge,charge>.45)
+ if(charge<1){
+  const top=j<69?j+44:j-49
+  r(i-39,top,78,13,ink,4);r(i-36,top+3,72*charge,7,focus===k?mint:sun,2)
+ }
 }else {
- let a=i+6*S(t*4+k),b=j+5*C(t*3);glow(a,b,17,'#ffc844');pin(a,b,4+2*S(t*4+k),'#ffef80');r(a-1,b-1,3,3,'#fffbe2')
+ let a=i+6*S(t*4+k),b=j+5*C(t*3);glow(a,b,24,'#ffc844')
+ for(let dir of [-1,1]){const wing=b-6+2*S(t*7+k);r(a+dir*7-4,wing,8,5,'#fff2c4',2);r(a+dir*6-3,wing+4,6,3,'#ffd7a0')}
+ d(a,b,7,'#57284e');d(a,b,5,sun);r(a-2,b-3,4,4,cream)
 }
 })
 p(300,331,1.45,'throw',x<300?-1:1);at(ax,ay,1,()=>{r(-9,-6,24,12,'#321c42',3);r(-7,-4,19,8,'#56ae9d');r(8,-9,9,18,'#481e35');r(10,-7,7,14,'#ffca58');r(15,-6,2,12,'#fffbed')},ang)
-q(N()+'/8 · '+(closest<60?'Hold steady':closest<132?'Getting warmer…':second?'Light the rest of the trail':'Follow the fireflies'))
+lit=focus
+q(N()+'/8 · '+(focus>=0?'Lighting…':!aimed?second?'New trail • tap a firefly':'Tap a firefly':closest<132?'Move closer':'Follow the fireflies'))
 }}
 })
 trip('Canal Keeper','🛶','canal boat gondola amsterdam venice honeymoon lock vacation water',
@@ -3021,14 +3068,17 @@ trip('Canal Keeper','🛶','canal boat gondola amsterdam venice honeymoon lock v
 'Three canal locks separate the ferry from the city lights.','The gates open onto a street of floating lights.',
 'Hold + to raise the water or − to lower it. Match the dashed line and release to open each gate.',
 ({N,r,d,w,p,l,hit,q,tone,e})=>{
-let y=235,k=0,h=0,x=178,f=0
-return{tap(i){if(!f)k=i<300?-1:1},up(){k=0},draw(t,b,elapsed){
+let y=235,k=0,h=0,x=178,f=0,resume=false,inside=false
+return{tap(i){if(!f){resume=false;k=i<300?-1:1;tone(k<0?62:55)}},up(){k=0},
+cancel(){resume=!!k;k=0},wantsHold(){return resume},draw(t,b,elapsed){
 if(instant)t=0
 const levels=[115,233,158],span=e?27:17
 let a=levels[N()]
 y=B(y+k*99*b,80,263)
 let ok=A(y-a)<span
-h=ok&&!k?h+elapsed:0
+if(ok&&!inside&&k)tone(74)
+inside=ok
+h=ok&&!k&&!resume?h+elapsed:0
 // Equalize the two water levels before lifting the gate.
 if(h>0)y+=B(a-y,-elapsed*76,elapsed*76)
 if(h>.39&&!f){f=1;tone(69)}
@@ -3047,7 +3097,12 @@ r(s,u,426,3,'#c7ffed')
 each(9,j=>r(s+7+(j*52+t*17)%405,u+19+(j*37)%92,17,2,'#e8ffff77'))
 each(9,j=>{r(s+7+(j*48+17*t)%385,u+11+4*S(t*4+j),29,3,mint);r(s+7+(j*57+t*38)%427,u+j*15+20,43,3,'#287caa')})}
 if(!f){
- r(0,a-span,422,span*2,'#7af8e82f')
+ r(0,a-span,422,span*2,'#7af8e844')
+ // A gauge away from both thumbs stays readable against the bright canal.
+ r(22,68,22,208,ink,7)
+ for(let v=80;v<=263;v+=12)r(27,v,12,2,'#b69899')
+ r(25,a-span,16,span*2,mint,3);r(23,a-2,20,4,cream)
+ r(12,y-6,42,12,ink,4);r(15,y-3,36,6,ok?mint:sun,2)
  each(14,i=>r(i*30,a,18,4,ok?mint:cream))
 }
 // Brass hoist, chains and a signal that stays overhead when the gate opens.
@@ -3065,7 +3120,7 @@ each(11,j=>r(x-38+j*7,y-59,7,8,j%2?red:cream,3))
 each(6,j=>r(x-51-j*8,y+11+S(5*t+j)*4,6,2,cream))
 if(ok&&!f){r(330,a-26,47,8,ink,4);r(332,a-24,43*M(1,h/.39),4,mint,2)}
 for(let i of [-1,1]){let z=300+i*146;r(z-93,285,186,60,k===i?lake:ink,17);r(z-78,287,156,3,'#eaffff66');w(i<0?'+  Raise':'−  Lower',z,315,24,cream)}
-q(N()+'/3 · '+(f?'Sailing through':ok?k?'Release now':'Opening the lock…':y>a?'Raise the water':'Lower the water'))
+q(N()+'/3 · '+(f?'Sailing through':resume?'Hold a control to resume':ok?k?'Release now':'Opening the lock…':y>a?'Raise the water':'Lower the water'))
 }}
 })
 })();
@@ -7381,14 +7436,15 @@ const castSprites=(()=>{
   const t=instant?0:now*(dock?.36:1)+(alt?.41:0),phase=t*11.4,arc=sin(phase)
   const wave=sin(t*5.2),puff=1.25*sin(t*3.15)
   const reach=cheer?4*pow(max(0,wave),2):0
-  const body=ride?-46:-34-(run?5*arc*arc:reach+puff),lean=ride?5:run?5:fling?3:0
+  const tucked=pose==='tuck'
+  const body=tucked?-22:ride?-46:-34-(run?5*arc*arc:reach+puff),lean=tucked?10:ride?5:run?5:fling?3:0
   c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1)/2,s/2)
   // Two opposed strides. The rear shoe lifts during recovery only.
   for(let j of [-1,1]){
    const hip=j*11.5,flight=run?max(0,j*cos(phase)):0
-   const foot=ride?(6+j*ride.pedalX)*2/s-3:hip+(dock?dock.stride*j*8:run?j*arc*15:jump?j*5:fling?j*2:0)
+   const foot=tucked?j*21:ride?(6+j*ride.pedalX)*2/s-3:hip+(dock?dock.stride*j*8:run?j*arc*15:jump?j*5:fling?j*2:0)
    const ground=ride?(4+j*ride.pedalY)*2/s-3:-5-(dock?max(0,j*dock.stride)*2.8:jump?(j<0?13:5):run?flight*10:reach*.6)
-   const knee=ride?(hip+foot)*.5+12-j*ride.pedalY*.46:hip+(foot-hip)*.45+(jump?7:run?flight*7:0),kY=body+19
+   const knee=tucked?hip+14:ride?(hip+foot)*.5+12-j*ride.pedalY*.46:hip+(foot-hip)*.45+(jump?7:run?flight*7:0),kY=body+(tucked?10:19)
    for(const [col,size] of [[K,15],[N,10],['#4a5883',4]]){
     const u=size===4?3:0
     line(hip+u,body+8,knee+u,kY,col,size);line(knee+u,kY,foot+u,ground-6,col,size)
@@ -7411,14 +7467,14 @@ const castSprites=(()=>{
   for(let i of [tail-13,tail-6]){
    ribbon(i,i+3,-.75,11,'#eac088');ribbon(i,i+3,-.75,8,W)
   }
-  const near=ride?-1.37:dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
-  const far=ride?1.47:pose==='fence'?1.35:grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
+  const near=tucked?1.26:ride?-1.37:dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
+  const far=tucked?1.3:ride?1.47:pose==='fence'?1.35:grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
   const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
   const pulling=pose==='heave'||pose==='grip'
   if(!pulling&&!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
   coat(lean,body,m,style.scarf)
-  const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,style,cheer||ride?.happy||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
+  const head=body-(tucked?36:41)+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
+  portrait(lean+1,head,t,style,cheer||ride?.happy||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,tucked?.17:dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
   if(grip){
    const angle=.86+.52*grip.stroke
    const handX=lean+14+27*sin(far),handY=body-7+27*cos(far)
@@ -24984,10 +25040,15 @@ function crossing(n,retry=false){
    }
   }
  }
+ // Color the route for the altitude we will reach, not a height we are passing through.
+ function alignedFor(a){
+  const reach=223*max(0,a.t-f.t)
+  return abs(a.crossY-(f.y+cap(f.goal-f.y,-reach,reach)))<33
+ }
  function flyRing(a,t){
   const {x,y}=a
   if(x>650||x< -42)return
-  const bright=abs(a.crossY-f.y)<33&&!a.miss
+  const bright=alignedFor(a)&&!a.miss
   const rim=bright?'#76ffe5':'#ffd261',r=26+1.1*sin(t*3)
   c.save()
   c.globalAlpha*=a.miss?.38:1
@@ -25101,7 +25162,7 @@ function crossing(n,retry=false){
      const u=(j+(instant?0:(1-(clock*1.6)%1)))/11
      // Trace the crossing height, curving just the far end toward the moving ring.
      const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff+smooth((u-.68)/.32)*(nearest.y-nearest.crossY)
-     dot(xx,h,2.3,'#53214277');dot(xx,h,1.52,abs(diff)<33?'#88ffe9':'#fff5ba')
+     dot(xx,h,2.3,'#53214277');dot(xx,h,1.52,alignedFor(nearest)?'#88ffe9':'#fff5ba')
     }
     // Correct the selected altitude, even while the balloon is still catching up.
     const correction=nearest.crossY-f.goal
@@ -25157,7 +25218,9 @@ function demoTip(id){
   24:'Tap the air bar to swim straight up',25:'Drag each gate to a star • then Ski',
   26:'Take a bag to the gold star',27:'Tap the star before the fork',
   28:'Tap when the landing dot is over the ledge',
-  29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
+  29:'Hold to brake before touchdown',
+  30:'Match the badge • let go between the gold marks',31:'Jump on gold • hold low for flags',
+  32:'Tap a firefly and let the bar fill',33:'Match the gauge • release in mint',58:'Each flash counts, including repeats',
   59:'Keep your eye on the sugar',60:'Check the stamps row by row',
   66:'MOON ends in N. What starts with N?',94:'Hold to dig at a bright leaf pile',
   91:'Visit the star first, then two blue flowers',92:'Aim where the gap will be when you land',
@@ -25240,7 +25303,7 @@ function coach(g){
  [[.63,520,182]],
  [[1.74,349,180]],[[.55,306,184],[2.10,312,210,312,210,1.49]],
  [[.57,100,263,365,120,.96],[2.08,300,270,191,120,1.08],[4.1,500,270,215,120,.92]],
- [[.36,205,145],[2.18,146,119]],
+ [[.36,205,290],[2.18,146,119],[4.02,255,295,255,295,1.15]],
  [[.48,235,130,478,90,.71],[2,478,90,337,159,.69]],
  [[.52,150,312,150,312,1.21]]
  ];
@@ -25310,7 +25373,7 @@ function coach(g){
  init();
  return function(t,dt){
  if(t<4.7||instant){vignette(g,t);return}
- if(T>({20:5,21:3.9,24:3.7,31:3.98,97:2.4,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
+ if(T>({20:5,21:3.9,24:3.7,31:5.55,97:2.4,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
  // Keep the first gesture clear of the opening dissolve.
  // Tap-only illustrated previews can advance between taps on sparse displays.
  // Stop precisely at each contact. Drags and timed challenges retain small steps.
@@ -25809,7 +25872,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.look?.kind==='frost'||g.look?.kind==='capsule'||g.look?.kind==='midway'||(g.id>=19&&g.id<=29)||g.id===15||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
+ const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.look?.kind==='frost'||g.look?.kind==='capsule'||g.look?.kind==='midway'||(g.id>=19&&g.id<=33)||g.id===15||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
@@ -25887,7 +25950,7 @@ function play(easy=false){
   if(pressed===null||pressed!==e.pointerId||paused||over)return
   // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,8,9,14,16,21,29].includes(g.id))pauseGame()
+  if(timed&&[4,7,8,9,14,16,21,29,31,32,33].includes(g.id))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
