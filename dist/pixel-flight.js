@@ -10794,13 +10794,12 @@ game({
  demo:[[.43,238,180,419,121,.64],[2.86,94,246]],
  art:'..wzy......../.wzoo......ww/wzzoo.....wzz/zzorr.....zzr/.zorr....zyro/.zorr...wyyro/..zorr.zyyro./...zooyyroo../....zorrro.../.....RRo.....'
 },3,q=>{
- let aim=[374,139],u=0,state=0,hit=false,caught=false,wait=0
+ let aim=[374,139],u=0,state=0,hit=false,caught=false,wait=0,contact=null,catchCue=false
  const bell=()=>[[419,121],[298,91],[497,192]][lo(2,q.n)]
  function arc(r){
   const a=r*2*PI,v=(1-C(a))/2
   return [104+(aim[0]-104)*v-32*S(a),231+(aim[1]-231)*v-74*S(a)]
  }
- let contact=null
  function intercept(){
   const [x,y]=bell()
   for(let i=0;i<=160;i++){
@@ -10809,7 +10808,12 @@ game({
   }
   return null
  }
- function set(x,y){aim=[clamp(x,248,539),clamp(y,86,239)]}
+ const canCatch=()=>state===2&&hit&&!caught&&u>=(q.easy?.69:.78)
+ function set(x,y){
+  aim=[clamp(x,248,539),clamp(y,86,239)]
+  contact=intercept()
+ }
+ set(...aim)
  function wood(x,y,a){
   at(x,y,1,()=>{for(let dir of [-1,1]){
    stick(0,7,dir*23,-14,I,13);stick(0,6,dir*23,-15,dir<0?M:Y,8)
@@ -10820,18 +10824,21 @@ game({
  return {tap(x,y){
   if(state===2){
    if(caught)return
-   if(u>(q.easy?.69:.78)&&hit){caught=true;q.tell('Caught!')}
-   else if(u>.52)reset(false,hit?'Wait a bit':'Missed bell')
-  }else if(!state){state=1;set(x,y);q.tell('Line up the dotted loop with the bell')}
- },move(x,y){if(state===1)set(x,y)},cancel(){if(state===1){state=0;q.tell("Aim again at the bell")}},up(x,y){if(state===1){set(x,y);contact=intercept();state=2;hit=caught=false;u=0;q.sound(64);q.tell('Tap to catch when the glove glows')}},
+   if(canCatch()){caught=true;q.sound(72);q.tell('Caught!')}
+   else if(hit)q.tell('Wait for the glove')
+  }else if(!state){state=1;set(x,y);q.clearBadge();q.tell('Line up the loop with the bell')}
+ },move(x,y){if(state===1)set(x,y)},cancel(){if(state===1){state=0;q.tell("Aim again at the bell")}},up(x,y){if(state===1){set(x,y);state=2;hit=caught=catchCue=false;u=0;q.sound(64);q.tell('Tap when the glove glows')}},
  draw(t,dt){
   if(dt&&state===2){
    u+=dt*(q.easy?.423:.512+.039*q.n)
    if(!hit&&contact!==null&&u>=contact){hit=true;q.sound(79);q.sound(83)}
+   if(canCatch()&&!catchCue){catchCue=true;q.tell('Catch now');q.sound(67,.11)}
    if(u>1)reset(hit&&caught,hit?caught?'Got it!':'Catch on green':'Missed bell')
   }
-  if(dt&&state===3&&(wait-=dt)<=0){state=0;hit=false}
-  const [x,y]=bell(),lit=state===2?hit:state<2&&intercept()!==null,ready=state===2&&!caught&&hit&&u>(q.easy?.69:.78)
+  if(dt&&state===3&&(wait-=dt)<=0){
+   wait=0;state=0;hit=false;contact=intercept()
+  }
+  const [x,y]=bell(),lit=state===2?hit:state<2&&contact!==null,ready=canCatch()
   grass(277,t)
   for(let i=0;i<7;i++){
    let a=(57+91*i+t*17)%650-20,b=(i*41+t*12)%259
@@ -10851,14 +10858,18 @@ game({
   }
   bead(x,y-31,4,Y)
   if(lit)glow(x,y,55,M)
-  at(x,y,1,()=>{bead(0,21,7,O);rect(-18,-22,36,41,I,16);rect(-15,-19,30,36,lit?M:Y,12);block(-9,-13,5,15,W);rect(-23,11,46,12,I,5);block(-20,14,40,5,O)},hit?S(19*t)*.32:S(t)*.06)
+  at(x,y,1,()=>{
+   bead(0,21,7,O);rect(-18,-22,36,41,I,16);rect(-15,-19,30,36,lit?M:Y,12)
+   block(-9,-13,5,15,W);rect(-23,11,46,12,I,5);block(-20,14,40,5,O)
+   if(lit){dot(-5,-1,2,I);dot(5,-1,2,I);block(-3,4,6,2,I)}
+  },instant?0:hit?S(19*t)*.32:S(t)*.06)
   if(state<2){
    trace(arc,0,1,lit?M:W,.024)
    const [x,y]=arc((t*.47)%1)
    star(x,y,6,Y)
   }
   if(state===2)trace(arc,hi(0,u-.15),u,Y,.019)
-  shadow(75,279,1.6);pilot(75,278,1.58,state===2?'throw':'idle')
+  shadow(75,279,1.6);pilot(75,278,1.58,caught?'cheer':state===2?'throw':'idle')
   if(ready){glow(104,231,54,M);glints(104,231,t,1.2)}
   if(state===2&&hit&&!caught){
    const r=19+52*(1-u)
@@ -10889,6 +10900,7 @@ game({
  const runButton=()=>across?154:446
  function hit(x){
   ballX=clamp(x,63,544)
+  q.clearBadge()
   const gap=howFar(ballX,q.t)
   limit=(gap>91?3.35:gap>52?2.51:gap>31?1.65:.74)+(q.easy?.4:0)
   q.tell(gap>52?'Good gap! Hold Run':'A nearby fielder. Mind the throw')
@@ -10911,7 +10923,8 @@ game({
   }
   if(run)return
   if(A(x-runButton())>116||y<284){q.tell('Hold Run at the '+(across?'left':'right')+' end');return}
-  if(left()>.03){run=.0001;q.sound(57)}
+  if(left()<length()){q.tell('Stay put. The ball is coming back');return}
+  run=.0001;q.sound(57)
  },cancel(){if(run>0){run=-run;q.tell("Returning to the crease")}},up(){
   // A short press calls the runners back. They can coast across the final stretch.
   if(play&&run>0&&run<(q.easy?.54:.76)){
@@ -10928,6 +10941,7 @@ game({
    if(left()<=0){
     if(run>0)q.bad(300,230,'Run out')
     else if(!runs&&limit<1.4)q.bad(ballX,142,'Too close')
+    else if(!runs)q.tell('New ball. Find a mint gap')
     play=false;run=0;out=.65
    }
   }
@@ -10973,7 +10987,7 @@ game({
   const u=across?1-A(run):A(run)
   for(let i=0;i<2;i++){
    const x=122+356*(i?1-u:u),y=i?239:272,dir=(across!==i?-1:1)*(run<0?-1:1)
-   shadow(x,y);pilot(x,y,1.1,run?'run':'idle',dir,!!i)
+   shadow(x,y);pilot(x,y,1.1,q.n===6?'cheer':run?'run':'idle',dir,!!i)
    stick(x+11*dir,y-17,x+38*dir,y+1,I,9);stick(x+18*dir,y-13,x+37*dir,y,O,6)
   }
   if(play){
@@ -10989,7 +11003,8 @@ game({
    shadow(x,245-118*s);bead(x,y,11,R);block(x-4,y+1,11,2,W)
    const can=left()>=length()*(1-hi(0,run)),bar=across?298:44,button=runButton()
    rect(bar,313,258,24,I,7);rect(bar+5,318,248*unit(left()/limit),14,can?M:R,5)
-   block(bar+5+248*unit(length()/limit),310,4,30,Y)
+   const marker=bar+5+248*unit(length()/limit)
+   block(marker-2,309,8,32,I);block(marker,311,4,28,Y)
    if(can&&!run){
     glow(button,324,101,M)
     const direction=across?-1:1
@@ -10999,7 +11014,7 @@ game({
      stick(x,259,x+direction*7,265,M,3);stick(x,271,x+direction*7,265,M,3)
     }
    }
-   badge(run<0?'Back!':run?'Running…':can?'Hold Run':'Stay put',button,324,183,can&&!run?G:I)
+   badge(q.n===6?'Six runs!':run<0?'Back!':run?'Running…':can?'Hold Run':'Stay put',button,324,183,can&&!run?G:I)
   }else{
    bead(151,268,11,R)
    badge(out?'Next ball':'Tap a mint gap',300,325,211)
@@ -11036,7 +11051,7 @@ game({
   bead(x,y,r,'#d8fa73')
   for(let j=0;j<7;j++)dot(x+(j?r*.61*C(j*1.047):0),y+(j?r*.61*S(j*1.047):0),r*.14,G)
  }
- return {tap(x,y){if(!flight&&!rest){impact=null;start=[x,y];power=[0,0];q.sound(58);q.tell('Pull back until the dots meet the saucer')}},move(x,y){if(start)aim(x,y)},cancel(){if(start){start=null;power=[0,0];q.tell("Pull again to aim")}},up(x,y){
+ return {tap(x,y){if(!flight&&!rest){impact=null;start=[x,y];power=[0,0];q.clearBadge();q.sound(58);q.tell('Aim at the saucer')}},move(x,y){if(start)aim(x,y)},cancel(){if(start){start=null;power=[0,0];q.tell("Pull again to aim")}},up(x,y){
   if(!start)return;aim(x,y);start=null
   if(power[1]<32){q.bad(300,264,'Pull down');rest=.36;return}
   q.sound(69);flight=.001
@@ -11046,8 +11061,15 @@ game({
    if(flight&&(flight+=lo(.55,beat)*1.04)>=1){
     const [x,y]=shot()
     impact={x,y,good:near()}
-    if(impact.good)q.ok(x,y,'Soft touch')
-    else q.bad(x,y,y>166?'Over the net':y>plate()[1]+20?'More depth':y<plate()[1]-20?'Less depth':'Aim sideways')
+    if(impact.good)q.ok(x,y,q.n===3?'Four saucers!':'Soft touch')
+    else{
+     const [targetX,targetY]=plate()
+     const sideError=x-targetX,depthError=y-targetY
+     const hint=y>166?'Pull farther down':A(depthError)*1.42>A(sideError)
+      ?depthError>0?'A little more depth':'A little less depth'
+      :sideError>0?'Pull right to aim left':'Pull left to aim right'
+     q.bad(x,y,hint)
+    }
     rest=.56;flight=0;power=[-52,78]
    }
   }
@@ -11086,7 +11108,11 @@ game({
   if(impact&&rest&&!impact.good){
    const p=1-rest/.56
    shadow(impact.x,impact.y+2,.85)
-   pickle(impact.x,impact.y-5-10*S(p*PI),11)
+   pickle(impact.x,impact.y-5-(instant?0:10*S(p*PI)),11)
+   for(const sign of [-1,1]){
+    stick(impact.x-7,impact.y+11-7*sign,impact.x+7,impact.y+11+7*sign,I,6)
+    stick(impact.x-7,impact.y+11-7*sign,impact.x+7,impact.y+11+7*sign,'#ffbbb1',3)
+   }
   }
   if(start){
    trace(point,0,1,near()?M:W,.042)
@@ -26915,7 +26941,7 @@ const firstAction={
  110:"Hold to rise. Release to slide down.",
  111:"Drag through a bell. Tap to catch.",
  112:"Tap a gap. Hold Run to cross.",
- 113:"Pull back. Release over a saucer.",
+ 113:"Drag down. Release when the dots meet the saucer.",
  114:"Slide to aim. Release on mint.",
  115:"Cover the flashing ring with your glove.",
  116:"Tap the gold lane to pass.",
