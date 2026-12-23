@@ -19,6 +19,7 @@ const GiftCheckout = (() => {
       return await response.json()
     } finally {clearTimeout(timeout)}
   }
+  let price='$13.99'
   async function mode(){
     try {
       const data=await request('config')
@@ -28,15 +29,20 @@ const GiftCheckout = (() => {
         if(flag==='0')sessionStorage.removeItem('pys.sandbox')
         if(sessionStorage.getItem('pys.sandbox')!=='yes')return 'off'
       }
-      if(data.amount===1199 && data.currency==='usd' && ['live','test'].includes(data.mode))return data.mode
+      if([1199,1399].includes(data.amount) && data.currency==='usd' && ['live','test'].includes(data.mode)){
+        price='$'+(data.amount/100).toFixed(2)
+        return data.mode
+      }
     } catch {}
     return 'off'
   }
   async function pricing(container){
     const note=container.querySelector('[data-price]'), faq=container.querySelector('[data-availability]')
     const state=await mode()
-    if(note)note.textContent=state==='off'?'Preview for free · $11.99 USD per gift when sales open':'Free previews · $11.99 USD per gift'+(state==='test'?' · Test mode':'')
+    if(note)note.textContent=state==='off'?'Preview for free · '+price+' USD per gift when sales open':'Free previews · '+price+' USD per gift'+(state==='test'?' · Test mode':'')
     if(faq)faq.textContent=notice[state]
+    const amount=container.querySelector('[data-gift-amount]')
+    if(amount)amount.textContent=price
   }
   function orders(){
     const entries=[]
@@ -247,7 +253,7 @@ const GiftCheckout = (() => {
   }
   function checkoutButton(panel,view,token,state,entry,replace=false){
     if(state==='off' || (entry && state!==entry.mode))return
-    const label=state==='test'?'Test checkout · $11.99':entry&&!replace?'Resume checkout · $11.99':'Unlock gift · $11.99'
+    const label=(state==='test'?'Test checkout':entry&&!replace?'Resume checkout':'Unlock gift')+' · '+price
     const button=action(view.row,label,async()=>{
       button.disabled=true
       view.status.textContent='Preparing your gift…'
@@ -288,7 +294,7 @@ const GiftCheckout = (() => {
   }
   function offer(panel,view,token,state,entry,expired=false){
     view.title.textContent=state==='off'?'Preview your gift':expired?'This checkout has expired':entry?'Finish your gift':'Ready to send?'
-    view.info.textContent='Preview for free. Pay $11.99 USD once, plus any applicable tax, to unlock this version’s gift link and offline game. Your recipient plays for free.'
+    view.info.textContent='Preview for free. Pay '+price+' USD once, plus any applicable tax, to unlock this version’s gift link and offline game. Your recipient plays for free.'
     view.hint.textContent=state==='off'?notice.off:'Check the names, photos and letter. A revised link requires a new purchase. Your gift is encrypted. Keep this browser’s data until you save the link.'
     if(state==='test')view.status.textContent=notice.test
     if(state==='off')action(view.row,'Check availability',render)
@@ -337,7 +343,7 @@ const GiftCheckout = (() => {
   async function review(panel,gift,preview){
     const view=card(panel,preview)
     view.title.textContent='Preview your gift'
-    view.info.textContent='Free previews · $11.99 USD per gift'
+    view.info.textContent='Free previews · '+price+' USD per gift'
     try{
       const [token,state]=await Promise.all([FlightLinks.encode(gift),mode()])
       const entry=await find(token,state)
