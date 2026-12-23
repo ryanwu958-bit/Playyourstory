@@ -5212,7 +5212,16 @@ function animal(x,y,j,z=1){
  const key=['bear','tabby','rabbit','penguin'][j]
  if(!studioPaint(c,{kind:'animal',key},x,y,92*z,instant?0:.035*sin(T*4+j),0))pixelCharm(['🧸','🐈','🐰','🐧'][j],x,y,84*z,T+j)
 }
-let [draw,tap,move,up,cancel]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal})
+// A soft low pair for a miss, a single pluck for a selection. Neither
+// spends a note from the climbing tune that marks real progress.
+let lastCue=-1
+function ping(ok=false){
+ if(T-lastCue<.14)return
+ lastCue=T
+ g.tone(ok?60:52,.095)
+ if(!ok)g.tone(48,.13,.085)
+}
+let [draw,tap,move,up,cancel]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal,ping})
 function input(f,x,y){if(D)return;if(Number.isFinite(x)&&Number.isFinite(y)){touch=[x,y];F=.3}if(f)f(Number.isFinite(x)?x:touch?.[0]??0,Number.isFinite(y)?y:touch?.[1]??0)}
 return {draw(t,d){
 T+=d; F=max(0,F-d);bench(-12,309,624,57)
@@ -5235,18 +5244,18 @@ make('🍪','Golden minute','cookies oven bake baking chocolate chips',
 'The first snow is falling and six cookies are almost ready.',
 'Two warm cookies disappear into the pilot’s coat.',
 'Tap the tray to begin. Watch the rims. Tap when a cookie turns gold. An early tap cools it down. Save all six.',
-({look,detail,r,o,w,E,s,a,button})=>{
+({look,detail,r,o,w,E,s,a,button,ping})=>{
 const pantry=['sugar','salt'].includes(detail?.kitchen)
 const sweet=detail?.kitchen==='salt'?201:428
 let wrong=0
-let v=[0,-2,-1,-4,-3,-5],n=0,bake=false,cooling=0
+let v=[0,-2,-1,-4,-3,-5],n=0,bake=false,cooling=0,late=0,missed=-1
 return [(t,d)=>{
 rim(90,16,466,282,I);rim(96,21,454,268,'#88526a');rim(97,20,452,258,'#cca191')
 rim(105,28,436,242,'#72435a');rim(111,34,424,230,'#9b5c56')
 each(3,i=>{chip(121+i*146,24,68,4,W);chip(137+i*140,274,35,4,'#efa66e')})
 each(6,i=>{
 let x=183+i%3*137,y=95+125*floor(i/3),u=v[i]
-if(bake&&u<9){u+=d*(E?.78:1);v[i]=u=u>(E?3.5:3.05)?-.6:u}
+if(bake&&u<9){u+=d*(E?.78:1);if(u>(E?3.5:3.05)){u=-.6;late=.82;missed=i};v[i]=u}
 if(u>=2&&u<9){
  const life=cl(1-(u-2)/(E?1.5:1.05),0,1)
  each(36,j=>{let a=j*Q/36;disc(x+57*sin(a),y-57*cos(a),3,3,j<life*36?'#fff3b7':'#672e47')})
@@ -5257,9 +5266,16 @@ disc(x,y-2,48,47,'#844655');flecks(x,y,44,18,['#d68557','#ba6861','#f8ac69'])
 if(u<10){c.save();c.translate(x,y);c.scale(i%2?-1:1,1);if(detail?.heart)syrupHeart(0,0,74+22*h,65+18*h,true)
 else if(!studioPaint(c,look,0,0,79+23*h,(i-2)*.09))pixelCharm('🍪',0,0,72+26*h,u>=2?t:0);c.restore()}
 each(11,j=>{if(j<h*11)chip(x+50*sin(j*Q/11)-3,y-50*cos(j*Q/11)-3,6,6,O)})
-if(u>=2){if(u===10){disc(x,y,22,22,M);stamp('✓',x,y,36,I)}else{pixelCharm('⭐',x,y,51+sin(t*7)*4,t);glint(x+25,y-23+4*sin(t*7))}}
+if(u>=2){if(u===10){disc(x,y,22,22,M);stamp('✓',x,y,36,I)}else{pixelCharm('⭐',x,y,instant?51:51+sin(t*7)*4,instant?0:t);glint(x+25,y-23+(instant?0:4*sin(t*7)))}}
 
 })
+if(late>0&&missed>=0){
+ const x=183+missed%3*137,y=95+125*floor(missed/3)
+ for(let j=0;j<3;j++){
+  const z=instant?.46:1-late/.82
+  disc(x-15+15*j+(instant?0:4*sin(8*z+j)),y-23-29*z-j%2*7,6,9,'#fff7dec4')
+ }
+}
 if(!bake&&pantry){
  wrong=max(0,wrong-d)
  rim(124,37,383,248,I);rim(128,41,375,238,'#ffc67c');rim(133,47,365,224,'#8c4350')
@@ -5282,23 +5298,25 @@ if(!bake&&pantry){
  s(wrong?'Check the label. Try the other jar.':'Tap a jar to start baking.')
  return
 }
-if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping':'Start baking',M,195);cooling-=d;s(cooling>0?'Too soon! Wait for the gold rim.':n+(look?' of 6 ready':' of 6 baked'))
+if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping':'Start baking',M,195);
+cooling-=d;late-=d
+s(!bake?'Tap to start':cooling>0?'Too soon • wait for a star':v.some(u=>u>=2&&u<9)?'Tap the star • '+n+' of 6':late>0?'Missed one • it’ll turn gold again':n+(look?' of 6 ready':' of 6 baked'))
 },(x,y)=>{if(!bake){
  if(pantry){
   if(y<99||y>267||min(abs(x-201),abs(x-428))>98)return
-  if(abs(x-sweet)>98){wrong=1.4;return}
+  if(abs(x-sweet)>98){wrong=1.4;ping();return}
  }
- bake=true;return}each(6,i=>{
+ bake=true;ping(true);return}each(6,i=>{
 if(near(x,y,183+i%3*137,95+125*floor(i/3),61)&&v[i]<9){
- if(v[i]>=2){cooling=0;v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.78}}
+ if(v[i]>=2){cooling=0;v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.64;ping()}}
 })}]})
 make('🍕','Half and half','pizza toppings pepperoni basil olives',
 'At our first apartment we baked a pizza on the back of a roasting pan. You put olives on exactly half, right up to an imaginary border, then quietly traded slices when I decided I liked them after all.',
 'The pie has three toppings and eight different requests.',
 'The pilot slides eight perfect slices into the box.',
 'Choose a topping on the right, then tap slices with its matching symbol. Fill all eight.',
-({w,o,l,s,a,button})=>{
-let k=0,n=0,drop=[],err=0,m=[1,0,2,1,0,2,0,1],f=['●','◆','✦'],b=[R,'#209c75',I]
+({w,o,l,s,a,button,ping})=>{
+let bad=-1,k=0,n=0,drop=[],err=0,m=[1,0,2,1,0,2,0,1],f=['●','◆','✦'],b=[R,'#209c75',I]
 return [(t,d)=>{
 err=max(0,err-d)
 for(let [y,d,k] of [[177,164,I],[175,160,'#963843'],[168,160,'#d86a34'],[164,155,'#ffac46'],[163,146,'#ffd776'],[169,140,'#c53d37'],[169,133,'#fcab3a'],[169,126,'#ffe58e']])disc(252,y,d,d,k)
@@ -5315,17 +5333,18 @@ o(252+146*cos(h),169+146*sin(h),5,'#e89032')
 if(m[i]<0){
 drop[i]=max(0,drop[i]-d);y-=drop[i]*145
 topping(j,x,y)
-}else {disc(x,y,24,24,'#ce7841');disc(x,y-3,23,23,W);stamp(f[j],x,y-3,34+3*sin(t*4),b[j])}
+}else {disc(x,y,24,24,'#ce7841');disc(x,y-3,23,23,W);stamp(f[j],x,y-3,instant?34:34+3*sin(t*4),b[j])
+ if(err&&i===bad){disc(x+20,y-25,14,14,I);w('×',x+20,y-25,23,W)}}
 });each(3,i=>{button(510,85+87*i,'',i===k?M:W,113);stamp(f[i],486,83+87*i,28,b[i]);c.save();c.translate(532,82+87*i);c.scale(.7,.7);topping(i,0,0);c.restore()})
 s(err?'Match the symbol with a topping':n+' of 8 • '+['Tomato','Basil','Olive'][k])
 },(x,y)=>{
 if(x>433){
  const pick=round((y-85)/87)
- if(pick>=0&&pick<3&&abs(y-85-pick*87)<38&&abs(x-510)<62){k=pick;err=0}
+ if(pick>=0&&pick<3&&abs(y-85-pick*87)<38&&abs(x-510)<65){k=pick;err=0;ping(true)}
 }
 else if(near(x,y,252,169,160)&&!near(x,y,252,169,26)){
 let i=(round(Math.atan2(y-169,x-252)*4/PI)+8)%8
-if(m[i]===k){drop[i]=instant?0:.32;m[i]=-k-2;err=0;a(x,y,++n===8)}else if(m[i]>=0)err=1
+if(m[i]===k){drop[i]=instant?0:.32;m[i]=-k-2;err=0;a(x,y,++n===8)}else if(m[i]>=0){err=1;bad=i;ping()}
 }
 }]})
 make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
@@ -5333,9 +5352,9 @@ make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
 'Three neighbors are waiting for their usual coffees.',
 'Three hands wave goodbye through the misted glass.',
 'Hold to pour. Release when the gold pointer enters the mint band. It accounts for the last drops. Fill all three.',
-({look,detail,r,l,o,w,E,a,s})=>{
+({look,detail,r,l,o,w,E,a,s,ping})=>{
 const palette=flavorBook[look?.flavor]
-let n=0,u=0,v=0,h=0,b=0
+let n=0,u=0,v=0,h=0,b=0,before=0,interrupted=false
 return [(t,d)=>{
 let goal=[120,170,87][n]||87,y=276-goal
 // Integrate the acceleration and coast separately so the pointer predicts the final level.
@@ -5388,22 +5407,27 @@ if(h&&v){
   disc(183,forecast,9,9,I);disc(183,forecast,6,6,O)
  }
 }
-r(88,36,79,43,I,14);w(min(n+1,3)+' / 3',128,59,26);s(b>0?'A little less this time':h?'Pouring…':u>0?'Top it up a little':'Hold anywhere to pour');b-=d
-if(u>goal+19){b=1;u=v=h=0}
-else if(!h&&!v&&u>=goal-19){u=0;a(300,y,++n===3)}
-},()=>h=1,null,()=>h=0]})
+r(88,36,79,43,I,14);w(min(n+1,3)+' / 3',128,59,26);const onMark=abs(goal-u-v*v/710)<=19
+s(interrupted?'Pour stopped • hold to try again':h?(onMark?'Release now':'Release in the mint band'):v?'Last drops…':b>0?'Too much • pour a little less':u>0?'Hold to top up':'Hold anywhere to pour');b-=d
+if(u>goal+19){b=1;before=u=v=h=0;ping()}
+else if(!h&&!v&&u>=goal-19){before=u=0;a(300,y,++n===3)}
+},()=>{if(!h){if(!v)before=u;interrupted=false;b=0;h=1}},null,()=>h=0,()=>{
+ if(h){h=v=0;u=before;interrupted=true}
+}]})
 
 make('🥞','Sunday flips','pancake pan breakfast brunch syrup',
 'You wanted to flip the pancake high enough to impress my little brother. It folded itself around the spatula instead. He clapped so hard you did it again, and now all our Sunday pancakes come folded like letters.',
 'Can our pilot flip a pancake without folding it in half?',
 'The last pancake lands flat and gets a syrup smile.',
 'Tap to flip, then drag the pan or tap under the falling pancake. Catch it three times.',
-({detail,o,w,l,r,s,a,E})=>{
+({detail,o,w,l,r,s,a,E,ping})=>{
 let p=290,x=p,h=0,v=0,n=0,j=0,miss=0,air=0
 return [(t,d)=>{
-miss=max(0,miss-d);if(h>0){air+=d;v+=450*d;h-=v*d;x+=j*d
-if(x<110||x>556){j=-j;x=cl(x,110,556)}
-if(h<=0){h=0;if(abs(x-p)<(E?84:56))a(p,241,++n===3);else miss=1}
+miss=max(0,miss-d);if(h>0){
+ const left=(Math.sqrt(v*v+900*h)-v)/450,dt=min(d,left)
+ air+=dt;h-=v*dt+225*dt*dt;v+=450*dt;x+=j*dt
+ if(x<110||x>556){j=-j;x=x<110?220-x:1112-x}
+ if(d>=left){h=0;if(abs(x-p)<(E?84:56))a(p,241,++n===3);else{miss=1;ping()}}
 }else x=p
 if(h>0){each(8,i=>o(x,251-i*h/10,2+sin(t*9+i),W))}
 l(p-22,267,p-123,232,I,18);l(p-44,257,p-123,230,'#9b4a44',10);l(p-54,252,p-118,230,O,4)
@@ -5413,27 +5437,27 @@ if(h>0){
  disc(x,241,spread,6,'#3e2039aa')
  for(let side of [-1,1])chip(x+side*spread-2,236,4,7,W)
 }
-let k=h?4+22*abs(cos(air*PI*2/1.7)):26,y=239-h-k
+let k=h&&!instant?4+22*abs(cos(air*PI*2/1.7)):26,y=239-h-k
 if(detail?.heart){
  syrupHeart(x,y+1,103,2*k+8,false)
  if(k>=13){chip(x-10,y-4,20,10,'#d9843b');chip(x-9,y-7,18,10,'#fff1ae')}
 }else{
 disc(x,y+6,48,k+3,I,3);disc(x,y+5,45,k,'#aa5331',3);disc(x,y,45,k,'#ffce65',3);disc(x,y,38,k*.78,'#df7f38',3)
 disc(x,y,29,k*.62,'#9e432b',3)
-if(!h||cos(air*PI*2/1.7)>0){
+if(!h||instant||cos(air*PI*2/1.7)>0){
  chip(x-9,y-k*.23,19,max(2,k*.51),O);chip(x-9,y-k*.32,18,max(2,k*.41),'#fff7ad')
  if(k>12){chip(x+14,y-4,8,3,'#ffce72');chip(x-21,y+3,4,3,'#f8ab60')}
 }else each(7,i=>disc(x+23*cos(i*Q/7),y+k*.41*sin(i*Q/7),4,2,'#fbba62'))
 }
 each(3,i=>{disc(240+i*59,322,23,23,I);if(i<n&&detail?.heart)syrupHeart(240+i*59,322,32,28);else if(i<n)pixelCharm('🥞',240+i*59,322,38,t);else w('·',240+i*59,322,27)})
-;s(h?'Move under it!':miss?'So close! Tap to flip again':n+' caught • Tap to flip')
-},x1=>{if(h)p=cl(x1,106,556);else {miss=0;air=0;x=p;v=-383;h=1;j=[150,-179,213][n]||132}},x1=>p=cl(x1,106,556)]})
+;s(h?'Slide the pan under the shadow':miss?'Missed • tap to flip again':n+' caught • Tap to flip')
+},x1=>{if(h)p=cl(x1,106,556);else {miss=0;air=0;x=p;v=-383;h=1;j=[150,-179,213][n]||132}},x1=>{if(h)p=cl(x1,110,556)},null,()=>{}]})
 make('🍨','Sundae express','ice cream sundae recipe dessert scoop gelato mint',
 'We had to run to catch the ferry with a paper cup of gelato between us. By the time we made it upstairs the flavors had melted together. You asked for a straw and handed me the first sip.',
 'The ferry is leaving soon and there are three orders left.',
 'The pilot carries three sundaes onto the ferry.',
 'Build each sundae in ticket order from the left. Tap a flavor as it rolls past on the belt.',
-({look,detail,r,w,s,o,a})=>{
+({look,detail,r,w,s,o,a,ping})=>{
 let n=0,k=0,cool=0,mistake=0,f=['🍓','🍋','🍫','🫐'],b=[P,O,'#a46543',B],p=[[0,2,1],[3,0,0],[1,3,2]],z=[],flights=[],wrong=-1
 const scoops=detail?.scoops|| (look?[look.flavor,...['strawberry','lemon','cocoa','blueberry','mint'].filter(q=>q!==look.flavor&&flavorBook[q][2]!==flavorBook[look.flavor][2]).slice(0,3)]:null)
 if(look){
@@ -5460,8 +5484,8 @@ each(k,i=>{
  if(flights.some(f=>f.slot===i))return
  pearl(292,y,33,b[p[n][i]],'#bd6671');flecks(292,y,21,12,[W,'#ff8182',O]);scoop(p[n][i],292,y,36,t)
 })
-each(n,i=>{if(!studioPaint(c,look,146+284*i,164+3*sin(t*3+i),85))pixelCharm('🍨',146+284*i,164+3*sin(t*3+i),70,t)})
-if(look&&!n)studioPaint(c,look,453,152+3*sin(t*2),119,.1)
+each(n,i=>{const y=164+(instant?0:3*sin(t*3+i));if(!studioPaint(c,look,146+284*i,y,85))pixelCharm('🍨',146+284*i,y,70,instant?0:t)})
+if(look&&!n)studioPaint(c,look,453,152+(instant?0:3*sin(t*2)),119,.1)
 r(0,244,600,87,I,9)
 each(8,i=>{let x=(t*75+i*101)%808-95;z[i]=x;rim(x-42,247,84,78,'#6b3f5e');pearl(x,285,37,b[i%4],'#a6595a');scoop(i%4,x,285,47,t)})
 
@@ -5477,9 +5501,11 @@ flights=flights.filter(f=>{
 s(mistake?'Wrong flavor. Rebuild this sundae.':k===3?(look?'Order ready!':'Ready for the ferry!'):'Order '+(n+1)+' of 3 • Next '+f[p[n][k]])
 },(x,y)=>{
 if(mistake||cool>0||k===3)return
-let i=z.findIndex(v=>near(x,y,v,286,48))
+// Touch the whole visible tile, also at its corners. Ignore a mostly
+// hidden neighboring scoop when the belt crosses the screen edge.
+let i=z.findIndex(v=>v>=0&&v<600&&abs(x-v)<=49&&abs(y-286)<=47)
 if(i<0)return
-if(i%4!==p[n][k]){mistake=.85;k=0;wrong=i;flights=[];return}
+if(i%4!==p[n][k]){mistake=.85;k=0;wrong=i;flights=[];ping();return}
 if(i%4===p[n][k]){
 if(!instant)flights.push({x:z[i],type:i%4,slot:k,progress:0})
 if(++k===3){if(n===2){a(x,y,true);return}cool=.53}
@@ -5510,17 +5536,22 @@ flecks(285,167,125,106,['#f99baa','#ffdee0','#ff879f',W,O])
 each(46,i=>{let [x,y]=pt(i)
 if(i<k){disc(x,y+4,16,16,'#bd5473',3);disc(x,y,16,16,'#ffe1ac',3);disc(x-2,y-4,12,12,W,3);chip(x-5,y-3,7,7,P)}
 else o(x,y,5,I)})
-if(k<46){o(...pt(k),21+sin(t*6)*3,O);pixelCharm('⭐',...pt(k),46,t)}
+if(k<46){
+ // The next three beads show which way the frosting curls under a finger.
+ for(let j=3;j>0;j--)if(k+j<46){disc(...pt(k+j),12-j,12-j,I);disc(...pt(k+j),9-j,9-j,W)}
+ o(...pt(k),instant?21:21+sin(t*6)*3,O);pixelCharm('⭐',...pt(k),46,instant?0:t)
+}
 else each(6,i=>{let [x,y]=spot(i);o(x,y,26,I);if(fruit[i]){if(!look)food('🍒',x,y,42);else studioPaint(c,{...look,kind:'topping'},x,y,51)}else w('+',x,y,34,W)})
 if(detail?.years)cakeCharm(detail.years,515,80,t,.95)
-if(!studioPaint(c,look,514,157+6*sin(t*3),75))w('🎂',508,157+6*sin(t*3),62);s(k<46?round(k/46*100)+'% frosted':cnt+(look?' / 6 • Tap to decorate':' / 6 • Tap to add cherries'))
-},(x,y)=>{previous=null;if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe,(x,y)=>{if(previous&&k<46)pipe(x,y);previous=null}]})
+const badgeY=157+(instant?0:6*sin(t*3))
+if(!studioPaint(c,look,514,badgeY,75))w('🎂',508,badgeY,62);s(k<46?(k?round(k/46*100)+'% frosted • follow the white dots':'Drag the star along the dots'):cnt+(look?' / 6 • Tap to decorate':' / 6 • Tap to add cherries'))
+},(x,y)=>{previous=null;if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe,(x,y)=>{if(previous&&k<46)pipe(x,y);previous=null},()=>{previous=null}]})
 make('🍜','The night counter','ramen noodles soup dinner diner spicy order',
 'After the last bus went by we sat shoulder to shoulder at the noodle counter. You fished the egg out of your bowl and dropped it into mine without interrupting your story. I still remember which seat we had.',
 'The night shift is hungry and the pilot has one soup pot.',
 'Every bowl gets a little extra egg.',
 'Tap a broth below, then tap a matching diner to serve. Keep an eye on all three seats.',
-({look,r,w,button,s,a,l,o,animal})=>{
+({look,r,w,button,s,a,l,o,animal,ping})=>{
 let served=0,f=['🍅','🌽','🥬'],seat=[1,0,2],n=0,k=-1,u=-1,h=0,wrong=0,bad=-1
 return [(t,d)=>{
 bench(95,155,466,64)
@@ -5540,7 +5571,7 @@ button(x,276,look?'':f[i],i===k?M:W,119);if(look)studioPaint(c,look,x,274,61,0,i
 h-=d;wrong=max(0,wrong-d)
 if(k>=0){
  const x=161+162*k
- for(let j=0;j<3;j++)o(x-14+j*14,326+3*sin(t*7+j),4,O)
+ for(let j=0;j<3;j++)o(x-14+j*14,326+(instant?0:3*sin(t*7+j)),4,O)
 }
 if(wrong){
  const x=161+162*bad+(instant?0:sin(wrong*42)*3);o(x+53,64,15,I);w('×',x+53,64,22,W)
@@ -5550,8 +5581,8 @@ s(look?n+'/7 orders • '+(k<0?'Choose a dish':'Serve the matching customer'):n+
 },(x,y)=>{
 let i=cl(round((x-161)/162),0,2)
 if(abs(x-161-162*i)>67||y>322||y<4)return
-if(y>=227){k=i;wrong=0}
-else if(k===seat[i]){u=i;h=.55;served=k;seat[i]=(k+1+n%2)%3;k=-1;wrong=0;a(x,y,++n===7)}else{bad=i;wrong=.66}
+if(y>=227){k=i;wrong=0;ping(true)}
+else if(k===seat[i]){u=i;h=.55;served=k;seat[i]=(k+1+n%2)%3;k=-1;wrong=0;a(x,y,++n===7)}else{bad=i;wrong=.66;ping()}
 }]})
 make('🍲','Stir the stars','stew soup stir cooking recipe curry pot',
 'The power cut out in the middle of dinner. We ate curry by the light of your camping lantern and you showed me how to make little galaxies in the coconut milk with the back of my spoon.',
@@ -25558,7 +25589,7 @@ const firstAction={
  65:"Tap letters to solve the clue.",
  66:"Start with MOON. Link last letter to first.",
  67:"Tap a blank, then its letter.",
- 68:"Tap each treat when its rim turns gold.",
+ 68:"Tap to start. Catch each gold star.",
  69:"Pick a topping. Tap matching slices.",
  70:"Hold to pour. Release in mint.",
  71:"Tap to flip. Move the pan underneath.",
@@ -25760,7 +25791,7 @@ function coach(g){
  [[.82,360,257],[1.64,116,199]],
  [[.86,-1,-1],[1.88,-1,-1],[2.82,-1,-1]],[[.7,109,302],[1.36,173,302],[2.1,299,302]],
  [[.47,315,160],[2.78,183,95],[3.78,457,95],[4.78,320,95]],
- [[.63,509,171],[1.46,355,169]],
+ [[.63,509,171],[1.46,348,169],[2.33,510,85],[3.16,320,237],[4.14,510,259],[5,252,265]],
  [[.7,300,236,300,236,1.23]],
  [[.57,291,234,524,258,1.47]],
  [[.68,360,284],[1.53,221,284]],
@@ -26312,7 +26343,9 @@ function play(easy=false){
  const cue=quickCue(g)
  function status(s){let el=$('hud');if(el&&el.textContent!==str(s)&&!over)el.textContent=str(s)}
  let reveal=0
- function win(){if(over)return;over=true;pressed=null;fingers=[];if(handler?.solvedView)reveal=.86;musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You lit a lantern!'}
+ function win(){if(over)return;over=true;pressed=null;fingers=[];
+ for(const id of ['pause','reset-game','skip-game']){const b=$(id);if(b)b.disabled=true}
+ if(handler?.solvedView)reveal=.86;musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You lit a lantern!'}
  function draw(t,dt,elapsed=dt){
  // Only non-interactive waits follow real time on slow displays.
  // A paused or hidden game never consumes its celebration.
@@ -26362,7 +26395,7 @@ function play(easy=false){
   if(!paused&&rules)rules.open=false
  }
  shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue)+'</div>'+closeup(instructions(g),
- '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare'))),'flight',draw,g.title+' · '+g.goal);
+ '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>{if(!over)play(easy)},'','id="lf-reset-game"')+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare','id="lf-skip-game"'))),'flight',draw,g.title+' · '+g.goal);
  // Give players time to read. Closing help never restarts a timed challenge.
  const rules=$('rules')
  if(rules&&timed)rules.ontoggle=()=>{
@@ -26406,7 +26439,7 @@ function play(easy=false){
   if(pressed===null||pressed!==e.pointerId||paused||over)return
   // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,8,9,14,16,21,29,31,32,33].includes(g.id))pauseGame()
+  if(timed&&[4,7,8,9,14,16,21,29,31,32,33,70,71,72].includes(g.id))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
