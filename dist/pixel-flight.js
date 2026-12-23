@@ -19562,7 +19562,21 @@ const outings={
   story:'There’s room for two on the stool if you sit a little closer.',ending:'One strip for your wallet and one for the back of my phone.',
   goal:'Copy the three colors above the photo. Each button changes two frames. Colors cycle through heart, star and moon. Complete three photos.',
   tip:'Each tap changes a pair • match the strip',demo:[[.55,130,304],[1.29,300,304],[2.92,470,304],[3.65,130,304],[4.33,130,304]],
-  choices:[['vows','Wedding','wedding|bride|groom|married|婚礼'],['snow','Snow','snow|winter|christmas|雪|圣诞'],['bloom','Cherry blossom','blossoms?|sakura|spring|樱花'],['party','Birthday','birthday|生日'],['heart','Heart','heart|love|爱心']]}
+  choices:[['vows','Wedding','wedding|bride|groom|married|婚礼'],['snow','Snow','snow|winter|christmas|雪|圣诞'],['bloom','Cherry blossom','blossoms?|sakura|spring|樱花'],['party','Birthday','birthday|生日'],['heart','Heart','heart|love|爱心']]},
+ book:{id:193,title:'A cat between chapters',label:'Bookshop',icon:'📚',
+  rx:'bookstores?|bookshops?|book stores?|book shops?|book fairs?|book dates?|book clubs?|reading dates?|comic shops?|书店|逛书城|读书会|书展',
+  examples:'We went to the bookshop for a mystery novel. A kitten was asleep on the shelf where the last chapter should have been.',
+  story:'The shop is closing. Someone with whiskers is still in the stacks.',ending:'The kitten follows us home, one page at a time.',
+  goal:'Clear the middle shelf for the cat. Tap the end of a book to slide it one space in that direction. Free the cat in three rooms.',
+  tip:'Tap a book end • clear the cat’s row',demo:[[.6,270,260],[1.45,388,142],[2.93,211,83],[3.55,270,83],[4.17,211,142],[4.81,388,319],[5.43,329,260]],
+  choices:[['sleuth','Mystery','mysteries|mystery|detective|thriller|推理|悬疑'],['spell','Fantasy','fantasy|magic|dragons?|wizard|魔法|奇幻'],['space','Sci-fi','science fiction|sci ?fi|space|科幻'],['verse','Poetry','poems?|poetry|verse|诗集|诗歌'],['love','Romance','romance|romantic|love|爱情']]},
+ cinema:{id:63,title:'Popcorn for two',label:'Movie night',icon:'🍿',
+  rx:'movie nights?|film nights?|movienight|movie dates?|cinemas?|movie theat(?:er|re)s?|went to the movies|at the movies|drive in movies?|popcorn buckets?|caramel popcorn|butter(?:ed)? popcorn|chocolate popcorn|matcha popcorn|strawberry popcorn|电影院|看电影|爆米花',
+  examples:'Our first movie night. You traded me the aisle seat for the caramel popcorn and still left me half the bucket.',
+  story:'The trailers have started. We have just enough time to fill a bucket.',ending:'Both our hands reach for the last piece at once.',
+  goal:'Drag or tap to steer the tub. Catch two fluffy pieces in each round. Dodge the red peppers. A pepper empties this round’s tub.',
+  tip:'Catch two puffs • dodge the red peppers',demo:[[.58,146,279],[1.69,381,279],[2.98,457,279],[4.43,218,279],[5.61,150,279]],
+  choices:[['cocoa','Chocolate','chocolate|cocoa|巧克力'],['tea','Matcha','matcha|green tea|抹茶'],['berry','Strawberry','strawberry|strawberries|草莓'],['toffee','Caramel','caramel|toffee|焦糖'],['salt','Butter','butter|buttered|salty|sea salt|salted|黄油|奶油']]}
 }
 function outingRead(src,pos,addLook){
  for(const [kind,o] of Object.entries(outings)){
@@ -19585,6 +19599,31 @@ function outingArt(p,kind,k){
   if(b){p.strokeStyle=ink;p.lineWidth=b;p.stroke()}
  }
  const shape=(col,...pts)=>{p.beginPath();p.moveTo(pts[0],pts[1]);for(let j=2;j<pts.length;j+=2)p.lineTo(pts[j],pts[j+1]);p.closePath();p.fillStyle=col;p.fill()}
+ if(kind==='book'){
+  const color={sleuth:'#865376',spell:'#765bba',space:'#355897',verse:'#28897f',love:'#df5264'}[k]
+  box(17,9,69,83,cream,7,4);box(20,13,64,71,color,4,3)
+  box(22,14,8,66,'#fff4dc50');box(34,20,45,3,gold);box(34,73,45,3,gold)
+  shape(red,65,82,75,82,75,98,70,93,65,98)
+  if(k==='sleuth'){shape(ink,53,51,58,46,80,66,75,71);dot(51,43,14,gold,14,3);dot(51,43,10,'#8edbf2');dot(47,39,4,cream)}
+  if(k==='spell'){dot(55,47,19,gold);dot(63,40,17,color);dot(69,49,4,cream);dot(62,36,3,cream)}
+  if(k==='space'){dot(56,47,14,'#ffaaa5');shape(gold,34,56,74,34,80,36,74,44,38,61)}
+  if(k==='verse'){shape(cream,36,68,50,37,71,28,68,48,46,58);shape(gold,36,69,63,39,39,72)}
+  if(k==='love'){dot(49,42,10,cream);dot(65,42,10,cream);shape(cream,40,47,74,47,57,65)}
+  return
+ }
+ if(kind==='cinema'){
+  const col={cocoa:'#96513d',tea:'#9bc758',berry:'#ff94aa',toffee:'#f9aa47',salt:'#ffe396'}[k]
+  for(const [x,y,a] of [[35,56,23],[65,57,24],[49,34,25],[51,69,20]])dot(x,y,a,col,a,4)
+  dot(44,54,24,col);dot(58,55,21,col)
+  dot(40,26,7,cream,5);dot(26,51,5,cream);dot(63,56,10,ink,8);dot(61,54,8,'#cf7435',6)
+  if(k==='tea'){shape('#428551',34,48,27,34,42,37,48,50);shape('#347049',39,49,53,34,57,41,48,50)}
+  if(k==='berry'){dot(34,49,9,red);dot(47,49,9,red);shape(red,25,49,56,49,40,66);dot(35,47,3,cream)}
+  if(k==='cocoa'||k==='toffee'){
+   for(const j of [0,1,2])shape(k==='cocoa'?'#512338':'#bd5425',19+14*j,42+9*j,39+14*j,28+9*j,43+14*j,33+9*j,22+14*j,48+9*j)
+  }
+  if(k==='salt')box(25,37,22,17,gold,4,2)
+  return
+ }
  if(kind==='prize'){
   const bunny=k==='bunny',cat=k==='cat',panda=k==='panda',frog=k==='frog',bird=k==='penguin'
   const coat={bear:'#d68a4f',cat:'#ffad43',panda:cream,bunny:'#ffdbdf',frog:'#88d669',penguin:'#57689c'}[k]
@@ -19639,8 +19678,147 @@ function outingGame(kind,key,api){
  let score=0,done=false
  function point(x,y){
   fx(x,y,Y);score++;h(68+score*2,.17)
-  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':'Photo saved'))
+  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':kind==='book'?'Cat rescued!':kind==='cinema'?'Bucket filled!':'Photo saved'))
   if(score===3){done=true;win()}
+ }
+ if(kind==='book'){
+  // Each pair of cells is one spine. Horizontal books create gaps above or
+  // below the cat's row. Keep every move reversible, even after a wrong tap.
+  const rooms=[[[2,2],[4,1]],[[1,1],[3,2],[0,0,1],[1,4,1],[3,4,1]],[[1,2],[2,1],[4,1],[5,2],[0,0,1],[4,0,1],[1,4,1]]]
+  const shelves=()=>rooms[score].map(([x,y,row=0])=>({x,y,row,dx:0,dy:0}))
+  let books=shelves(),walk=0,notice=0
+  const X=i=>152+59*i,Y0=i=>83+59*i
+  function tap(x,y){
+   if(done||walk)return
+   const a=Math.round((x-152)/59),b=Math.round((y-83)/59)
+   const at=(a,b)=>books.find(z=>z.x===a&&z.y===b||z.x+z.row===a&&z.y+1-z.row===b)
+   const z=at(a,b)
+   if(!z)return
+   const dir=a===z.x&&b===z.y?-1:1,dx=z.row*dir,dy=(1-z.row)*dir
+   const u=a+dx,v=b+dy
+   if(u<0||u>5||v<0||v>4||at(u,v)){
+    if(notice<=0)h(45,.09)
+    notice=.5;s('Blocked • look for a free square');return
+   }
+   z.x+=dx;z.y+=dy;z.dx-=dx;z.dy-=dy
+   notice=0;h(z.row?60:65,.12)
+   const count=books.filter(z=>!z.row&&(z.y===2||z.y===1)).length
+   if(!count){walk=.001;h(77,.11,.1);s('A gap! Here comes the cat.')}
+   else s(count+(count===1?' book left in the way':' books left in the way'))
+  }
+  return {tap,draw(t,dt){
+   if(done)return
+   notice=max(0,notice-dt)
+   if(walk){
+    walk+=dt
+    if(walk>=(instant?.32:1.05)){
+     point(506,201);if(done)return
+     books=shelves();walk=0
+    }
+   }
+   const ink2='#643648'
+   r(0,0,600,360,'#38163155')
+   label('Clear the row',220,27,207);label((score+1)+' / 3',418,27,106)
+   slab(113,46,374,311,ink2)
+   for(let j=0;j<5;j++)for(let i=0;i<6;i++){
+    const x=X(i),y=Y0(j)
+    r(x-28,y-28,56,56,j===2?'#ffdd92':'#411c39',6)
+    if(j===2){
+     l(x-8,y-9,x+2,y,'#cb8160',5);l(x+2,y,x-8,y+9,'#cb8160',5)
+    }else d(x,y,3,'#824359')
+   }
+   const tint={spell:'#9476eb',sleuth:'#9a547e',space:'#5477c8',verse:'#309c8d',love:'#e25773'}[key]
+   for(const z of books){
+    const decay=instant?0:Math.exp(-dt*27)
+    z.dx*=decay;z.dy*=decay
+    const x=X(z.x+z.dx)+z.row*29.5,y=Y0(z.y+z.dy)+(1-z.row)*29.5
+    at(x,y,1,()=>{
+     slab(-28,-58,56,116,z.row?'#bd7139':tint)
+     r(-21,-51,4,102,'#ffffff54')
+     for(let a of [-1,1]){
+      r(-22,a*25-1,44,3,Y)
+      poly(W,-9,a*35,9,a*35,0,a*45)
+     }
+     icon('book',key,0,0,46)
+    },z.row?-PI/2:0)
+   }
+   if(!walk){slab(493,167,93,67,W);w('Exit',540,201,22,I)}
+   const p0=instant?(walk?1:0):smooth(cap(walk/1.04))
+   const cx=60+477*p0,cy=200-(instant?0:walk?Math.abs(sin(p0*18))*9:sin(t*2)*2)
+   oval(cx,245,30,4,'#2c19274d')
+   icon('prize','cat',cx,cy,91)
+   if(walk){
+    for(const side of [-1,1]){
+     const x=cx+side*13
+     d(x,cy+1,6,'#ffad43')
+     l(x-5,cy+2,x,cy-2,I,3);l(x,cy-2,x+5,cy+2,I,3)
+    }
+   }
+   if(walk)heart(526,138,3)
+   if(notice)label('Blocked',60,275,105,Y,I)
+  }}
+ }
+ if(kind==='cinema'){
+  const lanes=[[146,381],[457,218],[150,424]],dur=[1.36,1.16,.96]
+  let tub=300,aim=300,puffs=0,phase=0,rest=0,step=0,stun=0
+  function steer(x){if(!done)aim=cap(x,93,507)}
+  function keypress(k){if(!['ArrowLeft','ArrowRight'].includes(k))return false;steer(aim+(k==='ArrowLeft'?-106:106));return true}
+  return {tap:steer,move:steer,key:keypress,draw(t,dt){
+   if(done)return
+   tub+=cap(aim-tub,-dt*635,dt*635)
+   stun=max(0,stun-dt)
+   if(rest)rest=max(0,rest-dt)
+   else phase+=dt/(dur[score]*(easy?1.17:1))
+   const dir=step%2?1:-1,target=lanes[score][puffs],pepper=target+(target<300?1:-1)*(score===2?144:178)
+   const travel=cap(phase),bend=(instant?0:dir*48*sin(PI*travel))
+   const py=96+163*travel**1.5,px=target+bend,badX=pepper-bend*.6
+   r(0,0,600,360,'#260e32b0')
+   poly('#ffe9c615',286,54,314,54,508,263,92,263)
+   for(let i=0;i<34;i++){
+    const y=71+(i*79)%181,tick=instant?0:t
+    d(300+sin(119*i+tick*.38)*(y-56),y+3*sin(tick+i),1.5,'#ffe5baa0')
+   }
+   for(let i of [0,1])for(let j=0;j<3;j++){
+    const x=i?599-j*15:j*15
+    r(x-12,0,24,360,['#651d3a','#aa2147','#d83853'][j],10)
+    r(x-6,0,3,360,'#ffb69c55')
+   }
+   slab(53,6,494,55,I)
+   for(let j=0;j<3;j++)star(87+41*j,33,14,j<score?Y:'#986778')
+   w('Round '+(score+1),302,34,22,W)
+   for(let i=0;i<2;i++){
+    d(436+56*i,33,21,i<puffs?M:'#81516a')
+    if(i<puffs)icon('cinema',key,436+56*i,33,37)
+   }
+   if(!rest){
+    oval(target,260,25,4,'#fff1bd9c')
+    icon('cinema',key,px,py,70,instant?0:dir*phase*1.21)
+    at(badX,py,1,()=>{
+     poly(I,-21,-12,4,-21,21,-13,19,5,7,20,-22,26,-6,8)
+     poly(R,-16,-10,4,-17,17,-10,14,4,5,16,-13,21,-2,8)
+     l(-4,-14,-11,-26,M,6);l(-10,-26,-18,-23,M,5)
+     l(-6,-6,1,0,I,4);l(11,-5,6,0,I,4)
+    },instant?0:sin(phase*5)*.25)
+   }
+   const a=instant?0:stun*8*sin(stun*38)
+   at(tub,276+a,1,()=>{
+    poly(I,-72,-10,72,-10,56,73,-56,73)
+    poly(W,-67,-7,67,-7,51,68,-51,68)
+    for(let j=-2;j<=2;j++)poly(R,27*j-10,-6,27*j+10,-6,21*j+7,68,21*j-7,68)
+    if(puffs)icon('cinema',key,-23,-10,54)
+    slab(-77,-17,154,24,stun?R:Y)
+    d(0,36,25,I);d(0,36,21,W);star(0,36,16,R)
+   })
+   if(phase>=1){
+    const burn=Math.abs(tub-pepper)<(easy?54:71),got=Math.abs(tub-target)<(easy?83:71)
+    phase=0;step++
+    if(burn){stun=.34;puffs=0;h(42,.14);s('Spicy! Try this round again')}
+    else if(got){
+     if(++puffs===2){point(tub,255);puffs=0;rest=.24}
+     else{h(71,.12);fx(tub,252,Y);s('One more puff!')}
+    }else{h(50,.08);s('Aim for the pale shadow')}
+   }
+  }}
  }
  if(kind==='prize'){
   let time=0,drop=0,locked=0,catching=false,message='Tap to drop'
@@ -19968,7 +20146,7 @@ function styledGame(g,v){
  if(!g||!v)return g
  const outing=outings[v.kind]
  if(outing)return {...g,look:v,title:outing.title,icon:outing.icon,story:outing.story,ending:outing.ending,goal:outing.goal,
-  demo:outing.demo,tip:outing.tip,timed:v.kind!=='booth',build:api=>outingGame(v.kind,v.key,api)}
+  demo:outing.demo,tip:outing.tip,timed:!['booth','book'].includes(v.kind),build:api=>outingGame(v.kind,v.key,api)}
  if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
  return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
@@ -21220,6 +21398,8 @@ function studioExample(v,q){
  if(outings[v.kind]){
   const o=outings[v.kind]
   const item=o.choices.find(a=>a[0]===v.key)[1]
+  if(v.kind==='book')return 'We went to a bookshop for a '+item.toLowerCase()+' book. I read you the first page and we stayed until closing.'
+  if(v.kind==='cinema')return 'On movie night we shared a bucket of '+item.toLowerCase()+' popcorn. We finished it before the trailers ended.'
   if(v.kind==='prize')return 'We had one token left. You won a little '+item.toLowerCase()+' from the claw machine and gave it the window seat on the way home.'
   if(v.kind==='fire')return 'We made '+item.toLowerCase()+' by the campfire. You found me a stick that was exactly as long as yours.'
   return 'We kept a '+item.toLowerCase()+' photo booth strip. My favorite is the one where I was looking at you instead of the lens.'
@@ -24766,7 +24946,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
+ const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
