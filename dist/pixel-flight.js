@@ -2063,14 +2063,22 @@ return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!do
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
 'A letter waits at the top of the floating islands.','The postbox rattles and a paper plane flies home.',
-'Tap the next cloud to jump there. Lead its drift so you land on it. Go up for the letter and come back down.',
+'Tap the marked cloud when the gold dot is between the white posts. Bring the letter back down as the wind turns.',
 ({N,r,p,w,d,hit,q,flag,e,tone,detail})=>{
 let f=0,t=0,x=52,y=304,splash=0
-let pos=(i,T=t)=>52+81*i+(i&&i!==6?S(T*2+i)*32:0)
+// On descent the old drift canceled the change of island, guaranteeing
+// the middle four landings. Turn the wind at the summit without a position cut.
+let summit=null
+function breeze(T){
+ if(summit===null)return T
+ const dt=T-summit,turn=.55,speed=.82
+ return dt<turn?T-(1+speed)*dt*dt/(2*turn):summit+turn*(1+speed)/2-speed*dt
+}
+let pos=(i,T=t)=>52+81*i+(i&&i!==6?S(breeze(T)*2+i)*32:0)
 return{tap(px,py){
  if(f||splash>0)return
  let a=N()<6?N():12-N(),k=N()<6?1:-1
- if(H((px-pos(a+k))*.65,py-(304-38*(a+k)))>50){tone(46,'Tap the cloud under the arrow');splash=.31;return}
+ if(H(M(A(px-pos(a+k)),A(px-pos(a)-81*k))*.65,py-(304-38*(a+k)))>50){tone(46,'Tap the cloud under the arrow');splash=.31;return}
  f=.62;x=pos(a);tone(62)
 },draw(T,b,elapsed){
 if(detail?.air){
@@ -2081,15 +2089,23 @@ if(detail?.air){
 splash=X(0,splash-elapsed)
 let n=N(),a=e?44:29,k=n<6?1:-1,J=n<6?n:12-n
 t+=b
-if(f){const arrival=t+f-b;f=X(0,f-b);if(!f){if(A(x+k*81-pos(J+k,arrival))<a){y-=38*k;hit(pos(J+k),y,12)}else {tone(47,'Watch where the arc ends as the cloud moves');splash=.5}n=N();J=n<6?n:12-n;k=n<6?1:-1}}
+if(f){const arrival=t+f-b;f=X(0,f-b);if(!f){if(A(x+k*81-pos(J+k,arrival))<a){y-=38*k;if(J+k===6)summit=t;hit(pos(J+k),y,12)}else {tone(47,'Wait for gold between the two posts');splash=.5}n=N();J=n<6?n:12-n;k=n<6?1:-1}}
 each(7,i=>{let u=pos(i),v=304-i*38;r(u-26,v,52,25,ink,9);each(6,h=>{r(u-21+7*h,v+12,6,11+7*S(h*7+i+t*2),'#765464',2);d(u-26+10*h,v+4,7,cream)});r(u-30,v,60,11,(n<6?i<=J:i>=J)?mint:cream,5);for(let j=0;j<3;j++){let h=2+A(S(j+i))*6;d(u+14*j-12,v-2,h,'#fff1d1');d(u+14*j-13,v-5,h*.58,'#fff9ea')}
  if(i===6&&n<6)swoop(u,v-39+(instant?0:S(t*3)*4),.78);if(i===0&&n>=6)flag(u,v)})
 let h=f?1-f/.62:0,u=f?x:pos(J),ok=A(u+k*81-pos(J+k,t+.62))<a
 if(!f){
  each(10,i=>d(u+k*i*8,y-k*i*3.8-38*S(i*.314),3,e&&ok?mint:cream))
- const a=u+k*81,b=y-k*38;d(a,b,7,ink);d(a,b,4,sun)
+ const target=pos(J+k,t+.62),v=y-k*38,goal=u+k*81
+ // Show the width and future position of the landing, even on small screens.
+ r(target-a,v-2,2*a,5,ink,2);r(target-a,v,2*a,2,cream)
+ for(const side of [-1,1]){
+  const pole=target+a*side
+  r(pole-4,v-14,8,20,ink,3);r(pole-2,v-12,4,16,cream,2)
+  r(pole+(side===1?-10:0),v-11,10,5,red,1)
+ }
+ d(goal,v,10,ink);d(goal,v,7,sun);d(goal-2,v-2,2,cream)
 }
-let xp=u+k*81*h,Y=y-h*38*k-38*S(PI*h);p(xp,Y,1,f?'jump':'idle',k);if(n>=6)swoop(xp+16,Y-11,.53)
+let xp=u+k*81*h,Y=y-h*38*k-(instant?0:38*S(PI*h));p(xp,Y,1,f?'jump':'idle',k);if(n>=6)swoop(xp+16,Y-11,.53)
 let next=J+k
 if(next>=0&&next<=6){let top=304-38*next;d(pos(next),top-14,instant?10:10+2*S(t*6),ink);w('↓',pos(next),top-14,16,sun)}
 if(splash>0){
@@ -2103,17 +2119,30 @@ q((n<6?'Collect':'Deliver')+' '+n+'/12  ·  '+(f?'Airborne':'Aim for the marked 
 trip('Station Keys','🔑','lost train station metro maze keys city',
 'At the station we checked every pocket twice. Then the lady selling oranges shouted down the steps and waved your key ring at us. We bought six oranges and ate them all before the next train.',
 'The station is locked and our keys are on opposite platforms.','The first train whistles just as both locks turn.',
-'Tap a lit dot or use arrow keys. Collect both keys, then follow the flag.',
-({N,r,d,p,w,flag,hit,q})=>{
+'Drag from your pilot along the tracks, tap a mint tile or use arrow keys. Collect both keys, then head for the flag.',
+({N,r,d,p,w,flag,hit,q,tone})=>{
 let last=0,i=0,x=176,y=56,K=[4,20],path=[0,1,2,4,7,8,9,10,11,12,14,15,17,19,20,21,22,23,24],X=i=>176+62*(i%5),Y=i=>56+62*Math.floor(i/5),
 ok=k=>path.includes(k)&&H(X(i)-X(k),Y(i)-Y(k))===62
-let blocked=0,cheer=0,arrival=0
+let blocked=0,cheer=0,arrival=0,finger=null,foot=0
+// Sample long straight swipes too. A diagonal shortcut cannot skip a wall.
+function trace(a,b){
+ if(!finger||arrival)return
+ const [u,v]=finger,n=X(1,Math.ceil(H(a-u,b-v)/12))
+ for(let j=1;j<=n;j++){
+  const px=u+(a-u)*j/n,py=v+(b-v)*j/n
+  const next=path.find(k=>ok(k)&&H(X(k)-px,Y(k)-py)<28)
+  if(next!==undefined)walk(next)
+  else if(H(X(i)-px,Y(i)-py)>55){blocked=.8;finger=null;return}
+ }
+ finger=[a,b]
+}
 function walk(k){
  if(arrival)return
  if(!ok(k)){blocked=.8;return}
  blocked=0;last=i;i=k
  if(K.includes(i)){K=K.filter(v=>v!==i);cheer=.53;hit(X(i),Y(i),3)}
  else if(!K.length&&i===24){arrival=.32;cheer=.5}
+ else if(foot<=0){tone(55+(i%2)*5);foot=.13}
 }
 return{
  key(name){
@@ -2121,9 +2150,15 @@ return{
   if(j<0)return false
   walk(i+[-1,1,-5,5][j]);return true
  },
- tap(a,b){walk(path.find(k=>ok(k)&&H(X(k)-a,Y(k)-b)<40))},
+ tap(a,b){
+  finger=null
+  if(H(X(i)-a,Y(i)-b)<31){finger=[a,b];blocked=0;return}
+  const k=path.find(k=>ok(k)&&H(X(k)-a,Y(k)-b)<40)
+  walk(k);if(k!==undefined)finger=[a,b]
+ },
+ move:trace,up(a,b){if(Number.isFinite(a+b))trace(a,b);finger=null},cancel(){finger=null},
  draw(t,b,dt){
- blocked-=dt;cheer-=dt
+ blocked-=dt;cheer-=dt;foot-=dt
  if(arrival&&dt)arrival=Math.max(0,arrival-M(.16,dt))
  if(instant)t=0
 r(137,17,326,326,ink,22);each(12,j=>d(454,35+26*j,3,S(t*3+j*.5)>.5?sun:lake))
@@ -2133,7 +2168,12 @@ for(let k of path)for(let z of [k+5,k+1]){
  for(let b of [-1,1])line(X(k)+(z===k+5?b*8:0),Y(k)+(z===k+1?b*8:0),X(z)+(z===k+5?b*8:0),Y(z)+(z===k+1?b*8:0),col,4)
 }
 for(let k of path){let u=X(k),v=Y(k);r(u-29,v-29,58,58,ok(k)?mint:lake,9);r(u-24,v-25,48,3,'#fffcdf3d',2)
- if(ok(k)){d(u,v,8+2*S(5*t),ink);d(u,v,3,cream)}
+ if(k===i){r(u-27,v-27,54,54,sun,9);r(u-23,v-23,46,46,lake,7)}
+ if(ok(k)){
+  const dx=(X(k)-X(i))/62,dy=(Y(k)-Y(i))/62
+  d(u,v,15+S(5*t),ink)
+  for(const side of [-1,1])line(u-4*dx+side*6*dy,v-4*dy+side*6*dx,u+4*dx,v+4*dy,cream,4)
+ }
  if(K.includes(k))pixelCharm('🔑',u,v+3*S(4*t),39,t)}
 if(K.length){r(412,290,24,20,ink,4);d(424,289,9,sun);d(424,289,5,ink);r(411,290,26,19,sun,4);d(424,298,3,ink)}else if(i!==24)flag(416,320)
 const step=instant?1:1-Math.exp(-dt*19)
@@ -19499,6 +19539,274 @@ function starLinks(k){
  return skyEdges[k]||skyPaths[k].map((p,i,a)=>[i,(i+1)%a.length])
 }
 
+// Three extra games travel with the text of a memory. The existing numeric
+// slots still open their original games when there is no specific phrase.
+const outings={
+ prize:{id:136,title:'One more token',label:'Claw machine',icon:'🧸',
+  rx:'claw machines?|claw cranes?|crane games?|ufo catchers?|plushies?|stuffed animals?|teddy bears?|抓娃娃|娃娃机|毛绒玩具|夹娃娃',
+  examples:'We had one token left. You won a little bear from the claw machine and gave it the window seat on the way home.',
+  story:'The machine takes one last token. Which little face is on the ticket?',ending:'Three new passengers. You buckle them all into one seat.',
+  goal:'Tap anywhere when the claw is above the toy on the ticket. Pick up three toys. A miss costs only a turn.',
+  tip:'Watch the ticket • tap to drop',demo:[[1.24,300,308],[4.26,300,308]],
+  choices:[['panda','Panda','pandas?|熊猫'],['bunny','Bunny','bunn(?:y|ies)|rabbits?|兔'],['frog','Frog','frogs?|青蛙'],['cat','Kitten','cats?|kittens?|kitt(?:y|ies)|猫'],['penguin','Penguin','penguins?|企鹅'],['bear','Bear','bears?|小熊']]},
+ fire:{id:130,title:'The last ember',label:'Campfire',icon:'🔥',
+  rx:'smores?|s mores?|marshmallows?|campfires?|bonfires?|fire pits?|roasted corn|grilled corn|corn on the cob|roasting hot dogs?|烤棉花糖|篝火|营火|烤玉米',
+  examples:'We made s’mores at the campfire. You saved me the only marshmallow that didn’t catch fire.',
+  story:'You found two sticks of exactly the same length. I saved us the warm spot by the fire.',ending:'We split the last one before the embers went out.',
+  goal:'Tap a stick to start it cooking. Tap again on gold to turn it, then once more on gold to serve. Cook all three. Each side heats at a different speed.',
+  tip:'Start a stick • turn and serve on gold',demo:[[.55,132,293],[2,132,293],[3.17,132,293],[4,300,293],[5.14,300,293]],
+  choices:[['corn','Corn','corn on the cob|corn|烤玉米'],['dog','Hot dog','hot dogs?|frankfurters?|热狗'],['smore','S’mores','smores?|s mores?'],['mallow','Marshmallows','marshmallows?|棉花糖']]},
+ booth:{id:77,title:'Two in the booth',label:'Photo booth',icon:'📷',
+  rx:'photo ?booths?|photo strips?|purikura|photomatons?|four cut photos?|life four cuts|人生四格|大头贴|自拍亭|拍贴机',
+  examples:'We took a photo strip in the station photo booth. You kept the one where I was looking at you instead of the lens.',
+  story:'There’s room for two on the stool if you sit a little closer.',ending:'One strip for your wallet and one for the back of my phone.',
+  goal:'Copy the three colors above the photo. Each button changes two frames. Colors cycle through heart, star and moon. Complete three photos.',
+  tip:'Each tap changes a pair • match the strip',demo:[[.55,130,304],[1.29,300,304],[2.92,470,304],[3.65,130,304],[4.33,130,304]],
+  choices:[['vows','Wedding','wedding|bride|groom|married|婚礼'],['snow','Snow','snow|winter|christmas|雪|圣诞'],['bloom','Cherry blossom','blossoms?|sakura|spring|樱花'],['party','Birthday','birthday|生日'],['heart','Heart','heart|love|爱心']]}
+}
+function outingRead(src,pos,addLook){
+ for(const [kind,o] of Object.entries(outings)){
+  const at=pos(o.rx+'|'+normalize(o.title))
+  if(at<0)continue
+  let [key,label]=o.choices.find(row=>pos(row[2])>=0)||o.choices.at(-1)
+  if(kind==='prize'&&pos('claw machines?|claw cranes?|crane games?|抓娃娃|娃娃机')<0&&/\b(?:wild|real|adopted) (?:cat|penguin|frog|bunny|panda)/.test(src))continue
+  addLook(o.id,kind,key,o.label,at,61,'',o.title,o.story,o.ending,o.goal)
+ }
+}
+// Draw the small enamel prizes at the same resolution as the other memory stamps.
+function outingArt(p,kind,k){
+ const ink='#401d38',cream='#fff3d6',red='#fc5266',gold='#ffce52',mint='#64dab5'
+ const box=(x,y,w,h,col,r=3,border=0)=>{
+  p.beginPath();p.roundRect(x,y,w,h,r);p.fillStyle=col;p.fill()
+  if(border){p.strokeStyle=ink;p.lineWidth=border;p.stroke()}
+ }
+ const dot=(x,y,r,col,h=r,b=0)=>{
+  p.beginPath();p.ellipse(x,y,r,h,0,0,Math.PI*2);p.fillStyle=col;p.fill()
+  if(b){p.strokeStyle=ink;p.lineWidth=b;p.stroke()}
+ }
+ const shape=(col,...pts)=>{p.beginPath();p.moveTo(pts[0],pts[1]);for(let j=2;j<pts.length;j+=2)p.lineTo(pts[j],pts[j+1]);p.closePath();p.fillStyle=col;p.fill()}
+ if(kind==='prize'){
+  const bunny=k==='bunny',cat=k==='cat',panda=k==='panda',frog=k==='frog',bird=k==='penguin'
+  const coat={bear:'#d68a4f',cat:'#ffad43',panda:cream,bunny:'#ffdbdf',frog:'#88d669',penguin:'#57689c'}[k]
+  for(let i of [-1,1]){
+   const x=50+22*i
+   if(cat){shape(ink,x-15,42,x+6*i,9,x+15,42);shape('#f67c70',x-9,39,x+5*i,18,x+9,39)}
+   else if(!bird){
+    dot(x,bunny?26:34,bunny?10:14,panda?ink:coat,bunny?22:14,4)
+    if(!frog&&!panda)dot(x,bunny?25:34,6,'#ff9291',bunny?15:7)
+   }
+  }
+  dot(50,73,22,coat,20,4);dot(50,78,12,cream)
+  for(let i of [-1,1]){dot(50+i*17,87,10,bird?gold:coat,8,3);dot(50+i*22,71,8,coat,9,3)}
+  dot(50,51,35,coat,28,4)
+  if(bird){dot(38,54,16,cream,18);dot(62,54,16,cream,18)}
+  if(cat)for(let i=-1;i<=1;i++)box(47+i*9,26,5,9-i*i*3,'#ca602e')
+  if(!bird&&!frog)dot(50,61,14,cream,10)
+  for(let i of [-1,1]){
+   const x=50+15*i
+   if(panda)dot(x,49,10,ink,11)
+   dot(x,49,4,ink,5);dot(x+1,47,1.8,'#fff')
+   dot(x+i*7,59,5,'#ff8d89',3)
+  }
+  if(bird)shape('#f58725',42,57,58,57,50,64)
+  else{dot(50,57,4,ink,3);dot(50,62,5,ink,4);dot(50,61,4,red,2)}
+  box(40,76,20,6,red);dot(50,79,4,gold)
+ }else if(kind==='fire'){
+  box(46,51,8,44,'#c37b46',3,3)
+  if(k==='corn'){
+   box(26,8,48,68,gold,20,4)
+   for(let j=0;j<5;j++)for(let i=0;i<3;i++)box(32+i*12,16+j*11,10,9,(i+j)%2?'#ffab30':'#fff29c')
+   shape('#459158',20,48,50,78,80,48,69,77,50,86,32,77)
+  }else if(k==='dog'){
+   box(30,8,40,75,'#e67646',20,4);for(let i=0;i<3;i++)shape('#a73c38',34,24+i*17,64,30+i*17,64,35+i*17,34,28+i*17)
+  }else{
+   box(23,25,54,42,cream,12,4);box(30,29,36,5,'#fff')
+   if(k==='smore'){box(16,60,68,12,'#753326',3,3);for(const y of [16,70]){box(13,y,74,12,'#e4a65a',4,3);for(let i=0;i<5;i++)dot(24+i*13,y+5,2,'#ae6132')}}
+  }
+ }else{
+  const col={vows:'#ffdf91',snow:'#8ad7ff',bloom:'#ffb6c6',party:'#9e8dea',heart:red}[k]
+  box(31,15,38,19,cream,4,4);box(9,26,82,57,col,11,4);box(17,34,16,9,cream,2)
+  dot(52,55,22,cream,22,4);dot(52,55,16,ink);dot(57,50,6,'#abdcff');dot(47,61,3,cream)
+  dot(80,36,5,red,5,2)
+ }
+}
+function outingGame(kind,key,api){
+ const {rect:r,dot:d,line:l,text:w,tone:h,say:s,fx,win,easy}=api
+ const I='#411c39',W='#fff4d7',Y='#ffd360',M='#72ebcf',R='#ed4760',P='#ffabb2'
+ const icon=(type,k,x,y,size,angle=0)=>studioPaint(api.c,{kind:type,key:k,flavor:''},x,y,size,angle)
+ const slab=(x,y,b,t,col,edge=I)=>{r(x,y,b,t,edge,10);r(x+4,y+4,b-8,t-8,col,8)}
+ const label=(word,x,y,b,fill=I,fg=W)=>{slab(x-b/2,y-22,b,44,fill);w(word,x,y,21,fg)}
+ let score=0,done=false
+ function point(x,y){
+  fx(x,y,Y);score++;h(68+score*2,.17)
+  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':'Photo saved'))
+  if(score===3){done=true;win()}
+ }
+ if(kind==='prize'){
+  let time=0,drop=0,locked=0,catching=false,message='Tap to drop'
+  const toys=outings.prize.choices.map(x=>x[0]).filter(x=>x!==key)
+  const slots=[key,...toys.slice(0,4)],centers=[96,198,300,402,504]
+  const targets=[2,4,1],speed=()=>[180,211,248][score]*(easy?.77:1)
+  const cursor=()=>76+448-Math.abs((time*speed())%896-448)
+  const ticket=()=>score===0?key:slots[(score+1)%5]
+  const toy=i=>slots[(i-targets[score]+(score?score+1:0)+5)%5]
+  function tap(){
+   if(drop||done)return
+   locked=cursor();catching=Math.abs(locked-centers[targets[score]])<=(easy?49:35)
+   drop=.001;h(55,.09);message='Dropping…'
+  }
+  return {tap,key(k){if(k!==' '&&k!=='Enter')return false;tap();return true},draw(t,dt){
+   if(done)return
+   if(!drop)time+=dt
+   else{
+    const last=drop;drop+=dt
+    if(last<.43&&drop>=.43){h(catching?72:47,.12);message=catching?'Got it!':locked<centers[targets[score]]?'Aim farther right':'Aim farther left';s(message)}
+    if(drop>=.97){
+     if(catching){point(locked,151);time=0;if(done)return;message='Next toy'}
+     else{time+=.21}
+     drop=0
+    }
+   }
+   const x=drop?locked:cursor(),depth=drop?cap(Math.min(drop/.43,(.97-drop)/.54)):0
+   const y=109+112*smooth(depth),carried=catching&&drop>.43
+   slab(22,15,556,332,'#a32751');slab(35,25,530,310,'#fc7183')
+   slab(47,75,506,204,'#45254e');r(55,86,490,124,grad(86,210,'#44316b','#b36598'))
+   for(let i=0;i<18;i++){const x=69+27*i;d(x,87,4,i%2?Y:W);if(i%4===0)star(x,146+(i%3)*15,4,P)}
+   label('Find',103,49,95);slab(153,19,76,60,W);icon('prize',ticket(),191,48,59)
+   label('Prize '+score+' / 3',456,49,165)
+   for(let i=0;i<5;i++){
+    const tx=centers[i],lift=carried&&i===targets[score]
+    oval(tx,258,41,8,'#28132d')
+    icon('prize',toy(i),lift?x:tx,lift?y+2:222,86,instant||lift?0:.045*sin(t*3+i))
+   }
+   if(!drop){for(let a=146;a<205;a+=10)r(x-1,a,3,5,'#ffffddaa')}
+   l(x,93,x,y-9,I,8);l(x,93,x,y-9,M,3)
+   for(let side of [-1,1]){
+    const j=x+side*(drop>.43?29:40)
+    for(let [color,width] of [[I,11],['#ffeba7',6]]){
+     l(x,y-13,j,y+2,color,width);l(j,y+2,j-side*8,y+19,color,width)
+    }
+   }
+   slab(x-18,y-27,36,23,M)
+   label(message,300,307,259,drop?Y:W,I)
+   for(let x of [92,508]){d(x,305,22,I);d(x,303,16,Y);d(x-4,297,6,W)}
+  }}
+ }
+ if(kind==='fire'){
+  const sticks=[0,1,2].map(()=>({heat:0,side:0,on:false,turn:0,burn:0}))
+  function tap(x,y){
+   if(done||y<83||x<47||x>553)return
+   const i=Math.floor((x-47)/169),stick=sticks[i]
+   if(stick.side===2||stick.burn||stick.turn>.25)return
+   if(!stick.on){stick.on=true;h(54+i*3,.1);s('Wait for gold • stick '+(i+1));return}
+   const gap=stick.heat-1
+   if(Math.abs(gap)>(easy?.26:.16)){
+    stick.heat=0;stick.on=false;stick.burn=.47;h(45,.1)
+    s(gap<0?'Too pale • heat that side again':'Too dark • try that side again')
+    return
+   }
+   stick.heat=0;stick.side++;stick.turn=.32
+   if(stick.side===2){stick.on=false;point(132+i*168,185)}
+   else{h(69,.12);s('Turned • serve on the next gold')}
+  }
+  return {tap,key(k){if(!/^[123]$/.test(k))return false;tap(132+168*(+k-1),300);return true},draw(t,dt){
+   if(done)return
+   const clock=instant?0:t,margin=easy?.26:.16
+   r(0,0,600,360,'#35132d77')
+   label('By the fire',129,35,189);label(score+' of 3',483,35,137)
+   for(let a=0;a<9;a++)star(212+a*22,23+(a*17)%36,3+sin(clock*3+a),Y)
+   for(let i=0;i<3;i++){
+    const q=sticks[i],x=132+i*168
+    q.turn=max(0,q.turn-dt);q.burn=max(0,q.burn-dt)
+    if(q.on){
+     const prev=q.heat
+     q.heat+=dt/([[1.45,1.17],[1.14,1.53],[1.28,.98]][i][q.side]*(easy?1.12:1))
+     if(prev<1-margin&&q.heat>=1-margin)h(63+2*i,.08)
+     if(q.heat>1.52){q.on=false;q.heat=0;q.burn=.65;h(45,.1);s('Overdone • tap to retry that side')}
+    }
+    const golden=q.on&&Math.abs(q.heat-1)<=margin,ready=q.side===2
+    slab(x-78,79,156,259,'#321e39e6')
+    slab(x-62,93,124,24,'#735477')
+    r(x-53+106*(1-margin)/1.52,97,212*margin/1.52,16,Y,3)
+    d(x-53+106*q.heat/1.52,105,8,ready?M:W)
+    if(!ready){
+     for(let j=0;j<6;j++){
+      const u=x-46+j*18,top=211-(q.on?26:8)-sin(clock*6+i*2+j*1.8)*8
+      poly('#e85036',u-12,244,u+4,top,u+11,244)
+      poly('#ffb638',u-8,244,u+3,top+13,u+8,244)
+      star(u,top-6-14*sin(clock*2+j),2,Y)
+     }
+     for(let side of [-1,1]){
+      l(x-47,248+side*8,x+47,248-side*8,I,17);l(x-47,248+side*8,x+47,248-side*8,'#a25434',11)
+      d(x-47,248+side*8,5,'#ef9f5b')
+     }
+    }else{oval(x,224,60,14,'#becada');oval(x,220,60,13,W);star(x-43,165,8,Y);star(x+46,190,7,M)}
+    const lift=ready?16:q.on?0:-10
+    at(x,172+lift,1,()=>{
+     icon('fire',key,0,0,97)
+     if(q.side||golden||q.heat>1)for(let j=0;j<6;j++)d(-13+j*5,-4+(j*13)%10,2.2,'#a24d2b')
+    },instant?0:Math.PI*2*q.turn/.32)
+    const cue=ready?'Served':q.burn?'Retry':!q.on?'Start':golden?q.side?'Serve!':'Turn!':q.heat>1?'Too hot':q.side?'Side 2':'Side 1'
+    label(cue,x,305,132,ready?M:golden?Y:q.burn?P:W,I)
+   }
+  }}
+ }
+ // A little paired-switch puzzle. Every target is reachable from the
+ // opening pose via the stored move sequence, in any order.
+ const plans=[[0,1],[2,0,0],[1,1,2,0]]
+ const pair=[[0,1],[0,2],[1,2]],colors=[P,Y,M],xs=[130,300,470]
+ let pose=[0,0,0],lock=0,steps=0,blink=0
+ const cycle=(v,i)=>{for(const j of pair[i])v[j]=(v[j]+1)%3;return v}
+ const targets=plans.map(seq=>seq.reduce(cycle,[0,0,0]))
+ function tap(x,y){
+  if(done||lock||y<254||x<46||x>554)return
+  const i=Math.floor((x-46)/170)
+  cycle(pose,i);steps++;blink=.22;h([57,62,66][i],.14)
+  if(pose.every((v,j)=>v===targets[score][j])){
+   lock=.79;h(76,.08,.09);s('Smile! • printing photo '+(score+1))
+  }else s(steps<5?'Match all three • '+pose.filter((v,j)=>v===targets[score][j]).length+' correct':'Heart → star → moon → heart')
+ }
+ function mark(x,y,v,size){
+  d(x,y,size+3,I);d(x,y,size,colors[v])
+  if(v===0){
+   d(x-size*.27,y-size*.16,size*.34,I);d(x+size*.27,y-size*.16,size*.34,I)
+   poly(I,x-size*.59,y-size*.06,x+size*.59,y-size*.06,x,y+size*.63)
+  }else if(v===1)star(x,y,size*.59,I)
+  else{d(x,y,size*.63,I);d(x+size*.22,y-size*.18,size*.55,colors[v])}
+ }
+ return {tap,key(k){if(!/^[123]$/.test(k))return false;tap(xs[+k-1],300);return true},draw(t,dt){
+  if(done)return
+  blink=max(0,blink-dt)
+  if(lock&&(lock=max(0,lock-dt))===0){
+   point(300,138);if(done)return
+   pose=[0,0,0];steps=0
+  }
+  const accent={vows:'#ffe2a1',snow:'#b0e5fa',bloom:'#ffc5db',party:'#b1a6ff',heart:'#ff8997'}[key]
+  slab(29,9,542,341,accent)
+  slab(42,19,516,51,I)
+  w('Copy',92,44,21,W);w((score+1)+' / 3',504,44,21,W)
+  targets[score].forEach((v,i)=>mark(210+90*i,44,v,18))
+  for(let i=0;i<3;i++){
+   const x=xs[i],v=pose[i],y=215-(instant?0:blink*22)
+   slab(x-77,78,154,171,W);r(x-67,88,134,126,colors[v])
+   for(let j=0;j<5;j++)star(x-47+24*j,107+(j%2)*14,4,W)
+   if(i===1){
+    icon('booth',key,x,151,98)
+    if(key==='snow')for(let j=0;j<8;j++)d(x-53+j*15,104+(17*j)%104,3,W)
+    if(key==='vows')for(let side of [-1,1]){d(x+side*12,181,17,'#ad6826');d(x+side*12,181,14,Y);d(x+side*12,181,10,I)}
+    if(key==='party')for(let side of [-1,1]){l(x+side*43,122,x+side*40,171,W,2);oval(x+side*43,122,13,18,R)}
+    if(key==='bloom')for(let z of [0,1,2]){for(let j=0;j<5;j++)d(x-41+42*z+7*cos(j*1.26),118+7*sin(j*1.26),6,P);d(x-41+42*z,118,4,Y)}
+   }else pilot(x,y,1.83,lock?'cheer':['idle','cheer','jump'][v],i?-1:1,!!i)
+   mark(x,222,v,17)
+   if(v===targets[score][i]){d(x+51,226,11,I);l(x+46,225,x+50,230,M,3);l(x+50,230,x+57,221,M,3)}
+   slab(x-78,258,156,78,lock?M:I)
+   for(let j=0;j<3;j++){const on=pair[i].includes(j);r(x-39+28*j,270,22,15,on?Y:'#835675',3)}
+   w(['Left two','Outside','Right two'][i],x,308,21,lock?I:W)
+  }
+  if(lock){label('Smile!',300,147,158,W,I);if(!instant)for(let j=0;j<9;j++)star(62+j*58,185-35*sin(j+lock*6),9,Y)}
+ }}
+}
+
 function studioRead(m){
  const body=normalize(m.body||''),place=normalize(m.place||''),memo=body+'|'+place
  if(studioMemo.has(memo))return studioMemo.get(memo)
@@ -19526,6 +19834,7 @@ function studioRead(m){
   list.push({look,priority:base+(performing||portrait?24:verb?10:0)+(at<body.length?2:0)-at*.0001})
   studioLooks.set(code,look)
  }
+ outingRead(src,pos,addLook)
  const court=(id,key,name,rx,title,story,ending)=>addLook(id,'court',key,name,pos(rx),31,'',title,story,ending)
  court(108,'pong','Ping-pong','ping ?pong|table ?tennis|乒乓球','Ping-pong after hours','One white ball, two paddles and a table all to ourselves.','Five points later, we’re still laughing about that last bounce.')
  if(!/\b(?:butternut|acorn|spaghetti|summer|roasted|pumpkin|zucchini) squash\b|\bsquash (?:soup|juice|recipe|salad|pie)\b/.test(src))
@@ -19657,6 +19966,9 @@ function studioSong(look){
 }
 function styledGame(g,v){
  if(!g||!v)return g
+ const outing=outings[v.kind]
+ if(outing)return {...g,look:v,title:outing.title,icon:outing.icon,story:outing.story,ending:outing.ending,goal:outing.goal,
+  demo:outing.demo,tip:outing.tip,timed:v.kind!=='booth',build:api=>outingGame(v.kind,v.key,api)}
  if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
  return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
@@ -20869,6 +21181,7 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
   }
   else if(kind==='flower')flower()
   else if(kind==='music')at(50,50,.97,k==='flute'?1.18:k==='piano'||k==='sax'?0:k==='trumpet'||k==='trombone'?-.41:.46,instrument)
+  else if(outings[kind])outingArt(p,kind,k)
   else if(kind==='court'){
    at(44,46,.95,.63,racket)
    if(k==='bird')at(76,72,.48,-.44,shuttle)
@@ -20904,6 +21217,13 @@ function studioPaint(ctx,v,x,y,size,angle=0,index=0){
 }
 
 function studioExample(v,q){
+ if(outings[v.kind]){
+  const o=outings[v.kind]
+  const item=o.choices.find(a=>a[0]===v.key)[1]
+  if(v.kind==='prize')return 'We had one token left. You won a little '+item.toLowerCase()+' from the claw machine and gave it the window seat on the way home.'
+  if(v.kind==='fire')return 'We made '+item.toLowerCase()+' by the campfire. You found me a stick that was exactly as long as yours.'
+  return 'We kept a '+item.toLowerCase()+' photo booth strip. My favorite is the one where I was looking at you instead of the lens.'
+ }
  const topic=q.trim().slice(0,140)||v.label
  const notes={
   road:'You unfolded the whole map and covered the windscreen. We laughed so hard we missed the turn.',
@@ -20972,7 +21292,7 @@ function rank(m,slot=0,stops=draft.stops){
  for(let w of tokens)if(!keys.includes(w)&&tags.has(w)&&!['year','fell','new','thing','got','kind','sleeping','felt','ever','old','used','turn','class','some','dark','walking','talking','her','asked','won','more','lost','blue','picnic','friends','home','room','full','hand','school','life','people','first','love','call','held','need','trying','time','late'].includes(w)&&!['game','first','love','night','team','gift','memory','date','time','late','play','day','city','trip','holiday','summer','travel','postcard','dream','morning','shot','winter'].includes(w))record(1.9+2.4/(freq[w]||1),w);
  let related=[...tokens].filter(x=>memo.has(x)&&!tags.has(x)&&x.length>=4);score+=min(2.3,related.length*.66);
  if(n===best){
-  score+=38;hits.push([looks.get(n).label,38])
+  const weight=outings[looks.get(n).kind]?72:38;score+=weight;hits.push([looks.get(n).label,weight])
  }
  // Give the stated activity precedence over a snack or souvenir in the same sentence.
  if(activity&&keys.includes(activity)&&!negated(activity))record(52,activity)
@@ -22524,7 +22844,7 @@ function cards(ls,fn){return '<div class="tiles">'+ls.map(g=>btn(cover(g)+'<div>
 function home(){
  if(site)return site.go('home');
  d=draft;handlers={};let more=draft.to||draft.stops.some(s=>s.body);
- shell('<div class="hero">'+canvas()+'<section class="copy"><div class="label">The Lantern Flight</div><h1>Three memories.<br><em>One little flight.</em></h1><p>Turn three moments you shared into a game that ends at their door.</p><div class="row">'+btn('Play a sample',()=>start(sample(),home),'hot')+btn(more?'Continue draft':'Create yours',()=>edit(0))+'</div></section></div><div class="pad stack"><div class="row spread"><div class="stack tight"><div class="label">Pick a stop</div><h2>Take a game for a spin.</h2></div>'+btn('Browse all '+games.length,()=>shelf())+'</div>'+cards([0,51,103,68,102,47].map(x=>games[x]),g=>trial(g,home))+'<div class="row spread"><span class="muted">A gift you can play offline</span>'+btn('Save the whole studio',()=>exportFile(null),'bare')+'</div><span class="muted" id="lf-export"></span></div>','home',(t)=>{
+ shell('<div class="hero">'+canvas()+'<section class="copy"><div class="label">The Lantern Flight</div><h1>Three memories.<br><em>One little flight.</em></h1><p>Turn three moments you shared into a game that ends at their door.</p><div class="row">'+btn('Play a sample',()=>start(sample(),home),'hot')+btn(more?'Continue draft':'Create yours',()=>edit(0))+'</div></section></div><div class="pad stack"><div class="row spread"><div class="stack tight"><div class="label">Pick a stop</div><h2>Take a game for a spin.</h2></div>'+btn('Browse all '+(games.length+Object.keys(outings).length),()=>shelf())+'</div>'+cards([0,51,103,68,102,47].map(x=>games[x]),g=>trial(g,home))+'<div class="row spread"><span class="muted">A gift you can play offline</span>'+btn('Save the whole studio',()=>exportFile(null),'bare')+'</div><span class="muted" id="lf-export"></span></div>','home',(t)=>{
  let year=instant?0:t;
  stage(0,year,0);for(let i=0;i<17;i++)lamp(i*39,19+sin(i*.47)*12,.42+sin(i)*.04);balloon(root.clientWidth<580?310:448,245+8*sin(year*1.5),.925,true,3);
  paintCloud(6,65,323,236,1,.97,year);paintCloud(3,308,346,355,1,.9,year);paintCloud(8,571,310,261,1,1,year);
@@ -22540,7 +22860,7 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
  const pageSize=9;
  let output=()=>{
   const terms=words(q).filter(k=>!common.has(k)), full=norms(q);
-  const picks=studioRead({body:q}),best=picks.keys().next().value;let shown=pool.filter(g=>filter===groups.length?g.id>=106:filter<0||g.group===filter).map(g=>{
+  const picks=studioRead({body:q}),best=picks.keys().next().value;let shown=pool.filter(g=>filter===groups.length?g.id>=106||(!choose&&g.id===best&&!!outings[picks.get(g.id)?.kind]):filter<0||g.group===filter).map(g=>{
    const title=norms(g.title), keywords=norms([g.tags,groups[g.group],clues[g.id]].join(' '));
    const context=norms([g.goal,g.example].join(' '));
    const score=terms.reduce((a,k)=>a+(title.includes(k)?9:0)+(keywords.includes(k)?5:0)+(idx[g.id].keys.includes(k)?8:0)+(context.includes(k)?1:0),0);
@@ -22550,6 +22870,12 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
    if(!exact&&g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
    return {g,exact,n:score+(full&&title.includes(full)?30:0)+(g.id===best?80:0)}
   }).filter(z=>!full||z.n).sort((a,b)=>b.exact-a.exact||b.n-a.n).map(z=>z.g);
+  // Keep the free shelf discoverable. In the editor, the memory supplies
+  // its own version and the player never has to choose between duplicates.
+  if(!choose&&!memory&&!full){
+   const extras=Object.values(outings).filter(o=>filter<0||filter===groups.length||games[o.id].group===filter)
+   shown.splice(3,0,...extras.map(o=>storyGame({id:o.id,body:o.examples,place:''})).map(g=>({...g,example:outings[g.look.kind].examples})))
+  }
   const end=Math.min(shown.length,offset+pageSize);
   const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
   $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null,memory)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
@@ -22557,7 +22883,7 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
   previews()
  };
  const header=choose?'<div class="row spread"><h2>Choose a game</h2>'+btn('Back to memory',returnTo)+'</div><p>Try a game or pick it for this stop. Your memory stays the same. Name the detail in your memory to customize the artwork.</p>':
- '<div class="room-title"><div class="label">The Lantern Flight</div><h1>Find your <em>game.</em></h1><p>Try one of '+games.length+' games or '+btn('play the three-stop demo',()=>start(sample(),back),'bare inline')+'.</p></div>';
+ '<div class="room-title"><div class="label">The Lantern Flight</div><h1>Find your <em>game.</em></h1><p>Try one of '+(games.length+Object.keys(outings).length)+' games or '+btn('play the three-stop demo',()=>start(sample(),back),'bare inline')+'.</p></div>';
  shell('<div class="pad stack room">'+header+'<input type="search" placeholder="Search by game, activity or memory" aria-label="Search games" id="lf-q" value="'+esc(q)+'"><div class="mini filters-lf">'+['All',...groups,'New games'].map((s,i)=>btn(s,()=>shelf(returnTo,choose,i-1,q,0,memory),filter===i-1?'selected':'','aria-pressed="'+(filter===i-1)+'"')).join('')+'</div><div class="stack" id="lf-hits"></div></div>','library');
  $('q').oninput=e=>{q=e.target.value;offset=0;output()};output()
 }
@@ -23789,7 +24115,7 @@ function demoTip(id){
   12:'Tap glowing holds • refill on +',
   14:'Hold anywhere • lift on gold',
   16:'Hold on green and release on red',
-  17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
+  17:'Gold between the posts • tap to jump',18:'Trace the mint path or tap one tile at a time',
   20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
   59:'Keep your eye on the sugar',60:'Check the stamps row by row',
@@ -23862,7 +24188,7 @@ function coach(g){
  [[.56,250,161],[2.185,68,215],[3.81,371,213],[5.445,127,209]],
  [[.51,326,253,326,253,1.2],[2.91,306,187,306,187,.79],[4.305,287,202,287,202,1.04]],
  [[.56,162,266],[1.31,199,228],[2.36,327,191]],
- [[.71,238,56],[1.35,300,56],[2,300,118],[2.69,362,118],[3.36,424,118],[4.08,424,56]],
+ [[.53,176,56,300,56,.86],[1.74,300,118],[2.27,300,118,424,118,.84],[3.6,424,56]],
  [[.66,83,260,495,251,.55],[2.75,470,251,123,259,.58],[4.92,123,259,94,90,.55]],
  [[.45,280,140],[3.12,310,242]],
  [[.51,200,211,200,211,.51],[1.51,210,133,210,133,.39],[2.31,215,111,215,111,.81]],
@@ -24404,16 +24730,35 @@ function intro(){
  let words=stamp(g,'At this stop')+((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+'<p class="writing">'+esc(g.story)+'</p><p>'+esc(g.goal)+'</p>';
  if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Read an example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
  let preview,alter=false;
- shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent='Demo · '+demoTip(g.id)}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
+ shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent='Demo · '+(g.tip||demoTip(g.id))}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
 }
 function takeGame(g){
  const previous=d;d=draft;let i=d.stops.findIndex(m=>!m.body.trim());
+ if(i<0&&outings[g.look?.kind]){
+  // A full draft has no blank memory to receive the example. Offer a visible
+  // stop title, never silently change a personal sentence or swap in the base game.
+  const topic=outings[g.look.kind].label
+  const choices=d.stops.map((m,n)=>{
+   const selected=studioRead(m).get(g.id)?.kind===g.look.kind
+   const name=selected?m.place:[m.place,topic].filter(Boolean).join(' · ')
+   const valid=name.length<=48&&studioRead({...m,place:name}).get(g.id)?.kind===g.look.kind
+   const caption=(n+1)+' · '+(valid?(name||m.body.slice(0,36)):'Edit this memory first')
+   return btn(esc(caption),()=>{
+    if(valid){m.place=name;m.id=g.id;m.fixed=true;m.manual=true;save()}
+    edit(n+1)
+   })
+  })
+  shell('<div class="pad stack"><h2>'+esc(g.title)+'</h2><p>Choose a stop. If needed, its name will include “'+esc(topic)+'” as shown below. Your memory and photo stay the same.</p>'+choices.join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose')
+  return
+ }
  if(i<0){shell('<div class="pad stack"><h2>Choose a stop</h2><p>Keep your memories and change the game to '+esc(g.title)+'.</p>'+d.stops.map((m,n)=>btn((n+1)+' · '+esc(m.place||m.body.slice(0,56)),()=>{m.id=g.id;m.fixed=true;m.manual=true;save();edit(n+1)})).join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose');return}
  Object.assign(d.stops[i],{id:g.id,fixed:true,manual:true,body:g.example});save();edit(i+1)
 }
 function play(easy=false){
  const g=current(),checkpoint=route.n;
  let time=0,freeze=0,over=false,paused=false,pressed=null,lastPoint=null,bonus=0,fingers=[],handler,painted=false;
+ const opening=g.tip||demoTip(g.id)
+ const cue=opening.startsWith('Press Start game')?g.goal.split(/[.!?]/)[0]:opening
  function status(s){let el=$('hud');if(el&&el.textContent!==str(s)&&!over)el.textContent=str(s)}
  function win(){if(over)return;over=true;pressed=null;fingers=[];musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You did it! Your lantern is ready.'}
  function draw(t,dt,elapsed=dt){
@@ -24421,7 +24766,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
+ const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
@@ -24431,7 +24776,16 @@ function play(easy=false){
  const Z=instant?1:smooth(freeze/.74)
  stardust(300,159,instant?0:t,55,186,133)
  storyLight(emblem(g),300,164-66*Z,1.15+.46*Z,checkpoint,instant?0:t)
- pilot(211,271,2.25,'cheer');pet(382,268,1.85,-1);freeze+=beat}
+ // Let the companion answer the pilot's cheer, then settle before the cut.
+ const hop=instant?0:sin(PI*cap((freeze-.12)/.44))
+ oval(211,272,43,6,'#34163367')
+ if(d.pet!==3)oval(382,272,37-9*hop,6-2*hop,'#34163367')
+ pilot(211,271,2.25,'cheer');pet(382,268-23*hop,1.85,-1,'home')
+ for(let side of [-1,1]){
+  const x=300+side*(61+Z*53),y=155-53*Z
+  star(x,y,6+2*Z,'#ffdd77');star(x+side*18,y+13,4,'#fff4df')
+ }
+ freeze+=beat}
  c.restore();
  for(let h of fingers){h.t+=h.t?beat:step;let z=cap(h.t/.35);c.save();c.globalAlpha=1-z;c.lineWidth=3;c.strokeStyle='#fffad9';c.beginPath();c.arc(h.x,h.y,9+32*z,0,2*PI);c.stroke();c.restore()}fingers=fingers.filter(h=>h.t<.35);
  if(paused&&!over){
@@ -24450,7 +24804,7 @@ function play(easy=false){
   paused=!paused;last=0;gameFrozen=musicPaused=paused;if(paused)hushNotes();syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
  }
- shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
+ shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue&&cue.length<=64?cue:'Ready when you are')+'</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare'))),'flight',draw,g.title+' · '+g.goal);
  const voice=g.look?.kind==='music'&&g.look.key!=='piano'?g.look.key:''
  // shell clears callbacks from the previous screen. Bind only after mounting.
@@ -24499,8 +24853,8 @@ function play(easy=false){
  const key=e.key.toLowerCase()
  let point
  if(g.id===51&&j>=0)point=[144+j*104,270]
- if(g.id===77&&/^[1-4]$/.test(key))point=[129+122*(Number(key)-1),140]
- if(g.id===77&&key==='s')point=[312,293]
+ if(g.id===77&&!g.tip&&/^[1-4]$/.test(key))point=[129+122*(Number(key)-1),140]
+ if(g.id===77&&!g.tip&&key==='s')point=[312,293]
  if(g.id===85&&key==='f')point=[321,184]
  if(g.id===89&&key==='c')point=[526,286]
  if(point&&!paused&&!over){wake();touch(...point);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
