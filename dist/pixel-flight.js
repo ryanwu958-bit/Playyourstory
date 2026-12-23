@@ -4711,10 +4711,17 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
  peek-=dt;if(instant)t=0
  if(guide){const j=a.findIndex((v,i)=>!got.includes(i)&&!open.includes(i)&&(!open.length||a[open[0]]===v));if(j>=0)guide(X(j),Y(j))}
  label(peek>0?(detail?.pairs?'Remember the words':look?'Remember the pictures':'Remember the stitches'):got.length/2+' / 5 pairs')
+ if(peek>0){
+  r(188,64,224,6,ink,2);r(190,65,220*min(1,peek/(easy?3:1.7)),4,gold,2)
+ }
  a.forEach((v,i)=>{
  flip[i]=instant?0:max(0,flip[i]-dt*4)
  let x=X(i),y=Y(i)-12*sin(PI*flip[i])+2*sin(2*t+i),lit=got.includes(i),face=lit||open.includes(i)||peek>0
  let col=lit?mint:face?milk:fog
+ if(wait>0&&open.includes(i)){
+  r(x-40,y-56,80,114,red,12)
+  d(x+31,y-45,14,ink)
+ }
  if(look||detail?.pairs){
   const scale=1-.83*sin(PI*flip[i])
   c.save();c.translate(x,y);c.scale(scale,1)
@@ -4759,7 +4766,7 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
  flip[i]=1;peek=0;open.push(i);n(61+3*a[i]);s("Find the other one.")
  if(open.length===2){
  if(a[open[0]]===a[i]){got.push(...open);open=[];s(got.length/2+" of 5 pairs found");hit(x,y);if(got.length===10)win()}
- else {wait=easy?1:.72;s("Different pair. Try again.")}
+ else {wait=easy?1:.79;n(48,.16);s("Different pair. Try again.")}
  }
  }}
 })
@@ -4775,8 +4782,11 @@ scene('Lantern Census','🏮','fireflies lanterns lights blink festival summer c
  return {draw(t,dt){
  if(instant)t=0
  b+=dt/(easy?.89:.63);h=floor(b)
- if(h>=0&&h<m&&h!==z){z=h;n(66+seq[z]);q=.36}
  q-=dt
+ if(h>=0&&h<m&&h!==z){z=h;n(66+seq[z]);q=.36}
+ if(h<m)each(3,i=>{
+  d(277+23*i,335,8,ink);d(277+23*i,335,5,i<j?mint:i===j?gold:fog)
+ })
  if(h>=m){guide?.(pad(m-3,5,460),276);s('Show '+(j+1)+' of 3 · Choose the total')}
  label(h<m?'Count every flash':'How many flashes?',234,39,300)
  key('Replay',465,41,131,63,milk,23)
@@ -4802,8 +4812,9 @@ scene('Lantern Census','🏮','fireflies lanterns lights blink festival summer c
  if(h>=m)each(5,i=>key(i+3,pad(i,5,460),276,82,76))
  },tap(x,y){
  if(abs(y-41)<38&&abs(x-465)<72){b=-1.2;h=z=-1;q=0;s('Watch the same sequence again.');return}
- if(h<m||y<233||y>320||x<70||x>=530)return
- if(3+floor((x-70)/92)!==m){b=-1.2;h=z=-1;s('Let’s count that one again.');return}
+ if(h<m){if(y>230)s('Wait for the numbers.');return}
+ if(y<233||y>320||x<70||x>=530)return
+ if(3+floor((x-70)/92)!==m){b=-1.2;h=z=-1;q=0;n(48,.16);s('Same lights. Count again.');return}
  hit(x,y);if(++j===3)win();else{setup();s(j+' / 3 shows counted')}
  }}
 })
@@ -4819,11 +4830,17 @@ scene('Teacup Theatre','☕','cafe tea coffee magic cups sugar cafe date magicia
  return {draw(t,dt){
  timer+=dt/(easy?1.15:.79);if(instant)t=0
  if(turn<m&&timer>=1){
- let [b,c]=pair;[a[b],a[c]]=[a[c],a[b]];turn++;timer=0;n(57+turn);pair=shuffle([0,1,2]).slice(0,2)
+ let [b,c]=pair;[a[b],a[c]]=[a[c],a[b]];turn++;timer-=1;n(57+turn);pair=shuffle([0,1,2]).slice(0,2)
  if(turn===m&&a.indexOf(goal)===last){m++;pair=[last,(last+1)%3]}
  }
- if(turn===m)guide?.(155+146*a.indexOf(goal),196)
+ if(turn===m){guide?.(155+146*a.indexOf(goal),196);s('Tap the cup with the sugar.')}
  label(timer<0?'Look closely':turn<m?'Follow the cup':'Which cup?')
+ each(3,i=>{
+  const x=272+28*i
+  d(x,324,10,ink)
+  if(i<j)star(x,324,6,gold);else d(x,324,5,i===j?milk:fog)
+ })
+ if(turn===m)each(3,i=>r(114+146*i,254,82,5,gold,2))
  r(45,245,510,55,'#914c46',17);r(49,246,502,12,gold,7)
  each(7,j=>r(69+68*j,262,27+j%3*8,2,'#ffb77973'))
  for(let i=0;i<3;i++)oval(155+146*i,249,59,8,'#47203e77')
@@ -4849,7 +4866,9 @@ scene('Teacup Theatre','☕','cafe tea coffee magic cups sugar cafe date magicia
  for(let j of [-1,1]){star(x+j*29,y,5,'#ee8739');d(x+j*25,y+17,2,'#ae4854')}
  w('♥',x,y,32,red)
  })
- },tap(x,y){if(turn<m||abs(y-195)>65)return
+ },tap(x,y){
+ if(turn<m){s('Wait for the cups to stop.');return}
+ if(abs(y-195)>65)return
  let i=round((x-155)/146)
  if(i<0||i>2)return
  if(a[i]===goal){last=i;hit(x,y);if(++j===3)return win();s(j+' / 3 found')}else {n(46);s('The sugar was under the '+['left','middle','right'][a.indexOf(goal)]+' cup. Watch the new cube.')}
@@ -4887,8 +4906,14 @@ scene('Postcard Twins','📮','postcard trip holiday souvenir letters traveling 
  let i=a.findIndex((_,k)=>abs(Y-y(k))<37&&min(abs(X-x(k)),abs(X-x(k)-268))<38)
  if(i<0)return
  if(rest>0||found.includes(i))return
- if(!changed.includes(i)){bad=i;rest=.68;n(46);if(found.length)changed.push(found.pop());s('Same stamps. Compare a different pair.');return}
- found.push(i);bad=-1;rest=.31
+ if(!changed.includes(i)){
+  bad=i;rest=.68;n(46)
+  hint=found.length?found.pop():-1
+  if(hint>=0)changed.push(hint)
+  s(hint>=0?'Same stamp. One match reopened.':'Same stamp. Find two different ones.')
+  return
+ }
+ found.push(i);bad=hint=-1;rest=.22
  changed=changed.filter(v=>v!==i);hit(x(i),y(i));hit(x(i)+268,y(i),81)
  s((4-changed.length)+' of 4 differences found');if(!changed.length)win()
  }}
@@ -4897,9 +4922,9 @@ scene('Postcard Twins','📮','postcard trip holiday souvenir letters traveling 
 scene('Left on the Train','🧳','travel train luggage suitcase lost trip airport vacation packing',
 'You carefully packed my suitcase the night before my first trip alone. At the station I found a ridiculous pair of yellow socks tucked in with my shoes and a note saying I should try to look local.',
 'The red suitcase is exactly one souvenir lighter than it should be.','Everything is packed, including the socks.',
-'Study the souvenirs and close the case. Drag the missing item back into the suitcase. Pack three cases.',
+'Study the souvenirs and close the case. Tap the missing item, then the case. Dragging works too. Pack three cases.',
 ({guide,r,d,w,n,s,hit,win,box,key,label,pad,easy})=>{
- let j=0,a,b,m,open,h=0,age=0,lastPick=-1,lift=null
+ let j=0,a,b,m,open,h=0,age=0,lastPick=-1,lift=null,chosen=-1
  const setup=()=>{a=shuffle(['🧦','🧸','🪁','🧢','🧶','🔑','🍊','📕','🎷','📸','👓','⏰']);m=floor(Math.random()*(4+j));b=shuffle([a[m],a[8],a[9]]);if(b.indexOf(a[m])===lastPick)b.push(b.shift());open=true;age=0}
  setup()
  return {draw(t,dt){
@@ -4917,23 +4942,39 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
   d(x+8,108,3,gold)
  }
  r(260,215,81,19,ink,6);r(267,218,67,9,'#da8e53',3)
- if(lift)r(108,101,384,103,'#ffed852d',7)
+ if(lift||chosen>=0){
+  r(108,101,384,103,'#ffed852d',7)
+  const X=pad(m,4+j)
+  for(let dx of [-1,1])for(let dy of [-1,1]){
+   const px=X+dx*30,py=156+dy*30
+   r(px-(dx>0?13:2),py-2,15,4,gold);r(px-2,py-(dy>0?13:2),4,15,gold)
+  }
+ }
  if(open)key(age<.82?'Look closely':'Close suitcase',300,282,254,71,age<.82?milk:gold,24)
  else{
- b.forEach((v,i)=>key(v,pad(i,3),281,118,77,lift?.[0]===i?gold:milk,41))
+ b.forEach((v,i)=>key(v,pad(i,3),281,118,77,(lift?.[0]??chosen)===i?gold:milk,41))
  if(lift){d(lift[1],lift[2],34,ink);d(lift[1],lift[2],30,gold);w(b[lift[0]],lift[1],lift[2],40,ink)}
  }
  },tap(x,y){
+ if(!open&&chosen>=0&&x>=68&&x<=532&&y>=75&&y<=226){
+  lift=[chosen,x,y,true];return
+ }
  if(y<239||abs(x-300)>=210||h<.97)return
- if(open){if(y>321)return;if(abs(x-300)>127||age<.82){s('Study the souvenirs, then tap Close suitcase.');return}open=false;h=0;n(58);s("Drag the missing item into the suitcase.");return}
+ if(open){if(y>321)return;if(abs(x-300)>127||age<.82){s('Study the souvenirs, then tap Close suitcase.');return}open=false;h=0;n(58);s("Tap the missing souvenir or drag it up.");return}
  if(Math.abs(x-pad(floor((x-90)/140),3))>60||y>321)return
- lift=[floor((x-90)/140),x,y];s('Drag it into the red suitcase.')
- },move(x,y){if(lift)lift=[lift[0],x,y]},cancel(){if(lift){lift=null;s('Pick up a souvenir to try again.')}},up(x,y){
+ chosen=-1;lift=[floor((x-90)/140),x,y,false,x,y];s('Slide it up or tap the case.')
+ },move(x,y){if(lift){lift[1]=x;lift[2]=y}},cancel(){
+ if(lift||chosen>=0){lift=null;chosen=-1;s('Pick a souvenir to try again.')}
+ },up(x,y){
  if(!lift)return
- let i=lift[0];lift=null
- if(x<68||x>532||y<75||y>226){s('Slide a souvenir up into the case.');return}
+ const [i,,,packing,x0,y0]=lift;lift=null
+ if(!packing&&hypot(x-x0,y-y0)<24){
+  chosen=i;n(64,.12);s('Tap the red suitcase.');return
+ }
+ chosen=-1
+ if(x<68||x>532||y<75||y>226){s('Try again. Slide into the red case.');return}
  if(b[i]===a[m]){lastPick=i;hit(x,y);if(++j===3)return win();s(j+' / 3 cases packed');setup()}
- else{open=true;age=0;setup();s('Try a new set. Watch which souvenir disappears.')}
+ else{n(48,.16);open=true;age=0;setup();s('New set. Remember the souvenirs.')}
  h=0
  }}
 })
@@ -4943,8 +4984,8 @@ scene('Double Exposure','📷','photo picture photography festival camera portra
 'The moon has just enough time to pose for three photographs.','Three silver prints slide out of the camera.',
 'Drag the viewfinder over the wandering moon and keep it centered until the photo develops.',
 ({c,r,l,w,d,s,hit,win,label,easy})=>{
- let x=300,y=180,j=0,h=0,glint=0,active=false,shift=0,set=(X,Y)=>{x=X;y=Y;active=true}
- return {tap:set,move:set,up(){active=false},cancel(){active=false},draw(t,dt){
+ let x=300,y=180,j=0,h=0,glint=0,active=false,shift=0,focused=false,set=(X,Y)=>{x=cap(X,64,536);y=cap(Y,64,296);active=true}
+ return {tap:set,move:set,up(){active=false;focused=false},cancel(){active=focused=false;h=0;s('Focus stopped. Hold over the moon.')},draw(t,dt){
  const elapsed=t-glint+1.1
  const offset=shift*(1-smooth(elapsed/max(1.1,abs(shift)*2.8)))
  const a=t*(.61+.19*j)-offset,u=300+178*sin(a),v=196+86*sin(a*1.5)
@@ -4952,7 +4993,17 @@ scene('Double Exposure','📷','photo picture photography festival camera portra
  d(u,v,41,'#ffe2a052');d(u,v,30,gold);d(u+11,v-5,25,ink)
  each(3,i=>w('✦',u+11+i*6,v+9-11*i,15,milk))
  let aligned=active&&near(x,y,u,v,easy?59:38)
+ if(aligned!==focused){
+  focused=aligned
+  s(aligned?'Steady… fill the bar.':'Bring the moon back to the center.')
+ }
  h=max(0,h+dt*(aligned?1:-1.15))
+ const outline=aligned?mint:milk
+ // Mark the actual focus tolerance. Four ticks stay clear of the moon.
+ for(let i=0;i<4;i++){
+  const a=PI/2*i,X=x+(easy?55:38)*cos(a),Y=y+(easy?55:38)*sin(a)
+  d(X,Y,5,ink);d(X,Y,3,outline)
+ }
  let col=aligned?mint:milk
  for(let l1 of [-1,1])for(let l2 of [-1,1]){
  let X=x+60*l1,Y=y+60*l2
@@ -4960,7 +5011,7 @@ scene('Double Exposure','📷','photo picture photography festival camera portra
  d(x,y,4,col)
  const gauge=y<148?y+67:y-80,left=max(5,min(469,x-63))
  r(left,gauge,126,14,ink,6);r(left+3,gauge+3,min(120,h*100),8,mint,4)
- if(h>=1.2&&t>glint&&j<3){hit(x,y,83);glint=t+1.1;shift=offset+.19*t;j++;h=0;active=false;s(j+' of 3 prints · Track the moon again');if(j===3)win()}
+ if(h>=1.2&&t>glint&&j<3){hit(x,y,83);glint=t+1.1;shift=offset+.19*t;j++;h=0;active=focused=false;s(j===3?'Three moon prints!':j+' of 3 prints · Track the moon again');if(j===3)win()}
  each(j,i=>{
   let k=!instant&&i===j-1?1-smooth((1.1-glint+t)/.5):0,X=414+i*61,Y=319
   at(X,Y,1+.38*k,()=>{
@@ -4987,11 +5038,15 @@ scene('Hidden in the Marquee','🎟️','movie cinema show film theater tickets 
  key('Hint',494,36,92,47,gold,22)
  each(24,i=>{let ok=got.some(j=>{let [u,v]=targets[j];return each(4,k=>u+(v-u)*k/3).includes(i)})
  key(a[i],X(i),Y(i),65,62,i===select?red:ok?mint:milk,30)
- if(i===hint)d(X(i),Y(i)+21,5+2*sin(t*5),red)})
+ if(i===hint){r(X(i)-16,Y(i)+18,32,6,ink,3);r(X(i)-13,Y(i)+19,26,3,red)}
+ if(i===select){for(let k of [-1,1])d(X(i)+k*25,Y(i)-21,4,milk)}})
  },tap(x,y){
  if(y<=64&&abs(x-494)<53){
  const next=targets.find(([u,v],i)=>!got.includes(i)&&(select===u||select===v))||targets.find((q,i)=>!got.includes(i))
- if(next){const [u,v]=next;if(!next.includes(select))select=-1;hint=select===u?v:u}
+ if(next){
+  const [u,v]=next;if(!next.includes(select))select=-1
+  hint=select===u?v:u;s(select<0?'Start at the underline.':'Tap the underlined end.');n(69,.12)
+ }
  return
 }
  let i=each(24,j=>j).find(j=>abs(x-X(j))<=36&&abs(y-Y(j))<=34)
@@ -5000,7 +5055,7 @@ scene('Hidden in the Marquee','🎟️','movie cinema show film theater tickets 
  if(select<0){select=i;hint=-1;n(67);s('Tap the other end of the word.');return}
  let k=targets.findIndex(([u,v])=>i===v&&select===u||i===u&&select===v)
  select=hint=-1
- if(k<0||got.includes(k)){s('Try another straight line.');return}
+ if(k<0||got.includes(k)){n(48,.15);s(k<0?'Try another straight line.':'Already lit. Find another word.');return}
  got.push(k);hit(x,y);s(targets[k][2]+' is lit up!');if(got.length===3)win()
  }}
 })
@@ -5011,19 +5066,24 @@ scene('Fridge Poetry','📝','poem poetry words fridge kitchen breakfast note bi
 'Remember the little poem. Tap the shuffled magnets in order. Peek if a word slips away.',
 ({guide,r,w,d,s,hit,win,key,label,pad,easy})=>{
  const verses=['You put the sun','in my coffee cup','and called it breakfast']
- let j=0,a,b,k,peek
+ let j=0,a,b,k,peek,wrong=-1,fade=0
  function setup(){a=verses[j].split(' ');b=shuffle(a);if(b.join(' ')===verses[j])b.reverse();k=0;peek=true}
  setup()
- return {draw(t){
+ return {draw(t,dt){
+ fade=max(0,fade-dt)
  if(!peek&&guide){let i=b.indexOf(a[k]);if(i>=0)guide(183+231*(i%2),243+70*floor(i/2))}
  label('Line '+(j+1)+' / 3',300,36,168)
  r(72,74,466,127,milk,7);r(177,67,58,18,red+'ce',4)
  w(peek?verses[j]:a.slice(0,k).join(' ')+' …',305,128,29,ink)
  w('✿',474,173+4*sin(t*3),30,fog)
- if(peek)key('Mix the words',300,274,265,73,gold,26)
+ if(peek)key(k?'Keep going':'Mix the words',300,274,265,73,gold,26)
  else{
  key('Peek',140,37,106,53,gold,23)
- b.forEach((str,i)=>{if(str)key(str,183+231*(i%2),243+70*floor(i/2),213,60,pal[i],26)})
+ b.forEach((str,i)=>{if(str){
+  const X=183+231*(i%2),Y=243+70*floor(i/2)
+  key(str,X,Y,213,60,pal[i],26)
+  if(i===wrong&&fade>0)r(X-64,Y+19,128,5,'#912136',2)
+ }})
  }
  },tap(x,y){
  if(peek){if(abs(x-300)<141&&abs(y-274)<43){peek=false;s('Choose word '+(k+1)+' of 4.')}return}
@@ -5031,7 +5091,8 @@ scene('Fridge Poetry','📝','poem poetry words fridge kitchen breakfast note bi
  if(y<210||y>347||x<72||x>529)return
  let i=(x<299?0:1)+(y>278?2:0)
  if(!b[i])return
- if(b[i]!==a[k]){s('Peek at this line and try the next word again.');return}
+ if(b[i]!==a[k]){wrong=i;fade=.6;s('Try another word or tap Peek.');return}
+ wrong=-1
  hit(x,y,60+k*4);b[i]=''
  if(++k===4){if(++j===3)return win();setup();s('A new line for the fridge.')}else s('Choose word '+(k+1)+' of 4.')
  }}
@@ -5058,7 +5119,8 @@ scene('Lost and Lettered','🪧','beach ocean sand boardwalk shell sunshine isla
  if(chosen.includes(v)||easy&&v===a[0])w(v,X,84,30,milk)
  else r(X-16,94,32,4,gold,2)})
  each(26,i=>{let v=String.fromCharCode(65+i)
- key(v,X(i),Y(i),55,51,(chosen.includes(v)||easy&&v===a[0])?a.includes(v)?mint:'#b6969b':milk,25)})
+ key(v,X(i),Y(i),55,51,(chosen.includes(v)||easy&&v===a[0])?a.includes(v)?mint:'#d1a4a6':milk,25)
+ if(chosen.includes(v)&&!a.includes(v))l(X(i)-15,Y(i)+14,X(i)+15,Y(i)-14,'#90213c',4)})
  },key(k){
  if(!/^[a-z]$/i.test(k))return false
  const i=k.toUpperCase().charCodeAt(0)-65
@@ -5102,13 +5164,16 @@ scene('Paper Chain','🔗','words game road trip holiday car family long drive b
   if(i<chain.length)w(chain[i][0],x,y,22,ink)
   else if(i===chain.length)w(chain.at(-1).slice(-1),x,y,22,gold)
  })
- b.forEach((v,i)=>key(v,X(i),Y(i),134,74,used.includes(i)?mint:i===next&&easy?gold:milk,24))
+ b.forEach((v,i)=>{
+  key(v,X(i),Y(i),134,74,used.includes(i)?mint:i===next&&easy?gold:milk,24)
+  if(used.includes(i)){d(X(i)+53,Y(i)-24,11,ink);w(String(used.indexOf(i)+1),X(i)+53,Y(i)-24,15,milk)}
+ })
  },tap(x,y){
  let i=b.findIndex((v,k)=>abs(x-X(k))<69&&abs(y-Y(k))<40)
  if(i<0||used.includes(i))return
- if(b[i][0]!==chain.at(-1).slice(-1)){n(49);if(used.length){chain.pop();used.pop()}s('Find a word that starts with '+chain.at(-1).slice(-1));return}
+ if(b[i][0]!==chain.at(-1).slice(-1)){n(49);const message=used.length?'One link undone. ':'';if(used.length){chain.pop();used.pop()}s(message+'Next starts with '+chain.at(-1).slice(-1));return}
  let left=b.map((v,k)=>k).filter(k=>k!==i&&!used.includes(k))
- if(!valid(b[i].slice(-1),left)){s('Save that word for a later link.');return}
+ if(!valid(b[i].slice(-1),left)){n(53,.14);s('That leaves a dead end. Try another.');return}
  used.push(i);chain.push(b[i]);hit(x,y,58+used.length*3);s(used.length+' / 6 links in place')
  if(used.length===6)win()
  }}
@@ -5124,16 +5189,22 @@ scene('Sunday Crossings','📰','crossword sunday morning newspaper puzzles brea
  ['CSUNP','SUITENG','Daytime star','A mug'],
  ['PTEAN','BATENRY','A hot drink','A writing tool']
  ]
- let j=0,letters,cells,given,k,across,down
+ let j=0,letters,cells,given,k,across,down,wrong=-1,rest=0
  function setup(){[cells,letters,across,down]=sets[j];given=[cells[0],'','','',cells[4]];k=1}
  setup()
  const X=[176,101,176,251,176],Y=[62,139,139,139,216]
- return {draw(t){
+ return {draw(t,dt){
+ rest=max(0,rest-dt)
  w('✎',250+4*sin(5*t),213,46,gold)
+ for(const y of k===2?[56,174]:[56])r(305,y-20,6,40,gold,2)
  each(5,i=>key(given[i]||'·',X[i],Y[i],68,69,i===k?gold:given[i]?mint:milk,33))
  label('Across',432,56,234);label(across,432,102,234)
  label('Down',432,174,234);label(down,432,220,234)
- each(7,i=>key(letters[i],pad(i,7,445),302,57,70,easy&&letters[i]===cells[k]?gold:milk,26))
+ each(7,i=>{
+  const x=pad(i,7,445)
+  key(letters[i],x,302,57,70,easy&&letters[i]===cells[k]?gold:milk,26)
+  if(rest>0&&wrong===i)r(x-18,320,36,5,'#b02340',3)
+ })
  },key(name){
  if(!/^[a-z]$/i.test(name))return false
  const i=letters.indexOf(name.toUpperCase())
@@ -5142,10 +5213,11 @@ scene('Sunday Crossings','📰','crossword sunday morning newspaper puzzles brea
  return true
  },tap(x,y){
  if(y>342)return
- if(y<262){let i=X.findIndex((u,j)=>abs(x-u)<36&&abs(y-Y[j])<36);if(i>=0&&!given[i])k=i;return}
+ if(y<262){let i=X.findIndex((u,j)=>abs(x-u)<36&&abs(y-Y[j])<36);if(i>=0&&!given[i]){k=i;wrong=-1;s(i===2?'Both clues share this letter.':'Use the across clue.')}return}
  let i=floor((x-77.5)*7/445)
  if(i<0||i>=7)return
- if(letters[i]!==cells[k]){s('Check the clue for the gold square.');return}
+ if(letters[i]!==cells[k]){wrong=i;rest=.68;s(k===2?'Try where the two words meet.':'Try the across clue.');return}
+ wrong=-1
  hit(X[k],Y[k]);given[k]=cells[k];k=given.indexOf('')
  if(k===-1){if(++j===3)win();else{setup();s('Puzzle '+(j+1)+' / 3')}}else s('That fits. Try the next gold square.')
  }}
@@ -23838,6 +23910,25 @@ function giftTrim(){
 }
 
 const JOURNEY_STYLE=`
+body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes){gap:9px}
+body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes)>.row:first-child{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between
+}
+body #lantern .flight .round-notes{border-top:2px dashed var(--rule);padding-top:4px;min-width:0;overflow-wrap:anywhere}
+body #lantern .flight .round-notes>p{margin:5px 0}
+body #lantern .flight .round-notes summary{touch-action:manipulation}
+@media(pointer:coarse) and (min-height:480px){
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes) button{min-height:44px}
+ body #lantern .flight:is(.playing,.intro) .row.cap>.mini button{min-height:38px}
+}
+@media(orientation:landscape) and (min-width:540px) and (max-height:540px){
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes){gap:5px;padding:8px}
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes)>.row:first-child{gap:6px}
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes)>.row:first-child :is(button,.row){flex:1 1 auto;min-width:0}
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes) .round-notes{padding-top:2px}
+ body #lantern .flight:is(.playing,.intro) .stack.cap .round-notes summary{min-height:36px;padding:7px 0}
+}
+
 body #lantern .match-ticket .match-story{color:#89283c;font:700 17px/1.4 DM,system-ui,sans-serif;overflow-wrap:anywhere}
 body #lantern .match-ticket .match-title :is(h3,div){min-width:0;overflow-wrap:anywhere}
 body #lantern .match-ticket .row{flex-wrap:wrap}
@@ -25582,7 +25673,7 @@ const firstAction={
  58:"Count every flash. Pick the total.",
  59:"Tap the cup hiding the sugar.",
  60:"Tap the four differences.",
- 61:"Drag the missing item into the case.",
+ 61:"Tap the missing item, then the case.",
  62:"Keep the moon inside the frame.",
  63:"Tap each word’s first and last letters.",
  64:"Tap the words in the original order.",
@@ -26284,7 +26375,13 @@ function titlebar(title,desc,lit,kind='voyage',between=false){
  return '<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
 +btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
-function closeup(html,buttons){return '<div class="stack cap">'+html+'<div class="row spread">'+buttons+'</div></div></div></div>'}
+function closeup(html,buttons){
+ const actions='<div class="row spread">'+buttons+'</div>'
+ // The primary controls stay in reach even with the long instructions open.
+ // Keep the toolbar first in reading order, and leave the flight and letter alone.
+ const contents=html.includes('id="lf-rules"')?actions+'<div class="round-notes">'+html+'</div>':html+actions
+ return '<div class="stack cap">'+contents+'</div></div></div>'
+}
 function launch(n){
  route.n=n;route.q=null;
  if(n>0)return crossing(n)
