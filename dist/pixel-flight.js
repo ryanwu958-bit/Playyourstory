@@ -6332,9 +6332,9 @@ function wild(title,icon,tags,example,story,ending,goal,target,setup){
  function ring(x,y,m,j=W,b=4){let c=g.c;c.beginPath();c.arc(x,y,m,0,7);c.strokeStyle=j;c.lineWidth=b;c.stroke()}
  function eyes(x,y,m=1){for(let i of [-1,1]){d(x+i*9*m,y,3*m,B);d(x+i*14*m,y+6*m,3*m,P)}d(x,y+3*m,2*m,S)}
  function pet(x,y,z=W,m=1,j=S){
- let blink=s(2.12*t+x*.09)>.993
+ let blink=!instant&&s(2.12*t+x*.09)>.993
  if(m===4){
- cel(x,y,10.5,blink?pup.replaceAll('hkikh','hhhhh'):pup,{p:'#ff9c99',r:s(t*5)>0?'#db3658':'#ed5572'})
+ cel(x,y,10.5,blink?pup.replaceAll('hkikh','hhhhh'):pup,{p:'#ff9c99',r:!instant&&s(t*5)>0?'#db3658':'#ed5572'})
  }else if(j===W)cel(x,y-17,5.1,blink?bunny.replace('kwwikwwwwwkiwwk','kwwwwwwwwwwwwwk'):bunny)
  else if(z===W)cel(x,y,3.8,fleece,{m:blink?'#ae816e':'#976c5f'})
  else cel(x,y-(z===S?7:1),4.6,burrow,z===S?{m:'#c97540',h:'#ffb45a'}:{m:'#89625e',h:'#af806c'})
@@ -6342,189 +6342,410 @@ function wild(title,icon,tags,example,story,ending,goal,target,setup){
  function bloom(x,y,z=P,m=1){
  const shade=z===P?'#c34566':z===W?'#efb584':z===C?'#41a4d0':'#6675a9'
  cel(x,y,3.55*m,'......kkkkk/.....kwiwwwk/..kkkkiwwwvkkkk/.kwiwvwwwvvwiwwk/.kiwwwvwwvwwwwvk/.kwwwvvkkkvwwwvk/..kvvkkhyhkkvvk/..kkkhyiyyyhkkk/.kwiwkyyyyykwiwk/kiwwwkhyyyhkwwwvk/kwwwvvkkkkkvwwwvk/.kvvwwvwwwvwwvvk/..kkkwvwwwvwkkk/....kwwwwwvvk/.....kvvvvvk/......kkkkk',{w:z,v:shade})
- if(s(t*4+x)>.55)cel(x+20*m,y-21*m,2.3*m,'..i/..i/iiiii/..i/..i')
+ if(!instant&&s(t*4+x)>.55)cel(x+20*m,y-21*m,2.3*m,'..i/..i/iiiii/..i/..i')
  }
 
 
 
- function pond(y){r(0,y,600,360-y,'#185486b8');N(22,i=>{let x=i*127%620+8*s(i+t);r(x,y+7+i*39%(344-y),20+9*s(t+i),3,'#a7f9ff83',2)})}
+ function pond(y,phase=instant?0:t){r(0,y,600,360-y,'#185486b8');N(22,i=>{let x=i*127%620+8*s(i+phase);r(x,y+7+i*39%(344-y),20+9*s(phase+i),3,'#a7f9ff83',2)})}
  let z=setup({g,r,d,q,l,p,fx,tone,say,joy,score,chip,ring,eyes,pet,bloom,pond,get n(){return n}})
  const act=f=>(x,y)=>{if(!done&&f)f(x,y)}
- return {draw(u,b){t=u;z.draw(u,b);if(!z.own){if(!instant)px+=cl(dx-px,-b*260,b*260);p(px,instant?346:346-14*s(cl((t-last)*7,0,3.14)),1,!instant&&a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up),...(z.key?{key:k=>!done&&z.key(k)}:{}),...(z.cancel?{cancel:act(z.cancel)}:{})}
+ return {draw(u,b){t=u;z.draw(u,b);if(!z.own){if(!instant)px+=cl(dx-px,-b*260,b*260);p(px,instant?346:346-14*s(cl((t-last)*7,0,3.14)),1,!instant&&a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up),...(z.key?{key:k=>!done&&z.key(k)}:{}),...(z.cancel?{cancel:act(z.cancel)}:{}),...(z.reveal?{solvedView(u,b){this.draw(u,b)}}:{})}
  }})
 }
 wild('The quiet pier','🎣','fishing fish lake pier river camping',
 'At the end of the dock, you put your jacket under my knees so I could see the fish. An hour went by without a bite. Walking home with our empty bucket, you asked if I wanted to go again tomorrow.',
 'Three bright fins are trailing our balloon in the lake.','The little fish race our basket all the way to shore.',
-'Tap the lake or press F to cast. Repeat just as the float dips. Pull too soon or too late and the fish slips away. Catch three.',3,
+'Tap the lake to cast. Tap again when the float dips. You can also press F. Catch three fish.',3,
 u=>{
- let {d,r,l,p,pond,score,say,chip}=u,x=0,v=0,y=0,jump=0,jx=0
- let casts=0,delay=1.3,splash=0,sx=0,ping=false
- const slip=msg=>{sx=x;x=0;splash=.5;u.tone(48);say(msg+' Tap the lake to recast.')}
- return {own:true,tap(X,Z){
-  if(jump>0||splash>0)return
+ const {d,r,l,p,pond,score,say,chip,tone}=u
+ let x=0,age=0,casts=0,delay=0,ping=false,splash=0,sx=0
+ // Keep the same fish through the approach and leap, even after scoring.
+ let fish=372,depth=261,from=372,facing=1,shade=0,leap=0,takeoff=0,landing=0
+ const slip=msg=>{sx=x;x=0;splash=.5;tone(48,.22);say(msg+' Tap to recast.')}
+ return {own:true,reveal:true,tap(X,Z){
+  if(leap>0)return
   if(!x){
-   if(Z<109)return say('Tap in the lake, below the dock.')
-   x=cl(X,204,541);v=0;ping=false;delay=[1.31,1.74,1.04,1.47,1.87][casts++%5]
-   u.tone(62);say('Watch the float…')
-  }else if(v<delay)slip('Too early!')
-  else{jump=1;jx=x;score(x,y,'Catch and release');x=0}
+   if(Z<123)return say('Tap the water below the dock.')
+   x=cl(X,204,541);from=fish;facing=x>from?-1:1;shade=u.n%3
+   age=0;ping=false;delay=[1.31,1.74,1.04,1.47,1.87][casts++%5]
+   tone(62,.2);say('Watch the float.')
+  }else if(age<delay)slip('Too early!')
+  else{
+   leap=.78;takeoff=x;landing=cl(x-facing*56,145,552)
+   score(x,190,'Catch and release');x=0
+  }
  },
  draw(t,b){
- pond(123);N(8,i=>d(23+i*77,329+6*s(i+t*3),5,C));r(0,104,138,25,B,7);r(0,108,132,16,S)
+ if(instant)t=0
+ const span=.58-.06*u.n+(u.g.easy?.25:0)
+ if(x&&(age+=b)>delay+span)slip('It got away!')
+ const bite=x&&age>=delay
+ if(bite&&!ping){tone(75,.19);ping=true;say('Tap now!')}
+ if(leap>0){
+  leap=max(0,leap-b)
+  if(!leap&&u.n<3)say(u.n+' / 3 · Tap to cast.')
+ }
+ if(instant)r(0,123,600,237,'#185486b8');else pond(123)
+ N(8,i=>d(23+i*77,329+6*s(i+t*3),5,C))
+ r(0,104,138,25,B,7);r(0,108,132,16,S)
  N(6,i=>{r(i*23,101,21,13,'#b56745',2);r(i*23,101,20,5,'#f5b662',2);d(i*23+10,111,2,B)})
  for(let j of [9,95]){
   r(j,122,22,45,B);r(j+3,123,16,41,S);r(j+5,127,4,31,'#bf7847')
   for(let a=0;a<3;a++)l(j-1,146+a*4,j+22,144+a*4,Y,2)
   l(j-5,163,j+28,163+3*s(t*4+j),C,3)
- }p(90,103,1.2,x?'throw':'idle');l(98,75,177,27,B,6)
- v+=b
- if(x&&v>delay+.58-.06*u.n+(u.g.easy?.25:0))slip('It got away!')
- if(splash>0){splash-=b;if(!instant)u.ring(sx,172,29-38*splash,C,2)}
- let bite=x&&v>=delay,fish=x?x+(x>412?-1:1)*max(0,112*(1-v/delay)):390+115*s(t)
- y=158+6*s(t*4)+(bite?29:0)
- if(bite){if(!ping){u.tone(75);ping=true}
- N(8,i=>d(x+38*s(i*1.75),184+(18+13*s(7*t))*k(i*1.75),3,C))}
- 
+ }
+ p(90,103,1.2,leap?'cheer':x?'throw':'idle')
+ l(98,75,177,27,B,6);l(99,73,177,26,'#ecae70',2)
+ N(3,i=>{const a=43+32*i;d(a,195,13,B);if(i<u.n)heart(a,195,2.3,P);else d(a,195,5,'#96c7cf')})
+ if(splash>0){splash=max(0,splash-b);if(!instant)u.ring(sx,172,29-38*splash,C,2)}
+ const y=bite?188:158+5*s(t*4)
  l(177,27,x||206,x?y:94,W,2)
  if(x){
-  const r0=(t*1.7)%1
-  oval(x,y+10,17+r0*20,4+4*r0,'#a5f4ff77')
-  d(x,y,14,B);d(x,y,12,bite?Y:P);r(x-11,y-2,22,8,W);r(x-2,y-17,4,8,B);d(x-4,y-6,2,W)
+  const width=instant?21:17+(t*1.7%1)*20
+  oval(x,y+10,width,width*.23,'#a5f4ff77')
+  d(x,y,15,B);d(x,y,12,bite?Y:P);r(x-11,y-2,22,8,W);r(x-2,y-17,4,8,B);d(x-4,y-6,2,W)
   if(bite)for(let j of [-1,1])l(x+16*j,y-15,x+26*j,y-26,Y,4)
   chip(x,111,bite?'Reel!':'Wait',bite?A:B)
   if(bite){
-   const span=.58-.06*u.n+(u.g.easy?.25:0)
-   r(x-39,130,78,10,B,4);r(x-36,132,72*cl(1-(v-delay)/span,0,1),6,Y,3)
+   r(x-45,130,90,12,B,4);r(x-42,133,84*cap(1-(age-delay)/span),6,Y,3)
+   N(8,i=>d(x+38*s(i*1.75),188+(16+5*s(7*t))*k(i*1.75),3,C))
   }
+ }else if(!leap&&u.n<3)chip(325,153,'Tap to cast')
+ let tilt=.09*s(t*7)
+ if(x){
+  const near=smooth(age/delay)
+  fish=instant?x:mix(from,x,near);depth=260-17*near+3*s(t*4)
+ }else if(leap){
+  const z=1-leap/.78
+  fish=instant?takeoff:mix(takeoff,landing,smooth(z))
+  depth=instant?232:243+17*z-140*4*z*(1-z)
+  tilt=instant?0:(1-2*z)*.51
+  if(!instant)N(6,i=>{
+   const k=i%3+1,t=(i<3?z:1-z)*2
+   if(t<1)d((i<3?takeoff:landing)+(k-2)*50*t,238-(38+16*k)*4*t*(1-t),5-3*t,C)
+  })
+ }else if(!instant){
+  const target=383+128*s(t*.69)
+  fish+=cl(target-fish,-b*98,b*98);depth+=cl(261+6*s(t*4)-depth,-b*65,b*65)
+  if(a(target-fish)>2)facing=target>fish?-1:1
+  else if(a(k(t*.69))>.06)facing=k(t*.69)>0?-1:1
  }
- else if(jump<=0&&splash<=0)chip(325,153,'Tap to cast')
- let f=234+8*s(t*4)-(x?40*min(1,v/delay):0);if(jump>0){fish=jx+(instant?0:42*s(jump*6.28));f-=instant?37:142*s(jump*3.14);jump-=b*1.35};if(!studioPaint(u.g.c,u.g.look,fish,f,79,.12*s(t*7))){cel(fish+23,f+5*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
- cel(fish-4,f,4,'.....kkk/....kyyhk/..kkkrrrkkk/.kripppppprk/kppikpphpprrk/kppkkphhhprrk/kwpwwppppprk/.kwwwwwwvrk/..kkkkkkkk',{p:[P,C,Y][u.n%3],r:['#c14258','#4b8bb6','#ef8932'][u.n%3]})
-}
+ oval(fish,281,leap?19:27,4,'#211d4e66')
+ const c=u.g.c
+ c.save();c.translate(fish,depth);c.scale(facing,1);c.rotate(tilt)
+ if(!studioPaint(c,u.g.look,0,0,79)){
+  cel(23,4*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
+  cel(-4,0,4,'.....kkk/....kyyhk/..kkkrrrkkk/.kripppppprk/kppikpphpprrk/kppkkphhhprrk/kwpwwppppprk/.kwwwwwwvrk/..kkkkkkkk',{p:[P,C,Y][shade],r:['#c14258','#4b8bb6','#ef8932'][shade]})
+ }
+ c.restore()
  }} })
 wild('Window box','🌷','flowers plants balcony gardening seeds rose tulips',
 'We planted three bulbs in a chipped blue pot on the kitchen sill. You turned the pot a quarter turn every Sunday. When a flower finally opened, I woke up to a picture of it next to your giant grin.',
 'The window boxes need a gardener before the spring parade.','Three flower heads lean over to see us off.',
 'Pick sun or rain, then tap every pot asking for it. Grow three flowers from seed to full bloom.',3,
 u=>{
- const {r,l,bloom,q,joy,score,say,d}=u,m=[0,0,0],sky=['☀️','💧']
- let tool=0,clouds=[],height=[0,0,0],wrong=-1
- return {tap(x,y){if(y<98){
-  const next=+(x>300);if(a(x-225-150*next)>72||y<6)return
-  tool=next;wrong=-1;u.tone(tool?60:68);say(tool?'Water a thirsty plant':'Give a plant sunshine');return
+ const {r,l,joy,score,say,d,tone,p}=u,m=[0,0,0],height=[0,0,0]
+ let tool=-1,clouds=[],wrong=-1,pulse=0
+ function weather(x,y,i){
+  cel(x,y,4.5,i?'....k/...kuk/...kuk/..kiuuk/.kixuuuk/.kiuuuuk/kuuuuujjk/kuuuujjjk/.kjjjjjk/..kkkkk':'.....k/..k..k..k/...kkkkk/..kyiyyyk/..kiyyyyk/kkyyyyyyhkk/..kyyyyhk/..khyyhhk/...kkkkk/..k..k..k/.....k',{k:i?'#29406b':'#954125'})
  }
- let i=cl(Math.floor(x/200),0,2)
- if(a(x-i*200-100)>75||y<193-32*m[i]||y>323)return
- if(m[i]>=4)return
- if((i+m[i])%2!==tool){wrong=i;return say(tool?'This plant needs sunshine.':'This plant needs water.')}
- wrong=-1
- if(m[i]<3)say('Pot '+(i+1)+' · '+(m[i]+1)+' of 4 · Next, '+(tool?'sunshine':'water'))
- if(!instant)clouds.push({x:i*200+100,y:239-32*m[i],w:tool,t:0});if(++m[i]===4)score(x,y,'In bloom');else joy(x,y)},
- draw(t,dt){sky.forEach((v,i)=>{r(158+i*150,13,134,72,i===tool?Y:B,26);weather(225+i*150,50,i)})
- function weather(x,y,i){cel(x,y,4.5,i?'....k/...kuk/...kuk/..kiuuk/.kixuuuk/.kiuuuuk/kuuuuujjk/kuuuujjjk/.kjjjjjk/..kkkkk':'.....k/..k..k..k/...kkkkk/..kyiyyyk/..kiyyyyk/kkyyyyyyhkk/..kyyyyhk/..khyyhhk/...kkkkk/..k..k..k/.....k',{k:i?'#29406b':'#954125'})}
- m.forEach((v,i)=>{
- height[i]=instant?v:min(v,height[i]+dt*5.5)
- let x=i*200+100,y=256-height[i]*32
- for(let j=0;j<4;j++){
-  d(x-24+j*16,323,6,B)
-  d(x-24+j*16,323,3.5,j<v?Y:S)
- }
- l(x,273,x,y,A,10)
- N(v,j=>{
-  const z=cl(height[i]-j,0,1)
-  if(z>0)l(x,251-j*25,x+z*(j%2?21:-21),251-j*25-14*z,L,12*z)
- })
- cel(x,284,6.4,'kkkkkkkkkkkkkkkkkkk/khhhffffhhhhhhhhhsk/ksssssssssssssssbsk/.kkkkkkkkkkkkkkkkk/..kshhsssssssssbek/..kshssssysssssbk/...khsssyyysssbk/...ksssssyssssbk/...kbssssssssbbk/....kkkkkkkkkkk')
- if(wrong===i)u.ring(x,y-26,31,Y,4)
- if(u.g.look){
-  if(v===4)studioPaint(u.g.c,u.g.look,x,y+4,89,instant?0:.085*s(t*2+i))
-  else{
-   studioPaint(u.g.c,u.g.look,x,284,39,0)
-   weather(x,y-26+4*s(t*4),(i+v)%2)
+ return {own:true,reveal:true,tap(x,y){
+  if(y<98){
+   const next=+(x>300)
+   if(a(x-225-150*next)>72||y<6)return
+   tool=next;wrong=-1;tone(tool?60:68,.2)
+   say(tool?'Tap pots with a drop.':'Tap pots with a sun.');return
   }
- }else if(v===4)bloom(x,y,[W,P,C][i],1.27)
- else weather(x,y-26+4*s(t*4),(i+v)%2)
- });clouds=clouds.filter(a=>(a.t+=dt)<.74);clouds.forEach(({x,y,w,t})=>N(9,i=>d(x+(w?34:50)*s(i*4),y+(w?118*t-106:58*k(i*4)*t),5-4*t,w?C:Y)))}}})
+  const i=cl(Math.floor(x/200),0,2)
+  if(a(x-i*200-100)>75||y<max(98,193-32*m[i])||y>323)return
+  if(m[i]>=4)return say('This flower is in bloom.')
+  if(tool<0)return say('Pick sun or rain first.')
+  if((i+m[i])%2!==tool){
+   if(wrong!==i)tone(51,.16)
+   wrong=i;return say(tool?'This pot needs sun.':'This pot needs rain.')
+  }
+  wrong=-1;pulse=.42
+  const X=i*200+100,Y=225-32*m[i]
+  if(!instant)clouds.push({x:X,y:Y,w:tool,t:0})
+  if(++m[i]===4){score(X,138,'In bloom');tone(78,.24,.12)}
+  else{
+   joy(X,Y);say('Pot '+(i+1)+' · '+m[i]+' of 4 · Next, '+(tool?'sun':'rain'))
+  }
+ },
+ draw(t,dt){
+  if(instant)t=0
+  pulse=max(0,pulse-dt)
+  for(let i=0;i<2;i++){
+   const x=225+i*150,active=tool===i
+   r(x-69,10,138,79,B,24);r(x-64,15,128,68,active?'#78e9c3':'#895569',21)
+   r(x-61,18,122,59,active?W:B,19)
+   weather(x,48,i)
+   if(active){l(x+35,50,x+41,56,A,5);l(x+41,56,x+51,40,A,5)}
+  }
+  m.forEach((v,i)=>{
+   height[i]=instant?v:min(v,height[i]+dt*6.8)
+   const x=i*200+100,y=256-height[i]*32
+   oval(x,316,54,8,'#45153685')
+   l(x,273,x,y,A,10);l(x-2,265,x-2,y,L,3)
+   N(v,j=>{
+    const z=cl(height[i]-j,0,1)
+    if(!z)return
+    const b=251-j*25,side=j%2?1:-1
+    paperCuts('garden/leaf',x,b,1.1*z,37,25,1,23,(box,disc,line,fill)=>{
+     fill('#153e44',0,0,4,-14,13,-19,34,-20,30,-6,23,-1,11,2)
+     fill('#399d65',3,-1,6,-12,14,-16,31,-18,27,-8,23,-3,12,0)
+     fill('#b9df6e',4,-3,9,-12,17,-15,31,-17,17,-12)
+     line('#6dd675',2,2,-2,17,-10,25,-12)
+    },0,side)
+   })
+   cel(x,284,6.4,'kkkkkkkkkkkkkkkkkkk/khhhffffhhhhhhhhhsk/ksssssssssssssssbsk/.kkkkkkkkkkkkkkkkk/..kshhsssssssssbek/..kshssssysssssbk/...khsssyyysssbk/...ksssssyssssbk/...kbssssssssbbk/....kkkkkkkkkkk')
+   // Keep the four beads on the rim, clear of the pilot and the foliage.
+   N(4,j=>{
+    const X=x-33+22*j
+    d(X,262,9,B);d(X,262,6,j<v?Y:S)
+    if(j<v)d(X-2,260,2,W)
+   })
+   if(v===4){
+    const scale=instant?1:.42+.58*smooth((height[i]-3)/.98)
+    if(!studioPaint(u.g.c,u.g.look,x,y+4,90*scale,instant?0:.07*s(t*2+i))){
+     const z=[W,P,C][i],v=['#efb584','#c34566','#41a4d0'][i]
+     cel(x,y,4.5*scale,'......kkkkk/.....kwiwwwk/..kkkkiwwwvkkkk/.kwiwvwwwvvwiwwk/.kiwwwvwwvwwwwvk/.kwwwvvkkkvwwwvk/..kvvkkhyhkkvvk/..kkkhyiyyyhkkk/.kwiwkyyyyykwiwk/kiwwwkhyyyhkwwwvk/kwwwvvkkkkkvwwwvk/.kvvwwvwwwvwwvvk/..kkkwvwwwvwkkk/....kwwwwwvvk/.....kvvvvvk/......kkkkk',{w:z,v})
+    }
+    if(instant||s(t*4+x)>.4)star(x+33,y-30,9,W)
+   }else{
+    if(u.g.look)studioPaint(u.g.c,u.g.look,x,292,36)
+    const b=y-31+(instant?0:2*s(t*4))
+    d(x,b,32,B);d(x,b,28,(i+v)%2===tool?'#d1ffde':W)
+    weather(x,b,(i+v)%2)
+    if(wrong===i){u.ring(x,b,34,P,5);l(x+29,b-24,x+39,b-34,B,7);l(x+29,b-34,x+39,b-24,B,7)}
+   }
+  })
+  clouds=clouds.filter(a=>(a.t+=dt)<.49)
+  clouds.forEach(({x,y,w,t})=>N(8,i=>{
+   const dx=40*s(i*PI/4),dy=40*k(i*PI/4)
+   if(w)l(x+dx,y-108+(i%3)*11+120*t,x+dx,y-100+(i%3)*11+120*t,C,4)
+   else star(x+dx*(1+t),y+dy*(1+t),6-10*t,Y)
+  }))
+  p(36,346,1,pulse>0||u.n===3?'cheer':'idle')
+ }} })
 wild('A bath for Mochi','🐶','dog puppy muddy pet bath grooming bubbles puppy',
 'At the trailhead, Mochi shook wet dirt across the front of your new shirt. You took one look at my horrified face and hugged him. The three of us smelled like pond water on the bus home.',
 'Our smallest passenger has brought half a mud puddle aboard.','Mochi shakes off the last drop on our clean sleeves.',
 'Rub across each muddy spot until it bubbles. When all six are clean, tap the shower to rinse Mochi.',7,
 u=>{
- let {r,d,q,pet,score,chip}=u,a=[[214,101],[369,95],[302,144],[236,194],[378,199],[301,220]],x=475,y=171,wash=0
- const scrub=[0,0,0,0,0,0]
- let active=false
- function rub(X,Z){
+ const {r,d,q,p,score,chip,say,tone}=u
+ const spots=[[214,101],[369,95],[302,144],[236,194],[378,199],[301,210]]
+ const need=u.g.easy?80:96,scrub=N(6,()=>0),bubbles=N(6,()=>0)
+ let x=475,y=171,wash=0,active=false,rinse=false,blink=0,warned=false
+ const overShower=(X,Y)=>h(X-509,Y-89)<55||a(X-509)<55&&a(Y-155)<24
+ function rub(X,Y){
   if(!active)return
-  const steps=Math.ceil(h(x-X,y-Z)/7)||1,dx=(X-x)/steps,dy=(Z-y)/steps
-  for(let m=0;m<steps;m++){x+=dx;y+=dy
-   if(u.n<6)a.forEach(([i,j],b)=>{if(i&&h(x-i,y-j)<38){
-    scrub[b]+=h(dx,dy)
-    if(scrub[b]>74){a[b][0]=0;score(i,j,'Clean spots');if(u.n===6)u.say('All clean! Tap the shower on the right.')}
-   }})
+  const dx=X-x,dy=Y-y,len=h(dx,dy)
+  if(!len)return
+  // Count only the part of a stroke inside the muddy circle. One long
+  // swipe and the same path split into many events clean the same amount.
+  spots.forEach(([i,j],b)=>{
+   if(scrub[b]>=need)return
+   const px=i-x,py=j-y,along=(px*dx+py*dy)/len,across=(px*dy-py*dx)/len
+   if(a(across)>=38)return
+   const reach=sqrt(38*38-across*across)
+   const inside=min(len,along+reach)-max(0,along-reach)
+   if(inside<=0)return
+   scrub[b]=min(need,scrub[b]+inside)
+   if(scrub[b]>=need-1e-7){
+    scrub[b]=need;bubbles[b]=.7;blink=.23
+    score(i,j,'Clean spots')
+    if(u.n===6){active=false;say('All clean! Tap the shower.')}
+   }
+  })
+  x=X;y=Y
+ }
+ return{own:true,reveal:true,cancel(){active=rinse=false},
+ tap(X,Y){
+  if(wash)return
+  x=X;y=Y
+  if(u.n===6){
+   rinse=overShower(X,Y)
+   if(!rinse)say('Tap the shower on the right.')
+   return
   }
- }
- return{cancel(){active=false},tap(X,Z){active=true;x=X;y=Z;if(u.n===6&&h(x-509,y-105)<76&&!wash)wash=1},
- up(X,Z){if(Number.isFinite(X)&&Number.isFinite(Z))rub(X,Z);active=false},move:rub,draw(t,b){
- let j=instant?139:139+3*s(5*t)+(wash?4*s((wash-1)*23):0)
- if(!studioPaint(u.g.c,u.g.look,300,j-13,251,instant?0:.026*s(t*3)+(wash?.05*s((wash-1)*23):0),wash?1:0))pet(300,j,'#f6bd79',4);a.forEach(([x,y],i)=>{if(x){cel(x,y,4.95-2.3*scrub[i]/75,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})}else cel(300+128*s(y),y-86*((t+y*.03)%1),4,foam,{k:'#fff',x:'#b4eefeac'})})
- if(!wash&&u.n<6)a.forEach(([x,y],i)=>{
-  if(!x||!scrub[i])return
-  const n=Math.floor(16*scrub[i]/74)
-  N(n,j=>{let angle=j*.393;d(x+26*s(angle),y-26*k(angle),3,W)})
- })
- r(118,249,364,70,B);r(125,255,350,57,'#3985ad');r(133,261,334,42,'#5cbfd4')
- N(3,i=>r(146+111*i,274,66,7,C));r(107,235,386,35,B);r(113,241,374,22,C);r(118,241,364,8,W)
- N(13,i=>cel(130+i*28,248+3*s(i+t*4),3.6+.5*s(i*3+t),foam,{k:'#a2d9ed',x:'#fff9e9',u:'#d3f4ff',j:'#a2d9ed'}))
-
- N(6,i=>{const x=211+i*36;d(x,287,13,B);d(x,287,10,scrub[i]>74?'#6ff1c7':S);d(x-4,283,3,W)})
- if(u.n===6&&!wash){d(509,89,45,Y);u.ring(509,89,49+2*s(t*6),W,3);chip(509,155,'Rinse!')}
- q('🚿',509,89,63)
- if(wash){if(instant){for(let side of [-1,1])heart(300+side*125,103,4,P)}else N(27,i=>d(177+i*10,29+(i*73+wash*195)%232,5,C));if((wash+=b)>2&&u.n===6)score(300,135,'Squeaky clean')}
- else if(u.n<6){
-  const X=active?cl(x+23,22,576):486,Z=active?cl(y-23,22,338):182+4*s(t*3)
-  q('🧽',X,Z,46)
-  if(active){d(x,y,7,C);d(x-2,y-2,3,W)}
- }
+  if(overShower(X,Y)){
+   say('Scrub '+(6-u.n)+' more '+(u.n===5?'spot.':'spots.'))
+   if(!warned)tone(53,.15)
+   warned=true;return
+  }
+  active=true
+ },
+ up(X,Y){
+  if(rinse){
+   rinse=false
+   if(overShower(X,Y)){
+    wash=1;say('Rinsing…');tone(72,.22);tone(79,.27,.12)
+   }
+  }else if(Number.isFinite(X)&&Number.isFinite(Y))rub(X,Y)
+  active=false
+ },move:rub,
+ draw(t,b){
+  if(instant)t=0
+  blink=max(0,blink-b)
+  const shake=wash&&!instant?s(cl((wash-1.2)*26,0,4*PI)):0
+  const j=139+2*s(4*t)+3*shake,eyes=wash||blink>0||!instant&&s(2.1*t)>.994
+  if(!studioPaint(u.g.c,u.g.look,300,j-13,251,.024*s(t*3)+.057*shake,eyes?1:0)){
+   const smile=eyes?pup.replaceAll('hkikh','hhkhh').replaceAll('hkkkh','hkhkh'):pup
+   cel(300+5*shake,j,10.5,smile,{p:'#ff9c99',r:'#de4060'})
+  }
+  spots.forEach(([X,Y],i)=>{
+   const progress=scrub[i]/need
+   if(progress<1){
+    cel(X,Y,4.7-1.7*progress,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})
+    if(progress>0)N(Math.ceil(16*progress),part=>{
+     const angle=part*PI/8
+     d(X+26*s(angle),Y-26*k(angle),3,W)
+    })
+   }else if(!wash){
+    bubbles[i]=max(0,bubbles[i]-b)
+    const z=instant?0:bubbles[i]
+    if(z)cel(X+9*s(i+z*6),Y-48*(1-z/.7),4*z,foam,{k:'#fff',x:'#b4eefeac'})
+    star(X+8,Y-6,6,'#fffde3')
+   }
+  })
+  r(118,249,364,70,B);r(125,255,350,57,'#3985ad');r(133,261,334,42,'#5cbfd4')
+  N(3,i=>r(146+111*i,274,66,7,C));r(107,235,386,35,B);r(113,241,374,22,C);r(118,241,364,8,W)
+  N(13,i=>cel(130+i*28,248+2*s(i+t*4),3.6+.32*s(i*3+t),foam,{k:'#a2d9ed',x:'#fff9e9',u:'#d3f4ff',j:'#a2d9ed'}))
+  N(6,i=>{
+   const x=211+i*36
+   d(x,287,13,B);d(x,287,10,scrub[i]===need?'#6ff1c7':S);d(x-4,283,3,W)
+  })
+  p(60,339,1.14,wash||blink>0?'cheer':'idle')
+  if(!wash&&u.n===6){d(509,89,45,rinse?L:Y);u.ring(509,89,49+2*s(t*6),W,3);chip(509,155,'Rinse!')}
+  q('🚿',509,89,63)
+  if(wash){
+   if(wash<1.73&&!instant)N(36,i=>{
+    const z=(i*.376+2.7*(wash-1))%1
+    const px=485-z*(322-i%9*29),py=96+z*140-131*s(z*PI)
+    u.l(px+5,py-2,px,py,C,4)
+   })
+   else for(let side of [-1,1])heart(300+side*140,94,4,P)
+   if(wash<2){
+    wash=min(2,wash+b)
+    if(wash===2&&u.n===6)score(300,135,'Squeaky clean')
+   }
+  }else if(u.n<6){
+   const X=active?cl(x+35,22,576):486,Z=active?cl(y-32,22,338):182+4*s(t*3)
+   q('🧽',X,Z,46)
+   if(active){d(x,y,7,C);d(x-2,y-2,3,W)}
+  }
  }} })
 wild('Whistle at dusk','🐑','sheep lamb farm shepherd herding countryside hills',
 'On our walk above the farmhouse, you taught me to whistle through a blade of grass. All the sheep turned to look at us at once. I can still hear you whispering, very seriously, that the concert had sold out.',
 'Four runaway lambs have wandered out of their pen.','The last lamb squeezes in and the farmer waves goodnight.',
-'Tap behind the sheep to nudge them away from you. Steer all four into the fenced pasture on the right.',4,
+'Tap behind the lambs to move them away from you. Guide all four through the gate on the right.',4,
 u=>{
- let {r,l,pet,p,score,chip,fx}=u,px=53,py=238,flock=[[142,76],[232,238],[276,138],[375,275]],x=53,y=238,w=1
- return{own:true,tap(X,Y){x=X;y=Y;w=0;fx(x,y,C);for(let f of flock){let a=f[0]-x,b=f[1]-y,j=h(a,b)
- if(j<=174&&f[0]<478){
-  if(j<21){u.say('Tap the grass behind a lamb.');continue}
-  f[2]=a/j*326;f[3]=b/j*230
- }}},
- draw(t,dt){w+=dt;r(454,0,146,360,'#438d6699');N(26,i=>{
+ const {r,l,d,p,score,chip,fx,say,tone}=u
+ const flock=[[142,76],[240,228],[276,138],[375,275]].map(([x,y])=>({x,y,v:0,j:0,home:false,walk:0}))
+ let px=53,py=238,x=53,y=238,w=1,rail=0,hit=false
+ const gate=466,wall=432,radius=170
+ return{own:true,reveal:true,tap(X,Y){
+  x=X;y=Y;hit=false
+  if(flock.some(f=>!f.home&&h(f.x-x,f.y-y)<21)){w=0;say('Tap the grass behind a lamb.');return}
+  for(const f of flock){
+   if(f.home)continue
+   const dx=f.x-x,dy=f.y-y,dist=h(dx,dy)
+   if(dist>radius)continue
+   f.v=dx/dist*326;f.j=dy/dist*230;hit=true
+  }
+  if(hit){
+   fx(x,y,C)
+   if(w>.14)tone(74,.14)
+   say(u.n+' / 4 · Through the gate')
+  }else say('Tap closer to a lamb.')
+  w=0
+ },
+ draw(t,dt){
+  if(instant)t=0
+  w+=dt;rail=max(0,rail-dt)
+  r(454,0,146,360,'#438d6699')
+  N(26,i=>{
    let x=469+((i*53)%126),y=61+((i*37)%248)
    l(x,y,x-4+s(t*3+i),y-8,'#98db78',2.3);l(x,y,x+5+s(t*3+i),y-6,'#b5eb7f',2)
-   if(!(i%3))u.d(x-3,y-8,2.5,W)
- })
- N(6,i=>{l(463+i*26,12,463+i*26,72,S,11);l(463+i*26,289,463+i*26,341,S,11)})
- l(459,49,600,49,Y,8);l(459,320,600,320,Y,8);chip(526,24,'Home')
- if(w<.56)u.ring(x,y,instant?16:174*w/.56,W,4)
- flock.forEach((f,i)=>{let [a,b,v=0,j=0]=f
- if(a<478){
- const stride=-Math.expm1(-dt*3.3)/3.3
- a=cl(a+stride*v,38,478);b=cl(b+stride*j,40,314);if(a>=478){a=516+i%2*55;b=113+88*(i>>1);score(a,b,'Home safe')}
- flock[i]=[a,b,v*Math.exp(-dt*3.3),j*Math.exp(-dt*3.3)]}
- oval(a,b+25,22,6,'#31172e66')
- pet(a,b+(instant?0:4*s(7*t+i)),W,.95,B)
- if(a>=478)heart(a,b-38+3*s(t*3+i),2.3,P)})
- if(instant){px=x;py=y}else{px+=cl(x-px,-dt*860,dt*860);py+=cl(y-py,-dt*660,dt*660)}p(px,cl(py+22,54,352),1,!instant&&w<.27?'run':w<.55?'throw':'idle')}}})
+   if(!(i%3))d(x-3,y-8,2.5,W)
+  })
+  // The bright gap between the two rails is the only way in.
+  for(const y of [4,291]){
+   N(6,i=>{
+    const x=455+i*27
+    r(x,y,15,65,B,5);r(x+3,y+2,9,60,'#bf6e4d',3)
+    r(x+4,y+3,7,5,'#ffd986',2);r(x+5,y+9,2,48,'#efaa65')
+   })
+   r(453,y+25,148,16,B,3);r(456,y+28,144,10,Y);r(456,y+28,144,3,W)
+   N(6,i=>d(463+i*27,y+32,2,S))
+   d(462,y===4?64:295,10,B);d(462,y===4?64:295,7,rail>0?P:L)
+  }
+  chip(527,26,'Home')
+  if(u.n<4){
+   N(2,i=>{
+    const x=450+i*15+(instant?0:2*s(t*4)),y=180
+    for(const [color,width] of [[B,10],[rail?Y:W,5]]){
+     l(x-6,y-12,x+5,y,color,width);l(x+5,y,x-6,y+12,color,width)
+    }
+   })
+  }
+  if(w<.48)u.ring(x,y,instant?18:hit?radius*w/.48:24,hit?W:P,4)
+  if(instant){px=x;py=y}else{px+=cl(x-px,-dt*860,dt*860);py+=cl(y-py,-dt*660,dt*660)}
+  p(cl(px,30,568),cl(py+22,54,352),1,!instant&&hit&&w<.27?'run':hit&&w<.55?'throw':u.n===4?'cheer':'idle')
+  const stride=-Math.expm1(-dt*3.3)/3.3,drag=Math.exp(-dt*3.3)
+  flock.forEach((f,i)=>{
+   if(!f.home&&dt>0){
+    f.x=cl(f.x+stride*f.v,65,gate);f.y=cl(f.y+stride*f.j,55,305)
+    f.v*=drag;f.j*=drag
+    if(f.x>wall&&(f.y<90||f.y>270)){
+     // The fence blocks the horizontal push, but a diagonal tap can still
+     // guide a lamb along it. Never move a lamb through a solid rail.
+     f.x=wall;f.v=0
+     if(!rail)tone(51,.16)
+     say('Aim for the gap between the rails.')
+     rail=.75
+    }
+    if(f.x>=gate){f.home=true;score(f.x,f.y,'Home safe')}
+   }
+   if(f.home){
+    f.walk=instant?1:min(1,f.walk+dt*2.3)
+    const z=smooth(f.walk)
+    f.drawX=mix(f.x,503+i%2*64,z);f.drawY=mix(f.y,125+108*(i>>1),z)
+   }else{f.drawX=f.x;f.drawY=f.y}
+   const speed=f.home?4*f.walk*(1-f.walk):min(1,h(f.v,f.j)/184)
+   const X=f.drawX,Y=f.drawY
+   const hop=instant?0:speed*9*a(s(12*t+i))+(speed?0:1.3*s(3*t+i))
+   oval(X,Y+25,24-hop*.45,6,'#31172e77')
+   const grin=f.home||!instant&&s(t*1.73+i*2)>.997
+   const wool=grin?fleece.replace('kwmikmmmkimwk','kwmmmmmmmmmwk'):fleece
+   cel(X,Y-hop,3.8,wool)
+   if(f.home)heart(X,Y-39-hop,2.3,P)
+  })
+ }} })
 wild('Wildlife in focus','🦉','owls wildlife photos camera bird owl birds hike forest',
 'At the campsite you spent twenty minutes holding a branch out of my way while I tried to photograph an owl. The picture came out blurry. The one I kept is the next frame, your face peeking between the leaves.',
 'Three owls are taking turns posing for our travel album.','All three portraits turn out perfectly round.',
 'Slide the lens over the owl. When the ring fills, tap the camera or press C before the owl moves out. Take three portraits.',3,
 u=>{
  let {r,d,l,q,eyes,ring,score,say}=u,x=155,y=199,f=0,bx,by,aimed=false,flash=0
- return{tap(X,Y){if(X>464&&Y>230){if(aimed&&f>=.99&&h(x-bx,y-by)<76){score(bx,by,'Portraits');f=0;aimed=false;flash=.34}else say(u.g.look?'Keep the subject inside the ring until it turns gold.':'Keep the lens on the owl until it turns gold.')}
- else{x=X;y=Y;aimed=true}},move(X,Y){if(X<475||Y<230){x=X;y=Y;aimed=true}},
- up(X,Y){if(aimed&&(X<475||Y<230)){x=X;y=Y}},cancel(){aimed=false;f=0},
+ const shutter=(x,y)=>x>=464&&x<=588&&y>=234&&y<=345
+ const ready=()=>aimed&&f>=.99&&h(x-bx,y-by)<76
+ const aim=(X,Y)=>{if(!shutter(X,Y)){x=X;y=Y;aimed=true}}
+ let locked=false,miss=0
+ return{tap(X,Y){
+  if(!shutter(X,Y))return aim(X,Y)
+  if(ready()){
+   score(bx,by,'Portraits');f=0;aimed=locked=false;flash=.34;miss=0
+  }else{
+   if(!miss)u.tone(48,.12)
+   miss=.48;say(aimed&&h(x-bx,y-by)<76?'Wait for the gold ring.':'Center the lens on '+(u.g.look?'your subject.':'the owl.'))
+  }
+ },move:aim,up(X,Y){if(aimed)aim(X,Y)},cancel(){aimed=locked=false;f=0;say('Move the lens to focus.')},
  draw(t,b){let i=u.n;bx=295+156*s(.54*t+i*3);by=123+53*k(.85*t+i*5)
+ // The subject keeps moving. Only decorations pause in reduced motion.
+ if(instant)t=0
  const memory=u.g.detail
  if(memory?.train){
   // The evening local sits just below the perch. The enamel plate belongs
@@ -6667,51 +6888,91 @@ u=>{
  }else{ l(bx-65,by+34,bx+80,by+33,S,11);cel(bx,by,4.9,'..k.........k/..kk..kkk..kk/..kbkkhhhkkbk/.kbhhhhhhhhhbk/.kbwwwbhbwwwbk/kbwiiwwwwwiiwbk/kbwikkwwwkkiwbk/kbwkkkkykkkkwbk/kbpwwwhhhwwwpbk/.kbhwwwywwwhbk/.kbbhfffffhbbk/.kkbhyfyfyhbkk/..kkbhfffhbkk/...kbbhhhbbk/....kyykyyk/....kkkkkkk',{b:[S,'#bd7045','#62517e'][i%3]})
 }
  f=cl(f+b*(aimed&&h(x-bx,y-by)<76?1.52:-.96),0,1)
+ miss=max(0,miss-b)
+ if(ready()!==locked){
+  locked=!locked
+  if(locked){u.tone(76,.12);miss=0;say('In focus · Tap the camera.')}
+  else say('Follow the subject to refocus.')
+ }
  flash=max(0,flash-b)
  if(flash&&!instant)r(0,0,600,360,'rgba(255,251,218,'+flash+')')
- ring(x,y,76,B,8);ring(x,y,76,f>=.99?Y:W,4)
+ ring(x,y,76,B,8);ring(x,y,76,locked?Y:W,4)
  let c=u.g.c;c.beginPath();c.arc(x,y,69,-1.57,-1.57+f*6.28);c.lineWidth=8;c.strokeStyle=Y;c.stroke()
- N(u.n,i=>{r(17+i*61,15,55,63,W,5);r(21+i*61,19,47,42,B);if(!studioPaint(u.g.c,u.g.look,44+i*61,41,45,0,i===1?1:0)){d(44+i*61,41,16,'#b88c65');eyes(44+i*61,43,.85)}});r(470,240,112,100,B,26);r(475,245,102,89,f>=.99?Y:'#53416b',21)
+ // Stack the portraits outside the subject's path, even at the top left.
+ N(u.n,i=>{
+  const y=41+i*67
+  r(12,y-27,55,62,W,5);r(16,y-23,47,42,B)
+  if(!studioPaint(u.g.c,u.g.look,39,y,45,0,i===1?1:0)){d(39,y,16,['#b88c65','#bd7045','#62517e'][i]);eyes(39,y+2,.85)}
+ })
+ r(470,240,112,100,B,26);r(475,245,102,89,locked?Y:miss?'#af394e':'#53416b',21)
  if(memory?.petName){
   r(301,300,157,39,'#512337',6);r(305,303,149,31,'#fff3cd',4)
   fitInk(trimLabel(memory.petName,17),380,319,139,20,B,u.g.c)
  }
- q('📷',526,286,55)
- if(f>=.99){for(let j of [-1,1])star(526+j*36,266+3*s(t*6),6,W)}
- if(f>=.99)u.chip(525,213,"Snap!",A)
+ cel(526,287,4,'.....kkkkkkk/..kkkkyyyyykkk/.kppkkwwwwwkkwk/kkkkkkkkkkkkkkkk/kwwwwwkkkkwwwwwk/kiwwkkjuujkkwwvk/kvwkjuxxxuujkwvk/kppkjxiiixujkppk/krrkjxxiiuujkrrk/krrrkkjuujkkrrrk/keeeekkkkkeeeeek/kkkkkkkkkkkkkkkk')
+ if(locked){
+  for(let j of [-1,1])star(526+j*36,263+3*s(t*6),6,W)
+  u.chip(525,213,"Snap!",A)
+ }
  if(!aimed&&flash===0&&u.n===0)u.chip(memory?.petName?192:287,memory?.train?327:312,'Move the lens')
  }}})
 wild('Low tide treasures','🐚','beach shells sand coast sea ocean beachcombing bucket collecting',
 'Below the old lifeguard tower we made a rule that we could only take the prettiest shell home. You picked a chipped one with a tiny spiral inside. I still put it in my coat pocket before long trips.',
 'Our favorite shells are hiding under the tide.','A scallop shell joins the treasures tucked in our basket.',
-'Use three rectangles to collect all six shells. Drag across the sand or tap opposite corners. A crab empties your bucket.',6,
+'Drag a net or tap opposite corners. Gather six shells in three nets. A crab empties your bucket.',6,
 u=>{
- let {r,q,say,score,pond}=u,box,trace=0,corners,bucket=[],casts=0,list=[[112,72],[272,64],[493,82],[129,245],[302,259],[475,232]],crabs=[[381,135],[207,168]]
- let drag=null
- function cast(x,y){
- drag=null
- if(!box){u.tone(63);box=[x,y];say('Drag or tap the other corner.');return}
- if(h(box[0]-x,box[1]-y)<15){box=null;say('Pick a new corner.');return}
- let [i,j]=box,test=([a,b])=>(a-i)*(a-x)<=0&&(b-j)*(b-y)<=0;corners=[min(x,i),min(y,j),a(x-i),a(y-j)];trace=.5;box=null
- let caughtCrab=crabs.some(test);casts++
- let pile=list.filter(test)
- if(!caughtCrab){list=list.filter(o=>!test(o));bucket.push(...pile)}
- if(!list.length){bucket.forEach(z=>score(...z,u.g.look?'Treasures':'Shells'));return}
- if(caughtCrab||casts===3){trace=.3;u.tone(46);list=list.concat(bucket);bucket=[];casts=0;return say((caughtCrab?'A crab got in!':'Out of nets.')+' Try long, narrow rectangles.')}
- if(pile.length)u.joy(...pile[0]);say(bucket.length+(u.g.look?' / 6 treasures · ':' / 6 shells · ')+(3-casts)+' nets left')}
- return {tap:cast,
- move(x,y){if(box)drag=[x,y]},
- cancel(){box=drag=null;say('Pick a new corner.')},up(x,y){if(box&&h(x-box[0],y-box[1])>28)cast(x,y);drag=null},
- draw(t,b){r(0,0,600,360,'#ffc6749e');pond(298+7*s(t*2));if((trace-=b)>0)r(...corners,'#fff9')
+ let {r,q,say,pond}=u,box,trace=0,corners,bucket=[],casts=0,list=[[112,72],[272,64],[493,82],[129,245],[302,259],[475,232]],crabs=[[381,135],[207,168]]
+ let drag=null,second=false,held=false,trap=false,finished=false
+ const inside=([i,j],[x,y])=>([a,b])=>(a-i)*(a-x)<=0&&(b-j)*(b-y)<=0
+ const left=()=>casts===2?'1 net left':(3-casts)+' nets left'
+ function cast(end){
+  const test=inside(box,end),[i,j]=box,[x,y]=end,pile=list.filter(test)
+  box=null;trap=crabs.some(test)
+  if(!trap&&!pile.length){say('Empty net · Try again.');u.tone(50,.13);return}
+  corners=[min(x,i),min(y,j),a(x-i),a(y-j)];trace=.48;casts++
+  if(!trap){list=list.filter(o=>!test(o));bucket.push(...pile)}
+  // One closing chord from the win screen, not six simultaneous pings.
+  if(!list.length){finished=true;u.g.win();return}
+  if(trap||casts===3){
+   u.tone(46);list=list.concat(bucket);bucket=[];casts=0
+   return say((trap?'A crab got in!':'Out of nets.')+' Try long, narrow nets.')
+  }
+  u.joy(...pile[0]);say(bucket.length+(u.g.look?' / 6 treasures · ':' / 6 shells · ')+left())
+ }
+ return {tap(x,y){
+  if(finished)return
+  trace=0;held=true;second=!!box
+  if(second){drag=[x,y];say('Lift to cast the net.')}
+  else{box=[x,y];u.tone(63,.15);say('Drag or tap the other corner.')}
+ },
+ move(x,y){if(held){
+  drag=[x,y]
+  if(!second&&h(x-box[0],y-box[1])>28)say('Lift to cast the net.')
+ }},
+ cancel(){
+  held=false;drag=null
+  if(!second)box=null
+  say(box?'Tap the other corner.':'Pick a new corner.')
+ },
+ up(x,y){
+  if(!held)return
+  held=false;drag=null
+  const dist=h(x-box[0],y-box[1])
+  if(second&&dist<22){box=null;say('Pick a new corner.');return}
+  if(second||dist>28)cast([x,y]);else say('Tap the other corner.')
+ },
+ draw(t,b){
+ if(instant)t=0
+ r(0,0,600,360,'#ffc6749e');pond(298+7*s(t*2))
+ if((trace-=b)>0)r(...corners,trap?'#f3465b80':'#fff9')
  if(drag&&box){
-  const [i,j]=box,[x,y]=drag
-  const inside=([cx,cy])=>(cx-i)*(cx-x)<=0&&(cy-j)*(cy-y)<=0
-  const risk=crabs.some(inside),edge=risk?'#a61d36':A
+  const [i,j]=box,[x,y]=drag,test=inside(box,drag)
+  const risk=crabs.some(test),edge=risk?'#a61d36':A
   r(min(i,x),min(j,y),a(x-i),a(y-j),risk?'#f3465b5e':'#acf8dc82')
   for(let X of [i,x])u.l(X,j,X,y,edge,4)
   for(let Z of [j,y])u.l(i,Z,x,Z,edge,4)
-  for(const [cx,cy] of list)if(inside([cx,cy]))u.ring(cx,cy,37,Y,3)
-  for(const [cx,cy] of crabs)if(inside([cx,cy]))u.chip(cx,cy-47,'!',edge)
+  for(const [cx,cy] of list)if(test([cx,cy]))u.ring(cx,cy,37,Y,3)
+  for(const [cx,cy] of crabs)if(test([cx,cy]))u.chip(cx,cy-47,'!',edge)
  }
  N(38,i=>u.d(i*153%600,i*173%292,3,W));if(box){let [i,j]=box;if(!drag){u.l(0,j,600,j,B,2);u.l(i,0,i,360,B,2)}
  u.d(i,j,12,B);u.d(i,j,9,P);u.d(i-2,j-2,3,W)}
@@ -6722,40 +6983,63 @@ u=>{
  for(let j of [-1,1])cel(x+j*29,z-10+4*s(t*6+j),4,'.k..k/kpkkrk/kpprrk/.krrk/..kk/..kk')
  cel(x,z,4,'...kk...kk/..kwwk.kwwk/..kikk.kkik/.kprrrrrrrpk/kppprrrrrpppk/krrrppkkpprrk/.krrrhhhhrrk/kkkkrrrrrkkkk/k..kkkkkkk..k/..kk.....kk',{r:'#df3d50'})})
 
- u.chip(307,330,box?'Other corner':(3-casts)+' nets left')
+ const risk=drag&&box&&crabs.some(inside(box,drag))
+ u.chip(307,330,risk?'Crab!':drag?list.filter(inside(box,drag)).length+' / 6 in net':box?'Other corner':left(),risk?'#a61d36':B)
  }}})
 wild('Honey for two','🐝','honey bees bee bloom flower garden spring pollination picnic',
 'There was a bumblebee in the jam jar at our picnic by the footbridge. You fished it out on a spoon. We sat with our knees touching until its little wings dried and it vanished into the lavender.',
 'The old orchard needs one more honey run before the rain.','Even the branches above the picnic blanket are blooming.',
-'Tap a star flower to gather pollen. Visit two plain flowers to share it. Refill at either star as needed.',6,
+'Tap a star to gather pollen, then two blue flowers. Refill at either star until all six bloom.',6,
 u=>{
- let {bloom,d,q,score,say,joy}=u,x=91,y=161,load=0,dest=-1,open=[],flowers=[[95,158],[508,158],[203,70],[310,74],[407,76],[180,243],[306,247],[419,234]]
+ let {bloom,d,score,say,joy}=u,x=92,y=153,load=0,open=[],route=[],flowers=[[95,158],[508,158],[203,70],[310,74],[407,76],[180,243],[306,247],[419,234]]
+ // Reserve up to one pollen run. Rapid taps must not redirect the bee
+ // halfway across the garden, or spend the last grain twice.
  return {tap(a,b){
- let best=54,choice=-1
- flowers.forEach(([i,j],index)=>{
-  const dist=h(i-a,j-b)
-  if(dist<best){best=dist;choice=index}
- })
- if(choice<0)return
- if(open[choice])return say('That flower is blooming already.')
- if(choice<2&&load===2)return say('Full of pollen! Pick a blue flower.')
- if(choice>=2&&!load)return say('Refill at a star flower.')
- dest=choice
-},
+  let best=54,choice=-1
+  flowers.forEach(([i,j],index)=>{
+   const dist=h(i-a,j-b)
+   if(dist<best){best=dist;choice=index}
+  })
+  if(choice<0)return say('Tap a flower.')
+  if(open[choice])return say('That flower already has a heart.')
+  if(route.includes(choice))return
+  const pollen=route.reduce((n,z)=>z<2?2:n-1,load)
+  if(choice<2&&pollen===2)return say('Full of pollen! Pick a blue flower.')
+  if(choice>=2&&!pollen)return say('Refill at a star flower.')
+  if(route.length===3)return say('Let the bee catch up.')
+  route.push(choice)
+  say(choice<2?'Now tap two blue flowers.':pollen===2?'Pick one more blue flower.':'Next, refill at a star.')
+ },
  draw(t,dt){
  if(instant)t=0
+ if(route.length&&dt>0){
+  const dest=route[0],[i,j]=flowers[dest],m=h(i-x,j-y)||.01,z=instant?1:min(1,dt*448/m)
+  x+=(i-x)*z;y+=(j-y)*z
+  if(z===1){
+   route.shift()
+   if(dest<2){load=2;joy(x,y);if(!route.length)say('Tap two blue flowers.')}
+   else{load--;open[dest]=1;score(x,y,'Flowers')}
+  }
+ }
  u.chip(300,323,'Pollen '+load+' / 2')
+ let a=x,b=y
+ route.forEach((dest,r)=>{
+  let [i,j]=flowers[dest],n=Math.ceil(h(i-a,j-b)/15)
+  N(n,k=>d(a+(i-a)*k/n,b+(j-b)*k/n,3,r?W:Y))
+  a=i;b=j
+ })
  flowers.forEach(([i,j],b)=>{
- if(b===dest)u.ring(i,j,44+2*s(t*6),W,2)
+ const next=route.indexOf(b)
+ if(next>=0)u.ring(i,j,44+2*s(t*6),next?W:Y,next?2:4)
  if(!load&&b<2)N(6,v=>{
   let a=v*1.047+t*.6
   d(i+44*s(a),j+44*k(a),3,Y)
  })
  bloom(i,j,b<2?P:open[b]?W:'#98aece',1.4)
- if(b<2)q('★',i,j,30,B);if(open[b])q('♥',i,j,21,B)})
- if(dest>=0){let [i,j]=flowers[dest],m=h(i-x,j-y)||.01,z=instant?1:min(1,dt*412/m);x+=(i-x)*z;y+=(j-y)*z
- if(z===1||m<6){if(dest<2){load=2;joy(x,y);say('Two loads of pollen ready.')}else if(!open[dest]){if(load){load--;open[dest]=1;score(x,y,'Flowers')}else say('Refill at a star flower.')}dest=-1}}
- if(dest>=0){let [a,b]=flowers[dest];N(6,i=>d(x+(a-x)*i/6,y+(b-y)*i/6,3,Y))};let j=y-29+5*s(t*7)
+ if(b<2)cel(i,j,3,'......k/.....kyk/.....kik/....kyiyk/kkkkkyyykkkkk/kyiyyyyyyyyyk/.kyyyyyyyyyk/..kyyyyyyyk/...kyyyyyk/...kyyhyyk/..kyykkyyyk/..kyk...kyk/..kk.....kk')
+ if(open[b])cel(i,j,2.7,'.kkk..kkk/kippkkpprk/kpppprrrrk/kprrrrrrrk/.krrrrrrk/..krrrrk/...krrk/....kk')
+ })
+ let j=y-33+3*s(t*7)
  cel(x-7,j-13+4*s(29*t),3.8,'.kkk..kkk/kixukkiixk/kxxxukxxuk/.kuuuuuuk/..kkkkkk')
  cel(x,j,3.5,'..........k..k/....kkkkkk.kk/...kyykeyykkk/..kyiykyyyyyyk/.kyyykyyyikyyk/kkyyykyyykkyyk/.khhhkhyyypprk/..khhkhhhhyhk/...kkkkkkkkk',{e:B})
  N(load,i=>cel(x-31-i*15,j,2.6,'..kk/.kiyk/kyyyyk/.khhk/..kk'))
@@ -6763,21 +7047,32 @@ u=>{
 wild('To the breakers','🐢','turtle turtles coastal rescue ocean sea crossing hatchlings sand',
 'We got up before sunrise on the last morning at the beach. You stood quietly beside me in the cool sand while the last tiny turtle made it to the surf. I was glad you knew when to stop taking photos.',
 'A hatchling needs a path through the drifting logs.','The tide carries our little traveler back to the reef.',
-'Tap a ring on the next row to swim there. Dodge the drifting logs as you land. A bump sends you back to shore.',5,
+'Tap a gold ring. Arrows show which way the logs drift. Land in a gap five times. A bump sends you back to shore.',5,
 u=>{
- let {r,d,q,pond,say,joy}=u,lane=0,y=316,v=0,x=300,travel=0,wait=0,to=0,from=0
+ let {r,d,q,pond,say,joy}=u,pressed=0,lane=0,y=316,v=0,x=300,travel=0,wait=0,to=0,from=0
  const X=(i,t)=>((t*(95+14*i)+113*i)%716)-58
  const track=[3,2,3,3,2],cx=(i,j)=>[80,190,300,410,520][(j+[1,0,2,0,1][i])%5]
+ function pick(x,y){
+  const choices=N(track[lane],i=>cx(lane,i))
+  return choices.find(a=>h(x-a,y-(261-lane*55))<46)
+ }
  return{tap(a,b){
   if(lane>=5||travel||wait>0)return
-  let choices=N(track[lane],i=>cx(lane,i)),Z=choices.find(u=>h(a-u,b-(261-lane*55))<43)
-  if(Z==null)return say('Tap a gold ring in the next row.')
-  from=x;to=Z;travel=.54;u.tone(57+lane*2)
+  pressed=pick(a,b)||0
+  if(!pressed)say('Tap a gold ring in the next row.')
  },
- draw(t,b){v+=b;pond(16);r(0,299,600,61,'#fbc985')
+ cancel(){pressed=0},
+ up(a,b){
+  if(!pressed)return
+  const target=pressed;pressed=0
+  if(target!==pick(a,b))return say('Tap a ring to swim.')
+  from=x;to=target;travel=.54;u.tone(57+lane*2)
+ },
+ draw(t,b){v+=b;if(instant)t=0
+ pond(16);r(0,299,600,61,'#fbc985')
  N(5,i=>{
   let j=261-i*55
-  if(i===lane)N(track[i],z=>{let a=cx(i,z)
+  if(i===lane&&!wait&&!travel)N(track[i],z=>{let a=cx(i,z)
    u.ring(a,j,24+1.8*s(t*6+z),B,7);u.ring(a,j,24+1.8*s(t*6+z),Y,4)})
   for(let k=0;k<2;k++){
    let a=(X(i,v)+58+358*k)%716-58,xx=i%2?600-a:a
@@ -6786,24 +7081,33 @@ u=>{
    d(xx+40,j,10,'#dea165');d(xx+40,j,5,S)
    u.l(xx-24,j-10,xx-9,j-17,L,8);u.l(xx-24,j-10,xx-31,j-20,A,9)
    const forward=i%2?-1:1
+   if(i===lane&&!wait){
+    // The current alternates. Keep its arrow attached to the moving wood.
+    const nose=xx+forward*10
+    for(let dir of [-1,1]){
+     u.l(nose-forward*13,j+dir*8,nose,j,B,8)
+     u.l(nose-forward*13,j+dir*8,nose,j,W,4)
+    }
+   }
    for(let q=0;q<3;q++)r(xx-forward*(67+q*8)-8,j-7+q*8+2*s(t*5+q),16,2,'#c9f9ff94')
   }
-  if(i===lane)N(track[i],z=>{
-   const X=cx(i,z),chosen=travel&&to===X
+  if(i===lane&&wait<=0)N(track[i],z=>{
+   const X=cx(i,z),chosen=travel?to===X:pressed===X
+   if(travel&&!chosen)return
    u.ring(X,j,25+1.8*s(t*6+z),chosen?W:Y,chosen?5:2)
    if(chosen)d(X,j,6,W)
   })
  })
- if(wait>0){wait-=b;u.ring(x,y,39-45*wait,C,3)
+ if(wait>0){wait=max(0,wait-b);u.ring(x,y,instant?37:39-45*wait,'#ff8888',5)
   if(!instant)N(9,i=>{const elapsed=.48-wait;d(x+79*elapsed*s(i*.7),y+23*elapsed*k(i*.7)-99*elapsed+220*elapsed*elapsed,3+2*s(i),W)})
-  if(wait<=0){lane=0;x=300;y=316;say('Back on shore · Tap a gap in the first row.')}}
+  if(wait<=0){lane=0;x=300;y=316;say('Back on shore · Tap a gold ring.')}}
  else if(travel){
   const landing=v-max(0,b-travel)
   travel=max(0,travel-b);let z=1-travel/.54
   x=from+(to-from)*z;y=316-lane*55-z*55-(instant?0:22*s(z*3.14159))
   if(!travel){
    const log=X(lane,landing),dist=a((lane%2?600-x:x)-log)%358
-   if(min(dist,358-dist)<75){u.tone(46);wait=.48;u.fx(x,y,C);say('Caught by a log. Lead the gap as it moves.')}
+   if(min(dist,358-dist)<75){u.tone(46);wait=.48;u.fx(x,y,C);say('Log! Aim ahead of the gap.')}
    else{lane++;joy(x,y);say(lane+' / 5  ·  Toward the sea')}
   }
  }
@@ -6817,21 +7121,40 @@ wild('The fox in the stars','🌌','sky stars constellations night astronomy moo
 'The night fox has lost its outline in a cloud.','Two bright ears point us toward the next stretch of sky.',
 'Join the stars from 1 to 8 to draw the night fox. Tap each star or slide along the trail.',8,
 u=>{
- let {l,r,d,q,ring,score,say}=u,pts=skyPaths[u.g.look?.key]||skyPaths.fox
- function trace(x,y){
- const dist=i=>h(pts[i][0]-x,pts[i][1]-y)
- let j=pts.reduce((chosen,_,i)=>dist(i)<(chosen===-1?47:dist(chosen))?i:chosen,-1)
- if(j===u.n){score(...pts[j],'Stars joined')}
- else if(j>u.n)say('Find star '+(1+u.n)+' next.')}
- let last=null
+ const {l,r,d,q,ring,score,say}=u,key=u.g.look?.key||'fox',pts=skyPaths[key],edges=starLinks(key)
+ let last=null,wrong=-1,warning=0
+ function nearest(x,y){
+  const dist=i=>h(pts[i][0]-x,pts[i][1]-y)
+  return pts.reduce((chosen,_,i)=>dist(i)<(chosen===-1?47:dist(chosen))?i:chosen,-1)
+ }
+ function join(j){
+  warning=0
+  score(...pts[j],j+1===pts.length?'Stars joined':'Find star '+(j+2))
+ }
  function stroke(x,y){
   if(!last)return
-  const [a,b]=last,n=Math.max(1,Math.ceil(h(x-a,y-b)/14))
-  for(let i=1;i<=n&&u.n<pts.length;i++)trace(a+(x-a)*i/n,b+(y-b)*i/n)
+  const [a,b]=last,n=max(1,Math.ceil(h(x-a,y-b)/14))
+  for(let i=1;i<=n&&u.n<pts.length;i++){
+   const j=nearest(a+(x-a)*i/n,b+(y-b)*i/n)
+   if(j===u.n)join(j)
+  }
   last=[x,y]
  }
- return {tap(x,y){last=[x,y];trace(x,y)},move:stroke,up(x,y){stroke(x,y);last=null},cancel(){last=null},draw(t){if(instant)t=0;r(0,0,600,360,'#201440ba')
+ return {reveal:true,own:true,tap(x,y){
+  const j=nearest(x,y)
+  last=null
+  if(j<0||j<u.n-1||j>u.n){
+   wrong=j;warning=.52;say('Start on star '+(1+u.n)+'.');if(j>=0)u.tone(52,.16);return
+  }
+  last=[x,y]
+  if(j===u.n)join(j)
+ },move:stroke,up(x,y){stroke(x,y);last=null},cancel(){last=null},draw(t,b){
+ if(instant)t=0
+ warning=max(0,warning-b)
+ r(0,0,600,360,'#201440ba')
  N(90,i=>d(3+i*137%593,i*93%354,1.8+s(t*4+i),W));let meteor=t*113%940-165;l(meteor,meteor*.28,meteor-51,meteor*.28-14,'#fff8',3);d(meteor,meteor*.28,4,Y)
+ const complete=u.n===pts.length
+ u.p(50,346,1,complete?'cheer':'idle')
  if(u.g.detail?.constellation){
   const letters=u.g.detail.initials
   for(let j=0;j<2;j++){
@@ -6840,131 +7163,244 @@ u=>{
   }
   star(300,181,8+2*s(3*t),Y)
  }
- if(u.g.look){
-  for(let [a,b] of starLinks(u.g.look.key)){
-   const lit=Math.max(a,b)<u.n
-   if(lit)l(...pts[a],...pts[b],'#fb872e60',12)
-   l(...pts[a],...pts[b],lit?Y:'#aca5df86',lit?5:3)
+ for(const [a,b] of edges){
+  const lit=max(a,b)<u.n
+  if(lit)l(...pts[a],...pts[b],'#fb872e60',12)
+  l(...pts[a],...pts[b],lit?Y:'#aca5df86',lit?5:3)
+ }
+ // A constellation's outline and its numbered path are not always the same.
+ if(u.n&&!complete){
+  const [x,y]=pts[u.n-1],[X,Y0]=pts[u.n]
+  if(last)l(x,y,...last,'#fffcca8a',3)
+  N(8,i=>{const f=(.5+i+(instant?0:(t*1.5)%1))/9
+   d(x+f*(X-x),y+f*(Y0-y),3,C)})
+ }
+ if(complete&&key==='fox'){
+  for(const j of [-1,1]){
+   const x=300+j*68
+   glow(x,192,24,'#fa9c3e')
+   l(x-8,196,x,188,W,5);l(x,188,x+8,196,W,5)
+   l(x-5,205,x+5,205,P,4)
   }
- }else{ for(let j=1;j<pts.length;j++){let b=j===7?0:j-1;l(...pts[b],...pts[j],j<u.n?Y:'#aca5df86',j<u.n?6:3)}
- if(u.n>=7){l(...pts[6],...pts[0],Y,6);l(...pts[1],...pts[6],C,3);for(let i of [-1,1])d(300+i*72,195,8,W)}
-}
+  l(288,219,302,225,W,3);l(302,225,316,219,W,3)
+ }
  pts.forEach(([x,y],i)=>{
- const lit=i<u.n,next=i===u.n
- if(next||lit)glow(x,y,next?46:35,'#fa9c3e')
- if(next)ring(x,y,33+4*s(5*t),Y)
- if(lit){star(x,y,22+2*s(t*3+i),Y);star(x,y,12,W)}
- else{d(x,y,23,B);ring(x,y,21,next?Y:'#966fa5',2);q(String(i+1),x,y,27,W)}
-})
+  const lit=i<u.n,next=i===u.n
+  if(next||lit)glow(x,y,next?46:35,'#fa9c3e')
+  if(next)ring(x,y,33+4*s(5*t),Y)
+  if(warning&&i===wrong)ring(x,y,29,P)
+  if(lit){star(x,y,22+2*s(t*3+i),Y);star(x,y,12,W)}
+  else{d(x,y,23,B);ring(x,y,21,next?Y:'#966fa5',2);q(String(i+1),x,y,27,W)}
+ })
  }}})
 wild('Under the oak','🐿️','autumn acorns forest treasure park squirrels leaves picnic',
 'At the park near your old school, a squirrel hid an acorn right between our shoes. We finished our lunch without moving our feet. You took the long way around the bench so you wouldn’t disturb his hiding spot.',
 'A squirrel forgot where she buried two winter snacks.','She tucks one acorn into each cheek and bounds home.',
 'Hold a leaf pile to dig. Its number counts steps across and down to the acorn. Bright piles fit the clues. Four digs each.',2,
 u=>{
- let {r,q,d,chip,say,score}=u,seen={},goal=12,tries=4,round=0
+ let {r,q,d,chip,say,score}=u,seen={},goal=12,tries=4,round=0,pressed=null,found=null
  const dist=i=>a(i%6-goal%6)+a((i/6|0)-(goal/6|0))
  const valid=i=>Object.keys(seen).every(p=>a(i%6-p%6)+a((i/6|0)-(p/6|0))===seen[p])
  const bury=()=>{seen={};tries=4;goal=[4,15,7,1,14,9,11,16,12][round++%9]}
- let pressed=null
- function dig(x,y){let b=Math.round((x-80)/87),j=Math.round((y-109)/84),i=j*6+b
- if(b<0||b>5||j<0||j>2)return
- if(!valid(i))return say('Use the numbers. Only bright piles still fit.')
- if(!dist(i)){score(x,y,'Acorns found');bury();if(u.n===1){goal=16;seen[7]=dist(7)}}
- else if(!--tries){u.tone(52);bury();say('The squirrel moved it! Four new digs.')}
- else{seen[i]=dist(i);say(seen[i]===1?'One step away! Check a neighboring pile.':seen[i]+' steps away. Try another pile.');u.tone(73-seen[i])}}
- return {tap(x,y){if(y>65&&y<318){
- const i=Math.round((x-80)/87),j=Math.round((y-109)/84)
- if(i<0||i>=6||j<0||j>=3||h(x-80-i*87,y-109-j*84)>43)return
- if(!valid(i+j*6))return say('Choose a bright pile that fits the numbers.')
- pressed=[x,y,0,i+j*6]
-}},move(x,y){if(pressed&&h(x-pressed[0],y-pressed[1])>41)pressed=null},
- cancel(){pressed=null},up(x,y){
- if(pressed&&h(x-pressed[0],y-pressed[1])>41)pressed=null
- if(pressed){
-  if(pressed[2]>=.32)dig(pressed[0],pressed[1])
-  else say('Hold a pile until the ring fills.')
+ const center=i=>[80+i%6*87,109+(i/6|0)*84]
+ const nut=(x,y,z)=>cel(x,y,z,'.....kk/....kgk/..kkkkkkk/.kmhshshmk/kmhshshshmk/kkkkkkkkkkk/.khifhoobk/.kohoooobk/.koooobbbk/..kobbebk/...kbbek/....kkk')
+ const leaf='....k/..k.kok/.kokyokk/.khhyyokk/kbohyohok/.kbbyybk/..kobkok/...kkoobk/....kbkk/.....k'
+ function dig(i){
+  if(!dist(i)){
+   const [x,y]=center(i)
+   found={x,y,t:0};score(x,y,'Acorns found')
+   if(u.n===1){bury();goal=16;seen[7]=dist(7)}
+  }else if(!--tries){u.tone(52);bury();say('The squirrel moved it! Four new digs.')}
+  else{seen[i]=dist(i);say(seen[i]===1?'One step away! Check a neighboring pile.':seen[i]+' steps away. Try another pile.');u.tone(73-seen[i])}
  }
- pressed=null
-},
- draw(t,dt){if(instant)t=0;if(pressed&&(pressed[2]+=dt)>=.32){dig(...pressed);pressed=null}
- r(24,67,552,251,'#5d31489f',26);q('🐿️',196,35+4*s(t*6),57);N(u.n,i=>{r(421+i*41,32,25,28,S,12);r(417+i*41,22,33,15,Y,8)})
- chip(323,36,tries===1?'1 dig left':tries+' digs left')
- N(18,i=>{let x=80+i%6*87,y=109+(i/6|0)*84
- d(x,y,36,seen[i]?seen[i]===1?Y:W:'#743e2d')
- if(seen[i])q(String(seen[i]),x,y,31,B)
- else if(valid(i)){u.ring(x,y,34,Y,3);q('🍂',x-9,y+1,46);q('🍁',x+9,y+s(i+t*3)*4,40)}
- else{u.l(x-8,y-8,x+8,y+8,'#b27761',4);u.l(x+8,y-8,x-8,y+8,'#b27761',4)}
- if(pressed&&pressed[3]===i)N(Math.ceil(pressed[2]*75),i=>d(x+34*s(i*.262),y-34*k(i*.262),4,C))
- })}}})
+ function steady(x,y){
+  if(!pressed)return
+  const [X,Y]=center(pressed.i)
+  if(h(x-pressed.x,y-pressed.y)>41||h(x-X,y-Y)>49){
+   pressed=null;say('Stay on one leaf pile to dig.')
+  }
+ }
+ return {reveal:true,own:true,tap(x,y){
+  pressed=null
+  const c=Math.round((x-80)/87),j=Math.round((y-109)/84),i=j*6+c
+  if(c<0||c>=6||j<0||j>=3||h(x-80-c*87,y-109-j*84)>43)return
+  if(!valid(i))return say('Choose a bright pile that fits the numbers.')
+  pressed={x,y,t:0,i}
+ },move:steady,cancel(){pressed=null},up(x,y){
+  steady(x,y)
+  if(pressed)say('Hold a pile until the ring fills.')
+  pressed=null
+ },
+ draw(t,dt){
+  if(instant)t=0
+  if(pressed&&(pressed.t+=dt)>=.32){dig(pressed.i);pressed=null}
+  if(found)found.t+=dt
+  const jump=instant||!found?0:6*s(Math.PI*min(1,found.t*2))
+  r(24,67,552,251,'#5d31489f',26)
+  u.p(53,64,.94,found?.t<.65?'cheer':'idle')
+  cel(142,35-jump,3,'...kkkk/..khhhok/.khihoobk........k...k/khhhobbbk.......kok.kok/khobkkbbk.......khkkkhk/khohk.kbk......khhhoohhk/khobkkbk......khihhhhoobk/.khobkk.......khhkohokohk/.khobk........kfhkhohkofk/..khobk.......kfpfkkfppfk/...khobkk......kffkkkffk/....khhhbkkkkkkkhofffohk/.....khoohooohohhkffkhhk/......kbbbbooohhokffkobk/.......kkkkkbboobfffobk/............kbboobboobk/.............kkkbbkkkk/..............kkkkk')
+  chip(280,36,u.n===2?'Both found!':tries===1?'1 dig left':tries+' digs left')
+  for(let i=0;i<2;i++){
+   const x=458+56*i
+   d(x,35,24,B);u.ring(x,35,21,i<u.n?Y:S,2)
+   if(i<u.n&&(i<u.n-1||instant||found.t>=.56))nut(x,35,3.15)
+   else d(x,35,5,S)
+  }
+  N(18,i=>{
+   const [x,y]=center(i)
+   d(x,y,36,seen[i]?seen[i]===1?Y:W:'#623442')
+   if(seen[i])q(String(seen[i]),x,y,31,B)
+   else if(valid(i)){
+    u.ring(x,y,34,Y,3)
+    if(u.n===2&&i===goal){u.ring(x,y,25,C,3);star(x,y,14,Y)}
+    else{
+     const bob=instant?0:s(i+t*3)*2
+     cel(x-10,y+3,4.2,leaf,{h:'#fa5e3f',o:'#ce4038',y:'#ffb754'})
+     cel(x+9,y-3+bob,4.9,leaf)
+    }
+   }else{u.l(x-8,y-8,x+8,y+8,'#b27761',4);u.l(x+8,y-8,x-8,y+8,'#b27761',4)}
+   if(pressed&&pressed.i===i){
+    const n=Math.ceil(24*pressed.t/.32)
+    N(n,j=>d(x+34*s(j*.262),y-34*k(j*.262),4,C))
+    r(215,57,130,6,B,3);r(215,57,130*pressed.t/.32,6,C,3)
+   }
+  })
+  if(!instant&&found?.t<.56){
+   const f=found.t/.56
+   nut(found.x+(458+56*(u.n-1)-found.x)*f,found.y+(35-found.y)*f-32*s(f*Math.PI),4.5-f)
+  }
+ }}})
 wild('The radish raid','🐰','rabbits bunny vegetable farm garden carrot burrow critter',
 'On our first visit to the community garden, a rabbit sat in the middle of the lettuce like a tiny landlord. You offered him a radish and announced we were all paid up through June.',
 'A sleepy mole keeps turning up for the rabbits’ breakfast.','Everybody gets a radish and the mole goes back to bed.',
-'Tap six rabbits as they pop up. A miss scares one away. Look for long pink ears. Tap or press 1–6 in reading order.',6,
+'Feed six pink-eared rabbits. Tap a rabbit or its number, or press 1–6. A miss scares it away.',6,
 u=>{
- let {d,r,q,pet,say,score}=u,v=.17,m=0,f=0,hide=0,spent=-1,feed=null,spots=N(6,i=>[110+i%3*190,123+(i/3|0)*150])
+ let {d,r,q,pet,say,score}=u,v=.17,m=0,f=0,hide=0,spent=-1,feed=null,miss=null
+ const spots=N(6,i=>[110+i%3*190,123+(i/3|0)*150])
  function next(){
   let jump=[2,3,1,4,2,5,3,1,3,2,5][f++%11]
   v=0;hide=.2;m=(m+jump)%6
   if(m===spent)m=(m+1)%6
  }
- const rise=()=>min(1,v*6,(1-v)*6)
- return {key(key){
-  if(!/^[1-6]$/.test(key))return false
-  const [x,y]=spots[+key-1]
-  this.tap(x,y-41);return true
- },tap(x,y){
+ const rise=()=>instant?1:min(1,v*6,(1-v)*6)
+ function choose(j){
   if(hide>0||rise()<.45)return
-  let j=spots.findIndex(([i,b])=>h(i-x,b+19-61*rise()-y)<55&&y<b+22)
-  if(j===m){feed={at:m,time:0};spent=m;score(x,y,'Rabbits fed');next()}
-  else{say('It slipped away. Look for long pink ears!');u.tone(49);next();hide=.43}},
- draw(t,b){if(hide>0)hide-=b;else v+=b*(.64+u.n*.05)
- if(v>1){say('Another bunny is popping up!');next()}
- spots.forEach(([x,y],i)=>{r(x-62,y-23,124,46,S,24);r(x-55,y-20,110,35,B,19)
- if(hide<=0&&(m===i||i===(m+2)%6)){
- const a=y+36-61*rise()
- const ctx=u.g.c
- ctx.save();ctx.beginPath();ctx.rect(x-55,y-117,110,128);ctx.clip()
- if(i===m)pet(x,a,W,1.27,W)
- else pet(x,a,'#92725e',1.15,S);ctx.restore()}
- d(x-70,y,15,B);q(String(i+1),x-70,y,19,W)
- r(x-61,y+9,122,15,A,8);N(8,k=>d(x-54+k*15,y+16,8,L))})
+  if(j===m){
+   const [x,y]=spots[m]
+   feed={at:m,time:0};spent=m;score(x,y-40,'Rabbits fed')
+   if(u.n<6)next()
+  }else{
+   miss={at:j,mole:j===(m+2)%6}
+   say(miss.mole?'That’s the mole. Look for pink ears!':'It slipped away. Look for pink ears!')
+   u.tone(49,.18);next();hide=.43
+  }
+ }
+ return {reveal:true,own:true,key(key){
+  if(!/^[1-6]$/.test(key))return false
+  choose(+key-1);return true
+ },tap(x,y){
+  const slot=spots.findIndex(([i,b])=>h(i-70-x,b-y)<32)
+  if(slot!==-1)return choose(slot)
+  const top=19-61*rise()
+  choose(spots.findIndex(([i,b])=>a(i-x)<55&&y>=b+top-57&&y<=min(b+21,b+top+58)))
+ },draw(t,b){
+ if(instant)t=0
+ const done=u.n===6
+ u.p(52,349,.9,done||feed?'cheer':'idle')
+ if(!done){
+  if(hide>0){hide=max(0,hide-b);if(!hide)miss=null}
+  else v+=b*(.64+u.n*.05)
+  if(v>1){say('Another bunny is popping up!');next()}
+ }
+ spots.forEach(([x,y],i)=>{
+  r(x-62,y-23,124,46,S,24);r(x-55,y-20,110,35,B,19)
+  if(hide<=0&&(m===i||(!done&&i===(m+2)%6))){
+   const a=y+36-61*(done?1:rise()),ctx=u.g.c
+   ctx.save();ctx.beginPath();ctx.rect(x-55,y-117,110,128);ctx.clip()
+   if(i===m){
+    if(done)cel(x,a-17,5.1,bunny.replace('kwwikwwwwwkiwwk/kwwkkwwwwwkkwwk','kwwkkwwwwwkkwwk/kwkwwkwwwkwwkwk'))
+    else pet(x,a,W,1.27,W)
+   }else pet(x,a,'#92725e',1.15,S)
+   ctx.restore()
+  }
+  d(x-70,y,19,B);u.ring(x-70,y,17,miss?.at===i?P:'#edbd81',2);q(String(i+1),x-70,y,21,W)
+  r(x-61,y+9,122,15,A,8)
+  N(8,k=>{const a=x-54+k*15;d(a,y+16,8,L);d(a-2,y+13,3,'#e4f697')})
+  if(miss?.at===i){u.l(x-7,y-11,x+7,y+3,P,5);u.l(x+7,y-11,x-7,y+3,P,5)}
+  if(done&&i===m){heart(x+46,y-89,3.6,P);radish(x+22,y-18)}
+ })
  for(let i=0;i<6;i++){
- const X=207+i*37
- d(X,329,18,B)
- if(i<u.n)radish(X,329)
- else d(X,329,4,L)
-}
-if(feed){
- const [x,y]=spots[feed.at],u0=min(1,feed.time+=b*2.8)
- if(instant)radish(x,y-22);else radish(300+(x-300)*u0,326+(y-348)*u0-58*s(u0*3.14159))
- if(u0>=1)feed=null
-}
-function radish(x,y){cel(x,y,2.8,'...k...k/.kkgk.klk/.klggklgk/..kkggkk/..kkkakk/.kipppprk/kipppprrrk/kpppprrrrk/.kwwwffvk/..kwwwvk/...kkwk/....kk')}
+  const X=207+i*37
+  d(X,329,18,B)
+  if(i<u.n)radish(X,329)
+  else d(X,329,4,L)
+ }
+ if(feed){
+  const [x,y]=spots[feed.at],u0=min(1,feed.time+=b*2.8),X=207+(u.n-1)*37
+  if(!done){
+   if(instant)radish(x,y-22)
+   else radish(X+(x-X)*u0,326+(y-348)*u0-58*s(u0*Math.PI))
+  }
+  if(u0>=1)feed=null
+ }
+ function radish(x,y){cel(x,y,2.8,'...k...k/.kkgk.klk/.klggklgk/..kkggkk/..kkkakk/.kipppprk/kipppprrrk/kpppprrrrk/.kwwwffvk/..kwwwvk/...kkwk/....kk')}
  }}})
 wild('Wind on the meadow','🦋','butterfly butterflies sky flowers breeze fields wind flying',
 'We walked through waist high grass behind the cottage and a blue butterfly settled on your sleeve. You held your arm still so long your elbow began to wobble. I got to carry your books the whole way home.',
 'A blue butterfly needs a lift above the meadow.','A trail of blue dust follows the butterfly into the hills.',
-'Tap or press F to flap upward. Rest to float down. Brush past five blossoms as they drift by. Missed flowers return.',5,
+'Tap or press F to flap up. Rest to glide down. Touch five flowers in flight. Missed flowers return.',5,
 u=>{
- let {d,l,bloom,joy,score}=u,y=172,v=0,x=536,m=0,open=false,miss=0
- return {key(key){if(key.toLowerCase()!=='f')return false;this.tap();return true},tap(){v=-141;open=true;u.tone(69)},
- draw(t,b){if(instant)t=0;N(15,i=>{let a=(i*99+624-(t*39)%660)%660-22;l(a,361,a+3*s(i+t),329+10*s(i+t),A,5);d(a+3*s(i+t),329+10*s(i+t),5,W)});if(open){const fall=min(b,(120-v)/213)
- y=cl(y+v*fall+106.5*fall*fall+120*(b-fall),40,288)
- v=min(v+213*b,120);if(y===288)v=0;x-=b*(111+u.n*11)}
- let j=[111,222,165,79,252][m]+s(t*2)*8
- l(x,358,x,j,A,7);l(x,j+75,x-25,j+54,L,10);bloom(x,j,u.n%2?P:W,1.3)
- if(h(x-170,y-j)<65){score(x,j,'Blooms visited');x=654;m=(m+1)%5}
- if(x< -54){x=654;miss=1.05;u.say('That flower is coming back. Try again.')}
- miss=max(0,miss-b)
- if(miss)u.chip(313,61,'One more try')
- if(open)N(5,i=>{const X=245+27*i;d(X,337,11,B);d(X,337,7,i<u.n?Y:'#876780')})
- N(8,i=>d(163-i*14,y+3*s(i+t*4)+i*3,5-i*.47,Y))
- for(let i of [-1,1])cel(168,y+i*(17+6*s(t*15)),4,'........kkkk/......kknuink/.kkk.knuiiunk/kniunkuixuunk/knxuukuuxujk/knuujkjuujnk/.kjjpnjujnk/..knpjnnnk/...kkkkkk',null,i*(.83+.26*s(t*15)))
- cel(175,y,4.4,'...........k/..........k/.kkkkkkkkkkk/kcnnnnnnnkik/..kkkkkkkkkk/..........k/...........k')
-
-
- if(!open)u.chip(315,66,'Tap to fly')
+ let {d,l,bloom,score}=u,y=172,v=0,x=536,m=0,open=false,miss=0,flap=0,trail=null,land=null
+ return {reveal:true,own:true,key(key){if(key.toLowerCase()!=='f')return false;this.tap();return true},
+ tap(){
+  v=-141;open=true
+  if(flap<.11)u.tone(69+m%3,.17)
+  flap=.19
+ },
+ draw(t,b){
+  if(instant)t=0
+  N(15,i=>{let x=(i*99+624-(t*39)%660)%660-22;l(x,361,x+3*s(i+t),329+10*s(i+t),A,5);d(x+3*s(i+t),329+10*s(i+t),5,W)})
+  const speed=111+u.n*11
+  if(open&&!land){
+   const fall=min(b,(120-v)/213)
+   y=cl(y+v*fall+106.5*fall*fall+120*(b-fall),40,288)
+   v=min(v+213*b,120);if(y===288)v=0
+   x-=b*speed
+  }
+  flap=max(0,flap-b)
+  const j=land?land.j:[111,222,165,79,252][m]+s(t*2)*8
+  function blossom(x,j,i){
+   l(x,358,x,j,A,7);l(x,j+76,x-26,j+54,A,15);l(x,j+73,x-24,j+53,L,10)
+   l(x,j+58,x+20,j+39,A,13);l(x,j+56,x+20,j+38,L,8)
+   glow(x,j,55,'#ffcb77');bloom(x,j,i%2?P:W,1.3)
+  }
+  blossom(x,j,m)
+  if(trail){
+   trail.x-=b*speed
+   blossom(trail.x,trail.j,trail.m)
+   if(trail.x< -55)trail=null
+  }
+  // Touch blossoms in flight, never from a parked floor or ceiling clamp.
+  if(!land&&open&&y>40&&y<288&&h(x-170,y-j)<61){
+   const flower={x,j,m}
+   score(x,j,'Blooms visited')
+   if(u.n===5)land={...flower,t:0}
+   else{trail=flower;x=654;m++}
+  }else if(!land&&x<107){
+   trail={x,j,m};x=565;miss=1.05;u.say(y>j?'Flap up a little sooner.':'Glide down a little longer.');u.tone(52,.2)
+  }
+  miss=max(0,miss-b)
+  if(miss)u.chip(313,61,'One more try')
+  if(open)N(5,i=>{const X=245+27*i;d(X,337,11,B);d(X,337,7,i<u.n?Y:'#876780')})
+  const settle=land?(instant?1:min(1,(land.t+=b*2.4))):0
+  const X=land?170+(x-170)*settle:170,Y0=land?y+(j-46-y)*settle:y
+  if(!instant)N(8,i=>d(X-7-i*14,Y0+3*s(i+t*4)+i*3,(5-i*.47)*(1-settle),i%2?C:W))
+  const wing=instant?0:s(t*15)*(1-.75*settle)
+  for(let i of [-1,1])cel(X-2,Y0+i*(17+6*wing),4,'........kkkk/......kknuink/.kkk.knuiiunk/kniunkuixuunk/knxuukuuxujk/knuujkjuujnk/.kjjpnjujnk/..knpjnnnk/...kkkkkk',null,i*(.83+.26*wing))
+  cel(X+5,Y0,4.4,'...........k/..........k/.kkkkkkkkkkk/kcnnnnnnnkik/..kkkkkkkkkk/..........k/...........k')
+  for(const dir of [-1,1])d(X+29,Y0+dir*13,2.7,Y)
+  u.p(52,349,.9,land?'cheer':'idle')
+  if(!open)u.chip(315,66,'Tap to fly')
  }}})
 wild('One more bounce','🦭','aquarium seals sea ball pool show zoo circus juggling',
 'In the front row of the seal show at the aquarium, we were the only ones without ponchos. You tried to shelter us under a single folded map. I kept that soggy blue scrap in my wallet all summer.',
@@ -25907,18 +26343,18 @@ const firstAction={
  82:"Hold a star to aim. Release to light its neighbors.",
  83:"Tap matching holes on opposite sides.",
  84:"Hold over a pearl. Avoid the ice.",
- 85:"Tap to cast. Tap again when the float dips.",
- 86:"Choose sun or rain. Tap matching pots.",
- 87:"Rub the mud. Tap the shower.",
- 88:"Tap behind the sheep to steer them.",
- 89:"Follow with the lens. Snap on gold.",
- 90:"Drag three boxes around six treasures.",
- 91:"Visit a star flower, then two plain ones.",
- 92:"Tap the next row. Avoid the logs.",
- 93:"Join the stars in number order.",
- 94:"Hold to dig. Numbers show distance.",
+ 85:"Tap the lake to cast.",
+ 86:"Pick sun or rain.",
+ 87:"Rub each spot back and forth.",
+ 88:"Tap behind a lamb.",
+ 89:"Move the lens. Snap on gold.",
+ 90:"Drag a net. Avoid the crabs.",
+ 91:"Tap a star, then two blue flowers.",
+ 92:"Tap a gold ring. Dodge the logs.",
+ 93:"Tap star 1, then follow the numbers.",
+ 94:"Hold a leaf pile until the ring fills.",
  95:"Tap six rabbits with pink ears.",
- 96:"Tap to flap. Glide through five flowers.",
+ 96:"Tap to flap up. Rest to glide down.",
  97:"Slide under the falling ball.",
  98:"Drag toward a blue fly. Release to catch.",
  99:"Tap three pegs around a drop.",
@@ -26104,17 +26540,17 @@ function coach(g){
  [[.67,447,177,304,177,.73],[1.98,304,321,304,177,.73],[3.29,160,177,304,177,.73],[4.6,304,33,304,177,.73]],
  [[.87,472,263,302,92,1.02],[3.55,144,267,302,92,.81]],[[.72,181,136,181,136,.84],[2.45,460,122,460,122,.62]],
  [[.76,160,55],[1.51,461,218]],[[1.18,302,83,396,106,.93,[[349,89],[396,106]]]],
- [[.52,352,182],[2.12,355,177]],
- [[.55,223,51],[1.28,100,222],[1.8,376,49],[2.45,300,222]],
+ [[.52,352,182],[2.12,355,177],[3.19,452,199],[5.17,452,194]],
+ [[.55,223,51],[1.26,100,229],[1.93,376,49],[2.57,100,199],[3.27,223,51],[3.95,100,166],[4.64,376,49],[5.3,100,136]],
  [[.7,177,102,252,101,.5],[1.33,252,101,177,101,.36],[2,332,95,407,95,.4],[2.56,407,95,332,95,.44]],
- [[.7,56,86],[1.66,138,85]],
+ [[.65,56,52],[1.86,137,43],[3.1,238,94],[4.34,330,128]],
  [[.75,356,166,425,125,1.07],[2.1,528,288]],
- [[.5,64,37],[1.44,317,112]],
+ [[.5,64,37,320,112,.94],[2.15,65,198],[3.08,545,286]],
  [[.71,95,158],[1.49,203,70],[2.35,310,74]],
  [[.47,190,261],[1.22,190,206]],
- [[.51,303,290,151,169,.55],[1.16,151,169,120,55,.54]],
- [[.6,341,193,341,193,.47],[1.95,80,277,80,277,.43]],
- [[.42,110,100],[1.07,491,99]],
+ [[.53,303,290,151,169,.59],[1.4,151,169,120,55,.55],...skyPaths.fox.slice(3).map(([x,y],i)=>[2.43+.7*i,x,y])],
+ [7,0,12,11,16].map((i,n)=>{const x=80+i%6*87,y=109+floor(i/6)*84;return [.6+1.1*n,x,y,x,y,.45]}),
+ [0,2,5,0,4,0].map((i,n)=>[.57+.91*n,110+i%3*190,82+150*floor(i/3)]),
  [[.53,281,133],[1.24,280,133],[1.96,278,137]],
  [[.5,162,269,315,255,1.24]],
  [[.69,300,257,173,136,.63],[2.6,300,260,52,80,.75]],
