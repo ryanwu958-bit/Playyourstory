@@ -1285,12 +1285,12 @@ F=(D,span)=>{
 }
 ;break}
 case 10:{
-let started=false,phase=-1,used=false,progress=0,chain=0,stage=0,hint='',show=0,flashSide=-1
+let started=false,phase=0,used=false,progress=0,chain=0,stage=0,hint='',show=0,flashSide=-1,skipped=0
 const goal=E?3:4
 const duration=()=>E?[1.11,.76,1.07][stage]:[.82,.68,.77][stage]
 const award=side=>{
  flashSide=side;show=.28;hint='Good push';chain++
- f(300+(side?122:-122),301,Y);h([57,60,64,69][chain-1],.21)
+ f(300+(side?124:-124),245,Y);h([57,60,64,69][chain-1],.21)
  if(chain===goal){
   good(186,121,3);chain=0;stage=min(n,2);hint='Over the hill!'
  }
@@ -1302,8 +1302,9 @@ const slip=why=>{
  miss(why+' • match the dot with the notch')
 }
 tap=(X,T)=>{
- if(!started){started=true;phase=0;s('Wait for the gold notch • left foot first');return}
- if(used||T<219)return
+ if(!started){started=true;phase=0;used=false;skipped=0;show=0;s('Wait for the gold notch • left foot first');return}
+ if(used||T<231)return
+ skipped=0
  let side=+(X>=300)
  used=true
  if(side!==a){slip('Other foot');return}
@@ -1315,13 +1316,20 @@ F=D=>{
  if(started&&!done){
   phase+=D/duration()
   if(phase>=1){
-   if(!used)slip('Missed beat')
-   phase-=1;a=1-a;used=false
+   if(!used&&++skipped===2){
+    // Stop the endless miss sound if the rider puts their phone down.
+    started=false;phase=0;a=0;show=0;flashSide=-1
+    s('Tap to ride again • hill '+(stage+1)+' of 3')
+   }else{
+    if(!used)slip('Missed beat')
+    phase-=1;a=1-a;used=false
+   }
   }
  }
  show=max(0,show-D)
  const next=min(300,(n+chain/goal)*100)
- if(!instant)progress+=min(1,D*5)*(next-progress)
+ // Losing a streak changes the counter, never the direction of travel.
+ if(!instant)progress+=min(1,D*5)*max(0,next-progress)
  let alt=j=>174-36*sin((progress-j*.17)*.036)
  // A few distinct roadside silhouettes. The distant hills move more slowly than the wheels.
  for(let j=0;j<8;j++){
@@ -1362,23 +1370,34 @@ F=D=>{
   r(X-4,alt(X)-37,8,40,'#533954');r(X-2,alt(X)-34,4,35,'#ffd397')
   r(X+2,alt(X)-35,17,12,R)
  }
- for(let j of [153,228]){
-  const Yc=alt(j)-22
-  d(j,Yc,25,I);d(j,Yc,20,'#f3c884');d(j,Yc,17,'#4e4467')
-  for(let k=0;k<4;k++){
-   const ang=k*PI/2+progress*.14
-   l(j,Yc,j+16*cos(ang),Yc+16*sin(ang),'#bfd7d6',2)
+ // Align both hubs to the road. Crank, shoes and knee bends share one
+ // phase, including at a change of foot or cadence.
+ const rear=alt(153)-24,front=alt(228)-24
+ const slope=Math.atan2(front-rear,75),axle=Math.hypot(75,front-rear)/2
+ const phi=instant?.28:PI*(a+phase-.20)
+ at(190.5,(rear+front)/2,1,()=>{
+  for(let hub of [-axle,axle]){
+   d(hub,0,25,I);d(hub,0,21,'#f7dca1');d(hub,0,18,'#4e4467')
+   for(let k=0;k<8;k++){
+    const ang=k*PI/4+progress*.12
+    l(hub,0,hub+17*cos(ang),17*sin(ang),'#c8dcd9',1.4)
+   }
+   d(hub,0,5,I);d(hub,0,2.7,Y)
   }
-  L(j,Yc,188,alt(192)-41,R)
-  L(j,Yc,191,alt(192)-16,'#ed6b79')
- }
- p(189,alt(188)-32,1.25,started&&!instant?'run':'idle')
- const cx=189,cy=alt(cx)-19,phi=instant?.25:phase*PI+a*PI
- d(cx,cy,9,I);d(cx,cy,5,W)
- for(let side of [-1,1]){
-  const left=cx+side*15*cos(phi),top=cy+side*15*sin(phi)
-  l(cx,cy,left,top,I,4);r(left-6,top-3,12,6,'#fff4d9')
- }
+  const tube=(a,b,x,y)=>{l(a,b,x,y,I,7);l(a,b,x,y,R,4);l(a,b-1,x,y-1,'#ffa778',1.3)}
+  tube(-axle,0,-11,-18);tube(-axle,0,0,4);tube(-11,-18,0,4)
+  tube(-11,-18,24,-19);tube(0,4,24,-19);tube(24,-19,axle,0)
+  l(24,-19,20,-31,I,5);l(20,-31,13,-31,I,5);l(14,-32,20,-32,Y,2)
+  r(-20,-25,20,6,I,3);r(-18,-24,16,2,'#965071')
+  d(29,-24,5,I);d(29,-24,3,'#ffde82');d(30,-25,1.5,W)
+  d(0,4,8,I);d(0,4,5,'#dcb78a')
+  const pedalX=11*cos(phi),pedalY=11*sin(phi)
+  for(let side of [-1,1]){
+   const X=side*pedalX,H=4+side*pedalY
+   l(0,4,X,H,I,4);r(X-6,H,14,5,I,2);r(X-4,H+1,10,2,Y)
+  }
+  castSprites.fly(-6,0,1.2,'cycle',1,false,null,null,{pedalX,pedalY,happy:flash>.42})
+ },slope)
  tag(!started?'Tap to ride':show>0?hint:'Hill '+min(3,n+1)+' / 3',300,35,206)
  for(let j=0;j<goal;j++){
   let X=300+(j-(goal-1)/2)*25
@@ -1439,15 +1458,25 @@ F=(D,span)=>{
  const left=173+69*returning,right=441-69*lunge+26*returning
  stands(126);floor('#737e99',220)
  r(0,222,600,10,'#e5c59a')
- p(left,221,1.86,riposte||returning?'throw':'idle')
- p(right,221,1.86,riposte?'idle':'throw',-1,true)
+ p(left,221,1.86,'fence')
+ p(right,221,1.86,'fence',-1,true)
  const Yc=attack?197:107
  if(!instant&&phase==='reply'&&elapsed<.25)streaks(285,158,-PI/2)
  if(!instant&&phase==='recover'&&outcome==='Touch!'&&elapsed<.33)streaks(384,155,-.39)
- l(left+32,164,returning?391:298,riposte?Yc:168,I,8)
- l(left+32,164,returning?391:298,riposte?Yc:168,W,4)
- l(right-25,163,phase==='ready'?339:321-99*lunge,riposte?81:Yc,I,8)
- l(right-25,163,phase==='ready'?339:321-99*lunge,riposte?81:Yc,Y,4)
+ // Keep the blades in the hands and clear of both faces. The cup,
+ // bright fuller and button tip remain distinct even at phone scale.
+ function foil(X,dir,tx,ty,color){
+  const h=X+dir*37,k=189
+  const ang=Math.atan2(ty-k,tx-h),len=H(tx-h,ty-k)
+  at(h,k,1,()=>{
+   l(-5,0,len,0,I,7);l(8,0,len,0,color,3)
+   l(10,-1,len-3,-1,W,1);l(-4,0,8,0,'#ad7956',3)
+   oval(10,0,6,12,I);oval(10,0,4,10,color);r(10,-7,2,5,W)
+   d(len,0,4,I);d(len,0,2.4,color)
+  },ang)
+ }
+ foil(left,1,returning?300+91*returning:298,riposte?Yc:168,W)
+ foil(right,-1,phase==='ready'?339:321-99*lunge,riposte?86:Yc,Y)
  if(phase==='attack'){
   r(200,67,200,9,I);r(203,69,194*progress,5,Y)
   if(progress>.4)d(321-99*lunge,Yc,8,R)
@@ -1466,11 +1495,13 @@ F=(D,span)=>{
   const X=100+j*200
   bar(X,297,176,82,riposte&&j===1?'#885668':'#413c68')
   if(j===1&&riposte){
-   const size=35+33*(1-(t-start)/response())
+   // Keep the entire return cue inside its own button.
+   const delta=1-(t-start)/response()
+   const rx=62+delta*(38-18*delta),ry=24+delta*(18-6*delta)
    for(let i=0;i<23;i++){
     const a=i*PI*2/23
-    d(X+62*cos(a),297+32*sin(a),2,Y)
-    d(X+size*62/35*cos(a),297+size*32/35*sin(a),2.7,A)
+    d(X+62*cos(a),297+24*sin(a),2,Y)
+    d(X+rx*cos(a),297+ry*sin(a),2.7,A)
    }
   }
   w(word,X,297,j===1&&riposte?19:24,W)
@@ -7113,20 +7144,20 @@ const castSprites=(()=>{
    sew('#ffe096',1.36,-3,23,[-5,26,-3,28]);sew(B,.8,5,26,[5,29])
   },ang,dir)
  }
- function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null){
+ function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null,ride=null){
   const style=uniformFor(d,alt),m=style.suit
   const {F,G,V}=ribbons[style.scarf]||colors[m],run=pose==='run',jump=pose==='jump',cheer=pose==='cheer',fling=pose==='throw'||pose==='setshot'||pose==='dribble'
   const t=instant?0:now*(dock?.36:1)+(alt?.41:0),phase=t*11.4,arc=sin(phase)
   const wave=sin(t*5.2),puff=1.25*sin(t*3.15)
   const reach=cheer?4*pow(max(0,wave),2):0
-  const body=-34-(run?5*arc*arc:reach+puff),lean=run?5:fling?3:0
+  const body=ride?-46:-34-(run?5*arc*arc:reach+puff),lean=ride?5:run?5:fling?3:0
   c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1)/2,s/2)
   // Two opposed strides. The rear shoe lifts during recovery only.
   for(let j of [-1,1]){
    const hip=j*11.5,flight=run?max(0,j*cos(phase)):0
-   const foot=hip+(dock?dock.stride*j*8:run?j*arc*15:jump?j*5:fling?j*2:0)
-   const ground=-5-(dock?max(0,j*dock.stride)*2.8:jump?(j<0?13:5):run?flight*10:reach*.6)
-   const knee=hip+(foot-hip)*.45+(jump?7:run?flight*7:0),kY=body+19
+   const foot=ride?(6+j*ride.pedalX)*2/s-3:hip+(dock?dock.stride*j*8:run?j*arc*15:jump?j*5:fling?j*2:0)
+   const ground=ride?(4+j*ride.pedalY)*2/s-3:-5-(dock?max(0,j*dock.stride)*2.8:jump?(j<0?13:5):run?flight*10:reach*.6)
+   const knee=ride?(hip+foot)*.5+12-j*ride.pedalY*.46:hip+(foot-hip)*.45+(jump?7:run?flight*7:0),kY=body+19
    for(const [col,size] of [[K,15],[N,10],['#4a5883',4]]){
     const u=size===4?3:0
     line(hip+u,body+8,knee+u,kY,col,size);line(knee+u,kY,foot+u,ground-6,col,size)
@@ -7149,14 +7180,14 @@ const castSprites=(()=>{
   for(let i of [tail-13,tail-6]){
    ribbon(i,i+3,-.75,11,'#eac088');ribbon(i,i+3,-.75,8,W)
   }
-  const near=dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
-  const far=grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
+  const near=ride?-1.37:dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
+  const far=ride?1.47:pose==='fence'?1.35:grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
   const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
   const pulling=pose==='heave'||pose==='grip'
   if(!pulling&&!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
   coat(lean,body,m,style.scarf)
   const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,style,cheer||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
+  portrait(lean+1,head,t,style,cheer||ride?.happy||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
   if(grip){
    const angle=.86+.52*grip.stroke
    const handX=lean+14+27*sin(far),handY=body-7+27*cos(far)
@@ -22176,8 +22207,12 @@ body #lantern .flight .stack.cap button.hot:hover{filter:brightness(1.08)}
  body #lantern .flight:is(.intro,.playing) .stack.cap:before{display:none}
 }
 
-body #lantern .playing:not(:has(#lf-sky-score)) .frame canvas{
- mask-image:repeating-conic-gradient(#fff 0 25%,#fffffff6 0 50%);mask-size:4px 4px
+/* Keep the fine print separate from the canvas. A moving picture no
+   longer has to pass through a tiled alpha mask on every paint. */
+body #lantern .playing:not(:has(#lf-sky-score)) .frame::after{
+ content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+ background:conic-gradient(transparent 25%,#ffc89409 25% 50%,transparent 50% 75%,#ffc89409 75%) 0 0/4px 4px;
+ transform:translateZ(0)
 }
 body #lantern :is(#lf-flyon,#lf-touchdown):disabled{visibility:hidden!important;pointer-events:none!important}
 body #lantern .departed :is(.hot,.bare,button){pointer-events:none!important}
@@ -22396,7 +22431,12 @@ function shell(html,mode,paint,ttl){
  for(let k in handlers)if(!root.querySelector('[data-run="'+k+'"]'))delete handlers[k]
 }
 function canvas(){return '<canvas id="lf-world" width="600" height="360" role="img"></canvas>'}
+let pausedCanvas=null,pausedWidth=0,pausedHeight=0
 function frameLoop(ms){
+ // The pause card and its scene stay in the canvas backing store. Repaint
+ // on entry, after a resize or rotation, and when returning to the page.
+ const frozen=musicPaused&&(gameFrozen||inTransit)
+ if(!frozen||!last)pausedCanvas=null
  // Story cues follow elapsed foreground time. A slow paint may drop a
  // frame but cannot stretch a shot. Physics still uses bounded steps.
  const elapsed=last&&!document.hidden&&!(musicPaused&&(inTransit||gameFrozen))?max(0,(ms-last)/1000):0
@@ -22406,7 +22446,11 @@ function frameLoop(ms){
  now+=dt;showAt+=story?elapsed:dt
  if(painting&&cv){
   const foreground=cine==='playing'&&!inTransit?elapsed:undefined
-  camera();c.save();painting(showAt,dt,foreground);c.restore();spray(dt,foreground)
+  camera()
+  if(pausedCanvas!==cv||pausedWidth!==cv.width||pausedHeight!==cv.height){
+   c.save();painting(showAt,dt,foreground);c.restore();spray(dt,foreground)
+   if(frozen){pausedCanvas=cv;pausedWidth=cv.width;pausedHeight=cv.height}
+  }
  }
  if(update)update(showAt,dt);
  if(thumbs.length&&ms-frame>85){frame=ms;thumbs.forEach(a=>{if(instant&&a.done)return;if(site){let box=a.el.getBoundingClientRect();if(box.bottom<0||box.top>innerHeight||document.body.classList.contains('stillPage'))return}thumbnail(a.el,a.id,now-a.start,a.game);if(instant&&plate(venues[a.id]))a.done=true})}
@@ -23689,7 +23733,10 @@ function demoTip(id){
  return ({
   0:'Hold to aim and release to shoot',4:'Move the gold bar under the landing marker',
   7:'Sweep back and forth until the tip reaches the rings',9:'Keep holding through each gate',
-  8:'Tap for white hurdles and hold for red',16:'Hold on green and release on red',
+  8:'Tap for white hurdles and hold for red',
+  10:'Alternate feet as the mint dot crosses gold',
+  11:'Guard high or low, then match the rings',
+  16:'Hold on green and release on red',
   17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
   20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
@@ -24322,7 +24369,8 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const step=paused||over?0:g.id>=51&&g.id<=54?min(.105,elapsed):dt;
+ const beatGame=g.id===10||g.id===11||(g.id>=51&&g.id<=54)
+ const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
  rect(0,0,600,360,grad(0,360,'#39143316','#29113032','#1c10312e'));
