@@ -42,7 +42,7 @@ const stripe=async(url,options)=>{
     creates++
     const p=options.body,ref=p.get('client_reference_id')
     assert.equal(p.get('mode'),'payment')
-    assert.equal(p.get('line_items[0][price_data][unit_amount]'),'1199')
+    assert.equal(p.get('line_items[0][price_data][unit_amount]'),'1399')
     assert.equal(p.get('line_items[0][price_data][currency]'),'usd')
     assert.equal(p.get('line_items[0][quantity]'),'1')
     assert.equal(p.get('success_url'),origin+'/#return/'+ref)
@@ -51,7 +51,7 @@ const stripe=async(url,options)=>{
     assert.equal(options.headers['Idempotency-Key'],'playyourstory-v1-'+ref)
     assert(!p.has('box')&&!p.has('key')&&!p.has('email')&&!p.has('note'))
     const session='cs_test_'+id()
-    s={id:session,object:'checkout.session',mode:'payment',status:'open',amount_total:1199,currency:'usd',
+    s={id:session,object:'checkout.session',mode:'payment',status:'open',amount_total:1399,currency:'usd',
        livemode:false,client_reference_id:ref,metadata:{gift_id:ref},payment_status:'unpaid',
        created:Math.floor(Date.now()/1000),expires_at:Math.floor(Date.now()/1000)+86400,
        url:'https://checkout.stripe.com/c/pay/'+session}
@@ -66,13 +66,13 @@ const event=(s,vars=env,extra={},wrong=false,delay=0)=>{
   const sig=createHmac('sha256',wrong?'wrong':vars.STRIPE_WEBHOOK_SECRET).update(timestamp+'.'+JSON.stringify(body)).digest('hex')
   return invoke('stripe/webhook',body,vars,{'Stripe-Signature':'t='+timestamp+',v1='+sig,Origin:''})
 }
-assert.deepEqual(await invoke('config',undefined,{DB}),{status:200,mode:'off',amount:1199,currency:'usd'})
+assert.deepEqual(await invoke('config',undefined,{DB}),{status:200,mode:'off',amount:1399,currency:'usd'})
 assert.equal((await invoke('config',undefined,{...env,STRIPE_MODE:'live'})).mode,'off')
 assert.equal((await invoke('config',undefined,env)).mode,'test')
 const first=newOrder()
 assert.equal((await invoke('checkout',first,{DB})).status,503)
 assert.equal((await invoke('checkout',first,env,{Origin:'https://unrelated.example'})).status,403)
-for(const bad of [{},{...first,id:'bad'},{...first,box:'a'},{...first,box:'x'.repeat(120039)}]){
+for(const bad of [{},{...first,id:'bad'},{...first,box:'a'},{...first,box:'x'.repeat(906705)}]){
   assert.equal((await invoke('checkout',bad)).status,400)
 }
 assert.equal(requests,0)
@@ -90,7 +90,7 @@ assert.equal((await invoke('stripe/webhook',{})).status,400)
 assert.equal((await event(done,env,{},true)).status,400)
 assert.equal((await event(done,env,{},false,310)).status,400)
 for(const bad of [{payment_status:'unpaid'},{amount_total:1},{currency:'cad'},{metadata:{}},{livemode:true},
-  {amount_subtotal:1199,amount_total:1299,total_details:{amount_tax:100,amount_shipping:0,amount_discount:0}},
+  {amount_subtotal:1399,amount_total:1499,total_details:{amount_tax:100,amount_shipping:0,amount_discount:0}},
   {status:'open'},{mode:'subscription'},{client_reference_id:id()},{id:'cs_test_'+id()},{payment_link:'another'}]){
    await event({...done,...bad})
    assert.equal((await invoke('gift',ref)).status,404)
@@ -116,15 +116,15 @@ const linkResult=await invoke('checkout',linkOrder,linkEnv)
 assert.equal(linkResult.url,linkEnv.STRIPE_PAYMENT_LINK+'?client_reference_id='+linkOrder.id)
 const details={amount_tax:0,amount_shipping:null,amount_discount:0}
 const linkDone={...done,id:'cs_test_'+id(),metadata:{},client_reference_id:linkOrder.id,
-  payment_link:linkEnv.STRIPE_PAYMENT_LINK_ID,amount_subtotal:1199,total_details:details}
+  payment_link:linkEnv.STRIPE_PAYMENT_LINK_ID,amount_subtotal:1399,total_details:details}
 const refLink={id:linkOrder.id}
 for(const bad of [
-  {payment_link:'plink_different'},{currency:'cad'},{amount_subtotal:1099},{amount_subtotal:null},
-  {amount_total:1198},{amount_total:1299},{amount_total:1288,total_details:{...details,amount_tax:90}},
+  {payment_link:'plink_different'},{currency:'cad'},{amount_subtotal:1099},{amount_subtotal:1199,amount_total:1199},{amount_subtotal:null},
+  {amount_total:1398},{amount_total:1499},{amount_total:1488,total_details:{...details,amount_tax:90}},
   {total_details:{...details,amount_tax:-1}},{total_details:{...details,amount_tax:'0'}},
   {total_details:{...details,amount_discount:15,amount_tax:15}},{total_details:{...details,amount_shipping:10}},
   {total_details:null},{created:0},{livemode:true},{client_reference_id:id()},
-  {currency:'eur',presentment_details:{presentment_amount:1199,presentment_currency:'usd'}}
+  {currency:'eur',presentment_details:{presentment_amount:1399,presentment_currency:'usd'}}
 ]){
   await event({...linkDone,...bad},linkEnv)
   assert.equal((await invoke('status',refLink,linkEnv)).paid,false,JSON.stringify(bad))
@@ -132,9 +132,9 @@ for(const bad of [
 await event(linkDone,linkEnv,{type:'checkout.session.async_payment_succeeded'})
 assert.equal((await invoke('status',refLink,linkEnv)).box,linkOrder.box)
 for(const valid of [
-  {amount_total:1299,total_details:{...details,amount_tax:100,amount_shipping:0}},
-  {amount_total:1199,total_details:{...details,amount_tax:100}},
-  {amount_total:1319,total_details:{...details,amount_tax:120},
+  {amount_total:1499,total_details:{...details,amount_tax:100,amount_shipping:0}},
+  {amount_total:1399,total_details:{...details,amount_tax:100}},
+  {amount_total:1519,total_details:{...details,amount_tax:120},
     presentment_details:{presentment_currency:'cad',presentment_amount:1846}}
 ]){
   const order=newOrder()
@@ -151,6 +151,19 @@ assert.equal((await invoke('gift',{id:liveOrder.id},real)).status,404)
 await event(live,real,{livemode:true})
 assert.equal((await invoke('gift',{id:liveOrder.id},{DB})).box,liveOrder.box)
 assert.equal((await invoke('status',{id:id()})).status,404)
+// A checkout opened before the USD increase can settle later, even with tax.
+const cutoff=Date.parse('2026-12-23T19:00:00Z')/1000
+const previous=newOrder()
+await invoke('checkout',previous,real)
+db.prepare('UPDATE gift_orders SET created_at=? WHERE id=?').run(cutoff-600,previous.id)
+const pending={...live,id:'cs_live_'+id(),client_reference_id:previous.id,created:cutoff-10,
+  amount_subtotal:1199,amount_total:1299,total_details:{...details,amount_tax:100}}
+for(const bad of [{created:cutoff},{amount_total:1198},{payment_link:'plink_wrong'},{payment_status:'unpaid'}]){
+  await event({...pending,...bad},real,{livemode:true})
+  assert.equal((await invoke('gift',{id:previous.id},real)).status,404)
+}
+await event(pending,real,{livemode:true})
+assert.equal((await invoke('gift',{id:previous.id},real)).box,previous.box)
 for(let i=0;i<26;i++)await invoke('checkout',first)
 assert.equal((await invoke('checkout',first)).status,429)
 console.log('Checkout simulations passed · USD base price, tax, adaptive pricing, fixed snapshot, retry, webhook signatures, redirect recovery, delayed payments, wrong orders, test/live isolation, rate limiting and paid delivery.')

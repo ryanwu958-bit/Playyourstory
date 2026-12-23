@@ -12,7 +12,7 @@ The player keeps the 600 × 360 game coordinates independent of the canvas buffe
 
 ## Checkout
 
-One game costs $11.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
+One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
 
 The D1 binding is DB. The schema in orders.sql has already been applied to the production database. Use a separate D1 database for local development. Run npm test on Node 24 for local verification without payment credentials. Keep signing secrets in the Worker’s encrypted secret settings. Never commit a credential.
 

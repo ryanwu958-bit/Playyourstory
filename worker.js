@@ -1,7 +1,7 @@
 // Server-only checkout. Gift keys never leave the sender's or recipient's browser.
 // Matches the largest base64url envelope in gift-vault.js, including four photos.
 const MAX_BOX = 906704
-const AMOUNT = 1199
+const AMOUNT = 1399
 const CURRENCY = 'usd'
 const ORIGIN = 'https://playyourstory.org'
 const utf8 = new TextEncoder()
@@ -70,21 +70,26 @@ async function stripe(env,path,fields,id) {
   if(!response.ok)throw Error('Stripe request rejected')
   return response.json()
 }
-function linkPrice(s) {
+function linkPrice(s,order) {
+  // Honor Stripe sessions already opened during the December 23 price change.
+  // Both timestamps must precede the end of the rollout, even for delayed events.
+  const cutoff=Date.parse('2026-12-23T19:00:00Z')/1000
+  const amount=order.mode==='live' && order.created_at<cutoff &&
+    Number.isSafeInteger(s.created) && s.created<cutoff && s.amount_subtotal===1199 ? 1199 : AMOUNT
   // Adaptive Pricing reports the buyer's local currency separately in presentment_details.
   // Only the signed USD base amounts determine fulfillment.
   const details=s.total_details
-  if(s.amount_subtotal!==AMOUNT || details?.amount_discount!==0 ||
+  if(s.amount_subtotal!==amount || details?.amount_discount!==0 ||
      (details.amount_shipping!==0 && details.amount_shipping!==null))return false
   const tax=details.amount_tax
   return Number.isSafeInteger(tax) && tax>=0 &&
-    (s.amount_total===AMOUNT || s.amount_total===AMOUNT+tax)
+    (s.amount_total===amount || s.amount_total===amount+tax)
 }
 function matches(order,s) {
   return !!s && s.object==='checkout.session' && s.mode==='payment' &&
     s.client_reference_id===order.id && s.livemode===(order.mode==='live') &&
     validSession(s.id,order.mode) && s.currency===CURRENCY &&
-    (order.link_id ? s.payment_link===order.link_id && linkPrice(s) && s.created>=order.created_at-60 &&
+    (order.link_id ? s.payment_link===order.link_id && linkPrice(s,order) && s.created>=order.created_at-60 &&
        (!order.session_id || s.id===order.session_id) :
        s.amount_total===AMOUNT && !s.payment_link && s.metadata?.gift_id===order.id && s.id===order.session_id)
 }

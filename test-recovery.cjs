@@ -58,7 +58,7 @@ function context(options={}){
   const fetch=async(path,init)=>{
     calls.push([path,init.body])
     if(options.offline)throw Error('Unavailable')
-    if(path==='/api/config')return Response.json({mode:options.mode||'live',amount:1199,currency:'usd'})
+    if(path==='/api/config')return Response.json({mode:options.mode||'live',amount:1399,currency:'usd'})
     assert(['/api/gift','/api/status'].includes(path),'Unexpected network operation')
     assert.equal(init.cache,'no-store')
     assert.equal(init.redirect,'error')
@@ -184,7 +184,7 @@ async function main(){
   const review=context({box})
   await review.app.review(review.panel,gift,noop)
   assert.match(review.get('.gift-hint').textContent,/new purchase/)
-  assert.deepEqual(review.get('.gift-actions').children.map(x=>x.textContent),['Preview full gift','Unlock gift · $11.99'])
+  assert.deepEqual(review.get('.gift-actions').children.map(x=>x.textContent),['Preview full gift','Unlock gift · $13.99'])
   await review.app.history(review.panel,'return')
   assert.match(review.panel.html,/#restore/)
   assert.match(review.panel.html,/#help/)
