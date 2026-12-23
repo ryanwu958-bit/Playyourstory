@@ -3341,23 +3341,25 @@ puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grand
 ;(function(){
 const {PI,sin,cos,abs,min,max,floor,round,atan2,hypot}=Math,ink='#201c40',fog='#433e72',gold='#ffd77e',milk='#fff7e9',mint='#81f1d7',red='#ffa1ad',pal=[mint,red,gold,'#b7adff'],notes=[60,64,67,69],each=(n,f)=>Array.from({length:n},(_,i)=>f(i)),near=(x,y,u,v,r=37)=>hypot(x-u,y-v)<r,shuffle=a=>{a=[...a];for(let i=a.length-1;i;i--){let j=floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function scene(title,icon,tags,example,story,ending,goal,init){
+ const entry=games.length
  add({title,icon,tags,example,story,ending,goal,build(g){
  const {c,rect:r,dot:d,line:l,text:w,pilot,tone:n,say:s,fx}=g
  let time=0,lit=-2,done=false,reach=[0,0],py=336,vy=336
  const hit=(x,y,p=76)=>{lit=time;reach=[x,y];vy=max(84,min(y+40,336));n(p);fx(x,y,mint)},win=()=>{if(!done){done=true;g.win()}},
  box=(x,y,b,h,col=ink)=>{if(col===ink&&h<=48){railSign(x,y,b,h);return}r(x-2,y-2,b+4,h+7,'#452038',10);r(x,y+3,b,h,'#9c5252',9);r(x,y,b,h,col,9);r(x+5,y+2,b-10,3,'#fff8dc77');r(x+5,y+h-5,b-10,3,'#6e28403e')},
  key=(a,x,y,b,h,col=milk,f=27)=>{box(x-b/2,y-h/2,b,h,col);w(a,x,y,f,ink)},
- label=(a,x=300,y=39,b=330)=>{box(x-b/2,y-21,b,42);w(a,x,y,23,gold)},
+ label=(a,x=300,y=39,b=330)=>{box(x-b/2,y-21,b,42);if(entry===67)fitInk(a,x,y,b-26,23,gold,c);else w(a,x,y,23,gold)},
  pad=(j,m,b=420)=>300+b*((j+.5)/m-.5)
  const play=init({look:g.look,detail:g.detail,c,r,d,l,w,n,s,hit,win,box,key,label,pad,easy:g.easy,guide:g.showHint})
- return {draw(t,dt){time=t;c.save();play.draw(t,dt);c.restore()
+ return {draw(t,dt){time=t;c.save();play.draw(instant&&entry>=63&&entry<=67?0:t,dt);c.restore()
  let v=lit>t-.36
  if(instant)t=0;else py+=((t-lit<1.85?vy:336)-py)*min(1,dt*9)
  d(37,py-23,30,'#211837b3')
  each(3,i=>d(25+i*12,py+1+(t*44+i*9)%19,5-((t*44+i*9)%19)*.22,i===1?mint:gold))
  r(10,py-4,54,9,gold,5)
  pilot(37,py-5*sin(4*t)**2,v?1.23:1.05,v?'cheer':'idle')
- w('♫',39+9*sin(2*t),py-68+7*sin(3*t),26,v?mint:gold)
+ if(entry<=56)w('♫',39+9*sin(2*t),py-68+7*sin(3*t),26,v?mint:gold)
+ else if(v)pixelCharm('♥',37,py-68,22,instant?0:t)
  if(v&&!instant){let a=(t-lit)/.36
  each(4,i=>{let b=max(0,a-i*.12)
  d(53+(reach[0]-53)*b,py-33+(reach[1]-py+33)*b-37*sin(PI*b),5-i,pal[i])})}},
@@ -4018,11 +4020,11 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
  let X=i=>120+i%5*91,Y=i=>134+floor(i/5)*123
  return {draw(t,dt){
  if(wait>0&&(wait-=dt)<=0){open.forEach(i=>flip[i]=1);open=[]}
- peek-=dt
+ peek-=dt;if(instant)t=0
  if(guide){const j=a.findIndex((v,i)=>!got.includes(i)&&!open.includes(i)&&(!open.length||a[open[0]]===v));if(j>=0)guide(X(j),Y(j))}
  label(peek>0?(detail?.pairs?'Remember the words':look?'Remember the pictures':'Remember the stitches'):got.length/2+' / 5 pairs')
  a.forEach((v,i)=>{
- flip[i]=max(0,flip[i]-dt*4)
+ flip[i]=instant?0:max(0,flip[i]-dt*4)
  let x=X(i),y=Y(i)-12*sin(PI*flip[i])+2*sin(2*t+i),lit=got.includes(i),face=lit||open.includes(i)||peek>0
  let col=lit?mint:face?milk:fog
  if(look||detail?.pairs){
@@ -4066,10 +4068,10 @@ scene('Matching Mittens','🧤','winter snow pair gloves christmas holiday coat 
  if(wait>0)return
  let i=a.findIndex((v,j)=>abs(x-X(j))<43&&abs(y-Y(j))<56)
  if(i<0||got.includes(i)||open.includes(i))return
- flip[i]=1;peek=0;open.push(i);n(61+3*a[i])
+ flip[i]=1;peek=0;open.push(i);n(61+3*a[i]);s("Find the other one.")
  if(open.length===2){
- if(a[open[0]]===a[i]){got.push(...open);open=[];hit(x,y);if(got.length===10)win()}
- else wait=easy?1:.72
+ if(a[open[0]]===a[i]){got.push(...open);open=[];s(got.length/2+" of 5 pairs found");hit(x,y);if(got.length===10)win()}
+ else {wait=easy?1:.72;s("Different pair. Try again.")}
  }
  }}
 })
@@ -4083,10 +4085,11 @@ scene('Lantern Census','🏮','fireflies lanterns lights blink festival summer c
  function setup(){z=-1;b=-1.2;h=-1;q=0;m=3+j+floor(Math.random()*3);if(m===lastCount)m=3+j+(m-j-2)%3;lastCount=m;seq=each(m,()=>floor(Math.random()*6))}
  setup()
  return {draw(t,dt){
+ if(instant)t=0
  b+=dt/(easy?.89:.63);h=floor(b)
  if(h>=0&&h<m&&h!==z){z=h;n(66+seq[z]);q=.36}
  q-=dt
- if(h>=m)guide?.(pad(m-3,5,460),276)
+ if(h>=m){guide?.(pad(m-3,5,460),276);s('Show '+(j+1)+' of 3 · Choose the total')}
  label(h<m?'Count every flash':'How many flashes?',234,39,300)
  key('Replay',465,41,131,63,milk,23)
 
@@ -4110,7 +4113,7 @@ scene('Lantern Census','🏮','fireflies lanterns lights blink festival summer c
  })
  if(h>=m)each(5,i=>key(i+3,pad(i,5,460),276,82,76))
  },tap(x,y){
- if(abs(y-41)<38&&abs(x-465)<72){b=-1.2;h=z=-1;q=0;return}
+ if(abs(y-41)<38&&abs(x-465)<72){b=-1.2;h=z=-1;q=0;s('Watch the same sequence again.');return}
  if(h<m||y<233||y>320||x<70||x>=530)return
  if(3+floor((x-70)/92)!==m){b=-1.2;h=z=-1;s('Let’s count that one again.');return}
  hit(x,y);if(++j===3)win();else{setup();s(j+' / 3 shows counted')}
@@ -4126,7 +4129,7 @@ scene('Teacup Theatre','☕','cafe tea coffee magic cups sugar cafe date magicia
  function setup(){turn=0;timer=-2.2;a=[0,1,2];goal=floor(Math.random()*3);m=j+3;pair=[goal,(goal+1)%3]}
  setup()
  return {draw(t,dt){
- timer+=dt/(easy?1.15:.79)
+ timer+=dt/(easy?1.15:.79);if(instant)t=0
  if(turn<m&&timer>=1){
  let [b,c]=pair;[a[b],a[c]]=[a[c],a[b]];turn++;timer=0;n(57+turn);pair=shuffle([0,1,2]).slice(0,2)
  if(turn===m&&a.indexOf(goal)===last){m++;pair=[last,(last+1)%3]}
@@ -4137,10 +4140,16 @@ scene('Teacup Theatre','☕','cafe tea coffee magic cups sugar cafe date magicia
  each(7,j=>r(69+68*j,262,27+j%3*8,2,'#ffb77973'))
  for(let i=0;i<3;i++)oval(155+146*i,249,59,8,'#47203e77')
  if(timer<0){
- r(138+146*goal,212,34,34,milk,6)
+ const X=155+146*goal
+ r(X-20,210,40,39,ink,6);r(138+146*goal,212,34,34,milk,6)
+ r(X-15,236,30,8,'#efaf94',3);r(X-13,215,25,5,'#fff',2)
+ for(let j of [-1,1])r(X+7*j-2,224,4,6,ink,1)
+ r(X-2,231,5,2,'#c9485f')
  w('✧',120+146*goal,222+7*sin(t*9),25,gold)
  }
- a.forEach((v,i)=>{
+ // A cup crossing both lanes passes in front of or behind the middle cup.
+ const order=turn<m&&timer>0?[pair[1],3-pair[0]-pair[1],pair[0]]:[0,1,2]
+ order.forEach(i=>{
  let u=pair.indexOf(i),k=turn<m&&timer>0&&u>=0?timer:0
  let x=155+146*(i+((pair[1-u]??i)-i)*(.5-.5*cos(k*PI)))
  let y=195+(u?-59:59)*sin(k*PI)-56*smooth(-timer/.55)
@@ -4155,7 +4164,7 @@ scene('Teacup Theatre','☕','cafe tea coffee magic cups sugar cafe date magicia
  },tap(x,y){if(turn<m||abs(y-195)>65)return
  let i=round((x-155)/146)
  if(i<0||i>2)return
- if(a[i]===goal){last=i;hit(x,y);if(++j===3)return win();s(j+' / 3 found')}else s('Keep watching the same cup.')
+ if(a[i]===goal){last=i;hit(x,y);if(++j===3)return win();s(j+' / 3 found')}else {n(46);s('The sugar was under the '+['left','middle','right'][a.indexOf(goal)]+' cup. Watch the new cube.')}
  setup()
  }}
 })
@@ -4169,6 +4178,7 @@ scene('Postcard Twins','📮','postcard trip holiday souvenir letters traveling 
  const found=[]
  let x=i=>91+80*(i%3),y=i=>117+79*floor(i/3)
  return {draw(t,dt){
+ if(instant)t=0
  if(changed.length)guide?.(x(changed[0]),y(changed[0]))
  label((4-changed.length)+' / 4 differences',240,41,277)
  rest=max(0,rest-dt);key('Hint',466,39,119,58,gold,24)
@@ -4179,18 +4189,20 @@ scene('Postcard Twins','📮','postcard trip holiday souvenir letters traveling 
  key(off&&odd?a[(i+4)%9]:v,X,Y,66,66,pal[i%4],36)
  if(rest>0&&bad===i){r(X-30,Y+23,60,5,'#b02b40',3);w('×',X+23,Y-22,18,ink)}
  if(found.includes(i)){d(X+21,Y+22,11,ink);w('✓',X+21,Y+22,16,mint)}
- if(odd&&hint===i)w('⌄',X,Y-40+5*sin(6*t),35,milk)
+ if(odd&&hint===i)for(let a of [-1,1])for(let b of [-1,1]){
+  r(X+27*a-10,Y+33*b-2,20,5,gold,1);r(X+34*a-2,Y+26*b-9,5,19,gold,1)
+ }
  })
  }
  },tap(X,Y){
- if(abs(X-466)<66&&abs(Y-39)<34){hint=changed[0];return}
+ if(abs(X-466)<66&&abs(Y-39)<34){hint=changed[0];s('Look for the two gold frames.');return}
  let i=a.findIndex((_,k)=>abs(Y-y(k))<37&&min(abs(X-x(k)),abs(X-x(k)-268))<38)
  if(i<0)return
  if(rest>0||found.includes(i))return
  if(!changed.includes(i)){bad=i;rest=.68;n(46);if(found.length)changed.push(found.pop());s('Same stamps. Compare a different pair.');return}
  found.push(i);bad=-1;rest=.31
  changed=changed.filter(v=>v!==i);hit(x(i),y(i));hit(x(i)+268,y(i),81)
- s('That’s a match.');if(!changed.length)win()
+ s((4-changed.length)+' of 4 differences found');if(!changed.length)win()
  }}
 })
 
@@ -4203,13 +4215,14 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
  const setup=()=>{a=shuffle(['🧦','🧸','🪁','🧢','🧶','🔑','🍊','📕','🎷','📸','👓','⏰']);m=floor(Math.random()*(4+j));b=shuffle([a[m],a[8],a[9]]);if(b.indexOf(a[m])===lastPick)b.push(b.shift());open=true;age=0}
  setup()
  return {draw(t,dt){
+ if(instant)t=0
  h=min(1,h+4*dt);age+=dt
  if(!open)guide?.(pad(b.indexOf(a[m]),3),281)
  label(open?'Study the souvenirs':'What’s missing?')
  box(76,95,448,123,'#762c42');r(84,102,432,107,'#ce6261',14)
  each(4+j,i=>{let X=pad(i,4+j)
  d(X,156,31,milk);w(!open&&i===m?'?':a[i],X,156+3*sin(2*t+i),38,ink)})
- if(h<1)r(79,98,442,119*sin(PI*h),'#952c41',14)
+ if(h<1&&!instant)r(79,98,442,119*sin(PI*h),'#952c41',14)
  for(let x of [93,490]){
   r(x,93,16,126,'#774136',5);r(x+2,96,7,117,'#bc754e',3)
   r(x-3,185,22,24,ink,3);r(x,188,16,18,gold,3);r(x+3,191,10,9,'#764541')
@@ -4217,14 +4230,14 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
  }
  r(260,215,81,19,ink,6);r(267,218,67,9,'#da8e53',3)
  if(lift)r(108,101,384,103,'#ffed852d',7)
- if(open)key('Close suitcase',300,282,254,71,gold,24)
+ if(open)key(age<.82?'Look closely':'Close suitcase',300,282,254,71,age<.82?milk:gold,24)
  else{
  b.forEach((v,i)=>key(v,pad(i,3),281,118,77,lift?.[0]===i?gold:milk,41))
  if(lift){d(lift[1],lift[2],34,ink);d(lift[1],lift[2],30,gold);w(b[lift[0]],lift[1],lift[2],40,ink)}
  }
  },tap(x,y){
  if(y<239||abs(x-300)>=210||h<.97)return
- if(open){if(abs(x-300)>127||age<.82){s('Study the souvenirs, then tap Close suitcase.');return}open=false;h=0;n(58);return}
+ if(open){if(y>321)return;if(abs(x-300)>127||age<.82){s('Study the souvenirs, then tap Close suitcase.');return}open=false;h=0;n(58);s("Drag the missing item into the suitcase.");return}
  if(Math.abs(x-pad(floor((x-90)/140),3))>60||y>321)return
  lift=[floor((x-90)/140),x,y];s('Drag it into the red suitcase.')
  },move(x,y){if(lift)lift=[lift[0],x,y]},cancel(){if(lift){lift=null;s('Pick up a souvenir to try again.')}},up(x,y){
@@ -4243,8 +4256,10 @@ scene('Double Exposure','📷','photo picture photography festival camera portra
 'Drag the viewfinder over the wandering moon and keep it centered until the photo develops.',
 ({c,r,l,w,d,s,hit,win,label,easy})=>{
  let x=300,y=180,j=0,h=0,glint=0,active=false,shift=0,set=(X,Y)=>{x=X;y=Y;active=true}
- return {tap:set,move:set,draw(t,dt){
- let a=t*(.61+.19*j)-shift*(1-smooth((t-glint+1.1)/.55)),u=300+178*sin(a),v=196+86*sin(a*1.5)
+ return {tap:set,move:set,up(){active=false},cancel(){active=false},draw(t,dt){
+ const elapsed=t-glint+1.1
+ const offset=shift*(1-smooth(elapsed/max(1.1,abs(shift)*2.8)))
+ const a=t*(.61+.19*j)-offset,u=300+178*sin(a),v=196+86*sin(a*1.5)
  glow(u,v,65,'#ffc55a')
  d(u,v,41,'#ffe2a052');d(u,v,30,gold);d(u+11,v-5,25,ink)
  each(3,i=>w('✦',u+11+i*6,v+9-11*i,15,milk))
@@ -4255,11 +4270,11 @@ scene('Double Exposure','📷','photo picture photography festival camera portra
  let X=x+60*l1,Y=y+60*l2
  l(X,Y,X-25*l1,Y,col,6);l(X,Y,X,Y-25*l2,col,6)}
  d(x,y,4,col)
- const gauge=y<92?y+68:y-80
- r(x-63,gauge,126,14,ink,6);r(x-60,gauge+3,min(120,h*100),8,mint,4)
- if(h>=1.2&&t>glint&&j<3){hit(x,y,83);glint=t+1.1;shift=.19*t;j++;h=0;active=false;if(j===3)win()}
+ const gauge=y<148?y+67:y-80,left=max(5,min(469,x-63))
+ r(left,gauge,126,14,ink,6);r(left+3,gauge+3,min(120,h*100),8,mint,4)
+ if(h>=1.2&&t>glint&&j<3){hit(x,y,83);glint=t+1.1;shift=offset+.19*t;j++;h=0;active=false;s(j+' of 3 prints · Track the moon again');if(j===3)win()}
  each(j,i=>{
-  let k=i===j-1?1-smooth((1.1-glint+t)/.5):0,X=414+i*61,Y=319
+  let k=!instant&&i===j-1?1-smooth((1.1-glint+t)/.5):0,X=414+i*61,Y=319
   at(X,Y,1+.38*k,()=>{
    r(-28,-33,56,65,ink,4);r(-26,-31,52,61,milk,3);r(-22,-27,44,44,fog,2)
    d(0,-5,15,gold);d(6,-9,12,fog);star(-15,-22,2,milk);star(12,8,3,milk)
@@ -4293,7 +4308,8 @@ scene('Hidden in the Marquee','🎟️','movie cinema show film theater tickets 
 }
  let i=each(24,j=>j).find(j=>abs(x-X(j))<=36&&abs(y-Y(j))<=34)
  if(i===undefined)return
- if(select<0){select=i;hint=-1;n(67);return}
+ if(select===i){select=hint=-1;s('Choose a first letter.');return}
+ if(select<0){select=i;hint=-1;n(67);s('Tap the other end of the word.');return}
  let k=targets.findIndex(([u,v])=>i===v&&select===u||i===u&&select===v)
  select=hint=-1
  if(k<0||got.includes(k)){s('Try another straight line.');return}
@@ -4322,21 +4338,21 @@ scene('Fridge Poetry','📝','poem poetry words fridge kitchen breakfast note bi
  b.forEach((str,i)=>{if(str)key(str,183+231*(i%2),243+70*floor(i/2),213,60,pal[i],26)})
  }
  },tap(x,y){
- if(peek){if(abs(x-300)<141&&abs(y-274)<43)peek=false;return}
- if(abs(x-140)<60&&abs(y-37)<34){peek=true;return}
+ if(peek){if(abs(x-300)<141&&abs(y-274)<43){peek=false;s('Choose word '+(k+1)+' of 4.')}return}
+ if(abs(x-140)<60&&abs(y-37)<34){peek=true;s('Read the line again. Your words are saved.');return}
  if(y<210||y>347||x<72||x>529)return
  let i=(x<299?0:1)+(y>278?2:0)
  if(!b[i])return
  if(b[i]!==a[k]){s('Peek at this line and try the next word again.');return}
  hit(x,y,60+k*4);b[i]=''
- if(++k===4){if(++j===3)return win();setup();s('A new line for the fridge.')}
+ if(++k===4){if(++j===3)return win();setup();s('A new line for the fridge.')}else s('Choose word '+(k+1)+' of 4.')
  }}
 })
 
 scene('Lost and Lettered','🪧','beach ocean sand boardwalk shell sunshine island lighthouse seaside',
 'At the end of the pier, a gust blew my hat straight into the water. You found a postcard with the same view in the souvenir shop and drew the smallest blue hat floating between the boats.',
 'The salt air has erased three little signs along the pier.','The way to the water is easy to find again.',
-'Use each clue to guess the missing letters. Tap the alphabet tiles. Wrong guesses cost nothing.',
+'Use each clue to guess the missing letters. Tap the alphabet tiles. You can also type a letter.',
 ({s,w,r,l,d,n,hit,win,key,label,easy})=>{
  let words=['SHELL','WAVES','SUNSET'],clues=['A small home for a crab','Ridges that break on the shore','The sky at the end of the day'],j=0,chosen=''
  let X=i=>116+61*(i%7),Y=i=>141+58*floor(i/7)
@@ -4344,7 +4360,7 @@ scene('Lost and Lettered','🪧','beach ocean sand boardwalk shell sunshine isla
  let a=words[j]||''
  label(clues[j]||'You did it!',300,34,452)
  each(3,i=>{let X=443+39*i,y=317+6*sin(i+t*3)
- d(X,y,17,ink);w(i<j?'★':'☆',X,y,23,gold)})
+ d(X,y,17,ink);if(i<j)pixelCharm('⭐',X,y,27,t);else {star(X,y,10,gold);star(X,y,6,ink)}})
  each(2,i=>{let X=94+410*i
  l(X,45,X+37-74*i,86,ink,6)
  d(X,46,9,gold)})
@@ -4354,12 +4370,16 @@ scene('Lost and Lettered','🪧','beach ocean sand boardwalk shell sunshine isla
  if(chosen.includes(v)||easy&&v===a[0])w(v,X,84,30,milk)
  else r(X-16,94,32,4,gold,2)})
  each(26,i=>{let v=String.fromCharCode(65+i)
- key(v,X(i),Y(i),55,51,chosen.includes(v)?a.includes(v)?mint:'#b6969b':milk,25)})
+ key(v,X(i),Y(i),55,51,(chosen.includes(v)||easy&&v===a[0])?a.includes(v)?mint:'#b6969b':milk,25)})
+ },key(k){
+ if(!/^[a-z]$/i.test(k))return false
+ const i=k.toUpperCase().charCodeAt(0)-65
+ this.tap(X(i),Y(i));return true
  },tap(x,y){
  let i=each(26,q=>q).find(q=>abs(x-X(q))<30.5&&abs(y-Y(q))<29)
  if(i===undefined)return
  let v=String.fromCharCode(i+65),a=words[j]
- if(chosen.includes(v))return
+ if(chosen.includes(v)||easy&&v===a[0])return
  chosen+=v
  if(!a.includes(v)){s('No '+v+' here. Try another letter.');n(52);return}
  hit(x,y);s(v+' belongs here!')
@@ -4379,11 +4399,9 @@ scene('Paper Chain','🔗','words game road trip holiday car family long drive b
  let X=i=>160+145*(i%3),Y=i=>201+91*floor(i/3)
  function valid(last,left){return !left.length||left.some(i=>b[i][0]===last&&valid(b[i].slice(-1),left.filter(j=>i!==j)))}
  return {draw(t){
- if(guide){
-  let i=b.findIndex((word,k)=>!used.includes(k)&&word[0]===chain.at(-1).slice(-1)&&
-   valid(word.slice(-1),b.map((v,n)=>n).filter(n=>n!==k&&!used.includes(n))))
-  if(i>=0)guide(X(i),Y(i))
- }
+ const next=guide||easy?b.findIndex((word,k)=>!used.includes(k)&&word[0]===chain.at(-1).slice(-1)&&
+   valid(word.slice(-1),b.map((v,n)=>n).filter(n=>n!==k&&!used.includes(n)))):-1
+ if(next>=0)guide?.(X(next),Y(next))
  label(chain.at(-1)+'   ·   Next starts with '+chain.at(-1).slice(-1),300,42,378)
  const sy=i=>110+6*sin(2*t+i*.6)
  each(6,i=>{
@@ -4396,7 +4414,7 @@ scene('Paper Chain','🔗','words game road trip holiday car family long drive b
   if(i<chain.length)w(chain[i][0],x,y,22,ink)
   else if(i===chain.length)w(chain.at(-1).slice(-1),x,y,22,gold)
  })
- b.forEach((v,i)=>key(v,X(i),Y(i),134,74,used.includes(i)?mint:easy&&v[0]===chain.at(-1).slice(-1)?gold:milk,24))
+ b.forEach((v,i)=>key(v,X(i),Y(i),134,74,used.includes(i)?mint:i===next&&easy?gold:milk,24))
  },tap(x,y){
  let i=b.findIndex((v,k)=>abs(x-X(k))<69&&abs(y-Y(k))<40)
  if(i<0||used.includes(i))return
@@ -4411,7 +4429,7 @@ scene('Paper Chain','🔗','words game road trip holiday car family long drive b
 scene('Sunday Crossings','📰','crossword sunday morning newspaper puzzles breakfast cafe brunch family grandma',
 'You always left the easy clues in the Sunday crossword for me. I only figured it out when I stopped by early and caught you erasing three answers as soon as you saw me coming up the steps.',
 'We have time for three tiny crosswords before the kettle boils.','We finish the crossword in the same handwriting.',
-'Tap a blank square, then choose its letter. Finish all three tiny crosswords.',
+'Tap a blank square, then choose its letter. You can also type the letter.',
 ({w,r,s,hit,win,key,label,pad,easy})=>{
  let sets=[
  ['MCATP','CARTPMX','A pet that purrs','A folded guide'],
@@ -4425,9 +4443,15 @@ scene('Sunday Crossings','📰','crossword sunday morning newspaper puzzles brea
  return {draw(t){
  w('✎',250+4*sin(5*t),213,46,gold)
  each(5,i=>key(given[i]||'·',X[i],Y[i],68,69,i===k?gold:given[i]?mint:milk,33))
- label('Across',432,56,214);label(across,432,102,214)
- label('Down',432,174,214);label(down,432,220,214)
+ label('Across',432,56,234);label(across,432,102,234)
+ label('Down',432,174,234);label(down,432,220,234)
  each(7,i=>key(letters[i],pad(i,7,445),302,57,70,easy&&letters[i]===cells[k]?gold:milk,26))
+ },key(name){
+ if(!/^[a-z]$/i.test(name))return false
+ const i=letters.indexOf(name.toUpperCase())
+ if(i>=0)this.tap(pad(i,7,445),302)
+ else s('Choose one of the seven letters below.')
+ return true
  },tap(x,y){
  if(y>342)return
  if(y<262){let i=X.findIndex((u,j)=>abs(x-u)<36&&abs(y-Y[j])<36);if(i>=0&&!given[i])k=i;return}
@@ -4489,7 +4513,7 @@ function make(icon,title,tags,example,story,ending,goal,start){
 add({icon,title,tags,example,story,ending,goal,build(g){
 let {rect:r,dot:o,line:l,text:w,c}=g,E=g.easy,T=0,C=0,X=52,F=0,D=false,touch=null,hint='',stake=0,spark=[]
 const s=str=>{if(!D&&hint!==str){hint=str;g.say(str)}}
-function a(x,y,end=false){spark.push({x,y,k:0});g.fx(x,y,M);g.tone(65+C++%8);F=.42;stake=.5;if(end&&!D){D=true;g.say('All done!');g.win()}}
+function a(x,y,end=false){if(!instant)spark.push({x,y,k:0});g.fx(x,y,M);g.tone(65+C++%8);F=.42;stake=.5;if(end&&!D){D=true;g.say('All done!');g.win()}}
 function button(x,y,label,color=W,width=94){
  let X=x-width/2;rim(X,y-30,width,65,I);rim(X+4,y-27,width-8,56,color===M?'#338777':'#b87760');rim(X+4,y-27,width-8,48,color)
  chip(X+10,y-24,width-20,4,'#ffffffaa');chip(X+6,y-16,3,21,'#ffffff88')
@@ -4508,13 +4532,13 @@ stake=max(0,stake-d)
 draw(T,d)
 let to=touch?cl(touch[0]*.11,33,62):44,walk=abs(X-to)>2
 X+=(to-X)*min(1,d*10)
-if(touch&&F>0)each(6,i=>{let k=i*Q/6,u=40-F*72;o(touch[0]+u*cos(k),touch[1]+u*sin(k),F*12,W)})
+if(touch&&F>0&&!instant)each(6,i=>{let k=i*Q/6,u=40-F*72;o(touch[0]+u*cos(k),touch[1]+u*sin(k),F*12,W)})
 spark=spark.filter(v=>{
 v.k=min(1,v.k+d*2.3);let h=v.k*v.k,x=v.x+(X-v.x)*h,y=v.y+(266-v.y)*h-54*sin(PI*v.k)
 o(x,y,11*(1-h),O);o(x,y,6*(1-h),W)
 return h<1
 })
-g.pilot(X,339-abs(sin(T*4))*3-12*sin(stake*Q),1.38,stake?'cheer':walk?'run':F?'throw':'idle',touch&&touch[0]<X?-1:1)
+g.pilot(instant?44:X,instant?339:339-abs(sin(T*4))*3-12*sin(stake*Q),1.38,stake?'cheer':walk&&!instant?'run':F?'throw':'idle',touch&&touch[0]<X?-1:1)
 },tap:(x,y)=>input(tap,x,y),move:(x,y)=>input(move,x,y),up:(x,y)=>input(up,x,y)}
 }})
 }
@@ -4554,7 +4578,7 @@ if(!bake&&pantry){
  rim(144,55,342,44,I)
  fitInk(wrong?'That one’s salty! Try again.':'What goes in the dough?',315,77,318,23,W)
  for(let j of [201,428]){
-  let ok=j===sweet,x=j+(wrong&&!ok?5*sin(wrong*31):0)
+  let ok=j===sweet,x=j+(wrong&&!ok&&!instant?5*sin(wrong*31):0)
   const hue=ok?'#62dbbd':'#ff9881'
   // Squat glass jar, striped fabric lid, label and stitched button.
   rim(x-53,134,106,106,I);rim(x-49,136,98,98,'#88c9ca')
@@ -4578,7 +4602,7 @@ if(!bake)button(314,159,look&&['dip','bonbon'].includes(look.key)?'Start dipping
  }
  bake=true;return}each(6,i=>{
 if(near(x,y,183+i%3*137,95+125*floor(i/3),61)&&v[i]<9){
- if(v[i]>=2){v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.78}}
+ if(v[i]>=2){cooling=0;v[i]=10;a(x,y,++n===6)}else{v[i]=min(v[i],.5);cooling=.78}}
 })}]})
 make('🍕','Half and half','pizza toppings pepperoni basil olives',
 'At our first apartment we baked a pizza on the back of a roasting pan. You put olives on exactly half, right up to an imaginary border, then quietly traded slices when I decided I liked them after all.',
@@ -4609,11 +4633,11 @@ s(err?'Match the symbol with a topping':n+' of 8 • '+['Tomato','Basil','Olive'
 },(x,y)=>{
 if(x>433){
  const pick=round((y-85)/87)
- if(pick>=0&&pick<3&&abs(y-85-pick*87)<38&&abs(x-510)<62)k=pick
+ if(pick>=0&&pick<3&&abs(y-85-pick*87)<38&&abs(x-510)<62){k=pick;err=0}
 }
 else if(near(x,y,252,169,160)&&!near(x,y,252,169,26)){
 let i=(round(Math.atan2(y-169,x-252)*4/PI)+8)%8
-if(m[i]===k){drop[i]=.32;m[i]=-k-2;err=0;a(x,y,++n===8)}else if(m[i]>=0)err=1
+if(m[i]===k){drop[i]=instant?0:.32;m[i]=-k-2;err=0;a(x,y,++n===8)}else if(m[i]>=0)err=1
 }
 }]})
 make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
@@ -4626,7 +4650,10 @@ const palette=flavorBook[look?.flavor]
 let n=0,u=0,v=0,h=0,b=0
 return [(t,d)=>{
 let goal=[120,170,87][n]||87,y=276-goal
-v=cl(v+(h?440:-355)*d,0,E?70:95);u+=v*d
+// Integrate the acceleration and coast separately so the pointer predicts the final level.
+const rate=h?440:-355,limit=E?70:95,span=min(d,(h?limit-v:-v)/rate)
+u+=v*span+rate*span*span/2+(d-span)*(h?limit:0)
+v=cl(v+rate*d,0,limit)
 disc(303,293,155,13,I);disc(303,291,149,10,'#cf7460');disc(303,288,140,8,W)
 r(201,8,194,42,I,10);chip(212,13,171,3,'#bd7192');r(277,38,42,31,I,7);r(280,41,36,24,O,5);chip(284,43,26,4,W);chip(283,56,30,5,'#bd6950');if(v)r(292,62,12,24,palette?.[2]||'#773627')
 r(379,121,83,112,W,27);r(390,142,49,73,I,14);chip(449,147,8,65,'#eeb99b');chip(414,128,29,6,'#ffe3c4')
@@ -4712,7 +4739,7 @@ if(!h||cos(air*PI*2/1.7)>0){
 }
 each(3,i=>{disc(240+i*59,322,23,23,I);if(i<n&&detail?.heart)syrupHeart(240+i*59,322,32,28);else if(i<n)pixelCharm('🥞',240+i*59,322,38,t);else w('·',240+i*59,322,27)})
 ;s(h?'Move under it!':miss?'So close! Tap to flip again':n+' caught • Tap to flip')
-},x1=>{if(h)p=cl(x1,106,556);else {miss=0;air=0;v=-383;h=1;j=[150,-179,213][n]||132}},x1=>p=cl(x1,106,556)]})
+},x1=>{if(h)p=cl(x1,106,556);else {miss=0;air=0;x=p;v=-383;h=1;j=[150,-179,213][n]||132}},x1=>p=cl(x1,106,556)]})
 make('🍨','Sundae express','ice cream sundae recipe dessert scoop gelato mint',
 'We had to run to catch the ferry with a paper cup of gelato between us. By the time we made it upstairs the flavors had melted together. You asked for a straw and handed me the first sip.',
 'The ferry is leaving soon and there are three orders left.',
@@ -4766,7 +4793,7 @@ let i=z.findIndex(v=>near(x,y,v,286,48))
 if(i<0)return
 if(i%4!==p[n][k]){mistake=.85;k=0;wrong=i;flights=[];return}
 if(i%4===p[n][k]){
-flights.push({x:z[i],type:i%4,slot:k,progress:0})
+if(!instant)flights.push({x:z[i],type:i%4,slot:k,progress:0})
 if(++k===3){if(n===2){a(x,y,true);return}cool=.53}
 a(x,y)}
 }]})
@@ -4799,7 +4826,7 @@ if(k<46){o(...pt(k),21+sin(t*6)*3,O);pixelCharm('⭐',...pt(k),46,t)}
 else each(6,i=>{let [x,y]=spot(i);o(x,y,26,I);if(fruit[i]){if(!look)food('🍒',x,y,42);else studioPaint(c,{...look,kind:'topping'},x,y,51)}else w('+',x,y,34,W)})
 if(detail?.years)cakeCharm(detail.years,515,80,t,.95)
 if(!studioPaint(c,look,514,157+6*sin(t*3),75))w('🎂',508,157+6*sin(t*3),62);s(k<46?round(k/46*100)+'% frosted':cnt+(look?' / 6 • Tap to decorate':' / 6 • Tap to add cherries'))
-},(x,y)=>{previous=null;if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe,()=>previous=null]})
+},(x,y)=>{previous=null;if(k<46)return pipe(x,y);each(6,i=>{if(!fruit[i]&&near(x,y,...spot(i),51)){fruit[i]=1;a(x,y,++cnt===6)}})},pipe,(x,y)=>{if(previous&&k<46)pipe(x,y);previous=null}]})
 make('🍜','The night counter','ramen noodles soup dinner diner spicy order',
 'After the last bus went by we sat shoulder to shoulder at the noodle counter. You fished the egg out of your bowl and dropped it into mine without interrupting your story. I still remember which seat we had.',
 'The night shift is hungry and the pilot has one soup pot.',
@@ -6892,7 +6919,7 @@ const castSprites=(()=>{
   if(!dock&&!cheer&&!jump&&!fling)arm(1,far)
   coat(lean,body,m,style.scarf)
   const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,style,cheer?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
+  portrait(lean+1,head,t,style,cheer||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
   if(dock||cheer||jump||fling)arm(1,far)
   arm(-1,near)
   c.restore()
@@ -22643,9 +22670,9 @@ function landing(elapsed,letter=false){
    keepsake(c,'♥',304,Y,34*reveal,t,.035*sin(t*1.7))
    c.restore()
   }
-  if(touch>0&&!letter){
+  if(touch>0){
    c.save();c.globalAlpha*=touch
-   swoop(304,ground-26-touch*10,.49*touch)
+   swoop(304,ground-26-touch*10+(letter?4:0),(letter?.44:.49)*touch,letter)
    c.restore()
   }
   weather(d.place,instant?0:elapsed,.72)
@@ -23039,7 +23066,7 @@ function coach(g){
  [[.5,300,63,384,98,.36],[.94,384,98,419,182,.36],[1.38,419,182,384,266,.36],[1.82,384,266,300,301,.36],[2.26,300,301,216,266,.36],[2.7,216,266,181,182,.36],[3.14,181,182,216,98,.36],[3.58,216,98,300,63,.36]],
  [[2.2,-1,-1],[3.05,-1,-1],[4.25,-1,-1],[5.1,-1,-1]],
  [[4.56,-1,-1]],[[4.96,-1,-1]],[[1.53,-1,-1],[3.33,-1,-1]],
- [[2.25,300,280],[3.66,-1,-1,301,155,.91]],[[.4,300,180,401,242,.54],[1,401,242,446,269,.47]],
+ [[2.25,300,280],[3.66,-1,-1,301,155,.91]],[[.51,355,235,464,281,1.43,[[416,271]]]],
  [[.66,190,98],[1.36,190,308]],[[1.52,300,273],[2.32,-1,-1],[3.2,-1,-1]],
  [[.82,360,257],[1.64,116,199]],
  [[.86,-1,-1],[1.88,-1,-1],[2.82,-1,-1]],[[.7,109,302],[1.36,173,302],[2.1,299,302]],
@@ -23602,7 +23629,7 @@ function play(easy=false){
  onBackground=()=>{
   if(paused||over)return
   if(timed)pauseGame()
-  else if(pressed!==null&&(handler.cancel||g.id===55||g.id===56))interruptDrag()
+  else if(pressed!==null&&(handler.cancel||g.id===55||g.id===56||g.id===73))interruptDrag()
  }
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
  update=()=>{if(over&&freeze>.71)winScene(false)};
