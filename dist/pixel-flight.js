@@ -23638,7 +23638,6 @@ body #lantern .flight h2[tabindex="-1"]:focus{outline:none}
 body #lantern .flight button:focus-visible{outline:3px solid #fff6d5;box-shadow:0 0 0 6px #306870}
 body #lantern .home-stars{font:700 15px/1.3 DM,system-ui,sans-serif;color:#804435}
 body #lantern .home-stars span{color:#b33f36}
-body #lantern .flight.voyage #lf-cue{overflow-wrap:anywhere}
 body #lantern .flight.voyage #lf-read,body #lantern .flight #lf-flyon{min-height:42px}
 @media(max-width:680px){
  body #lantern .flight.voyage .stack.cap>.row:last-child{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;align-items:center}
@@ -23661,7 +23660,12 @@ body #lantern .skyline-route.enroute li.lit:has(+.current):after{content:"";disp
 body #lantern .flight .arrival-cue{display:flex;align-items:center;text-align:left;line-height:1.4;color:#794456;font:700 14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
 body #lantern .flight .arrival-cue:before{content:'✦';color:#aa2d42;margin-right:7px}
 body #lantern .flight .stops-caption{font-weight:700;line-height:1.4;color:#753553}
-body #lantern .flight .stack.cap .to-stop{color:#942e45;font-size:16px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+body #lantern .flight #lf-sky-score{overflow-wrap:anywhere}
+@media(min-width:961px){
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap{width:fit-content;max-width:87vw;display:flex;flex-direction:row;gap:27px}
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+}
+body #lantern .flight.playing .stack.cap>.row:only-child{padding-top:0;border-top:0}
 body #lantern .flight .cap>.mini{flex-wrap:wrap;align-items:center}
 body #lantern .flight .row.cap>.stack{overflow-wrap:anywhere;min-width:0}
 body #lantern .flight .row.cap h2{line-height:1.14}
@@ -23754,7 +23758,7 @@ body #lantern .flight.playing .stack.cap>.row>.mini:has(>button:only-child){grid
    scrollbar-width:thin;width:100%
  }
  body #lantern .flight:is(.playing,.intro) .stack.cap :is(p,#lf-goal,.writing,.muted,.gold){font-size:14px;line-height:1.3}
- body #lantern .flight:is(.playing,.intro) .stack.cap :is(.stamp,.to-stop),body #lantern .flight:is(.playing,.intro) .stack.cap:after{display:none}
+ body #lantern .flight:is(.playing,.intro) .stack.cap .stamp,body #lantern .flight:is(.playing,.intro) .stack.cap:after{display:none}
  body #lantern .flight:is(.playing,.intro) .stack.cap>.row:last-child{padding-top:7px;flex-wrap:wrap;gap:7px}
  body #lantern .flight:is(.playing,.intro) .stack.cap button{font-size:13px;min-height:35px;padding:6px}
  body #lantern .flight:is(.playing,.intro) .skyline-route{width:100px}
@@ -24219,7 +24223,7 @@ function edit(step=0){
  let end='<div role="alert" id="lf-err" class="notice"></div></section>';
  if(!step){
  const dressing=dressingRoom()
- shell(top+'<div class="studio"><section class="stack"><h2>Who’s flying?</h2>'+(site?'<p class="muted" data-price>Free previews · $11.99 USD per gift</p>':'')+'<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div><label>Where will you meet?<select id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'+dressing.html+field('joke','Name your collectible (optional)',d.joke,38,'the lucky mitten')+'</section><div class="stack proof"><div class="polaroid">'+canvas()+'<h3 id="lf-names"></h3><span id="lf-dest" class="muted"></span></div><div class="row spread">'+btn('Back',home,'bare')+btn('Add a memory',()=>{if(!d.from.trim()||!d.to.trim())return formError('Add both names to print your ticket.');edit(1)},'hot')+'</div>'+(site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div></div>'+end,'style',t=>{
+ shell(top+'<div class="studio"><section class="stack"><h2>Who’s flying?</h2>'+(site?'<p class="muted" data-price>Free previews · $11.99 USD per gift</p>':'')+'<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div><label>Destination<select id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'+dressing.html+field('joke','Collectible name (optional)',d.joke,38,'the lucky mitten')+'</section><div class="stack proof"><div class="polaroid">'+canvas()+'<h3 id="lf-names"></h3><span id="lf-dest" class="muted"></span></div><div class="row spread">'+btn('Back',home,'bare')+btn('Add a memory',()=>{if(!d.from.trim()||!d.to.trim())return formError('Add both names.');edit(1)},'hot')+'</div>'+(site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div></div>'+end,'style',t=>{
  stage(0,instant?0:t,d.place);let b=instant?0:sin(t*1.75);
  balloon(125,283+7*b,.94,false);lamp(222,148+b*4,.94)
  pilot(309,312,2.2,'idle');pilot(491,312,2.2,'idle',-1,true);pet(401,312,1.72,-1)
@@ -24233,7 +24237,7 @@ function edit(step=0){
  if(m){
  // A memory gets one game. Run the draw only when its writer locks it in.
  const asks=['What do you still picture?','What made you laugh?','What stayed with you?']
- const hints=['Where were you? Add one detail only the two of you would recognize.','Write down the line, the look, or the tiny disaster. What happened next?','Think of something they did for you that they might have forgotten.']
+ const hints=['Add a detail only you two know.','What did they say or do?','Name a small kindness you remember.']
  const placeholders=['We were waiting for the last train when…','We were trying so hard not to laugh…','I still remember the way you…']
  const back=()=>edit(step)
  let active=!!(m.fixed&&validMoment(m)), drawing=false
@@ -24313,7 +24317,7 @@ function edit(step=0){
  }
  function draw(another){
   if(drawing)return
-  if(!written()){formError('Write a memory first, even just one sentence.');area.focus();return}
+  if(!written()){formError('Write a memory first.');area.focus();return}
   formError('')
   const choices=shortlist()
   if(another){
@@ -24326,7 +24330,7 @@ function edit(step=0){
   active=false;drawing=true;tick=-1;thumbs=[]
   nav();box.innerHTML=scene()
   cv=$('world');c=cv.getContext('2d');painting=paintDraw;startTime=performance.now()
-  $('draw-label').textContent=manual?'Packing your pick…':'Finding your best match…'
+  $('draw-label').textContent=manual?'Loading your game…':'Finding a game…'
   scrollPanel();plate(venues[winner.id])
   const finish=()=>{
    if(!box.isConnected||!drawing)return
@@ -24348,7 +24352,7 @@ function edit(step=0){
   const play=()=>trial({...g,example:m.body},back,()=>set(g),m)
   box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
    btn(cover(g,of)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
-   (g.detail&&(g.story!==games[g.id].story||g.id===64)?'<p class="match-story">'+esc(g.story)+'</p>':'')+'<p class="muted">'+esc(g.goal)+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
+   (g.detail&&(g.story!==games[g.id].story||g.id===64)?'<p class="match-story">'+esc(g.story)+'</p>':'')+'<p class="muted">'+esc(quickCue(g))+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
   fillTokens();previews(box)
   if(fresh){$('continue').focus({preventScroll:true});scrollPanel()}
  }
@@ -24362,12 +24366,12 @@ function edit(step=0){
  }
  let pending=0,searchTerm='',offset=0
  function writing(){
- pending++;thumbs=[];let el=$('panel');el.innerHTML='<div class="paper stack"><div class="row spread"><h3>Piece it together</h3>'+btn('Close',back,'bare')+'</div><p class="muted">Write a sentence or two for each. Keep the details only you would know.</p>'+['Where were you? What could you hear, smell or see?','What did they do or say? Keep the exact words if you remember them.','Why do you remember it now?'].map((v,i)=>'<label>'+v+'<textarea id="lf-bit'+i+'" rows="3" maxlength="330" placeholder="'+['We missed the bus outside the bakery. I could smell cinnamon through the vent.','You held up a paper bag and said, “Good. We have time for another one.”','I wish I could miss that bus with you again.'][i]+'"></textarea></label>').join('')+btn('Add to my memory',()=>{let words=[0,1,2].map(i=>$('bit'+i).value.trim()).filter(Boolean).join(' ');if(!words)return formError('Fill in one part to get started.');let val=[m.body.trim(),words].filter(Boolean).join(' ');if(val.length>1100)return formError('Shorten the scene by '+(val.length-1100)+' characters.');m.body=val;m.fixed=false;m.id=-1;m.manual=false;save();back()},'green')+'</div>';
+ pending++;thumbs=[];let el=$('panel');el.innerHTML='<div class="paper stack"><div class="row spread"><h3>Build a memory</h3>'+btn('Close',back,'bare')+'</div><p class="muted">Try one sentence each.</p>'+['Where were you? What could you hear, smell or see?','What did they do or say? Keep the exact words if you remember them.','Why do you remember it now?'].map((v,i)=>'<label>'+v+'<textarea id="lf-bit'+i+'" rows="3" maxlength="330" placeholder="'+['We missed the bus outside the bakery. I could smell cinnamon through the vent.','You held up a paper bag and said, “Good. We have time for another one.”','I wish I could miss that bus with you again.'][i]+'"></textarea></label>').join('')+btn('Add to my memory',()=>{let words=[0,1,2].map(i=>$('bit'+i).value.trim()).filter(Boolean).join(' ');if(!words)return formError('Fill in one part to get started.');let val=[m.body.trim(),words].filter(Boolean).join(' ');if(val.length>1100)return formError('Shorten the scene by '+(val.length-1100)+' characters.');m.body=val;m.fixed=false;m.id=-1;m.manual=false;save();back()},'green')+'</div>';
  $('bit0').focus()
  }
 
  function ideas(){
- pending++;thumbs=[];painting=null;cv=null;let box=$('panel');box.innerHTML='<div class="row spread"><h3>Borrow a detail</h3>'+btn('Close',back,'bare')+'</div><input type="search" aria-label="Find memory examples" id="lf-search" placeholder="Search all '+games.length+' examples" value="'+esc(searchTerm)+'"><div id="lf-inspire" class="stack tight"></div>';
+ pending++;thumbs=[];painting=null;cv=null;let box=$('panel');box.innerHTML='<div class="row spread"><h3>Memory ideas</h3>'+btn('Close',back,'bare')+'</div><input type="search" aria-label="Find memory examples" id="lf-search" placeholder="Search all '+games.length+' examples" value="'+esc(searchTerm)+'"><div id="lf-inspire" class="stack tight"></div>';
  function draw(){
  let query=norms(searchTerm);let rows=games.filter(g=>!query||norms([g.example,g.tags,g.title,clues[g.id]].join(' ')).includes(query));
  if(!query)rows=Array.from({length:games.length},(_,i)=>games[(i*37+of*23+51)%games.length]);
@@ -24376,7 +24380,7 @@ function edit(step=0){
   if(best)rows=[{...styledGame(games[best.id],best),example:studioExample(best,searchTerm)},...rows.filter(g=>g.id!==best.id)]
  }
  let g=rows[offset%rows.length],el=$('inspire');
- if(!g){el.innerHTML='<p>Try a single detail like rain, ramen, or dog.</p>';return}
+ if(!g){el.innerHTML='<p>Try “rain” or “ramen”.</p>';return}
  el.innerHTML='<div class="paper stack"><div class="label">'+g.icon+' '+esc(g.title)+'</div><p class="writing">“'+esc(g.example)+'”</p><div class="row">'+btn(m.body.trim()?'Replace with example':'Use this example',()=>{if(m.body.trim()&&m.body!==g.example){el.innerHTML='<p>Replace your current draft for this stop?</p><div class="row">'+btn('Replace',()=>set(g,true),'green')+btn('Keep draft',draw)+'</div>'}else set(g,true)},'green')+btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))+'</div></div><div class="row spread">'+btn('Previous',()=>{offset=(offset+rows.length-1)%rows.length;draw()})+'<span class="muted">'+(offset%rows.length+1)+' / '+rows.length+'</span>'+btn('Another',()=>{offset++;draw()})+'</div>'
  }
  box.insertAdjacentHTML('beforeend',btn('Help me write',writing,'bare moment-link'))
@@ -24395,10 +24399,10 @@ function edit(step=0){
  return
  }
  if(step===4){
- shell(top+'<div class="studio wide"><div class="stack"><div class="label">Waiting at the door</div><h2>A letter for '+esc(d.to||'them')+'</h2><label>Write what you want them to take home<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label>'+printField+'</div><div class="stack paper"><h3>Need a first line?</h3><p class="muted">Tap to add one. Finish it in your own words.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');photoEditor(d,3);$('letter').oninput=e=>{d.note=e.target.value;save()};return
+ shell(top+'<div class="studio wide"><div class="stack"><h2>A letter for '+esc(d.to||'them')+'</h2><label>Your message<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label>'+printField+'</div><details class="paper"><summary style="cursor:pointer">Need a first line?</summary><div class="stack"><p class="muted">Tap to add.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></details></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');photoEditor(d,3);$('letter').oninput=e=>{d.note=e.target.value;save()};return
  }
  const missing=!d.to.trim()||!d.from.trim()?0:d.stops.some(m=>!validMoment(m))?1+d.stops.findIndex(m=>!validMoment(m)):!d.note.trim()?4:-1;
- shell(top+'<h2>Your flight plan</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||storyGame(m)?.title||'Add a memory')+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div>'+illustrated(m,i,'<p>'+esc(m.body)+'</p>',true)+'<b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>',true)+'</div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">The downloaded file plays in a browser without an account. Anyone with the file can read the memories, photos and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
+ shell(top+'<h2>Review your gift</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||(m.body.trim()?'Memory '+(i+1):'Add a memory'))+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div>'+illustrated(m,i,'<p>'+esc(m.body)+'</p>',true)+'<b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>',true)+'</div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">Plays offline. Anyone with the file can see your memories, photos and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
  if(site&&missing<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
 }
 
@@ -25023,10 +25027,12 @@ function flightCourse(n){
 function crossing(n,retry=false){
  const f=flightCourse(n),night=n===2
  const introTime=instant||retry?0:2.85
- const title=night?'The midnight current':'The apricot sky'
+ const title=stopName(n)
  const item=d.item||0
  let reachedAt=null,held=null,resumeY=null,seen=0,done=false,paused=false,shownTip=''
- const goal=item?'Fly through five rings.'+(d.joke?' Catch “'+esc(d.joke)+'”.':''):'Fly through five stars.'
+ const goal=item?'Fly through 5 rings':'Catch 5 stars'
+ const steerHint='Tap or drag to begin · ↑ ↓'
+ const approach=d.joke?charms[item]+' '+d.joke:goal
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Optional throughout, including the map, a paused flight and the return.
  // Only the collected portion is retained when the player chooses to skip.
@@ -25039,8 +25045,6 @@ function crossing(n,retry=false){
   button.style.visibility=button.disabled?'hidden':''
   if(next==='land'){
    button.className='hot';button.textContent='Land at stop '+(n+1)
-   const best=route.haul[n-1]
-   $('flightdetail').textContent='Next · '+stopName(n)+(best>f.score?' · Best here '+best+' of 5':'')+(collected()?' · '+collected()+' of 10 stars collected.':'')
   }
  }
  const proceed=()=>{
@@ -25049,17 +25053,18 @@ function crossing(n,retry=false){
  }
  function setCourse(y){
   offer('skip')
-  if(!f.started){
-   last=0
-   $('flightdetail').textContent='Drag or use ↑ ↓ to steer.'
-  }
+  if(!f.started)last=0
   f.steer(y)
  }
- const scoreLine=()=>done&&route.haul[n-1]>f.score?'This flight '+f.score+' · Best '+route.haul[n-1]+' of 5 stars':done&&!f.score?'Your next memory is ready':'Flight '+n+' of 2 · '+f.score+' of 5 stars'
- const help='<p class="to-stop">Next · '+esc(stopName(n))+'</p>'+'<p id="lf-fly-help" class="writing">'+goal+'</p><p class="muted" id="lf-flightdetail">Drag or use ↑ ↓ to steer.</p>'
+ function scoreLine(){
+  const best=route.haul?.[n-1]||0
+  if(done&&best>f.score)return f.score+' this flight · Best '+best+' of 5 stars'
+  if(done&&!f.score)return 'Next memory ready'
+  return f.score+' of 5 stars'
+ }
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
- shell(sky+'<div class="hud" role="status" id="lf-sky-score">Touch the sky to begin · 0 of 5</div>'+closeup(help,bar),'flight',paint,title+' · '+goal)
+ shell(sky+'<div class="hud" role="status" id="lf-sky-score">'+esc(ready?steerHint:approach)+'</div>'+closeup('',bar),'flight',paint,title+' · '+goal+'. Tap or drag to steer, or use the arrow keys.')
  offer('skip')
  if(!ready)$('piloting').style.visibility='hidden'
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
@@ -25105,9 +25110,6 @@ function crossing(n,retry=false){
  }
  function finish(){
   done=true;recordFlight(n,f.score)
-  const best=route.haul[n-1]
-  $('fly-help').textContent=f.score===5?'All five stars! A perfect flight.':f.score?'Your stars will shine over '+places[d.place]+'.':'The wind carried us safely across.'
-  if(best>f.score)$('fly-help').textContent='You kept your best flight · '+best+' of 5 stars.'
   $('piloting').innerHTML=btn('Fly again',()=>crossing(n,true))
   offer('land')
   tune(f.score===5?[64,67,71,76,79]:[60,64,67],.11)
@@ -25195,7 +25197,7 @@ function crossing(n,retry=false){
  function paint(t,dt){
   if(!f.started&&!paused&&t<introTime){
    if(shownTip!=='chart'){
-    shownTip='chart';$('sky-score').textContent='Flying to stop '+(n+1)+' of 3'
+    shownTip='chart';$('sky-score').textContent=approach
    }
    flightAtlas(t*.82,n,smooth((t-.12)/2.2)*.57,false)
    if(t>introTime-.96)fogPass(t,(t-introTime+.96)/1.92,night)
@@ -25215,7 +25217,7 @@ function crossing(n,retry=false){
    }
    if(f.finished){finish();reachedAt=t}
   }
-  const tip=!ready?'Flying to stop '+(n+1)+' of 3':paused?'Flight paused · '+f.score+' of 5 stars':done?scoreLine():!f.started?'Touch the sky to begin · 0 of 5':scoreLine()
+  const tip=!ready?approach:paused?'Flight paused':!f.started?steerHint:scoreLine()
   if(tip!==shownTip){$('sky-score').textContent=shownTip=tip}
   backdrop(night?27:26,clock,instant?.5:.1+.77*cap(f.t/12),1.13)
   currents(clock,night);weather(night?27:26,clock,.74)
@@ -25287,7 +25289,7 @@ function crossing(n,retry=false){
   const lean=instant||done?0:cap((f.goal-Y)*.00085,-.08,.08)
   at(X,Y+bob,1,()=>balloon(0,51,.51,true,n),lean)
   if(ready&&(!f.started||paused)){
-   railSign(196,260,276,51);text(paused?'Tap or drag to resume':'Tap or drag to fly',334,285,21,'#fff8db')
+   railSign(196,260,276,51);text(paused?'Tap to resume':goal,334,285,21,'#fff8db')
   }
   if(!done)starMeter(clock)
   if(done&&!instant&&t-reachedAt>.82)fogPass(t,(t-reachedAt-.82)/1.14,night,true)
@@ -26060,15 +26062,10 @@ function launch(n){
  playclip()
 }
 function playclip(){
- const msg='Three stops. Your letter awaits in '+esc(places[d.place])+'.'
- const charm=d.joke||charmLabels[d.item||0].toLowerCase()
- const line='<p class="writing">'+msg+'</p><p class="muted" id="lf-cue">'+(d.item||d.joke?'Look for '+esc(charm)+' '+charms[d.item||0]+' on the way.':'Play or read at your own pace.')+'</p>'
+ const line='<p class="writing">Play or read. Both lead to your letter.</p>'
  const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read the story',()=>readStop(0),'bare','id="lf-read"')
  shell(titlebar('All aboard, '+d.to+'!','A gift from '+d.from,0)+closeup(line,actions),'flight',boarding,'The three stops on your way to '+places[d.place])
  if(!instant)tune([55,62,67,71,74,79],.2)
- update=t=>{
-  if(instant||t>=5.28){$('cue').textContent='First · '+stopName(0);update=null}
- }
 }
 // A reader opens the same photo cards in order. They can join the game at any
 // stop, without losing a photo, replaying the boarding screen or earning points.
@@ -26079,7 +26076,7 @@ function readStop(n){
 function intro(){
  route.reading=false
  const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo;
- let tag=solo?groups[g.group]:'Stop '+(route.n+1)+' of 3 · '+(m.place||groups[g.group]);
+ let tag=solo?groups[g.group]:'Stop '+(route.n+1)+' of 3'+(m.place&&m.place!==g.title?' · '+m.place:'');
  let first=m.body.trim().split(/(?<=[.!?。])\s+/)[0]||'',fresh=first.length<120?first:first.slice(0,117).replace(/\s+\S*$/,'')+'…';
  let words=((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+instructions(g,true);
  if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
@@ -26230,20 +26227,24 @@ document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
 document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden){hushNotes();onBackground?.()}});
 function winScene(skip){
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
- const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
- let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn('Replay',intro)+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
+ const next=n<3?'Next · Stop '+(n+1)+' of 3':'All three lanterns lit'
+ const cue=route.solo||route.reading?'':'<div class="arrival-cue" role="group" aria-label="'+next+'">'+(n<3?'Next · '+esc(stopName(n)):'Home · '+esc(places[d.place]))+'</div>'
+ let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
  if(route.reading){
   action=btn('Play this stop',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
  }
- shell(titlebar(m.place||g.title,route.solo?'Game preview':'Stop '+n+' of 3 · Lantern lit',n,'memory')+closeup('<p class="gold">'+esc(skip?(m.place?.trim()||['The first lantern','The second lantern','The last lantern'][n-1]):g.ending)+'</p><article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+'<span class="label">'+esc(route.own?'Your memory':route.solo?'Example memory':'A memory from '+d.from)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory');
+ const label=route.solo?'Game preview':(route.reading?'Memory ':'Stop ')+n+' of 3'
+ const ending=skip?'':'<p class="gold">'+esc(g.ending)+'</p>'
+ const sender=route.own?'Your memory':route.solo?'Example memory':'From '+d.from
+ const card='<article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+
+  '<span class="label">'+esc(sender)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'
+ shell(titlebar(m.place||g.title,label,n,'memory')+closeup(ending+card+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory')
  tune([55,62,67,71,74,76+route.n],.14)
 }
 function arrive(){
- let msg=['Three lanterns. One last descent.','Someone left the porch light on.','Look who’s waiting for you.','You made it, '+d.to+'.'];
- shell(titlebar(places[d.place],'3 of 3 · The last mile',3,'arrival')+closeup('<p id="lf-caption" class="writing">'+esc(msg[0])+'</p>'+starStrip(),btn('Replay landing',arrive,'bare')+btn('Open the letter',readLetter,'hot')),'flight',t=>landing(t), 'The balloon descends, the lights return, and two friends reunite');
- tune([48,55,60,64,67,72],.32);let beat=0,capN=-1;
- update=t=>{let i=instant?3:t<3.9?0:t<6.55?1:t<10.3?2:3;
- if(i!==capN){capN=i;$('caption').textContent=msg[i]}
+ shell(titlebar('Welcome home, '+d.to+'!',places[d.place],3,'arrival')+closeup(starStrip(),btn('Replay landing',arrive,'bare')+btn('Open the letter',readLetter,'hot')),'flight',t=>landing(t),'The balloon lands and two friends reunite')
+ tune([48,55,60,64,67,72],.32);let beat=0
+ update=t=>{
  // Advance the fallback melody even while muted. Never play a backlog of notes.
  const index=Math.floor((t-4.8)/.9)
  if(index<beat||instant)return
@@ -26256,8 +26257,10 @@ function arrive(){
 }
 function readLetter(){
  const carry=cine==='arrival'?showAt:0
- let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
- shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true,carry),'Fireworks above your destination');
+ const farewell=btn('Fly again',()=>start(d,route.back))+
+  btn('Watch landing',arrive,'bare')+
+  (site?btn('Make a gift',()=>site.go('create'),'bare'):'')
+ shell(titlebar('For '+d.to,places[d.place],3,'letterview')+closeup('<article class="letter stack">'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true,carry),'Fireworks above your destination');
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
@@ -26275,12 +26278,12 @@ async function exportFile(value){
     if(!file.type.startsWith('image/'))throw Error('Missing art');
     artwork[i]=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=rej;rd.readAsDataURL(file)})
    }));
-  }catch{target.textContent='The scenery couldn’t download. Check your connection and try again.';return}
+  }catch{target.textContent='Download failed. Check your connection and retry.';return}
  }
  const data=JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
  const src='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Lantern Flight</title><body style="margin:0;background:#f7bc91"><div id="lantern"></div><scr'+'ipt>('+lantern.toString()+')('+data+',null,'+JSON.stringify(artwork)+')</scr'+'ipt>';
  try{const a=document.createElement('a');const uri=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));a.href=uri;a.download=value?'Your-Lantern-Flight.html':'PlayYourStory-Studio.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(uri),5000);
- target.textContent='Open the downloaded HTML file in a browser to play offline.'}catch{target.textContent='Download failed. Please use the gift link instead.'}
+ target.textContent='Open the HTML file to play offline.'}catch{target.textContent='Download failed. Please use the gift link instead.'}
 }
 // Host adapters never run for downloaded gifts or the dedicated recipient page.
 function storefront(){
@@ -26359,7 +26362,7 @@ function storefront(){
 
 if(payload){
  d=payload;warmScenes(d);route={n:0,solo:false,passes:[],back:null};
- shell('<div class="delivery hero">'+canvas()+'<section class="copy"><div class="label">A special delivery from '+esc(d.from)+'</div><h1>For <em>'+esc(d.to)+'</em></h1><p>Three stops. A little pilot. Someone is waiting for you.</p>'+btn('Open my gift',()=>start(d,null),'hot')+'</section></div>','gift',t=>{if(instant)t=0
+ shell('<div class="delivery hero">'+canvas()+'<section class="copy"><div class="label">From '+esc(d.from)+'</div><h1>For <em>'+esc(d.to)+'</em></h1><p>Three stops. One letter.</p>'+btn('Open my gift',()=>start(d,null),'hot')+'</section></div>','gift',t=>{if(instant)t=0
   backdrop(d.place,t,.5,1);weather(d.place,t,.72)
   const {x,y,w,h}=view
   const scale=narrow?min(.72,h*.278/239):.68
