@@ -12488,14 +12488,14 @@ function fir(x,y,s=1){
 }
 // At a stop the residents wear the same coats as the puzzle markers.
 // Colored sleeves, cap and scarf move separately so a wave reads at 30px.
-function buddy(x,y,s,t,col=amber,hat=0){
+function buddy(x,y,s,t,col=amber,hat=0,joy=false){
  const K='#3e2038',L='#fff5d8',P='#ff9672',D='#75304c'
  const n=hat%5,skin=['#ffce9d','#da8e61','#ffc087','#9d583f','#eaa072'][n]
  const shade=['#df8057','#a7513b','#e97f4c','#783b36','#c35a46'][n]
  const hair=['#6f3337','#44263a','#c45a38','#382234','#7f3131'][n]
  const key='town/'+col+'/'+hat
  const bob=instant?0:sin(t*3.5+hat)*1.1,wave=instant?0:pow(max(0,sin(t*2+hat)),3)
- const blink=sin(t*2.9+hat*7.2)>.993
+ const blink=!instant&&sin(t*2.9+hat*7.2)>.993
  c.save();c.translate(x,y);c.scale(s/3,s/3)
  oval(0,4,55,10,'#301a3b56')
  for(let side of [-1,1]){
@@ -12558,6 +12558,11 @@ function buddy(x,y,s,t,col=amber,hat=0){
  })
  for(let i of [-1,1]){
   let xx=i*16
+  if(joy){
+   line(xx-7,8,xx-4,3,K,4);line(xx-4,3,xx+3,3,K,4);line(xx+3,3,xx+7,8,K,4)
+   rect(xx+i*9-5,14,10,4,'#ff806e')
+   continue
+  }
   if(blink){line(xx-5,6,xx+5,6,K,3);continue}
   oval(xx,6,5.4,7.2,K);dot(xx-1,3,2.1,L);dot(xx+1,10,1.3,amber)
  }
@@ -12570,6 +12575,7 @@ function journal(api){
  return {
   good(x,y,words='',n=68){api.fx(x,y,mint);api.tone(n,.24,0);api.tone(n+5,.23,.10);fresh=true;hold=.84;msg=words},
   bad(x,y,words){api.fx(x,y,'#ff9276');api.tone(47,.16,0);fresh=true;hold=1.35;msg=words},
+  clear(){hold=0;fresh=false;msg=''},
   tick(dt,fallback){if(!fresh)hold=max(0,hold-dt);fresh=false;const v=hold>0&&msg?msg:fallback;if(v!==prev){api.say(v);prev=v}},
   win(){if(!done){done=true;api.win()}}
  }
@@ -12586,7 +12592,7 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
  demo:[[.5,104,95],[1,192,95],[1.7,280,95],[2.25,280,180]],
  build(api){
   const j=journal(api),plans=[[[8,11],[1,4,1,4,1]],[[2,6],[4,1,4,1,4]]],colors=[rose,mint,amber,sky,'#dfa2ec']
-  let level=0,start=-1,pairs=[],delay=0,tip=-1
+  let level=0,start=-1,pairs=[],delay=0,tip=-1,partners=[]
   const pos=i=>[104+88*(i%4),95+85*floor(i/4)]
   const options=(free,n)=>n===5?[]:free.filter(i=>{const q=plans[level][1][n];return (q===4||i%4!==3)&&free.includes(i+q)})
   function moves(free,n){
@@ -12609,7 +12615,10 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
     if(i===undefined){if(hit(x,y,231,180,355,257))j.bad(x,y,'That seat is taken. Try a numbered seat.');return}
     if(start<0||i===start){
      if(i===start||i!==tip&&i!==tip+q)tip=-1
-     start=i===start?-1:i;api.tone(61,.18,0);return
+     start=i===start?-1:i
+     partners=start<0?[]:choices.filter(a=>a===start||a+q===start).map(a=>a===start?a+q:a)
+     if(api.easy&&start>=0&&!partners.length){start=-1;tip=choices[0];return j.bad(x,y,'Save that seat for later. Try the gold pair.')}
+     j.clear();api.tone(61,.18,0);return
     }
     tip=-1
     const a=min(start,i),b=max(start,i);start=-1
@@ -12618,6 +12627,7 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
     pairs.push([a,b]);j.good(x,y,'All aboard!',62+2*pairs.length);if(pairs.length===5)delay=.76
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(delay>0&&(delay-=beat)<=0){if(level===1){j.win();delay=0}else{level++;pairs=[];delay=0}}
     paint(35,32,389,296,'#9b5657');paint(61,54,349,252,'#512f48')
     each(3,r=>{
@@ -12637,7 +12647,7 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
     })
     each(12,i=>{
      const [x,y]=pos(i),p=pairs.findIndex(a=>a.includes(i)),q=plans[level][1][pairs.length]
-     const lit=i===start||api.easy&&start>=0&&abs(i-start)===q&&(q===4||floor(i/4)===floor(start/4))||tip>=0&&(i===tip||i===tip+q)
+     const lit=i===start||api.easy&&start>=0&&partners.includes(i)||tip>=0&&(i===tip||i===tip+q)
      if(lit)glow(x,y,50,amber)
      paint(x-37,y-35,74,67,p>=0?colors[p]:lit?amber:'#347886',lit?lemon:plum)
      rect(x-30,y+10,60,15,p>=0?plum:'#225364',5)
@@ -12646,7 +12656,7 @@ ticket({timed:false,title:'Side by side',venue:10,icon:'💺',art:'..hhhhhhh.../
      for(let a of [-1,1]){rect(x+a*33-4,y+2,8,24,plum);rect(x+a*33-3,y+3,6,13,'#ca966d')}
      each(4,f=>rect(x-23+13*f,y+13,7,2,'#fff7bf55'))
      if(plans[level][0].includes(i))pixelCharm('🧳',x,y,54,t)
-     else if(p>=0)buddy(x,y+20,.97,t,colors[p],p)
+     else if(p>=0)buddy(x,y+20,.97,t,colors[p],p,p===pairs.length-1)
      else if(lit){
       heart(x,y,3.4,wine)
       if(i===start){rect(x-12,y+14,24,5,plum);rect(x-10,y+15,20,3,mint)}
@@ -12685,8 +12695,9 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
   let car=0,v=20,n=0,gas=false,run=false,wait=0,miss=0
   const y=u=>212+27*sin(u/119)+12*sin(.022*u)
   return {
-   tap(){run=gas=true},up(){gas=false},
+   tap(){run=gas=true},up(){gas=false},cancel(){gas=false},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     const tol=api.easy?18:12
     if(wait>0)wait=max(0,wait-beat)
     else if(run&&n<6){
@@ -12707,7 +12718,7 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
       if(abs(crossing-targets[n])<=tol){
        j.good(117,y(car)-32,'Smooth turn!',62+2*n);if(++n===6)j.win()
       }else{
-       j.bad(117,y(car)-32,'At sign '+round(crossing)+' · '+(crossing>targets[n]?'Coast earlier':'Give it more gas'));miss=.95;wait=.6;car=n*gap+96
+       j.bad(117,y(car)-32,'At sign '+round(crossing)+' · '+(crossing>targets[n]?'Coast earlier':'Give it more gas'));miss=.6;wait=.6;car=n*gap+96
       }
      }
     }
@@ -12769,7 +12780,7 @@ ticket({title:'The long climb',venue:28,icon:'🚗',
     text(round(v),406,49,24,color);tag(n+' / 6',510,49,100)
     rect(55,68,318,4,'#171832');rect(55,68,318*cap(car/gap-n),4,amber)
     tag(!run?'Hold to drive':gas?'Gas':'Coast',467,307,195,55,gas?sea:wine)
-    tag(miss?'Try again':abs(v-target)<=tol?'On target':v<target?'More gas':'Let go',166,307,235,55,plum,color)
+    tag(wait?'Try again':abs(v-target)<=tol?'On target':v<target?'More gas':'Let go',166,307,235,55,plum,color)
     j.tick(beat,n+' / 6 bends · Aim for '+(target-tol)+' to '+(target+tol))
    }
   }
@@ -12783,19 +12794,25 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
  clues:'drawbridge|canal boat|river cruise|amsterdam|lift bridge|canal cruise|houseboat|barge|venice|boat tour|waiting at the bridge',
  example:'In Amsterdam the drawbridge went up just as we reached it. We stayed for the next two boats, waving so hard that somebody on the last barge waved a tea towel back.',
  story:'The bridge keeper has left us six tickets and the controls.',ending:'Even the grumpiest captain waved from the wheelhouse.',
- goal:'Read the next ticket. Lift for boats or lower for cars. Tap the waiting vehicle on the right, left or water to send six across.',
+ goal:'Lift for boats and lower for cars (B). Tap the vehicle on the ticket or use ← left car, → right car, ↑ boat. Send six across.',
  demo:[[.4,296,313],[1.45,300,248],[3.09,302,313],[4.03,106,157]],
  build(api){
   const j=journal(api),queue=[2,0,1,2,1,2],names=['Left car','Right car','Boat']
   let lift=0,goal=0,progress=0,n=0,moving=-1,flash=0,wrong=-1,pending=-1
   return {
+   key(name){
+    const k=['b','ArrowLeft','ArrowRight','ArrowUp'].indexOf(name.length===1?name.toLowerCase():name)
+    if(k<0)return false
+    this.tap(...[[300,316],[106,155],[494,155],[300,247]][k]);return true
+   },
    tap(x,y){
     if(moving>=0||n>=6)return
-    if(hit(x,y,300,316,200,66)){if(pending>=0)return;goal=1-goal;api.tone(goal?64:54,.33,0);return}
+    if(hit(x,y,300,316,200,66)){if(pending>=0)return;goal=1-goal;j.clear();api.tone(goal?64:54,.33,0);return}
     const pick=hit(x,y,300,247,144,72)?2:hit(x,y,106,155,150,98)?0:hit(x,y,494,155,150,98)?1:-1
     if(pick<0)return
     if(pending>=0)return
     if(pick!==queue[n]){wrong=pick;flash=.48;return j.bad(x,y,'The ticket calls for the '+names[queue[n]].toLowerCase()+'.')}
+    j.clear()
     if(lift!==goal&&goal===(pick===2?1:0)){
      pending=pick;api.tone(65,.13,0);return
     }
@@ -12803,6 +12820,7 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
     moving=pick;progress=0;api.tone(71,.21,0)
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     flash=max(0,flash-beat)
     // Only the time remaining after the bridge opens belongs to the boat.
     const raising=instant?0:abs(goal-lift)/1.5
@@ -12961,11 +12979,12 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
     if(k<0)return
     const q=step(where,k)
     if(q.every((v,i)=>v===where[i]))return j.bad(x,y,'A wall blocks both paths.')
-    origin=[location(0),location(1)];where=q;slide=instant?0:.17;hint=-1;steps++
+    j.clear();origin=[location(0),location(1)];where=q;slide=instant?0:.17;hint=-1;steps++
     api.tone(61+k*2,.14,0)
     if(done(where)){clock=.81;j.good(...pos(0,where[0]),'We found each other!');api.fx(...pos(1,where[1]),mint)}
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(clock>0&&(clock-=beat)<=0){
      if(roundNo===1){clock=0;j.win()}
      else {roundNo++;origin=null;where=maps[roundNo].map(m=>m[0]);steps=0;clock=0;hint=-1}
@@ -12998,7 +13017,7 @@ ticket({timed:false,title:'Meet me on the square',venue:47,icon:'🗺️',
       }
      })
      const [x,y]=location(s)
-     buddy(x,y+20,1,t,s?sky:rose,s)
+     buddy(x,y+20,1,t,s?sky:rose,s,m.at(-1)===where[s]&&!slide)
      if(m.at(-1)===where[s]&&!slide)heart(x+16,y-20,3)
     })
     buttons.forEach((x,i)=>{paint(x-35,290,70,53,hint===i?amber:mid);arrow(x,316,[PI,-PI/2,PI/2,0][i],1.28,hint===i?plum:cream)})
@@ -13023,8 +13042,9 @@ ticket({title:'Quiet feet',venue:33,icon:'🏛️',
   const j=journal(api),rugs=[51,170,282,395,542],lengths=[1.78,1.44,1.99,1.38,1.68,1.47]
   let x=51,last=0,phase=0,k=0,hold=false,run=false,error=0,scared=false
   return {
-   tap(){run=hold=true},up(){hold=false;scared=false},
+   tap(){run=hold=true},up(){hold=false;scared=false},cancel(){hold=false;scared=false},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     const extra=api.easy?.37:0
     if(run&&x<542){
      phase+=dt
@@ -13089,6 +13109,14 @@ ticket({title:'Quiet feet',venue:33,icon:'🏛️',
     rect(521,171,44,82,plum,6);rect(526,178,34,75,amber,7);heart(543,200,3,wine)
     pilot(x,257+2*sin(t*15)*Number(hold&&!scared&&!watching),1.39,hold&&!scared&&!watching?'run':'idle',1)
     if(error)star(x+18,194,11,rose)
+    // The shutters close toward the middle as the safe window runs out.
+    const span=rest>0?rest/(lengths[k]+extra):warn?1+rest/(.67+extra):(1.65+rest)/(.98-extra)
+    for(const side of [-1,1]){
+     const x=300+side*80
+     rect(x-58,167,116,11,plum,4)
+     const w=110*cap(span)
+     rect(side<0?x+55-w:x-55,170,w,5,col)
+    }
     tag(!run?'Hold to tiptoe':scared?'Let go':watching?'Freeze!':warn?'Let go':'Tiptoe',300,311,234,52,col,plum,23)
     tag(last+' / 4',503,311,97)
     j.tick(beat,(4-last)+(last===3?' rug left · ':' rugs left · ')+(scared?'Release to reset':watching?'Stay still':warn?'Eyes opening':'Eyes closed'))
@@ -13104,7 +13132,7 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
  clues:'passport|passports|customs|immigration|visa|international trip|stamp in my passport|abroad|going abroad|border crossing|passport stamps',
  example:'The first stamp in my new passport was upside down. On the flight back you drew a tiny upside-down house in your notebook so I could picture us living there.',
  story:'The sleepy passport printer has mixed up the visitors’ papers.',ending:'A neat row of little stamps and one upside-down heart.',
- goal:'Check eight passports against their arrival cards. Stamp a match. If they differ, tap Fix, then the incorrect detail on the passport.',
+ goal:'Compare eight passports. Stamp a match (S) or choose Fix (F), then tap the wrong emblem (1), number (2) or name (3).',
  demo:[[.5,188,304],[1.55,407,306],[2.42,472,116]],
  build(api){
   const j=journal(api),names=['Pip','Tilly','Finn','Mochi','Kit','Sunny','Luna','Olive'],icons=['🌷','🌿','🐰','🍪','⚽','🎨','🐝','🎂']
@@ -13116,8 +13144,15 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
   const typos=['Pipp','Tily','Fin','Mochy','Kim','Sonny','Lulu','Ollie']
   let n=0,stamped=0,miss=0,fix=false
   return {
+   key(name){
+    const k=name.toLowerCase()
+    if(fix&&/^[123]$/.test(k))this.tap(474,[118,171,211][+k-1])
+    else if(!fix&&(k==='s'||k==='f'))this.tap(k==='s'?186:414,306)
+    else return false
+    return true
+   },
    tap(x,y){
-    if(stamped||miss||n===8)return
+    if(stamped||n===8)return
     if(fix){
      if(!hit(x,y,427,157,204,152)||(y<194&&x<421))return
      const selected=y<150?1:y<194?2:3
@@ -13126,11 +13161,12 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
     }else{
      if(!hit(x,y,186,306,202,61)&&!hit(x,y,414,306,202,61))return
      if(Boolean(faults[n])!==(x>300)){miss=1.1;j.bad(x,y,faults[n]?'Something differs. Tap Fix.':'These two match.');return}
-     if(faults[n]){fix=true;api.tone(66,.16,0);return}
+     if(faults[n]){fix=true;miss=0;j.clear();api.tone(66,.16,0);return}
     }
-    stamped=.63;j.good(x,y,faults[n]?'Corrected!':'Welcome!',60+n)
+    miss=0;stamped=.63;j.good(x,y,faults[n]?'Corrected!':'Welcome!',60+n)
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     miss=max(0,miss-beat)
     if(stamped>0&&(stamped-=beat)<=0){stamped=0;if(++n===8)j.win()}
     const h=min(7,n)
@@ -13145,7 +13181,7 @@ ticket({timed:false,title:'The tiny customs desk',venue:51,icon:'🛂',
      each(5,k=>{rect(x+99,97+k*23,5,12,'#cea97b');rect(x-104,99+k*23,5,11,'#cea97b')})
      for(const z of [-1,1]){star(x+z*90,55,6,i?mint:lemon)}
      each(31,k=>rect(x-85+k*5.45,229,2+k%2,4+(k*3+h)%3,'#57274599'))
-     buddy(x-51,169,1.3,t,[rose,mint,amber,sky][h%4],h)
+     buddy(x-51,169,1.3,t,[rose,mint,amber,sky][h%4],h,stamped>0)
      each(3,k=>{
       const mark=(miss||api.easy)&&!stamped&&faults[h]===k+1
       if(i&&fix||mark){
@@ -13190,8 +13226,9 @@ ticket({title:'Chimney service',venue:0,icon:'🪂',
   const coast=(x,v,air,dt)=>cap(x+air*dt+(v-air)*(-Math.expm1(-7*dt))/7,18,582)
   return {
    tap(x){if(n===4||pause)return;aim=x;hold=true;if(!box){box={x:300+231*sin(phase),y:103,v:32*cos(phase)};api.tone(72,.3,0)}},
-   move(x){if(hold)aim=x},up(){hold=false},
+   move(x){if(hold)aim=x},up(){hold=false},cancel(){hold=false},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     phase+=dt*(api.easy?.62:.88);pause=max(0,pause-beat)
     const X=300+231*sin(phase),dest=home(order[min(3,n)]),w=wind[min(3,n)]
     if(box&&dt){
@@ -13233,11 +13270,15 @@ ticket({title:'Chimney service',venue:0,icon:'🪂',
      if(on)rect(x-reach,257,reach*2,5,mint)
      if(order.indexOf(i)<n)heart(x,255,4,rose)
     })
-    if(pause&&mark){if(mark.good)star(mark.x,225-23*(1-pause),12,lemon);else pixelCharm('🎀',mark.x,246,28,t)}
+    if(pause&&mark){if(mark.good)star(mark.x,instant?216:225-23*(1-pause),12,lemon);else pixelCharm('🎀',mark.x,246,28,t)}
     if(box){
      const {x,y}=box
      const drift=coast(x,box.v,w*fall,(265-y)/(78*fall))
      if(api.easy)dots(x,y+4,drift,259,cream,9)
+     // Show where a release now would land, accounting for momentum and wind.
+     const safe=abs(drift-dest)<=reach
+     poly(plum,drift-10,239,drift+10,239,drift,254)
+     poly(safe?mint:amber,drift-6,242,drift+6,242,drift,250)
      at(x,y,1,()=>{
       for(let a of [-1,1])line(31*a,-25,9*a,0,cream,2)
       oval(0,-31,33,14,plum);oval(0,-32,30,11,rose);oval(0,-32,12,12,cream);rect(-31,-30,62,6,rose)
@@ -13268,7 +13309,7 @@ ticket({title:'Chimney service',venue:0,icon:'🪂',
     tag('Wind',side,43,138,43,mid,cream,18);arrow(side+43*Math.sign(w),44,w>0?0:PI,.71,mint)
     const a=side-Math.sign(w)*11
     for(let i=0;i<3;i++)rect(a+Math.sign(w)*i*7-2,71,5,6+i*3,i<round(abs(w)/18)?lemon:'#37203680')
-    j.tick(beat,n+' / 4 parcels · '+(box?'Hold on either side to steer':'Tap to drop • watch the wind'))
+    j.tick(beat,n+' / 4 parcels · '+(box?'Triangle shows the landing if you let go':'Tap to drop • watch the wind'))
    }
   }
  }
@@ -13301,12 +13342,13 @@ ticket({timed:false,title:'Seven little islands',venue:39,icon:'🏝️',
   const missing=()=>goals[stageNo].filter(n=>!path.includes(n))
   return {
    tap(x,y){
-    if(flight||celebrate)return
+    if(celebrate)return
     const now=path.at(-1)
+    if(flight&&(!hit(x,y,101,315,125,58)||now===6))return
     if(hit(x,y,500,315,125,58)){tip=advice(now,cash(),missing());api.tone(72,.2,0);return}
     if(hit(x,y,101,315,125,58)){
      tip=-1
-     if(path.length>1){path.pop();const refund=spent.pop();j.good(300,315,'Fare returned · +'+refund+(refund===1?' coin':' coins'),53)}
+     if(path.length>1){flight=0;path.pop();const refund=spent.pop();j.good(300,315,'Fare returned · +'+refund+(refund===1?' coin':' coins'),53)}
      return
     }
     const to=sites.findIndex(([a,b])=>dist(x,y,a,b)<=45)
@@ -13318,9 +13360,10 @@ ticket({timed:false,title:'Seven little islands',venue:39,icon:'🏝️',
     if(cost>cash()||advice(to,cash()-cost,left)<0){
      tip=advice(now,cash(),missing());return j.bad(x,y,'Too expensive. Try the bright route.')
     }
-    path.push(to);spent.push(cost);tip=-1;flight=.55;api.tone(60,.22,0)
+    j.clear();path.push(to);spent.push(cost);tip=-1;flight=.55;api.tone(60,.22,0)
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(celebrate>0&&(celebrate-=beat)<=0){
      celebrate=0;if(stageNo===2)j.win();else {stageNo++;path=[0];spent=[];tip=-1}
     }
@@ -13394,7 +13437,7 @@ ticket({timed:false,title:'Through the fog',venue:14,icon:'🚨',
   const point=(side,arm,k)=>[150+side*300+(arm?1:-1)*(k===1?106:75),171+(k-1)*73]
   return {
    tap(x,y){
-    if(wait||shake>.24||n>=6)return
+    if(wait||n>=6)return
     for(let a=0;a<2;a++)for(let k=0;k<3;k++){
      if(dist(x,y,...point(0,a,k))>38)continue
      if(k!==signals[n][a]){if(chosen[a]>=0)return
@@ -13405,6 +13448,7 @@ ticket({timed:false,title:'Through the fog',venue:14,icon:'🚨',
     }
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait>0&&(wait-=beat)<=0){wait=0;chosen=[-1,-1];if(++n===6)j.win()}
     shake=max(0,shake-beat)
     const answer=signals[min(n,5)]
@@ -13444,7 +13488,7 @@ ticket({timed:false,title:'Through the fog',venue:14,icon:'🚨',
        else dot(12,-5,5,wine)
       },0,1)
      })
-     buddy(X,239,1.88,t,s?mid:rose,s)
+     buddy(X,239,1.88,t,s?mid:rose,s,wait>0)
      if(wait)heart(X,117,4,mint)
     })
     tag(min(n,6)+' / 6',300,318,101)
@@ -13471,9 +13515,10 @@ ticket({title:'A dragon down our street',venue:25,icon:'🐲',
   let target=null,n=0,clang=0,anim=0,face=0
   const release=()=>{target=null}
   return {
-   tap(x,y){target=[x,y]},move(x,y){if(target)target=[x,y]},up:release,
+   tap(x,y){target=[x,y]},move(x,y){if(target)target=[x,y]},up:release,cancel:release,
    draw(t,dt,beat=dt){
-    clang=max(0,clang-dt)
+    if(instant)t=0
+    clang=max(0,clang-beat)
     if(target&&dt&&n<8){
      const [x,y]=path[0],distance=dist(x,y,...target)
      const step=min(distance,(api.easy?157:184)*dt)
@@ -13485,7 +13530,7 @@ ticket({title:'A dragon down our street',venue:25,icon:'🐲',
        if(!clang)j.bad(x,y,'A stall! Curve around the striped roof.')
        clang=.48
       }else{
-       anim+=dist(x,y,X,Y)/20;path[0]=[X,Y]
+       if(!instant)anim+=dist(x,y,X,Y)/20;path[0]=[X,Y]
        for(let k=1;k<path.length;k++){
         const [a,b]=path[k-1],[u,v]=path[k],d=dist(a,b,u,v)
         if(d>16)path[k]=[a+(u-a)*16/d,b+(v-b)*16/d]
@@ -13564,8 +13609,9 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
   let shift=0,theta=-.27,omega=0,travel=0,hold=false,run=false,warn=0,steady=0,stalled=0
   const set=x=>{shift=cap((x-300)/207,-1,1)}
   return {
-   tap(x,y){if(y>237){hold=run=true;set(x)}},move(x){if(hold)set(x)},up(){hold=false},
+   tap(x,y){if(y>237){hold=run=true;set(x)}},move(x){if(hold)set(x)},up(){hold=false},cancel(){hold=false},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     const k=min(4,floor(travel/2)),passenger=load[k],tolerance=api.easy?.15:.097
     const d=run?dt:0
     omega+=d*(-21*(theta+.43*(passenger+shift))-6.6*omega)
@@ -13576,14 +13622,15 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
      steady=okay?steady+d:0
      stalled=okay?0:stalled+d
      if(steady>.23){
-      travel=min(10,travel+d)
+      travel=min(10,travel+min(d,steady-.23))
       if(floor(travel/2)>k){j.good(300,78,'',64+k*2);if(travel===10)j.win()}
       warn=0
      }else if(!aligned&&!warn&&abs(theta)>.35){
-      j.bad(300,200,'Move the case toward the high side.');warn=1
+      j.bad(300,200,passenger+shift>0?'Slide the case left.':'Slide the case right.');warn=1
      }
     }
-    const offset=(travel*97)%154
+    if(aligned&&warn){warn=0;j.clear()}
+    const offset=instant?0:(travel*97)%154
     line(0,74,600,6,plum,7);line(0,70,600,2,cream,1)
     each(5,i=>{const x=i*154-offset;rect(x,70-x*.113,10,9,mid)})
     at(300,43,1,()=>{
@@ -13597,7 +13644,7 @@ ticket({title:'The swaying cabin',venue:4,icon:'🚡',
      buddy(0,132,1.1,t,rose)
      // Keep faces in the side windows, including the last passenger.
      const seat=Math.sign(passenger)*(54+abs(passenger)*32)
-     buddy(seat,132,1.08,t,amber,1)
+     buddy(seat,132,1.08,t,amber,1,okay)
      if(okay)heart(seat*.49,75,1.9,rose)
      for(let x of [-37,37])rect(x-4,53,8,87,plum)
      rect(-116,133,232,32,rose,6);rect(-111,143,222,5,cream)
@@ -13644,7 +13691,7 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
  clues:'packing list|pack a bag|packing|suitcase|carry on|carryon|backpack|packed our bags|packed my bag|overpacked|packing together|backpacking',
  example:'I packed two sweaters for our weekend away. You managed to fit a whole bag of oranges into the same carry-on, down to the very last one in the toe of a shoe.',
  story:'Can we get the lid closed with all our souvenirs inside?',ending:'The zipper slid shut with one very satisfying click.',
- goal:'Tap a piece, then a square for its white dot. Fit all four pieces in each suitcase. Tap a packed piece with empty hands to lift it. Tap the selected piece to put it back.',
+ goal:'Choose a piece (1–4), then a square for its white dot. Fit all four pieces in each suitcase. Tap a packed piece with empty hands to lift it. Tap the selected piece to put it back.',
  demo:[[.43,401,119],[1.02,73,112],[1.7,518,119],[2.31,283,112]],
  build(api){
   const j=journal(api)
@@ -13677,12 +13724,16 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
    hint=advice(selected,placed.flat().filter(v=>v!==null),free.filter(i=>i!==selected))
   }
   return {
+   key(name){
+    if(!/^[1-4]$/.test(name))return false
+    this.tap(...pads[+name-1]);return true
+   },
    tap(x,y){
     if(wait)return
     const p=pads.findIndex(([u,v])=>hit(x,y,u,v,110,110))
     if(hit(x,y,461,317,218,56)){choose();api.tone(68,.15,0);return}
     if(p>=0){
-     miss=0;hint=-1
+     miss=0;hint=-1;j.clear()
      if(placed[p]&&selected>=0)return j.bad(x,y,'Put your piece back before lifting another.')
      selected=selected===p?-1:p;placed[p]=null;api.tone(62+p,.14,0)
      if(api.easy&&selected>=0)choose()
@@ -13704,6 +13755,7 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
     placed[selected]=q;selected=-1;hint=-1;j.good(x,y,'A perfect fit!');if(!others.length)wait=.75
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait>0&&(wait-=beat)<=0){
      wait=0;if(k===1)j.win()
      else{k++;placed=[null,null,null,null];hint=-1;selected=-1}
@@ -13728,6 +13780,7 @@ ticket({timed:false,title:'One carry-on',venue:15,icon:'🎒',
     tag('Bag '+(k+1)+' / 2',465,27,169,36)
     pads.forEach(([x,y],i)=>{
      paint(x-52,y-51,104,102,selected===i?miss?rose:amber:plum)
+     dot(x-39,y-38,12,plum);text(i+1,x-39,y-38,16,cream)
      if(placed[i]){heart(x,y,4,mint);return}
      const parts=layouts[k][i]
      const xs=parts.map(v=>v[0]),ys=parts.map(v=>v[1])
@@ -13769,8 +13822,8 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
     if(i<0||n===5)return
     const x=89+i*141,y=315
     const d=(dir+turns[i]+4)%4
-    if(!valid(loc,d)){delay=.46;bump=i;return j.bad(x,y,'That way runs into the river.')}
-    if(slide>0)arriveBlock()
+    if(!valid(loc,d)){delay=.46;bump=i;return j.bad(x,y,'No street that way. Follow a mint arrow.')}
+    j.clear();if(slide>0)arriveBlock()
     if(n===5)return
     old=loc;oldDir=d-turns[i];dir=d;loc+=deltas[dir];slide=.46;delay=0;api.tone(60+i,.2,0)
     if(instant)arriveBlock()
@@ -13783,6 +13836,7 @@ ticket({timed:false,title:'Turn at the bakery',venue:44,icon:'🛵',
    },
    tap(x,y){drive(signs.findIndex((s,k)=>hit(x,y,89+k*141,315,137,63)))},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(slide>0&&(slide-=beat)<=0)arriveBlock()
     delay=max(0,delay-beat)
     paint(46,9,508,274,mid)
@@ -13858,22 +13912,22 @@ ticket({timed:false,title:'The sunken key',venue:42,icon:'🧭',
  demo:[[.41,299,222],[1.31,229,150],[2.25,369,294]],
  build(api){
   const j=journal(api),keys=[25,5,18],colors=[lemon,mint,'#ffa6cf']
-  let pings=[],n=0,wait=0,bump=0
+  let pings=[],n=0,wait=0
   const pos=i=>[89+(i%7)*70,78+floor(i/7)*72]
   function fits(i){return pings.every(p=>abs(dist(...pos(i),...pos(p.i))-p.r)<.001)}
   return {
    tap(x,y){
-    if(wait||n===3||bump)return
+    if(wait||n===3)return
     const i=round((x-89)/70)+round((y-78)/72)*7
     if(i<0||i>=28||dist(x,y,...pos(i))>38)return
     if(i===keys[n]){wait=.92;j.good(...pos(i),'There it is!',70+n);return}
     if(pings.find(p=>p.i===i))return j.bad(x,y,'Try a different shell on the ring.')
     const r=dist(...pos(i),...pos(keys[n]))
     pings.push({i,r,age:0});if(pings.length>3)pings.shift()
-    bump=instant?0:.39;api.tone(75-r/13,.45,0)
+    j.clear();api.tone(75-r/13,.45,0)
    },
    draw(t,dt,beat=dt){
-    bump=max(0,bump-beat)
+    if(instant)t=0
     if(wait>0&&(wait-=beat)<=0){wait=0;pings=[];if(++n===3)j.win()}
     rect(0,0,600,360,'#11284177')
     each(17,i=>{
@@ -13921,7 +13975,7 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
  clues:'street cafe|sidewalk cafe|little cafe|our cafe|paris|patisserie|french bakery|window shopping|shopping street|old town|strolling|street market|street café',
  example:'In Paris we walked the length of our street twice before we found the little café again. You remembered the awning and I remembered the tulips in an empty jar of mustard.',
  story:'Four scribbled addresses are missing their house numbers.',ending:'Our table was still free beside the geraniums.',
- goal:'Swipe or tap the arrows. Match the awning, sign and planter, then tap the door. Find four places.',
+ goal:'Swipe or use ← →. Match the awning, sign and planter, then tap the door or press D. Find four places.',
  demo:[[.38,421,213,235,215,.46],[1.07,438,214,245,209,.43],[1.82,361,233],[2.65,187,219,383,220,.49]],
  build(api){
   const j=journal(api),wants=[2,7,4,1],sign=['☕','🍪'],plant=['🌷','🌿'],palette=['#e8575e','#236b91']
@@ -13951,6 +14005,13 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
    }
   }
   return {
+   key(name){
+    if(wait||drag||n===4)return false
+    if(name==='ArrowLeft'||name==='ArrowRight')choose(name==='ArrowLeft'?126:473,332)
+    else if(name.toLowerCase()==='d')choose(361,230)
+    else return false
+    return true
+   },
    tap(x,y){if(wait||n===4||y<96)return;start=x;startY=y;down=scroll;drag=true;walk=0},
    move(x,y){if(drag){walk=max(walk,dist(start,startY,x,y));scroll=down+(start-x)/206}},
    cancel(){if(drag)scroll=down;drag=false},
@@ -13963,6 +14024,7 @@ ticket({timed:false,title:'Find our café',venue:2,icon:'🏘️',
     if(walk<11&&abs(dx)<11)choose(x,y)
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     wrong=max(0,wrong-beat)
     if(wait>0&&(wait-=beat)<=0){wait=0;if(++n===4)j.win()}
     const target=wants[min(3,n)]
@@ -14025,7 +14087,7 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
  clues:'trailhead|hike|hiking|trek|hiked|backpacking trip|summit|camping trip|campsite|nature trail|mountain trail|national park|hiking boots',
  example:'On the hike to the summit you rationed the trail mix by counting out almonds into my palm. Somehow all the chocolate ended up in my share.',
  story:'Six forks in the trail stand between us and the campsite.',ending:'We saved the last chocolate chip for the view at the top.',
- goal:'Pick one card per mile. Keep water and snacks at zero or above. Each holds five. Reach mile six. Undo to try another route.',
+ goal:'Pick one card per mile (↑ or ↓). Keep water and snacks at zero or above. Each holds five. Reach mile six. Undo with U.',
  demo:[[.45,75,222],[1,165,131],[1.62,255,131],[2.48,345,129]],
  build(api){
   const j=journal(api)
@@ -14039,6 +14101,13 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
    return -1
   }
   return {
+   key(name){
+    const x=75+walk.length*90
+    if(name==='ArrowUp'||name==='ArrowDown')this.tap(x,name==='ArrowUp'?129:223)
+    else if(name.toLowerCase()==='u')this.tap(76,312)
+    else return false
+    return true
+   },
    tap(x,y){
     if(timer||walk.length===6)return
     const i=walk.length
@@ -14060,6 +14129,7 @@ ticket({timed:false,title:'The six-mile trail',venue:34,icon:'🥾',
     if(i===5)timer=.7
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(timer>0&&(timer-=beat)<=0){j.win();timer=0}
     const n=walk.length,s=stock.at(-1)
     flash=max(0,flash-beat)
@@ -14108,7 +14178,7 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
  clues:'telescope|star chart|planetarium|observatory|night hike|astronomy|milky way|shooting stars|stargazed|stargazing|star map',
  example:'At the observatory you kept saying “look through here” and stepping away from the telescope. I liked watching your face each time you found something more than I liked looking at Saturn.',
  story:'Three patterns are just out of focus in the old hilltop telescope.',ending:'For a second every light in the sky had a twin.',
- goal:'Turn the star wheel by dragging around it. Slide the zoom on the right. Fit the gold stars into the mint rings three times.',
+ goal:'Drag the wheel (← →) and slide the zoom (↑ ↓). Fit the gold stars into the mint rings three times.',
  demo:[[.42,386,178,245,37,1.03],[1.94,505,178,505,113,.75]],
  build(api){
   const j=journal(api),patterns=[[[67,0],[18,-47],[-15,-24],[-58,-63],[-41,35]],[[55,39],[24,-46],[-26,23],[-65,-14],[-33,-48],[63,-10]],[[0,-71],[-24,-11],[-70,24],[-28,62],[21,45],[64,-17]]]
@@ -14123,15 +14193,23 @@ ticket({timed:false,title:'Look through here',venue:16,icon:'🔭',
    }else if(mode===2)zoom=cap(1+(178-y)/240,.56,1.44)
   }
   return {
+   key(name){
+    if(mode||wait||n===3)return false
+    if(name==='ArrowLeft'||name==='ArrowRight')angle+=(name==='ArrowLeft'?-1:1)*PI/18
+    else if(name==='ArrowUp'||name==='ArrowDown')zoom=cap(zoom+(name==='ArrowUp'?.05:-.05),.56,1.44)
+    else return false
+    return true
+   },
    tap(x,y){
     if(wait||n===3)return
     if(hit(x,y,503,178,116,226)){mode=2;move(x,y)}
     else if(dist(x,y,245,178)>=36&&dist(x,y,245,178)<=171){mode=1;prev=Math.atan2(y-178,x-245)}
    },move,up(x,y){
-    if(mode===2&&Number.isFinite(y))move(x,y)
+    if(mode&&Number.isFinite(x)&&Number.isFinite(y))move(x,y)
     mode=0
    },cancel(){mode=0},
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait>0&&(wait-=beat)<=0){wait=0;close=0;angle=0;zoom=1;if(++n===3)j.win()}
     const k=min(n,2),goal=angles[k],size=scales[k]
     const error=Math.atan2(sin(goal-angle),cos(goal-angle)),aim=abs(error)<(api.easy?.23:.135),focus=abs(zoom-size)<(api.easy?.175:.116)
@@ -14219,16 +14297,17 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
   }
   return {
    tap(x,y){
-    if(wait||n===3||flash>0)return
+    if(wait||n===3)return
     const held=history.at(-1)
-    if(hit(x,y,71,309,117,68)){if(history.length>1){history.pop();api.tone(55,.19,0)}hint=-1;flash=0;short=0;undoNeeded=false;return}
+    if(hit(x,y,71,309,117,68)){if(history.length>1){history.pop();api.tone(55,.19,0)}j.clear();miss=false;hint=-1;flash=0;short=0;undoNeeded=false;return}
+    if(flash&&!miss)return
     if(undoNeeded)return j.bad(71,309,'Tap Undo to take that trade back.')
-    if(hit(x,y,530,309,115,68)){hint=best(held);api.tone(74,.16,0);return}
+    if(hit(x,y,530,309,115,68)){short=0;flash=0;j.clear();hint=best(held);api.tone(74,.16,0);return}
     const pocket=short>=2?[197,299,401].findIndex(a=>hit(x,y,a,315,93,56)):-1
-    if(short>=2&&pocket<0)return j.bad(300,282,'Tap a basket item you have enough of to trade.')
+    if(short>=2&&pocket<0&&!stalls.some(a=>hit(x,y,a,183,155,104)))return j.bad(300,282,'Choose a highlighted supply or a stall.')
     if(pocket>=0){
      if(!offer(held,pocket))return j.bad(x,y,'Check the quantity on the left of the stall.')
-     short=0;hint=pocket;api.tone(68,.16,0);return
+     short=0;flash=0;j.clear();hint=pocket;api.tone(68,.16,0);return
     }
     const i=stalls.findIndex(a=>hit(x,y,a,183,155,104))
     if(i<0)return
@@ -14250,6 +14329,7 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
     if(ready(q))wait=.89
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait>0&&(wait-=beat)<=0){
      wait=0;if(++n===3)j.win()
      else history=[visits[n][0]]
@@ -14264,7 +14344,7 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
     each(8,i=>{rect(144+i*39,337,28,3,'#996349');rect(146+i*39,341,32,3,'#b16d4a')})
     text(short>=2?'Pick a supply':'Your basket',300,276,18,cream)
     each(3,i=>{
-     const x=stalls[i],y=183-((i===picked&&flash>0)?sin(cap(flash/.48)*PI)*8:0)
+     const x=stalls[i],y=183-((!instant&&i===picked&&flash>0)?sin(cap(flash/.48)*PI)*8:0)
      const X=239+i*125,X2=197+i*102,match=my[i]===want[i]
      if(i===picked&&miss&&flash>0&&!undoNeeded){
       glow(X2,310,52,'#ff8160')
@@ -14297,7 +14377,7 @@ ticket({timed:false,title:'Barter by lantern light',venue:59,icon:'🏮',
      if(i===picked&&flash&&!miss)heart(x,y+23,3,rose)
     })
     // Show the payment leaving first and the merchandise returning to the correct pocket.
-    if(picked>=0&&!miss&&flash>0){
+    if(!instant&&picked>=0&&!miss&&flash>0){
      const i=picked,next=(i+1)%3,phase=1-flash/.48
      const pay=phase<.4,p=pay?phase/.4:(phase-.4)/.6
      const a=pay?mix(197+i*102,stalls[i]-43,p):mix(stalls[i]+43,197+next*102,p)
@@ -14364,7 +14444,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
    tap(X,Y){
     if(n>=3||pause||park)return
     if(hit(X,Y,521,27,124,49)){reset();api.tone(58,.15,0);return}
-    if(hit(X,Y,290,27,239,49)){
+    if(hit(X,Y,290,27,239,49)||hit(X,Y,x,y,78,60)&&inside(...spaces[n])&&angleOk(spaces[n][2])){
      if(inside(...spaces[n])&&angleOk(spaces[n][2])){wasDriving=true;return}
      guide=!guide;api.tone(guide?69:55,.15,0);return}
     k=button(X,Y);wasDriving=k>=0
@@ -14380,6 +14460,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
     }
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     pause=max(0,pause-beat);flash=max(0,flash-beat)
     if(park>0&&(park-=beat)<=0){park=0;if(++n===3)j.win();else reset()}
     const target=spaces[min(n,2)],[X,Y,A]=target
@@ -14418,6 +14499,11 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
      for(const h of [-10,10])rect(x-sin(a)*h-2,y+cos(a)*h-2,4,4,i<trail.length/2?'#21143255':'#21143299')
     })
     if(guide)route()
+    if(inside(...target)&&!ready){
+     // Signed angular error, including turns through the wrap at ±π.
+     const delta=Math.atan2(sin(A-a),cos(A-a))
+     tag(delta<0?'Turn left':'Turn right',290,226,146,31,plum,lemon,17)
+    }
     at(X,Y,1,()=>{
      rect(-61,-35,122,70,ready?'#6bd4a699':'#36918755')
      for(let z of [-1,1]){rect(-61,z*34-2,122,4,mint);rect(z*60-2,-35,4,70,mint)}
@@ -14434,7 +14520,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
     topCar(x,y,a,flash?wine:rose,true)
     if(ready)glow(x,y,55,mint)
     tag('Lot '+min(n+1,3)+' / 3',75,26,127,40)
-    tag(park?'Parked!':ready?wasDriving?'Release here':'Tap to park':guide?'Hide route':'Show route',290,26,237,40,ready||guide?sea:mid)
+    tag(park?'Parked!':ready?wasDriving?'Release here':'Tap car to park':guide?'Hide route':'Show route',290,26,237,40,ready||guide?sea:mid)
     tag('Reset',520,26,118,40,wine)
     buttons.forEach((s,i)=>{
      const a1=i===0?sky:i===2?amber:cream
@@ -14443,7 +14529,7 @@ ticket({title:'One last parking spot',venue:38,icon:'🅿️',
      if(i===0||i===2){rect(midX-38,328,76,4,a1);arrow(midX+(i===0?-42:42),306,i===0?PI:0,.59,a1)}
      else each(3,z=>rect(midX-18+14*z,328,9,4,'#eef1ce77'))
     })
-    j.tick(beat,n+' / 3 parked · '+(ready?wasDriving?'Release to park':'Tap to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
+    j.tick(beat,n+' / 3 parked · '+(ready?wasDriving?'Release to park':'Tap car to park':guide?'Blue left · White ahead · Gold right':'Blue curves left, gold curves right'))
    }
   }
  }
@@ -14456,7 +14542,7 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
  clues:'skyline|skyscraper|skyscrapers|city lights|marina bay|singapore skyline|hong kong|new york skyline|manhattan|observation deck|harbour view|harbor view',
  example:'From one pier we could see four towers. From the other we counted six. You spent half the ride home drawing the Singapore skyline on the steamed-up window of the bus.',
  story:'Two friends on opposite piers are counting the rooftops.',ending:'We counted the same skyline from both ends of the harbor.',
- goal:'Tap two towers to swap them. Match the roof counts at both piers. Taller towers hide shorter ones. Solve three skylines.',
+ goal:'Tap two towers or use keys 1–6 from the left to swap them. Match the roof counts at both piers. Taller towers hide shorter ones. Solve three skylines.',
  demo:[[.48,111,192],[1.17,415,174],[3.8,299,317]],
  build(api){
   const j=journal(api),cards=[[3,2],[2,4],[3,3]],starts=[[6,2,4,1,3,5],[2,5,1,3,6,4],[4,1,6,2,5,3]]
@@ -14482,6 +14568,10 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
   }
   const X=i=>110+76*i
   return {
+   key(name){
+    if(!/^[1-6]$/.test(name))return false
+    this.tap(X(+name-1),222);return true
+   },
    tap(x,y){
     if(wait||n===3)return
     if(hit(x,y,300,320,132,59)){hint=advice();if(!hint.includes(sel))sel=-1;api.tone(73,.21,0);return}
@@ -14502,6 +14592,7 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
     }
    },
    draw(t,dt,beat=dt){
+    if(instant)t=0
     slide=max(0,slide-beat)
     if(wait>0&&(wait-=beat)<=0){
      wait=0;if(++n===3)j.win()
@@ -14549,7 +14640,7 @@ ticket({timed:false,title:'From both piers',venue:3,icon:'🌆',
     each(2,i=>{
      const x=i?493:107,ok=cnt[i]===target[i]
      tag((i?'Right ':'Left ')+cnt[i]+' / '+target[i],x,27,182,38,ok?sea:mid,i?lemon:sky,21)
-     buddy(i?561:40,273,1.2,t,i?amber:sky,i)
+     buddy(i?561:40,273,1.2,t,i?amber:sky,i,ok)
      if(ok)heart(i?559:42,190+sin(t*3)*3,4,mint)
     })
     tag(min(3,n+1)+' / 3',300,27,104,38)
@@ -23009,7 +23100,7 @@ function crossing(n,retry=false){
  const introTime=instant||retry?0:2.85
  const title=night?'The midnight current':'The apricot sky'
  const item=d.item||0
- let reachedAt=null,held=null,seen=0,done=false,paused=false,shownTip=''
+ let reachedAt=null,held=null,resumeY=null,seen=0,done=false,paused=false,shownTip=''
  const goal='Drag up or down to fly through five '+(item?'gold rings. Catch '+(d.joke?'“'+esc(d.joke)+'”':'the '+charmLabels[item].toLowerCase())+' in each one to earn a star.':'stars. Keep the center of the balloon on their path.')
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Optional throughout, including the map, a paused flight and the return.
@@ -23057,14 +23148,22 @@ function crossing(n,retry=false){
  }
  cv.onpointerdown=e=>{
   if(!ready||held!==null||e.button>0||done)return
-  e.preventDefault();wake();if(paused){pause();return}held=e.pointerId
+  e.preventDefault();wake()
+  resumeY=paused?e.clientY:null
+  if(paused)pause()
+  held=e.pointerId
   try{cv.setPointerCapture(held)}catch{}
-  steer(e)
+  if(resumeY===null)steer(e)
  }
- cv.onpointermove=e=>{if(!done&&!paused&&held!==null&&e.pointerId===held)steer(e)}
+ function follow(e){
+  // Tapping Resume keeps the selected altitude. A drag can steer on that same press.
+  if(resumeY!==null&&abs(e.clientY-resumeY)<6)return
+  resumeY=null;steer(e)
+ }
+ cv.onpointermove=e=>{if(!done&&!paused&&held!==null&&e.pointerId===held)follow(e)}
  cv.onpointerup=e=>{
   if(e.pointerId!==held)return
-  if(!done&&!paused&&Number.isFinite(e.clientY))steer(e)
+  if(!done&&!paused&&Number.isFinite(e.clientY))follow(e)
   held=null
  }
  // A phone interruption must not leave the balloon flying without its pilot.
@@ -23253,7 +23352,7 @@ function crossing(n,retry=false){
   const lean=instant||done?0:cap((f.goal-Y)*.00085,-.08,.08)
   at(X,Y+bob,1,()=>balloon(0,51,.51,true,n),lean)
   if(ready&&(!f.started||paused)){
-   railSign(196,260,276,51);text(paused?'Tap to resume':'Tap or drag to fly',334,285,21,'#fff8db')
+   railSign(196,260,276,51);text(paused?'Tap or drag to resume':'Tap or drag to fly',334,285,21,'#fff8db')
   }
   if(!done)starMeter(clock)
   if(done&&!instant&&t-reachedAt>.82)fogPass(t,(t-reachedAt-.82)/1.14,night,true)
@@ -23284,6 +23383,16 @@ function demoTip(id){
   118:'Hold on mint, lift on gold',119:'Let the bead settle after each tap',120:'Follow the beads in one stroke',
   122:'Hold through both ropes',123:'Hold your lane past the star',
   124:'Release inside the glowing ring',117:'Red mitts mean swipe down',
+  146:'Use the two seats on the ticket as a guide',147:'Check your speed as you pass the sign',
+  148:'You can queue a vehicle while the bridge moves',149:'Use a wall to hold one traveler still',
+  150:'Let go on amber and wait for mint',151:'After Fix, tap the wrong detail on the right',
+  152:'The triangle predicts where a release will land',153:'Save enough coins to reach the flag',
+  154:'Mirror the heights, red left and gold right',155:'Lift to rest before rounding a stall',
+  156:'Move toward the arrow and let the cabin settle',157:'Place the white dot first',
+  158:'Turn from the rider’s point of view',159:'Look for a shell where the rings cross',
+  160:'Check the planter as well as the sign',161:'Each supply can hold at most five',
+  162:'Turn until the arrow becomes a heart, then zoom',163:'Trade the quantity shown on the left',
+  164:'Release when the car and arrow face the same way',165:'Count only roofs visible from each pier',
   169:'Tap to change tracks between berries',187:'Slide to meet each note at the line'
  })[id]||'Press Start game when you’re ready'
 }
