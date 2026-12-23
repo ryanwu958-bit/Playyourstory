@@ -9505,22 +9505,48 @@ function stage(id,t,home=-1,scroll=0){
 }
 
 family=6;
-add({title:'Five more minutes',icon:'🐈',tags:'kitty cats adopt shelter kitten pet rescue nap couch yarn home',story:'The little window cat wants to play before bed.',ending:'A very tired cat curls up inside the spare mitten.',example:'It was already dark when the orange cat followed us all the way up the stairs. You sat on the cold landing for an hour, trailing a shoelace behind your shoe. We both knew he was staying when you whispered, “Do you think he likes the name Peach?”',goal:'Place the yarn a little in front of the cat. Leave a small gap and hold it still. Lure the cat into four pounces.',
+add({title:'Five more minutes',icon:'🐈',tags:'kitty cats adopt shelter kitten pet rescue nap couch yarn home',story:'The little window cat wants to play before bed.',ending:'A very tired cat curls up inside the spare mitten.',example:'It was already dark when the orange cat followed us all the way up the stairs. You sat on the cold landing for an hour, trailing a shoelace behind your shoe. We both knew he was staying when you whispered, “Do you think he likes the name Peach?”',goal:'Tap a short step ahead of the cat. Leave the yarn still. Get four pounces.',
 build(g){
-let x=216,y=254,X=413,Y=255,u=0,n=0,j=0,ax,ay,bx,by,nap=0,ang=0,moved=false,anchor=null;
+let x=216,y=254,X=413,Y=255,u=0,n=0,j=0,ax,ay,bx,by,nap=0,moved=false,anchor=null
+let held=false,face=1,off=false,last=''
+const near=g.easy?52:62,far=g.easy?148:132
+const valid=d=>!off&&d>=near&&d<=far
 function aim(a,b){
- if(j||nap>0)return
- let A=cap(a,68,530),B=cap(b,204,313)
- if(!anchor||Math.hypot(anchor[0]-A,anchor[1]-B)>12){
+ if(!held)return
+ const A=cap(a,114,528),B=cap(b,205,310)
+ off=a<86||a>562||b<175||b>339
+ if(!anchor||!valid(Math.hypot(A-x,B-y))||Math.hypot(anchor[0]-A,anchor[1]-B)>15){
   u=0;anchor=[A,B]
  }
- X=A;Y=B;moved=true
+ X=A;Y=B;moved=true;face=X>=x?1:-1
 }
-return{tap:aim,move:aim,up:aim,cancel(){
- if(!j&&!nap){u=0;anchor=null;moved=false}
-},draw(t,dt){
+function draw(t,dt){
 if(instant)t=0
-let D=Math.hypot(x-X,y-Y),w=cap((n+1)*.19);
+const D=Math.hypot(x-X,y-Y)
+// A distant throw cannot turn into a pounce just by waiting. Keep the
+// landing spot fixed through the leap so the cat actually reaches the yarn.
+if(j&&dt>0){
+ j=instant?1:cap(j+dt*2.16)
+ x=mix(ax,bx,j);y=mix(ay,by,j)-69*sin(PI*j)
+ if(j>=1){
+  j=0;nap=.86;g.fx(x,y-37,gold);g.tone(66+2*n)
+  if(++n===4)g.win()
+ }
+}else if(nap>0){
+ if(n<4){
+  nap=max(0,nap-dt)
+  if(!nap){X=x<301?462:135;Y=y>249?222:289;face=X>=x?1:-1}
+ }
+}else if(moved&&valid(D)){
+ u+=dt*(g.easy?1.95:1.52)
+ if(u>=1){
+  j=.01;ax=x;ay=y;bx=X-face*19;by=Y-6;u=0;held=false;moved=false;anchor=null
+  g.tone(54,.11)
+ }
+}else u=0
+const z=nap>0,onFloor=j?mix(ay,by,j):y
+const bob=instant?0:z?round(sin(4*t)):round(sin(3*t))
+const base=round(y)+bob,head=base+(j?-5:z?4:round(6*cap(u)))
 const px=(a,b,w,h,k)=>rect(round(a),round(b),w,h,k)
 const sprite=(rows,x,y,s,pal,face=1)=>{
  const art=fineGrid(rows.split('/'),'loft/'+rows)
@@ -9537,31 +9563,35 @@ for(let i=0;i<14;i++){
  c.save();c.globalAlpha*=sin(u*PI)*.6
  pin(121+(i*67)%359+8*sin(i+t),172-u*162,(i%3)+1,'#fff0bd');c.restore()
 }
-pilot(72,249,1.84,'throw')
-for(let k=0;k<54;k++){
- let f=k/54,bend=29*sin(PI*f)
- const carry=j||nap>0
- const endX=carry?x+(X>=x?1:-1)*24:X,endY=carry?y+7:Y
- px(103+(endX-103)*f,201+(endY-201)*f+bend+sin(9*f+t*5)*4*sin(PI*f),3,3,'#f6e9d2')
+pilot(54,246,1.58,z?'cheer':'throw')
+const ballX=z?x+face*19:X,ballY=z?base+6:Y
+// A continuous, draped strand from the pilot to the toy.
+c.save();c.beginPath();c.moveTo(82,201)
+for(let k=1;k<=48;k++){
+ const f=k/48,bend=sin(PI*f)*(27+sin(9*f+t*5)*3)
+ const nx=round(mix(82,ballX,f)),ny=round(mix(201,ballY,f)+bend)
+ c.lineTo(nx,ny)
 }
+c.lineWidth=4;c.strokeStyle='#441c3366';c.stroke()
+c.lineWidth=2.3;c.strokeStyle='#ffe8c6';c.stroke();c.restore()
 for(let i=0;i<4;i++){
  let xx=249+34*i
  px(xx-13,13,27,25,'#391935');px(xx-10,16,21,19,i<n?'#913c3a':'#66364a')
  heart(xx,26,2.45,i<n?'#ff7979':'#d7aca0')
 }
-if(nap>0){nap-=dt;if(nap<=0){X=x<301?462:135;Y=y>249?222:289;moved=false}}
-else if(j){
- j=instant?1:cap(j+dt*2.16);
- x=mix(ax,bx,j);y=mix(ay,by,j)-79*sin(PI*j);
- if(j>=1){j=0;u=0;nap=.9;g.fx(x,y-37,gold);g.tone(66+2*n);if(++n===4)g.win()}
-}else if(moved){
- if(D>119){let v=dt*130;x+=v*(X-x)/D;y+=v*(Y-y)/D}
- if(D<132&&D>58){u+=dt*(g.easy?1.8:1.3);if(u>=1){j=.01;ax=x;ay=y;bx=X;by=Y}}
- else u=0
+// The first invitation and missed placements get a single paw-sized hint.
+if(!j&&!z&&!u&&(n===0||moved)){
+ const dir=x<225?1:x>420?-1:moved?face:x<300?1:-1
+ const gx=x+dir*99,gy=y
+ const paw=(cx,cy,size)=>{
+  for(let k of [1,0]){
+   const tint=k?ink:gold
+   oval(cx,cy+5*size,(10+2*k)*size,(7+2*k)*size,tint)
+   for(let i of [-1,0,1])dot(cx+10*size*i,cy+size*(4*abs(i)-9),(4+2*k)*size,tint)
+  }
+ }
+ paw(gx,gy,1.15)
 }
-const onFloor=j?mix(ay,by,j):y,face=X>=x?1:-1,z=nap>0,run=D>119&&moved&&!j&&!z
-const bob=instant?0:run?round(3*sin(19*t)):z?round(sin(4*t)):round(sin(3*t))
-const base=round(y)+bob,head=base+(u>0?6:j?-5:0)
 oval(x,onFloor+9,35-(j?9:0),6,'#3218338c')
 for(let pass=0;pass<2;pass++)for(let k=0;k<=36;k++){
  const i=k/3,xx=x-face*(20+i*2.8),yy=base-6-i*2.45+5*sin(i*.39+6*t)
@@ -9570,70 +9600,104 @@ for(let pass=0;pass<2;pass++)for(let k=0;k<=36;k++){
 const body='...kkkkkkkkkkk.../..kkuuttrtttukk../.kuutsttrtsttuk../kuttstttttsttttk./kttstttttttsttttk/kssttttttttttuuwk/ksstttttttuuuwwkk/.kssssuuuuwwwkkk./..kkkkkkkkkkk....'
 sprite(body,x-35,base-28,4,colors,face)
 for(let i of [-1,1]){
- let a=x+face*(i*18+2+(j?i*9:run?sin(t*19)*i*5:0)),b=base-1-(run?max(0,5*cos(t*19)*i):0)
+ let a=x+face*(i*18+2+(j?i*9:z?4:0)),b=base-1-(j?3:0)
  sprite('.kkkk./kttwwk/kuwwwk/.kkkk.',a-12,b,4,colors,face)
 }
 const cheeks='.kk.........kk./.ktk.......ktk./.kuuk.....kuuk./.kutkkkkkkktuk./.kptuttsuttupk./.kuttsttstttuk./kuttstttttsttuk/kutttttwtttttuk/ktttttwwwtttttk/kttwwwwwwwwwttk/kupwwwpppwwwpuk/.kuwwwkkkwwwuk./..kswwwwwwwsk../...kkkwwwkkk.../......kkk......'
-let hx=x+face*16,hy=head-54
+const lean=moved&&!u&&!instant?3*sin(t*5):0
+let hx=x+face*(j?21:16+lean),hy=head-54
 sprite(cheeks,hx-30,hy,4,colors,face)
 for(let side of [-1,1]){
  let xx=hx+side*14,yy=hy+29
  if(z){
   px(xx-5,yy+4,10,3,colors.k);px(xx-6,yy+1,3,4,colors.k);px(xx+3,yy+1,3,4,colors.k)
   for(let j=0;j<3;j++)px(xx-5+j*4,yy+11,2,4,colors.p)
- }else if(sin(t*2.9)>.993)px(xx-5,yy+3,10,3,colors.k)
- else{oval(xx,yy+5,4.1,5.1,colors.k);dot(xx+face-1,yy+3,1.8,colors.i);dot(xx+1,yy+7,.85,colors.t)}
+ }else if(!j&&!u&&sin(t*2.9)>.993)px(xx-5,yy+3,10,3,colors.k)
+ else{const gaze=xx+face*(j?2:1);oval(gaze,yy+5,u?5:4.1,u?6:5.1,colors.k);dot(gaze-1,yy+3,1.8,colors.i);dot(gaze+1,yy+7,.85,colors.t)}
  px(hx+side*27-5,hy+39,12,2,colors.w);px(hx+side*31-6,hy+44,12,2,colors.w)
 }
 const ball='...kkkkk.../..kaiccck../.kiccaacck./kiccaaccack/kccacccaaak/kcaacaaacck/kaacaaaccck/kacaaacccbk/.kaaccabbk./..kbbbbbk../...kkkkk...'
-if(!j&&!z){oval(X,Y+18,21,5,'#311d418c');sprite(ball,X-22,Y-22,4,colors,sin(t*2)>0&&run?-1:1)}
-else sprite(ball,x+face*24-16,base-8,3,colors)
-if(!j&&!z&&moved&&D<=58){
-  const dx=x<300?1:-1
-  for(let i=0;i<3;i++)px(x+dx*(66+i*11),base-13,6,4,paper)
-  star(x+dx*104,base-11,7+sin(t*5),gold)
- }
- if(z)heart(x,base-69,3.3,red)
-else if(u>0){px(x-32,head-70,64,11,ink);px(x-30,head-68,round(60*cap(u)),7,gold)}
- g.say(n+' / 4  ·  '+(nap>0?'Caught it!':u?'Hold still…':moved?(D<=58?'Move it away a little':'A little closer'):'Bring the yarn to the cat'))
+if(!z){
+ oval(X,Y+18,21,5,'#311d418c')
+ sprite(ball,X-22,Y-22,4,colors)
+}else{
+ sprite(ball,ballX-16,ballY-16,3,colors)
+ sprite('.kkkk./kttwwk/kuwwwk/.kkkk.',ballX-13,ballY-12,3,colors,face)
+ heart(x,base-69,3.3,red)
+}
+if(u>0){
+ px(x-34,head-74,68,14,ink);px(x-31,head-71,round(62*cap(u)),8,gold)
+}
+const msg=z?'Caught! Tap again.':j?'Pounce!':off?'Tap on the floor.':!moved?'Tap near the cat.':valid(D)?'Stay there…':D<near?'A little farther.':'A little closer.'
+if(n<4&&msg!==last){g.say(msg);last=msg}
+}
+return {draw,solvedView:draw,tap(a,b){
+ if(j||n===4)return
+ // A fresh tap may interrupt the cuddle. The previous finger cannot
+ // accidentally leave a new lure when it lifts after the jump.
+ held=true;nap=0;aim(a,b)
+},move:aim,up(a,b){
+ if(!held)return
+ aim(a,b);held=false
+ if(!valid(Math.hypot(x-X,y-Y)))g.tone(50,.11)
+},cancel(){
+ if(!held)return
+ held=false;u=0;anchor=null;moved=false;off=false;X=x<301?462:135;Y=255;face=X>=x?1:-1
 }}
 }});
-add({title:'Room for two',icon:'☂️',tags:'umbrella sharing rain shelter puddle puddles walk walked rainstorm jacket coat held hands kiss hug comfort dancing',example:'Outside the bookstore the rain was coming down sideways. You said the umbrella was “plenty big enough” and tilted it so far toward me that your entire left sleeve went dark. At the crossing I switched sides. You switched the umbrella too.',story:'Two people, one tiny umbrella, and four streets of rain.',ending:'The porch is dry. One of us is still wearing two left gloves.',goal:'Slide the umbrella so both people stay dry. Line up the bar at their feet as the wind shifts. Every three dry seconds saves a heart.',
+add({title:'Room for two',icon:'☂️',tags:'umbrella sharing rain shelter puddle puddles walk walked rainstorm jacket coat held hands kiss hug comfort dancing',example:'Outside the bookstore the rain was coming down sideways. You said the umbrella was “plenty big enough” and tilted it so far toward me that your entire left sleeve went dark. At the crossing I switched sides. You switched the umbrella too.',story:'Two people, one tiny umbrella, and four streets of rain.',ending:'The porch is dry. One of us is still wearing two left gloves.',goal:'Slide the umbrella. Keep both pairs of feet on the bar. Three dry seconds save a heart.',
 build(g){
-let x=300,A=0,time=0,run=false,score=0,step=0;
+let x=300,time=0,run=false,score=0,step=0,wet=0,held=false,last=''
 const tint=g.detail?.rainColor||g.look?.key
 const canopy=(tint==='rainbow'?['red','orange','yellow','green','blue','purple','pink']:tint?[tint]:[]).map(key=>{
  const [fabric,edge,glint]=keepsakeColors[key]||['#b4dcf572','#559bc8b0','#e4fcffad']
  return [[edge,glint,fabric,edge],[edge,fabric,glint,fabric],[edge,glint,fabric,edge]]
 })
-function aim(u){x=cap(u,88,512);run=true}
-return {tap:aim,move:aim,up:aim,draw(t,dt){
+function aim(u){if(held)x=cap(u,88,512)}
+function draw(t,dt){
  if(instant)t=0
- if(run)time+=dt*(g.easy?.64:1);
- let X=300+141*sin(time*.9)+27*sin(time*1.6),gap=46+13*cos(time*2.1),wind=sin(time*.7)*48;
+ // Wait for shelter instead of awarding hearts as the walk cycles
+ // under an unattended umbrella. A short gust still allows a correction.
+ if(run&&wet<.26&&step<4)time+=dt*(g.easy?.64:1)
+ const X=300+141*sin(time*.9)+27*sin(time*1.6),gap=46+13*cos(time*2.1),wind=sin(time*.7)*48
+ const target=x+wind,cover=g.easy?120:106
+ const safe=abs(X-target)+gap<cover
+ if(run&&step<4&&dt>0){
+  if(!safe){
+   if(wet<.26&&wet+dt>=.26)g.tone(49,.15)
+   wet+=dt;score=max(step*3,score-dt*.84)
+  }else{
+   if(wet>=.26)g.tone(64,.11)
+   wet=0;score=min(12,score+dt)
+   if(score+1e-8>=(step+1)*3){
+    step++;score=max(score,step*3);g.tone(62+step*3);g.fx(X,186,gold)
+    if(step===4)g.win()
+   }
+  }
+ }
+ const walking=run&&wet<.26&&step<4,scroll=instant?0:time,breeze=instant?0:wind
  const px=(x,y,w,h,k)=>rect(round(x),round(y),w,h,k)
  const spark=(x,y,r,col)=>{px(x-r,y-1,2*r,2,col);px(x-1,y-r,2,2*r,col);px(x-1,y-1,2,2,paper)}
  const ripple=(x,y,r,col)=>{
   px(x-r*.7,y-2,round(r*1.4),1,col);px(x-r*.7,y+2,round(r*1.4),1,col)
   for(let s of [-1,1])px(x+r*s-2,y-1,4,3,col)
  }
- let safe=abs(X-(x+wind))+gap<(g.easy?120:106)
  rect(0,0,600,360,'#17133828');rect(0,271,600,89,'#35285050')
  // Rain on the cobblestones and broken reflections.
  for(let i=0;i<13;i++){
-  let x=(i*149+900-time*59%694)%694-38,y=268+i*39%90
+  let x=(i*149+900-scroll*59%694)%694-38,y=268+i*39%90
   for(let j=0;j<5;j++)px(x+6*sin(t*3+j),y+j*5,6+(j*17+i)%25,2,['#eb8f935d','#ffdca26e','#9cd9ee6f'][i%3])
  }
  for(let i=0;i<17;i++){
-  let phase=(t*1.25+i*.36)%1,y=277+i*43%83,u=(i*151+825-time*59%664)%664-30
+  let phase=(t*1.25+i*.36)%1,y=277+i*43%83,u=(i*151+825-scroll*59%664)%664-30
   ripple(u,y,4+phase*16,phase<.2?'#9bd7ffb5':phase<.64?'#a8c6ff8c':'#85abdf4d')
  }
  for(let i=0;i<(instant?43:115);i++){
-  let v=(rnd(i,58)*381+t*(210+i%5*36))%381-10,u=(rnd(i,61)*708+706+wind*.0088*(v-120))%708-50
-  if(v<120||v>305||abs(u-x-wind*(v-120)/113)>115){
+  let v=(rnd(i,58)*381+t*(210+i%5*36))%381-10,u=(rnd(i,61)*708+706+breeze*(v-120)/184)%708-50
+  if(v<120||v>305||abs(u-x-wind*(v-120)/184)>126){
    let trail=i%4===0?5:3
-   for(let q=0;q<trail;q++)px(u+round(wind*.037*q),v+q*4,2,4,i%2?'#a3c7ef84':'#ccaefd65')
-   if(i%4===0)px(u+round(wind*.037*trail),v+trail*4,2,4,'#ffeadfa3')
+   for(let q=0;q<trail;q++)px(u+round(breeze*q/46),v+q*4,2,4,i%2?'#a3c7ef84':'#ccaefd65')
+   if(i%4===0)px(u+round(breeze*trail/46),v+trail*4,2,4,'#ffeadfa3')
   }
  }
  const cx=round(x),cy=128+round(2*sin(t*3)),sep='#421b3b'
@@ -9645,11 +9709,24 @@ return {tap:aim,move:aim,up:aim,draw(t,dt){
  for(let i of [-1,1]){
   let z=X+gap*i
   px(z-30,288,60,5,'#22163593');px(z-24,293,48,2,'#22163570')
-  if(run){
+  if(walking&&!instant){
    let j=(t*3+i*.25)%1
    for(let q=0;q<3;q++)px(z-10-j*(q*9+8),289-(q*4+3)*sin(j*PI),3,3,'#cdf5fcbe')
   }
-  pilot(z,289+(instant?0:sin(12*t+i)*2),1.43,run&&!instant?'run':'idle',1,i===1)
+  pilot(z,289+(walking&&!instant?sin(12*t+i)*2:0),1.43,step===4?'cheer':walking&&!instant?'run':'idle',step===4?-i:1,i===1)
+  if(step===4)heart(z,190,3.8,red)
+  else if(run&&abs(z-target)>=cover){
+   const y=181+(instant?0:4*sin(t*5))
+   for(let q=0;q<7;q++){
+    const w=q<5?q*2+1:8-(q-5)*3
+    px(z-w-2,y+3*q-2,2*w+4,7,ink)
+   }
+   for(let q=0;q<7;q++){
+    const w=q<5?q*2+1:8-(q-5)*3
+    px(z-w,y+3*q,2*w,3,'#8ddfff')
+   }
+   px(z-4,y+11,3,5,paper)
+  }
  }
  // Scalloped canopy. Each rib has a different radius, bevel and velvet shade.
  let rise=round(wind*.08),joint=q=>cy+17+round(rise*q/130)
@@ -9679,7 +9756,8 @@ return {tap:aim,move:aim,up:aim,draw(t,dt){
    let dr=(t*1.2+q*.51+side*.21)%1
    if(q!==26&&dr<.87){
     let yy=y0+8+round(118*dr*dr)
-    px(x0-1,yy,3,7,'#96daf8');px(x0-2,yy+3,5,4,'#baf3ff')
+    const drop=x0+round((yy-y0)*wind/184)
+    px(drop-1,yy,3,7,'#96daf8');px(drop-2,yy+3,5,4,'#baf3ff')
    }
   }
  }
@@ -9688,142 +9766,219 @@ return {tap:aim,move:aim,up:aim,draw(t,dt){
  px(cx-10,cy-65,22,6,sep);px(cx-6,cy-65,13,4,gold)
  heart(cx,cy-24,4.4,'#a0244c');heart(cx,cy-26,3.7,paper)
  if(run&&safe)for(let j=0;j<4;j++)spark(cx+[-94,-43,55,100][j],cy+[-26,-55,-50,-24][j],3+round(3*sin(t*4+j*5)**2),paper)
- let target=x+wind
- const cover=g.easy?120:106
- px(target-cover-2,304,2*cover+4,7,'#251337ab');px(target-cover,305,2*cover,4,safe?aqua:gold)
- for(let j of [-1,1]){
-  spark(target+j*cover,307,6,safe?aqua:gold)
-  const foot=X+j*gap
-  if(run&&abs(foot-target)>=cover){
+ // The two markers sit directly under the walkers. An exposed traveler
+ // gets a raindrop and a direction, even when sound and motion are off.
+ px(target-cover-3,302,2*cover+6,13,ink)
+ px(target-cover,305,2*cover,7,safe?aqua:gold)
+ for(const j of [-1,1]){
+  const edge=target+j*cover,foot=X+j*gap
+  spark(edge,308,7,safe?aqua:gold)
+  if(run&&!safe){
+   for(let q=1;q<11;q++){
+    const f=q/11,xx=mix(cx+j*131,edge,f),yy=mix(joint(j*131)+9,303,f)
+    px(xx-2,yy,5,5,'#26193eab');px(xx-1,yy+1,3,3,paper)
+   }
+  }
+  if(abs(foot-target)<cover){
+   px(foot-7,299,15,19,ink);px(foot-4,302,9,13,paper)
+  }else{
    const dx=foot>target?1:-1
-   for(let v=-4;v<=4;v++)px(foot+dx*(10-abs(v)*3),302+v*3,6,4,'#ffa389')
-   ripple(foot,323,9+7*sin(t*8),'#bcddfa')
+   for(const k of [1,0])for(let v=-4;v<=4;v++){
+    px(foot+dx*(6-abs(v)*3)-k*3,306+v*3-k*3,7+k*6,4+k*6,k?ink:'#ffaf79')
+   }
+   ripple(foot,329,10+5*sin(t*8),'#bcddfa')
   }
  }
- if(run&&!safe)score=max(step*3,score-dt*.84)
- if(run&&safe){score+=dt;if(floor(score/3)>step){step++;g.tone(62+step*3);g.fx(X,186,gold)}if(score>=12)g.win()}
- px(129,12,342,22,ink);px(124,16,352,14,ink)
- px(131,14,338,2,'#93627a');px(133,18,334,11,'#604269')
- px(134,19,round(332*cap(score/12)),10,'#39bda6');px(134,19,round(332*cap(score/12)),4,aqua)
+ // Each dry stretch fills one bar all the way to its own saved heart.
  for(let i=0;i<4;i++){
-  let xx=175+82*i
-  heart(xx,24,4,ink);heart(xx,23,3.2,i<step?red:paper)
+  const xx=129+87*i,part=round(58*cap((score-i*3)/3))
+  px(xx-4,12,84,22,ink);px(xx,17,58,12,'#604269')
+  if(part){px(xx,17,part,12,'#39bda6');px(xx,17,part,4,aqua)}
+  heart(xx+68,24,4,ink);heart(xx+68,23,3.2,i<step?red:paper)
  }
- g.say(floor(score)+' / 12 seconds · '+(!run?'Touch the umbrella to start':safe?'Both dry!':X>target?'Move right':'Move left'))
-}}
+ const msg=!run?'Slide the umbrella.':safe?step+' / 4 hearts · Both dry!':X>target?'Slide right.':'Slide left.'
+ if(step<4&&msg!==last){g.say(msg);last=msg}
+}
+function start(u){if(step<4){held=true;run=true;aim(u)}}
+return {draw,solvedView:draw,tap:start,move(u){
+ // A continuous control can start with movement. After cancellation
+ // a new press is required, so late pointer samples stay ignored.
+ if(!run)start(u)
+ else aim(u)
+},up(u){aim(u);held=false},cancel(){held=false}}
 }});
-add({title:'Still awake?',icon:'🌙',tags:'call phone text time zone overseas sleeping fell asleep long distance apart military goodbye video late chat facetime',example:'The sun had just reached my kitchen window when you called to say goodnight. You propped the phone against your water bottle so I could see the glow-in-the-dark stars above your bed. I ate my cereal very quietly and stayed until I heard you snore.',story:'One of us is eating breakfast. The other has to be up in six hours.',ending:'A tiny green light. Finally, you’re both awake.',goal:'Tap a gold hour on your clock. Add the time difference and tap the matching gold hour on theirs. Schedule three calls.',
+add({title:'Still awake?',icon:'🌙',tags:'call phone text time zone overseas sleeping fell asleep long distance apart military goodbye video late chat facetime',example:'The sun had just reached my kitchen window when you called to say goodnight. You propped the phone against your water bottle so I could see the glow-in-the-dark stars above your bed. I ate my cereal very quietly and stayed until I heard you snore.',story:'One of us is eating breakfast. The other has to be up in six hours.',ending:'A tiny green light. Finally, you’re both awake.',goal:'Pick a gold hour on the left. Add the hours shown above and tap the matching gold hour on the right. Connect three calls.',
 build(g){
-let selected=-1,phase=0,angle=0,lock=0;
-const info=g.detail
-const offset=info?.gapHours
-const diff=a=>(offset&&info.clockBackward?'−':'+')+(offset||a)+' h'
-const plans=info?.plans||[[5,[1,2,3],[3,5,8]],[8,[3,7,10],[0,3,8]],[7,[5,8,9],[3,6,9]]];
-function pos(i,j,r=92){return[157+286*j+r*sin(i*PI/6),171-r*cos(i*PI/6)]}
-let other=-1,feedback=''
-return{tap(x,y){if(lock||phase===3)return
- let right=x>=300,mid=right?443:157
- if(Math.abs(Math.hypot(x-mid,y-171)-92)>32)return
- let [a,b,c]=plans[phase],hour=(round(Math.atan2(x-mid,171-y)*6/PI)+12)%12
- if(!right){
-  if(!b.includes(hour)){selected=other=-1;feedback='Pick a gold hour on your clock.';g.tone(47);return}
-  selected=angle=hour;other=-1;feedback='Count '+diff(a)+'. Tap their gold hour.';g.tone(57+selected);return
- }
- if(selected<0){feedback='Choose your hour on the left first.';return}
- other=hour
- if(c.includes(hour)&&hour===(selected+a)%12){
-  lock=.97;g.fx(300,302,gold);g.tone(79);feedback=''
- }else{
-  g.tone(48);feedback=c.includes((selected+a)%12)?'Try counting '+diff(a)+' again.':'They’re busy then. Change your hour.'
- }
+ let selected=-1,other=-1,phase=0,lock=0,feedback='',done=false
+ const info=g.detail,offset=info?.gapHours
+ const diff=a=>(offset&&info.clockBackward?'−':'+')+(offset||a)+' h'
+ const plans=info?.plans||[[5,[1,2,3],[3,5,8]],[8,[3,7,10],[0,3,8]],[7,[5,8,9],[3,6,9]]]
+ function pos(i,j,r=92){return[157+286*j+r*sin(i*PI/6),171-r*cos(i*PI/6)]}
+ return {tap(x,y){
+  if(lock||done)return
+  const right=x>=300,mid=right?443:157
+  if(abs(Math.hypot(x-mid,y-171)-92)>35){
+   feedback=selected<0?'Gold on the left.':'Gold on the right.'
+   return
+  }
+  const [a,b,c]=plans[phase],hour=(round(Math.atan2(x-mid,171-y)*6/PI)+12)%12
+  if(!right){
+   other=-1
+   if(!b.includes(hour)){selected=-1;feedback='Pick a gold hour.';g.tone(47,.14);return}
+   selected=hour;feedback=(offset&&info.clockBackward?'Back ':'Add ')+(offset||a)+' h. Tap right.';g.tone(57+selected,.18);return
+  }
+  if(selected<0){feedback='Left clock first.';return}
+  other=hour
+  if(c.includes(hour)&&hour===(selected+a)%12){
+   lock=.9;g.fx(300,317,gold);g.tone(72,.21);g.tone(79,.23,.1);feedback=''
+  }else{
+   g.tone(48,.18);feedback=c.includes((selected+a)%12)?'Try '+diff(a)+' again.':'Pick a new left hour.'
+  }
  },draw(t,dt){
- if(instant)t=0
- if(lock){lock=max(0,lock-dt);if(!lock){selected=other=-1;angle=0;if(++phase===3){g.win();return}}}
- let [a,b,c]=plans[phase];
- for(let j=0;j<2;j++){
- let X=157+j*286;
- rect(X-97,6,194,35,ink,13);rect(X-78,37,156,3,gold)
- dot(X,174,130,ink);dot(X,171,126,'#c7683d');dot(X,169,124,gold)
- dot(X,171,120,ink);dot(X,171,117,j?'#48417b':'#34647a')
- for(let q=0;q<60;q++){
-  const z=q*PI/30
-  dot(X+113*sin(z),171-113*cos(z),q%5?1:2.3,q%5?'#fff2d78c':gold)
- }
- dot(X,171,68,j?'#292753':'#245366')
- dot(X,171,64,j?'#443269':'#276280')
- if(j){
-  dot(X+3,171,23,'#c8d7ff');dot(X+13,162,23,'#443269')
-  for(let k=0;k<4;k++)star(X+34*sin(k*1.72+t*.12),171+34*cos(k*1.72+t*.12),3+sin(t*4+k),gold)
- }else{
-  dot(X,171,24,'#ffaf40');dot(X-3,168,20,'#ffdb61')
-  for(let k=0;k<12;k++){let a=k*PI/6+t*.17;line(X+31*sin(a),171-31*cos(a),X+38*sin(a),171-38*cos(a),gold,3)}
- }
- for(let i=0;i<12;i++){
- let [u,v]=pos(i,j),lit=(j?c:b).includes(i),chosen=i===(j?other:selected)
- if(chosen)dot(u,v,24,lock?aqua:j?'#ff8696':paper)
- dot(u,v,20,lit?gold:ink);text(i||12,u,v,21,lit?ink:paper)}
- let [x,y]=pos(j?other:angle,j,65);if(selected>=0&&(!j||other>=0)){line(X,171,x,y,ink,10);line(X,171,x,y,lock?aqua:paper,5);dot(x,y,6,paper)}
- dot(X,171,8,red)
- const person=j?(info?.sender||'Them')+'  '+diff(a):info?.recipient||'You'
- fitInk(person,X,23,172,21,paper,g.c)
- }
- pilot(80,353,1.1,lock?'cheer':'idle');pilot(528,353,1.1,lock?'cheer':'idle',-1,true);
- for(let k=0;k<22;k++)dot(120+17*k,327+sin(k*.75+t*7)*(lock?11:3),3,lock?aqua:gold)
- if(lock)heart(302,319,5);g.say(phase+' / 3 calls · '+(lock?'Connected!':feedback||'Tap a gold hour on your clock'))
-}}
+  if(instant)t=0
+  if(lock&&dt>0){
+   lock=max(0,lock-dt)
+   if(!lock){
+    // Keep displaying the last pair when the preview continues after the call.
+    if(phase===plans.length-1){done=true;g.win()}
+    else{phase++;selected=other=-1;feedback=''}
+   }
+  }
+  const [a,b,c]=plans[phase],connected=lock>0||done
+  for(let j=0;j<2;j++){
+   const X=157+j*286
+   rect(X-97,6,194,35,ink,13);rect(X-78,37,156,3,gold)
+   dot(X,174,130,ink);dot(X,171,126,'#c7683d');dot(X,169,124,gold)
+   dot(X,171,120,ink);dot(X,171,117,j?'#48417b':'#34647a')
+   for(let q=0;q<60;q++){
+    const z=q*PI/30
+    dot(X+113*sin(z),171-113*cos(z),q%5?1:2.3,q%5?'#fff2d78c':gold)
+   }
+   dot(X,171,68,j?'#292753':'#245366')
+   dot(X,171,64,j?'#443269':'#276280')
+   if(j){
+    dot(X+3,171,23,'#c8d7ff');dot(X+13,162,23,'#443269')
+    for(let k=0;k<4;k++)star(X+34*sin(k*1.72+t*.12),171+34*cos(k*1.72+t*.12),3+sin(t*4+k),gold)
+   }else{
+    dot(X,171,24,'#ffaf40');dot(X-3,168,20,'#ffdb61')
+    for(let k=0;k<12;k++){const z=k*PI/6+t*.17;line(X+31*sin(z),171-31*cos(z),X+38*sin(z),171-38*cos(z),gold,3)}
+   }
+   const pick=j?other:selected
+   for(let i=0;i<12;i++){
+    const [u,v]=pos(i,j),lit=(j?c:b).includes(i),chosen=i===pick
+    if(chosen)dot(u,v,25,connected?aqua:j?'#ff7185':paper)
+    dot(u,v,lit?21:17,ink)
+    if(lit)dot(u,v,19,chosen&&connected?aqua:gold)
+    text(i||12,u,v,lit?23:19,lit?ink:'#eee5eb')
+   }
+   if(pick>=0){
+    const [x,y]=pos(pick,j,65)
+    line(X,171,x,y,ink,10);line(X,171,x,y,connected?aqua:paper,5);dot(x,y,6,paper)
+   }
+   dot(X,171,8,red)
+   fitInk(j?info?.sender||'Them':info?.recipient||'You',X,23,172,21,paper,g.c)
+  }
+  // Keep the time offset legible even for long names.
+  rect(255,4,90,40,ink,10);rect(258,7,84,34,gold,8)
+  fitInk(diff(a),300,24,76,23,ink,g.c)
+  pilot(80,353,1.1,connected?'cheer':'idle');pilot(528,353,1.1,connected?'cheer':'idle',-1,true)
+  for(let k=0;k<22;k++){
+   const x=120+17*k,y=327+sin(k*.75+t*7)*(connected?11:3)
+   dot(x,y,5,ink);dot(x,y,3,connected?aqua:gold)
+  }
+  if(connected){heart(300,322,6,ink);heart(300,322,5)}
+  g.say((phase+Number(connected))+' / 3 · '+(connected?'Connected!':feedback||'Tap gold on left.'))
+ }}
 }});
 add({title:'Under the same blanket',icon:'🧣',tags:'blanket couch cuddle hugging hug comfort movie home cozy sofa bed quiet stayed safe sick sick day asleep nap warm together snuggle',
 example:'You came over with soup when I had that awful cold and sat at the other end of the sofa. Every time I woke up you had paused the movie again. It took us nearly five hours to finish a ninety-minute comedy, and I couldn’t tell you a thing about the plot.',
 story:'Someone’s feet are getting cold again.',ending:'Both pairs of feet are warm, and the film is still on pause.',
-goal:'Tap a patch or press 1–5 to warm it by one level. The two beside it cool a level. Keep all five patches warm at once.',
+goal:'Tap a patch or press 1–5. It warms one level and its neighbors cool one. Keep all five warm at once. Hint shows the next patch.',
 build(g){
-let temp=[0,2,1,0,1],moves=0,bounce=-1,z=0,hot=['#6379c5','#fa9e5c','#ffc866','#ff7d5c'],suggestion=''
-function warm(ls,i){return ls.map((v,j)=>cap(v+(i===j?1:abs(i-j)===1?-1:0),0,3))}
-function next(){
- const stack=[[temp,[]]],seen=new Set;
- for(let [a,b] of stack){if(a.every(Boolean))return b[0]+1;if(seen.has(a.join()))continue;seen.add(a.join());for(let i=0;i<5;i++)stack.push([warm(a,i),[...b,i]])}
- return 'reset'
-}
-return {key(k){
- if(k.toLowerCase()==='h'){this.tap(300,320);return true}
- if(!/^[1-5]$/.test(k))return false
- this.tap(101*Number(k),200);return true
-},tap(x,y){
- if(y>289){if(x>200&&x<400)suggestion='Next patch from the left · '+next();return}
- if(y<151||x<48||x>553)return
- let i=cap(floor((x-48)/101),0,4);
- temp=warm(temp,i);suggestion='';
- moves++;g.tone(60+i*3);g.fx(101+101*i,200,gold);bounce=i;z=.42;
- if(temp.every(x=>x))g.win()
- },draw(t,dt){
- rect(16,65,568,218,'#582d4d',40);rect(25,72,550,164,'#a64b61',38);rect(48,85,220,105,'#eb7771',23);rect(329,85,220,105,'#f59b85',23);
- for(let x of [86,370]){
-  for(let j=0;j<12;j++)rect(x+11*j,93,6,2,'#fff7dbb2')
-  for(let j of [0,142]){
-   dot(x+j,120,9,'#a94c56');dot(x+j,118,7,'#ffb587');dot(x+j-1,117,3,'#a94c56')
+ let temp=[0,2,1,0,1],bounce=-1,z=0,hint=-1,feedback='',done=false,cooled=[]
+ const hot=['#6074be','#ffa277','#ffce6c','#fe785d']
+ function warm(ls,i){return ls.map((v,j)=>cap(v+(i===j?1:abs(i-j)===1?-1:0),0,3))}
+ function next(){
+  // Visit each pattern once. Keep the first useful tap along the shortest path.
+  const stack=[[temp,-1]],seen=new Set([temp.join('')])
+  for(const [a,first] of stack){
+   for(let i=0;i<5;i++)if(a[i]<3){
+    const b=warm(a,i),key=b.join(''),pick=first<0?i:first
+    if(b.every(Boolean))return pick
+    if(!seen.has(key)){seen.add(key);stack.push([b,pick])}
+   }
   }
+  return -1
  }
- pilot(186,197,1.88);pilot(405,197,1.88,'idle',-1,true);pet(298,176,1.45);
- z=max(0,z-dt);
- for(let i=0;i<5;i++){
- let x=48+i*101,y=instant?166:166+4*sin(2*t+i)-(bounce===i?sin(z*7.48)*11:0);
- rect(x,y,101,110,ink,14);rect(x+3,y+3,95,101,hot[temp[i]],12);for(let j=0;j<9;j++){rect(x+6+j*10,y+8,5,2,paper);rect(x+6+j*10,y+95,5,2,paper)}
- for(let j=0;j<9;j++){
-  rect(x+7,y+14+j*9,2,5,'#fff8e1ab')
-  rect(x+91,y+14+j*9,2,5,'#fff8e1ab')
+ function draw(t,dt){
+  rect(16,65,568,218,'#582d4d',40);rect(25,72,550,164,'#a64b61',38);rect(48,85,220,105,'#eb7771',23);rect(329,85,220,105,'#f59b85',23)
+  for(let x of [86,370]){
+   for(let j=0;j<12;j++)rect(x+11*j,93,6,2,'#fff7dbb2')
+   for(let j of [0,142]){
+    dot(x+j,120,9,'#a94c56');dot(x+j,118,7,'#ffb587');dot(x+j-1,117,3,'#a94c56')
+   }
+  }
+  pilot(186,197,1.88,done?'cheer':'idle');pilot(405,197,1.88,done?'cheer':'idle',-1,true)
+  pet(298,176,1.45,1,done?'home':'sit')
+  z=max(0,z-dt)
+  for(let i=0;i<5;i++){
+   const changed=z>0&&cooled.includes(i),lit=hint===i
+   const offset=instant?0:sin(z*7.48)*(bounce===i?-8:changed?5:0)
+   const x=48+i*101,y=158+offset,n=temp[i]
+   rect(x,y,101,122,ink,14);rect(x+3,y+3,95,113,lit?gold:hot[n],12)
+   if(lit)rect(x+9,y+9,83,101,hot[n],9)
+   for(let j=0;j<9;j++){
+    rect(x+8+j*10,y+9,5,2,paper);rect(x+8+j*10,y+108,5,2,paper)
+    rect(x+7,y+15+j*10,2,5,'#fff8e1ab');rect(x+91,y+15+j*10,2,5,'#fff8e1ab')
+   }
+   // Numbers identify the keys. Three stitched cells show the heat reserve.
+   dot(x+24,y+28,13,ink);text(i+1,x+24,y+28,18,paper)
+   // Keep feedback inside the square, clear of the three faces above the quilt.
+   if(lit){
+    poly(ink,x+42,y+30,x+59,y+15,x+59,y+23,x+80,y+23,x+80,y+37,x+59,y+37,x+59,y+45)
+    poly(gold,x+47,y+30,x+56,y+22,x+56,y+26,x+77,y+26,x+77,y+34,x+56,y+34,x+56,y+38)
+   }else if(changed){
+    poly(ink,x+44,y+23,x+82,y+23,x+63,y+44)
+    poly('#8ee9fb',x+51,y+26,x+75,y+26,x+63,y+39)
+   }else if(n)heart(x+63,y+33,4.5,red);else star(x+63,y+33,14,paper)
+   text(['Cold','Warm','Cozy','Hot'][n],x+50,y+65,22,n?ink:paper)
+   for(let j=0;j<3;j++){
+    const a=x+16+j*24
+    rect(a,y+85,21,14,ink,4)
+    rect(a+3,y+88,15,8,j<n?'#ff536b':'#8d86a6',2)
+    if(j<n)rect(a+5,y+88,9,2,'#fff0b4')
+   }
+  }
+  if(done){
+   for(let i=0;i<5;i++)heart(218+i*41,319,3.7,red)
+  }else{
+   rect(199,286,202,67,ink,20)
+   rect(203,290,194,56,'#633459',17)
+   text('Hint · H',300,318,25,paper)
+  }
+  g.say(temp.filter(Boolean).length+' / 5 warm · '+(done?'All cozy!':feedback||'Neighbors cool.'))
  }
- if(suggestion.endsWith(' '+(i+1))){
-  let yy=y-8+(instant?0:4*sin(6*t))
-  poly(ink,x+31,yy-20,x+69,yy-20,x+50,yy+3)
-  poly(gold,x+37,yy-17,x+63,yy-17,x+50,yy-2)
- }
- text(['Cold','Warm','Cozy','Hot'][temp[i]],x+50,y+70,22,temp[i]?ink:paper);
- if(temp[i])heart(x+50,y+35,temp[i]===1?4:6,red);else star(x+50,y+36,17,paper)}
- rect(207,294,186,53,ink,22);text('Hint · H',300,320,23,paper);
- g.say(suggestion||(temp.filter(Boolean).length+' / 5 warm · '+(moves>3?'Tap Hint for the next move.':'Cold, warm, cozy, then hot.')))
- }}
+ return {key(k){
+  if(k.toLowerCase()==='h'){this.tap(300,320);return true}
+  if(!/^[1-5]$/.test(k))return false
+  this.tap(101*Number(k),200);return true
+ },tap(x,y){
+  if(done)return
+  if(y>=286){
+   if(x>=199&&x<=401&&y<=354){hint=next();feedback='Tap patch '+(hint+1)+'.';cooled=[]}
+   return
+  }
+  if(y<150||x<48||x>=553)return
+  const i=floor((x-48)/101)
+  // At maximum heat a repeated tap used to cool both neighbors for no benefit.
+  if(temp[i]===3){feedback='Already hot.';hint=-1;return}
+  const result=warm(temp,i)
+  cooled=temp.map((v,j)=>v>result[j]?j:-1).filter(j=>j>=0)
+  temp=result;hint=-1;feedback='';bounce=i;z=.42
+  g.tone(60+i*3,.16);g.fx(99+101*i,190,gold)
+  if(temp.every(Boolean)){done=true;cooled=[];g.win()}
+ },draw,solvedView:draw}
 }});
-
 
 const moods=['Play together','Go somewhere','Solve something','Hear it again','Make something','Slow down','Feel closer'];
 const clues={
@@ -10008,6 +10163,7 @@ function game(details,total,make){
   let score=0,misses=0,progress='',mark=null,time=0,won=false
   const kit={get n(){return score},get misses(){return misses},get t(){return time},easy:api.easy,
    tell(s){if(s!==progress){progress=s;api.say(score+' / '+total+'  ·  '+s)}},
+   clearBadge(){mark=null},
    sound:(note=59)=>api.tone(note,.14,0),
    ok(x,y,s='Lovely!'){
     if(score>=total)return
@@ -10050,7 +10206,7 @@ function game(details,total,make){
    if(mark){
     const {s,x,y,good,age}=mark,b=hi(88,s.length*10.8+24)
     const bx=stamp===124||stamp===114?300:clamp(x,b*.5+5,595-b*.5)
-    const by=stamp===114?30:stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
+    const by=stamp===106?76:stamp===114?30:stamp===124?66:clamp(y-39-(instant?0:age*30),69,325)
     // Squash keeps the message in the court rail, clear of the front-wall star.
     if(stamp!==114||s==='Other wall')badge(s,bx,by,b,good?G:'#943c54',W,18)
     if(beat){
@@ -10069,33 +10225,45 @@ game({
  clues:'skipping rocks|skipping stones|skipped stones|skipped rocks|stone skipping|rock skipping|skimmed stones|skimming stones|flat pebble|skipping pebbles',
  example:'You sorted the flat stones by size along the dock while I rolled up my sleeves. My first pebble skipped once. You insisted the little wobble at the end counted as two.',
  story:'There are seven sleeping ripples between our dock and the reeds.',ending:'Even the last reed felt that one.',
- goal:'Tap or press S to throw. Repeat when the next ripple glows. Make seven skips across any number of throws.',
+ goal:'Tap or press S to throw. Tap again as each ring turns green. Make seven skips in as many throws as you need.',
  demo:[[.45,158,167],[1.52,204,237],[2.51,307,237]],
  art:'....wwwii.../..wwinnnna../.winnaaavvl./innaaavvlllk/aaavvvlllllk/.vllllllkkk./....kkk...../............/..sstmmmmts./mm........mt/.ttmmMMmmtt./....sssss...'
 },7,q=>{
- let index=0,u=0,phase=0,bounced=false,sprayAge=1,sprayX=0,echoes=[]
+ let index=0,u=0,phase=0,bounced=false,sprayAge=1,sprayX=0,echoes=[],chimed=false
  const sx=()=>96+index*109,duration=()=>q.easy?1.38:1.15-index*.07
  const cue=()=>1-(q.easy?.38:.28+lo(q.misses,3)*.035)
- function toss(){u=0;phase=1;bounced=false;q.sound(54)}
+ function toss(){
+  u=0;phase=1;bounced=false;chimed=false
+  if(index===0){q.clearBadge();q.sound(54)}
+  q.tell('Watch the ring.')
+ }
  return {key(k){if(k.toLowerCase()!=='s')return false;this.tap();return true},tap(){
-  if(!phase){index=0;toss();q.tell('Tap when the ring glows');return}
+  if(!phase){index=0;toss();return}
   if(phase!==1||bounced)return
   if(u<cue()){
-   if(u>.22){phase=3;q.bad(sx()+109*u,150,'Too early')}
+   if(u>.22){phase=3;q.bad(sx()+109*u,142,'Too early')}
    return
   }
-  bounced=true
+  bounced=true;q.tell('On target!')
  },draw(t,dt){
-  if(dt&&phase){
-   u+=dt/duration()
-   if((phase===1||phase===3)&&u>=(bounced?1:1.09)){
+  if(dt>0&&(phase===1||phase===3)){
+   u+=dt*(phase===3?1.65:1)/duration()
+   if(phase===1&&!chimed&&!bounced&&u>=cue()&&u<1.09){
+    chimed=true;q.clearBadge();q.sound(74);q.tell('Tap now!')
+   }
+   if(u>=(bounced||phase===3?1:1.09)){
     sprayAge=0;sprayX=sx()+109
     if(!instant)echoes.push({x:sprayX,t,good:bounced})
     if(phase===1&&bounced){
-     q.ok(sprayX,238,['Plink!','Two!','Ripple!','Across!'][index]);index++
-     if(index<4&&q.n<7)toss();else{phase=2;u=0}
-    }else{if(phase===1)q.bad(sprayX,239,'A bit late');phase=2;u=0}
-   }else if(phase===2&&u>.56){phase=0;index=0;u=0;q.tell('Tap to throw')}
+     q.ok(sprayX,238,q.n===6?'Seven skips!':['Plink!','Two!','Ripple!','Across!'][index]);index++
+     if(q.n===7){phase=2;q.tell('Across the pond!')}
+     else if(index<4)toss()
+     else{phase=0;index=0;u=0;q.tell('Throw again.')}
+    }else{
+     if(phase===1)q.bad(sprayX,239,'Too late')
+     phase=0;index=0;u=0;q.tell('Throw again.')
+    }
+   }
   }
   sprayAge+=dt;pool(214,t,'#4387b6');waterlight(214,t)
   for(let j=0;j<6;j++){
@@ -10113,12 +10281,22 @@ game({
     block(e.x+r*C(a)-3,242+r*.25*S(a),2+5*(1-p),2,e.good?'#b6fff0':'#a5cbe9')
    }
   }
-  for(let i=0;i<4;i++){let x=205+109*i,r=28+3*S(t*4+i),hot=phase===1&&index===i&&u>=cue()
-   oval(x,241,r+3,10,I);oval(x,240,r,8,hot?M:index===i&&phase?Y:W);oval(x,240,r-6,4,T)
-   if(hot)glints(x,231,t)
-   if(phase===1&&i===index&&!bounced){
+  for(let i=0;i<4;i++){
+   const x=205+109*i,active=phase===1&&index===i,hot=active&&!bounced&&u>=cue()
+   const hit=phase===2?i<index:phase===1&&i<index
+   const r=hot?38:active?33:26+2*S(t*4+i)
+   oval(x,241,r+3,hot?15:11,I);oval(x,240,r,hot?12:8,hot||hit||active&&bounced?M:active?Y:W)
+   oval(x,240,r-6,hot?6:4,T)
+   if(hot){
+    if(!instant)glints(x,232,t,1.2)
+    for(let s of [-1,1]){
+     const v=x+s*43
+     stick(v,228,v-s*8,239,I,9);stick(v-s*8,239,v,250,I,9)
+     stick(v,228,v-s*8,239,M,5);stick(v-s*8,239,v,250,M,5)
+    }
+   }else if(active&&!bounced){
     const gap=9+34*(1-unit(u/cue()))
-    for(const sign of [-1,1])for(let k=0;k<3;k++)block(x+sign*(gap+3*k)-2,218-3*k,5,4,hot?M:Y)
+    for(const sign of [-1,1])for(let k=0;k<3;k++)block(x+sign*(gap+3*k)-2,218-3*k,5,4,Y)
    }
   }
   for(let a of [12,76]){rect(a,252,14,57,'#68353d');block(a+3,258,4,39,'#b96043')}
@@ -10130,8 +10308,8 @@ game({
   }
   for(let i=0;i<5;i++){block(74,273+5*i,18,4,I);block(77,273+5*i,14,3,i%2?O:W)}
   oval(83,311,17,3,'#1c477b');block(68,309,13,2,'#90cadc')
-  pilot(51,239,1.63,phase===1?'throw':'idle')
-  splash(sprayX,239,sprayAge)
+  pilot(51,239,1.63,phase===2?'cheer':phase===1&&index===0&&u<.45?'throw':'idle')
+  if(!instant)splash(sprayX,239,sprayAge)
   if(phase!==2){
    const path=a=>[sx()+109*a,236-37*(1-a)*(index?0:1)-4*(76-10*index)*a*(1-a)]
    if(phase===1){
@@ -10142,9 +10320,16 @@ game({
     }
    }
    const [x,y]=path(lo(1,u));oval(x,241,12,3,'#12335291')
-   at(x,y,1,()=>{oval(0,0,14,7,I);oval(0,-1,12,5,'#9088ae');block(-7,-5,10,3,W)},S(18*t)*.26)
+   at(x,y,1,()=>{
+    oval(0,0,18,11,W);oval(0,0,16,9,I);oval(0,-1,13,6,'#8784b2')
+    block(-8,-5,11,3,W);block(5,1,5,2,'#4f497d')
+   },S(18*t)*.26)
   }
-  badge(!phase?'Tap to throw':phase===2?'New stone':phase===3?'Wait for the glow':bounced?'Ready!':u>=cue()?'Tap now':'Watch the ripple',331,312,208,phase===1&&(bounced||u>=cue())?G:I)
+  // Only offer an action while it is available. The result has its own badge.
+  if(!phase||phase===1&&!bounced){
+   const ready=phase===1&&u>=cue()
+   badge(!phase?'Tap to throw':ready?'Tap now':'Watch the ring',300,311,188,ready?G:I,W,23)
+  }
  }}
 })
 
@@ -10154,18 +10339,24 @@ game({
  clues:'dart board|dartboard|darts|dart night|bullseye|bulls eye|played darts|threw darts',
  example:'I thought you were teaching me darts until you handed me the chalk and asked what the numbers meant. We spent the next hour trying to hit them in order.',
  story:'Someone has wound up the old clockwork dartboard.',ending:'The brass hands finally point to five.',
- goal:'Drag the sight above your finger. Aim just ahead of the gold number and release. Hit one through five.',
- demo:[[.52,317,281,388,157,.58],[2.16,201,240,344,283,.53]],
+ goal:'Drag to aim. The sight sits above your finger. Release just ahead of gold.',
+ demo:[[.52,317,281,388,157,.58],[2.16,201,240,346,310,.53],[4.01,340,278,239,181,.66]],
  art:'..........rrRR/.........rhhR./.........rR.../.......wyyRRR./......wyo..RR./.....wyo....../....wyo......./...wyo......../..wyo........./.sv.........../j.............'
 },5,q=>{
  let aim=null,flight=null,cool=0,angle=-1.35,origin=null,steady=0
  const pin=(i,a=angle)=>[319+C(a+1.257*i)*91,181+S(a+1.257*i)*91]
  const rad=()=>q.easy?42:34
  const unsteady=(x,y)=>steady<.13&&H(x-origin[0],y-origin[1])>68
- let moving=false
+ // Preserve each impact relative to the moving face, including off-centre hits.
+ const holes=[]
+ let moving=false,miss=null
+ function result(x,y,u,v){
+  if(A(x-u)>A(y-v))return x<u?'Too far left':'Too far right'
+  return y<v?'Too high':'Too low'
+ }
  function set(x,y){aim=[clamp(x,137,510),clamp(y-42,43,308)];moving=unsteady(x,y)}
- function dart(x,y,r){at(x,y,r,()=>{stick(0,0,31,-27,I,7);stick(1,-1,28,-25,Y,3);block(16,-36,16,15,I);block(21,-31,16,15,I);block(18,-34,11,12,R);block(24,-28,11,10,'#c32754');stick(18,-17,35,-34,Y,3);block(22,-33,4,5,W)})}
- return {tap(x,y){if(!flight&&!cool){origin=[x,y];steady=0;set(x,y);q.tell('Aim ahead of the gold number')}},move(x,y){if(aim)set(x,y)},cancel(){if(aim){origin=aim=null;steady=0;q.tell("Aim again at the gold number")}},up(x,y){
+ function dart(x,y,r,bearing=0){at(x,y,r,()=>{stick(0,0,31,-27,I,7);stick(1,-1,28,-25,Y,3);block(16,-36,16,15,I);block(21,-31,16,15,I);block(18,-34,11,12,R);block(24,-28,11,10,'#c32754');stick(18,-17,35,-34,Y,3);block(22,-33,4,5,W)},bearing)}
+ return {tap(x,y){if(!flight&&!cool){miss=null;origin=[x,y];steady=0;set(x,y);q.tell('Release just ahead of gold')}},move(x,y){if(aim)set(x,y)},cancel(){if(aim){origin=aim=null;steady=0;q.tell("Aim again at the gold number")}},up(x,y){
   if(!aim)return
   if(unsteady(x,y)){
    aim=null;cool=.31;q.bad(x,y,'Steady the sight');return
@@ -10176,12 +10367,18 @@ game({
    if(aim)steady+=dt
    const omega=q.easy?.34:.43+.065*q.n
    angle+=dt*omega;cool=hi(0,cool-dt)
+   if(miss&&(miss.age+=dt)>.72)miss=null
    if(flight){
     flight[2]+=dt
     if(flight[2]>=.26){
-     let [x,y]=flight,[u,v]=pin(q.n,angle-omega*(flight[2]-.26))
-     if(H(x-u,y-v)<rad()){q.ok(u,v,'On target');cool=.38}
-     else{q.bad(x,y,'Aim ahead');cool=.18}
+     const [x,y]=flight,a=angle-omega*(flight[2]-.26),[u,v]=pin(q.n,a)
+     if(H(x-u,y-v)<rad()){
+      holes.push([x-u,y-v,a,Math.atan2(y-165,x-98)-PI+.72])
+      q.ok(x,y,'On target');cool=.38
+     }else{
+      miss={x,y,age:0}
+      q.bad(x,y,result(x,y,u,v));cool=.18
+     }
      flight=null
     }
    }
@@ -10201,21 +10398,52 @@ game({
    if(i===q.n){glow(x,y,62,Y);glints(x,y,t,1.75)}
    dot(x,y,rad()+3,I);dot(x,y,rad(),k);dot(x,y,rad()-5,i===q.n?'#9b471e':i<q.n?G:P)
    text(i+1,x,y,30,k)
-   if(i<q.n)dart(x,y,1.35)
+   if(i===q.n){
+    // A little brass arrow on the rim shows the travel direction.
+    const a=angle+1.257*i
+    at(319+135*C(a),181+135*S(a),1,()=>{
+     poly(I,-11,-16,0,-9,11,-16,11,2,0,16,-11,2)
+     poly(Y,-7,-9,0,-4,7,-9,7,1,0,11,-7,1)
+     block(-2,0,4,5,W)
+    },a)
+   }
+   if(i<q.n){
+    const [dx,dy,a,bearing]=holes[i],z=angle-a
+    const u=x+dx*C(z)-dy*S(z),v=y+dx*S(z)+dy*C(z)
+    dot(u,v,7,I);dot(u,v,4,W);dart(u,v,.98,bearing+z)
+   }
   }
   bead(319,181,32,Y);text(lo(q.n+1,5),319,181,36,I)
   rect(11,277,145,17,I,5);block(13,280,141,7,'#ae5a3e');block(13,280,141,2,'#edb765')
   block(22,293,14,54,'#703447');block(125,293,14,54,'#703447')
-  pilot(72,286,2.05,flight?'throw':'idle')
+  pilot(72,286,2.05,q.n===5?'cheer':flight?'throw':'idle')
   if(aim){
-   let [x,y]=aim;target(x,y,t,17,M)
-   line(x-22,y,x+22,y,W,2);line(x,y-22,x,y+22,W,2)
-   trace(v=>[98+(x-98)*v,mix(251,y,v)-86*v*(1-v)],0,.91,W,.08)
+   // Leave the number visible under the sight, even on a small phone.
+   const [x,y]=aim
+   trace(v=>[98+(x-98)*v,mix(251,y,v)-86*v*(1-v)],0,.86,W,.08)
+   for(let i=0;i<4;i++)at(x,y,1,()=>{
+    for(const [k,w] of [[I,8],[moving?Y:M,4]]){
+     stick(9,19,19,19,k,w)
+     stick(19,19,19,9,k,w)
+    }
+   },i*PI/2)
+   dot(x,y,3,I);dot(x,y,1.5,W)
   }else if(flight){
-   let [x,y,d]=flight,v=d/.26;dart(98+(x-98)*v,mix(251,y,v)-86*v*(1-v),2-v)
-  }else dart(100,249,1.34)
+   let [x,y,d]=flight,v=d/.26
+   const bearing=Math.atan2(y-251-86*(1-2*v),x-98)-PI+.72
+   dart(98+(x-98)*v,mix(251,y,v)-86*v*(1-v),1.35-.37*v,bearing)
+  }else{
+   if(q.n<5)dart(134,228,.94,-2.96)
+   if(miss){
+    const {x,y}=miss
+    for(const sign of [-1,1]){
+     stick(x-9,y-sign*9,x+9,y+sign*9,I,9)
+     stick(x-9,y-sign*9,x+9,y+sign*9,'#ffb9a2',4)
+    }
+   }
+  }
   if(steady>=.13)moving=false
-  badge(aim?moving?'Steady…':'Release':flight?'Flying':cool?'Wait':'Drag',79,325,aim?115:90,aim&&!moving?G:I)
+  badge(q.n===5?'Five!':aim?moving?'Steady…':'Release':flight?'Flying':cool?'Wait':'Drag',79,325,aim?115:90,q.n===5||aim&&!moving?G:I)
  }}
 })
 
@@ -26620,12 +26848,12 @@ const firstAction={
  99:"Tap three pegs around a blue drop.",
  100:"Swipe or tap a lit tile.",
  101:"Open a gate. Close on gold.",
- 102:"Hold the yarn just ahead of the cat.",
- 103:"Slide the umbrella over both people.",
- 104:"Tap matching times on both clocks.",
- 105:"Tap patches to warm the whole blanket.",
- 106:"Tap each glowing ripple.",
- 107:"Aim ahead of gold. Release to throw.",
+ 102:"Tap near the cat. Leave a gap.",
+ 103:"Keep both walkers on the bar.",
+ 104:"Pick a gold hour on the left.",
+ 105:"Warm a patch. Its neighbors cool.",
+ 106:"Throw, then tap on green.",
+ 107:"Drag the sight above your finger.",
  108:"Swipe toward gold on the bounce.",
  109:"Release over the float. Tap to tuck.",
  110:"Hold to rise. Release to slide down.",
@@ -26816,7 +27044,8 @@ function coach(g){
  [[.69,300,257,173,136,.63],[2.6,300,260,52,80,.75],[4.51,300,260,404,148,.76]],
  [[.56,73,94],[1.18,279,40],[1.88,83,264],[3.1,279,40],[3.9,530,69],[4.72,514,283]],
  [[.57,115,53,254,53,.33],[2.22,476,297],[3.4,297,297],[4.47,297,216],[5.32,477,216]],
- [[.51,98,89],[3.57,98,89]],[[.5,410,247,316,238,.64],[3.78,310,215,212,257,.65]],[[.45,300,126,184,126,5.5,[[365,126],[398,126],[389,126],[363,126],[323,126],[279,126],[234,126],[191,126],[170,126],[160,126]]]],[[.81,249,171],[1.95,363,217],[3.55,111,251],[4.53,535,171]],[[.52,100,207],[1.28,100,210],[2.1,304,210],[2.77,304,210]]
+ [[.51,98,89],[3.57,98,89]],[[.55,412,255,317,246,.62],[2.49,214,255],[4.21,314,250]],[[.45,300,126,184,126,5.5,[[365,126],[398,126],[389,126],[363,126],[323,126],[279,126],[234,126],[191,126],[170,126],[160,126]]]],[[.59,249,171],[1.33,363,217],[2.54,111,251],[3.26,535,171],[4.47,77,217],[5.16,535,171]],
+ [[.47,100,207],[1.18,100,210],[1.91,304,210],[2.58,304,210],[3.25,300,318],[4.01,202,210],[4.74,504,210],[5.53,404,210]]
  ];
  // Demonstrate the same lane sequence, flavors and orders as the actual stop.
  if(g.id===51)stage2[0]=[[.55,144,280],...Array.from(studioSong(g.look).slice(0,8),(j,i)=>[1.89+i*.58,144+104*j,280])]
