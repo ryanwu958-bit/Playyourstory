@@ -69,4 +69,89 @@ function fineGrid(rows,id){
   return '<g transform="translate('+x+' '+y+')"><g class="bulb" style="animation-delay:-'+i*.42+'s;color:'+bulbs[i%4]+'"><rect x="-4" y="-1" width="8" height="10" rx="2" fill="#304739"/><ellipse cy="15" rx="7" ry="10" fill="currentColor" stroke="#4a2636" stroke-width="1.6"/><ellipse cx="-2" cy="12" rx="2" ry="3" fill="#fff8bf"/></g></g>'
  }).join('')
  for(let el of document.querySelectorAll('.string'))el.innerHTML='<svg viewBox="0 0 310 120" aria-hidden="true">'+cord+'</svg>'
+
+ // Winter keepsakes. Keep artwork inside the existing headings and step numbers.
+ if(!document.getElementById('winter-keepsake-style')){
+  const sheet=document.createElement('style')
+  sheet.id='winter-keepsake-style'
+  sheet.textContent=`
+   .worldHead [data-friend=bear]{left:auto}
+   .pys-stamp{display:block;pointer-events:none;overflow:visible;flex:none;filter:drop-shadow(0 3px 0 #5720371c)}
+   .chapters>button b{position:relative}
+   .chapters .pys-stamp{position:absolute;top:calc(100% + 5px);width:34px;height:32px;left:50%;margin-left:-17px}
+   .gallery .kicker{gap:clamp(6px,3vw,42px)}
+   .gallery .pys-stamp{width:clamp(44px,6vw,80px);height:auto}
+   @media(max-width:380px){
+    .gallery .kicker{letter-spacing:.12em;gap:5px}
+    .gallery .pys-stamp{width:11vw}
+   }
+   @media(max-width:319px){.gallery .pys-stamp{display:none}}
+   .pys-blink{opacity:0}
+   @media(prefers-reduced-motion:no-preference){
+    .pys-bob{animation:pys-bob 3.8s steps(5) infinite}
+    .pys-lift{animation:pys-lift 4.6s steps(8) infinite}
+    .pys-shine{animation:pys-shine 3.2s steps(4) infinite}
+    .pys-peck{animation:pys-peck 5s steps(4) infinite;transform-origin:12px 9px}
+    .pys-tail{animation:pys-tail 3s steps(5) infinite;transform-origin:23px 24px}
+    .pys-blink{animation:pys-blink 5.3s steps(1) infinite}
+    .pys-waddle{animation:pys-waddle 4.1s steps(5) infinite;transform-origin:15px 28px}
+    .chapters>button:not([aria-pressed=true]) .pys-stamp *{animation:none}
+    .gallery .pys-stamp:last-child .pys-blink{animation-delay:-1.8s}
+   }
+   @keyframes pys-bob{0%,65%,100%{transform:translateY(0)}78%{transform:translateY(-2px)}92%{transform:translateY(.5px)}}
+   @keyframes pys-lift{0%,20%{opacity:0;transform:translateY(3px)}35%,61%{opacity:1}80%,100%{opacity:0;transform:translateY(-3px)}}
+   @keyframes pys-shine{0%,45%,75%,100%{opacity:.28}56%,64%{opacity:1}}
+   @keyframes pys-peck{0%,54%,72%,100%{transform:rotate(0)}63%{transform:rotate(25deg)}}
+   @keyframes pys-tail{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(14deg)}}
+   @keyframes pys-blink{0%,89%,94%,100%{opacity:0}90%{opacity:1}}
+   @keyframes pys-waddle{0%,45%,85%,100%{transform:rotate(0)}58%{transform:rotate(-6deg)}72%{transform:rotate(4deg)}}
+  `
+  document.head.append(sheet)
+ }
+ const stamp=(body,size=32)=>'<svg class="pys-stamp" aria-hidden="true" focusable="false" viewBox="0 0 '+size+' '+size+'" shape-rendering="crispEdges">'+body+'</svg>'
+ const group=(motion,body)=>'<g class="pys-'+motion+'">'+body+'</g>'
+ const shine=art('..y../..y../yywyy/..y../..y..',15,0,'pys-shine')
+ const heart=art('.rr.rr./rpprrrr/rwprrrr/.rrrrr./..rrr../...r...',0,0)
+ const camera=group('bob',art('..kkk..kkkkkk.../.krrk..kwwwwk.../kkkkkkkkkkkkkkkk/kwwwwwwwwwwwwwwk/kwwwwkkkkkkwrrwk/kssskgttttkssssk/kggktwkggktkgggk/kttktwggggtktttk/kttktgggggtktttk/kggktggggttkgggk/ksssktttttkssssk/kwwwwkkkkkkwwwwk/kkkkkkkkkkkkkkkk',1,5))+shine
+ const pad=group('bob',art('..kkkkkk..kkkkkk../.kwwwwwkkkkwwwwwk./kwwwwwwwwwwwwwwwwk/kwwwkkwwwwwwwrrwwk/kwwwkkwwwwwwwrrwwk/kwkkkkkkwwwggwwwwk/kwkkkkkkwwwggwwwsk/kswwkkwwwwwwwwwssk/kswwkksskksssssssk/kssssskk..kksssssk/kssskk......kksssk/.kkk..........kkk.',1,5)+'<path fill="#fff6dd" d="M4 10h1v.5H4zM14 8h.6v.6H14zM12 10h.6v.6H12z"/><path fill="#43253a" d="M5 8h2v6H5zM3 10h6v2H3z"/>')+art('..y../yyyyy/..y..',7,1,'pys-shine')
+ const seal=group('bob',art('kkkkkkkkkkkkkkkk/kwkwwwwwwwwwwkwk/kwwkwwwwwwwwkwwk/kwwwkwwwwwwkwwwk/kwwwwkwwwwkwwwwk/kwwwwskwwkswwwwk/kwwwswwkkwwswwwk/kwwswwwwwwwwswwk/kwsswwwwwwwwsswk/kssssssssssssssk/kkkkkkkkkkkkkkkk',2,7)+'<g transform="translate(6.5 10)">'+heart+'</g>')+shine
+ const steps=document.querySelectorAll('.chapters>button b')
+ ;[camera,pad,seal].forEach((icon,i)=>steps[i]?.insertAdjacentHTML('beforeend',stamp(icon,20)))
+
+ // Pippin carries a letter. Marmalade waits inside a ribboned box.
+ const gallery=document.querySelector('.gallery .kicker')
+ if(gallery){
+  const ground='<ellipse cx="16" cy="29.5" rx="11" ry="1.6" fill="#dfa3a5" opacity=".36"/>'
+  const penguin=ground+group('waddle',
+   art('.kkkk...kkkk./kyyyyk.kyyyyk/koooookooooook/.kkkkk.kkkkk.',9,26)+
+   art('......kkkkkkkk....../....kkkkkkkkkkkk..../...kkkkkkkkkkkkkk.../..kkkkkkkkkkkkkkkk../..kkkkkwwwkwwwkkkk../.kkkkwwwwwwwwwwwkkk./.kkkwwwwwwwwwwwwwkk./.kkkwwwkwwwwwkwwwkk./.kkkwwwkwwwwwkwwwkk./.kkwwppwwyyywwppwwk./.kkwwwwwwwowwwwwwwk./..kkwwwwwwwwwwwwwk../..kkkkwwwwwwwwwkkk../.kkkkkkkkkkkkkkkkkk./kkkkwwwwwwwwwwwwkkkk/kkkwwwwwwwwwwwwwwkkk/kkkwwwwwwwwwwwwwwkkk/.kkwwwwwwwwwwwwwwkk./.kkkwwwwwwwwwwwwkkk./..kkkllllllllllkkk../....kkkkkkkkkkkk....',5,7)+
+   '<g class="pys-blink"><path fill="#fff6dd" d="M11 14h9v2h-9z"/><path fill="#43253a" d="M11.5 15h2v.55h-2zM17.5 15h2v.55h-2z"/></g>'+
+   art('...kkkkkkkkk...../..krrrrrrprrk..../.krrprrprrprrk.../.krrprrprrprrk.../kkkkkkkkkkkkkkkk./kwwwwwwwwwwwwwwk/kwllwwwwwwwwllwk/.kkkkkkkkkkkkkk.',7,1)+
+   art('.kkk./kwwwk/kwlwk/.kkk.',5,1,'pys-bob')+
+   art('kkkkkkkkkkkkkkkkkk/krprrrrryrrprrrrrk/krrrrrrryrrrrrrrpk/.kkkkkkkkkkkkkkkk./..krryk.........../..kyyrk.........../..krrrk.........../..kkkkk...........',6,18)+
+   art('kkkkkkkkkk/kwkwwwwkwk/kwwkrrkwwk/kwwwrrwwwk/kwwwwwwwwk/kkkkkkkkkk',12,21)+
+   art('....kk/..kkkk/kkkkk./.kkk..',20,21))+
+   art('.y./ywy/.y.',26,8,'pys-shine')
+  const kitten=ground+
+   art('..kkk./.koook/kookok/kookk./kcck../kook../koook./.kook./kook../ook...',24,16,'pys-tail')+
+   group('bob',
+    art('..kk..........kk../.kook........kook./.kopokkkkkkkkopok./.koppococoocopppk./.koooocococoooook./kooooocococooooook/kooooooooooooooook/koookooooooookoook/koookoowwwwookoook/kopppwwwkkwwwpppok/kowwwwwwwwwwwwwwok/.kwwwwwwwwwwwwwwk./..kkwwwwwwwwwwkk../....kkkkkkkkkk....',6,7)+
+    '<path fill="#43253a" d="M12.5 17h1v.65h1v-.65h1v.65h1v-.65h1v1h-1v.5h-1.5v-.5h-1v.5H13z"/>'+
+    '<g class="pys-blink"><path fill="#f9ad5d" d="M9 14h3v2H9zM18 14h3v2h-3z"/><path fill="#43253a" d="M9.5 15h2v.55h-2zM18.5 15h2v.55h-2z"/></g>'+
+    art('kkkkkkkkkkkkkk/kgtttgtttgttgk/kggggggggggggk/kkkkkkyykkkkkk/.....kyyk...../......kk......',8,19))+
+   art('kkkkkkkkkkkkkkkkkkkk/krprrrrrkyykrrrrrprk/krrrrrrrkyykrrrrrrrk/kkkkkkkkkkkkkkkkkkkk/.krrrrrrkyykrrrrrrk./.krrprrrkyykrrrprrk./.krrrrrrkyykrrrrrrk./.kkkkkkkkkkkkkkkkkk.',5,22)+
+   art('.kkk.......kkk./kwwwk.....kwwwk/kwlwk.....kwlwk/.kkk.......kkk.',7,20)+
+   group('lift','<g transform="translate(13 1) scale(.78)">'+heart+'</g>')+
+   art('.y./ywy/.y.',2,12,'pys-shine')
+  gallery.insertAdjacentHTML('afterbegin',stamp(penguin))
+  gallery.insertAdjacentHTML('beforeend',stamp(kitten))
+ }
+ const box=document.querySelector('[data-friend=mail] svg')
+ if(box){
+  const bird=art('k.k/k.k',10,8)+group('peck',
+   art('....kkkk..../...kcccck.../..kcccccck../.kcccckckyyk/.kcccccrrk../kkcbbbrprk../.kkbbwwwwk../...kkkkkk...',6,1)+
+   '<path fill="#43253a" d="M12 3.6h1v1.3h-1z"/>'+art('...kkk../..kgttk./.kgggggk/kwwwwwwwk/.kkkkkkk.',7,-2)+
+   art('.k./kwk/.k.',6,-1))
+  box.insertAdjacentHTML('beforeend',bird)
+ }
 }
