@@ -745,6 +745,8 @@ move=X=>{if(pointer)q=lane(X)}
 // A short swipe can arrive as just a down and an up on touch screens.
 up=X=>{if(Number.isFinite(X))move(X);pointer=false}
 cancel=()=>{pointer=false}
+// Reclaim a live rally on the resume swipe. A paused serve still awaits a tap.
+wantsHold=()=>!!u&&!ready
 x=300;y=241;q=300
 let player=300
 F=D=>{
@@ -1197,6 +1199,7 @@ F=(D,span)=>{
 case 9:{
 x=300;y=26;a=158;q=300
 let down=false,freeze=0,skis=[],waiting=false
+wantsHold=()=>waiting
 const width=()=>E?100:77
 const offsets=[151,430,159,461,124,428]
 const speed=()=>E?136+n*9:161+n*13
@@ -4933,8 +4936,10 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
  if(!open)guide?.(pad(b.indexOf(a[m]),3),281)
  label(open?'Study the souvenirs':'What’s missing?')
  box(76,95,448,123,'#762c42');r(84,102,432,107,'#ce6261',14)
- each(4+j,i=>{let X=pad(i,4+j)
- d(X,156,31,milk);w(!open&&i===m?'?':a[i],X,156+3*sin(2*t+i),38,ink)})
+ // Keep the last pair of souvenirs and their selection corners inside the straps.
+ const slot=i=>pad(i,4+j,[420,398,378][j])
+ each(4+j,i=>{let X=slot(i)
+ d(X,156,j===2?28:31,milk);w(!open&&i===m?'?':a[i],X,156+3*sin(2*t+i),38,ink)})
  if(h<1&&!instant)r(79,98,442,119*sin(PI*h),'#952c41',14)
  for(let x of [93,490]){
   r(x,93,16,126,'#774136',5);r(x+2,96,7,117,'#bc754e',3)
@@ -4944,7 +4949,7 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
  r(260,215,81,19,ink,6);r(267,218,67,9,'#da8e53',3)
  if(lift||chosen>=0){
   r(108,101,384,103,'#ffed852d',7)
-  const X=pad(m,4+j)
+  const X=slot(m)
   for(let dx of [-1,1])for(let dy of [-1,1]){
    const px=X+dx*30,py=156+dy*30
    r(px-(dx>0?13:2),py-2,15,4,gold);r(px-2,py-(dy>0?13:2),4,15,gold)
@@ -5661,34 +5666,48 @@ make('🍲','Stir the stars','stew soup stir cooking recipe curry pot',
 'The cream is settling to the bottom of the curry.',
 'Stars of coconut milk rise to the surface.',
 'Drag the spoon toward the star. Change direction each full turn. Do three laps.',
-({look,o,w,l,s,a})=>{
-let k=0,u=0,f=0,reverse=0,held=false
+({look,o,l,s,a,ping})=>{
+let k=0,u=0,reverse=0,held=false,grip=0
+const angle=(x,y)=>Math.atan2(y-175,x-284)
+function warn(){
+ if(!reverse)ping()
+ reverse=.64
+}
 function grab(x,y){
  held=near(x,y,284+105*cos(u),175+105*sin(u),53)
- reverse=held?0:.86
+ if(!held)return warn()
+ // Picking the spoon up off-center must never advance the lap.
+ grip=angle(x,y)-u
+ reverse=0;ping(true)
 }
 function stir(x,y){
-if(!held)return
-let b=Math.atan2(y-175,x-284),d=Math.atan2(sin(b-u),cos(b-u))*(k===1?-1:1)
-if(!near(x,y,284,175,171)||near(x,y,284,175,38))return
-if(d<-.09||d>1.65)reverse=.46
-if(d>0&&d<1.65){u+=d*(k===1?-1:1);f+=d;reverse=0
-if(f>=Q-.035){f=0;u=0;a(x,y,++k===3)}}
+ if(!held)return
+ const b=angle(x,y)-grip-u,dir=k===1?-1:1,d=Math.atan2(sin(b),cos(b))*dir
+ if(!near(x,y,284,175,171)||near(x,y,284,175,38)||abs(d)>1.65){
+  held=false;warn();return
+ }
+ if(d<-.12)warn()
+ if(d<=0)return
+ u+=d*dir;reverse=0
+ if(abs(u)>=Q-.035){u=0;a(x,y,++k===3)}
 }
 return [(t,dt)=>{
+if(instant)t=0
 reverse=max(0,reverse-dt)
+// Carry the broth around the turn. Fractional rotations would visibly jump at 2π.
+const spin=u+(k===1?Q:0)
 const soup=look?soupColors[look.key]:['#e66c30','#9e3435','#fc9839']
 for(let [d,col] of [[167,I],[151,'#b8807f'],[148,W],[139,soup[1]],[133,soup[0]],[125,look?soup[0]:soup[2]]])disc(284,175,d,d,col)
-each(19,i=>{let h=i*2.4-u*.45,r=35+i*4.5,x=284+r*cos(h),y=175+r*sin(h);disc(x,y,12,10,'#d76a31');disc(x-2,y-3,9,9,[O,'#85b453','#f65d33','#ffe380'][i%4]);chip(x-7,y-7,7,4,'#fff6aa')})
+each(19,i=>{let h=i*2.4-spin*.45,r=35+i*4.5,x=284+r*cos(h),y=175+r*sin(h);disc(x,y,12,10,'#d76a31');disc(x-2,y-3,9,9,[O,'#85b453','#f65d33','#ffe380'][i%4]);chip(x-7,y-7,7,4,'#fff6aa')})
 if(look){
  const noodles=['ramen','udon','pho','laksa','noodle'].includes(look.key)
  if(noodles){
   for(let j=0;j<5;j++)for(let i=1;i<55;i++){
-   const pt=i=>{let z=i*.09+j+u*.28,r=50+11*j+7*sin(i*.37+j+t);return [284+r*cos(z),175+r*sin(z)]}
+   const pt=i=>{let z=i*.09+j+spin*.28,r=50+11*j+7*sin(i*.37+j+t);return [284+r*cos(z),175+r*sin(z)]}
    l(...pt(i-1),...pt(i),soup[2],look.key==='udon'?8:4)
   }
   for(let j=0;j<2;j++){
-   const x=284+63*cos(u*.45+j*PI),y=175+63*sin(u*.45+j*PI)
+   const x=284+63*cos(spin*.45+j*PI),y=175+63*sin(spin*.45+j*PI)
    disc(x,y,27,22,'#995137');disc(x,y-2,25,21,W);disc(x,y-1,15,14,'#fa9b12');disc(x-4,y-6,6,4,'#ffce39')
   }
  }else for(let j=0;j<3;j++)for(let i=0;i<22;i++){
@@ -5696,7 +5715,7 @@ if(look){
  }
  // Garnishes rotate with the spoon without covering the circular guide.
  for(let i=0;i<8;i++){
-  let h=u*.77+Q*i/8,x=284+41*cos(h),y=175+41*sin(h)
+  let h=spin*.77+Q*i/8,x=284+41*cos(h),y=175+41*sin(h)
   if(['miso','hotpot'].includes(look.key)&&!(i%2)){
    rim(x-11,y-10,23,24,'#bf835d');rim(x-11,y-12,22,19,'#ffedc1')
   }else{disc(x,y,6,5,'#285944');disc(x,y-1,4,3,'#85d766')}
@@ -5709,33 +5728,54 @@ if(look){
  }
  studioPaint(c,look,517,62,84,.035*sin(t))
 }else each(25,i=>{let b=i*.4+u+t*.25;o(284+i*5*sin(b),175+i*5*cos(b),7,i%2?W:M)})
-each(24,i=>o(284+157*cos(Q*i/24),175+157*sin(Q*i/24),6,(i+1)/24<=f/Q?M:'#866486'))
-let p=u+(k===1?-1:1)*(.67+(instant?0:.2*sin(t*3)))
-pixelCharm('⭐',284+106*cos(p),175+106*sin(p),52,t)
-let x=284+105*cos(u),y=175+105*sin(u);l(x,y,x+66,y-38,'#733036',16);o(x,y,19,W)
-for(let i=0;i<5;i++){
- const a=u+(k===1?-1:1)*(.14+.103*i)
- disc(284+105*cos(a),175+105*sin(a),3,3,W)
+const dir=k===1?-1:1
+each(24,i=>{
+ const h=dir*Q*(i+1)/24,lit=abs(u)>=abs(h)
+ o(284+157*cos(h),175+157*sin(h),lit?6:4,lit?M:'#906991')
+})
+let p=u+dir*(.83+.045*sin(t*3))
+for(let i=0;i<4;i++){
+ const h=u+dir*(.25+.105*i),x=284+105*cos(h),y=175+105*sin(h)
+ disc(x,y,6,6,I);disc(x,y,3.5,3.5,W)
 }
-o(522,153,46,reverse?R:I);each(26,i=>{let a=.4+i*.194;chip(519+26*cos(a)*(k===1?-1:1),150+26*sin(a),7,7,W)})
-each(5,i=>chip(522+(k===1?-1:1)*16-2*i,132+i*3,4*i+4,3,W));s(reverse?'Start at the spoon and follow the star':k+' / 3 • '+(k===1?'Counterclockwise':'Clockwise'))
-},grab,stir,(x,y)=>{stir(x,y);held=false},()=>held=false]})
+pixelCharm('⭐',284+105*cos(p),175+105*sin(p),55,t)
+const x=284+105*cos(u),y=175+105*sin(u)
+l(x,y,x+66,y-38,I,18);l(x,y,x+66,y-38,'#bc7047',11);l(x+26,y-17,x+62,y-38,O,4)
+disc(x,y,24,22,I);disc(x,y-1,20,18,held?M:W)
+disc(x+1,y,14,12,'#bf9d93');disc(x+3,y+2,12,10,held?'#39af90':'#ecccb1')
+chip(x-7,y-8,8,4,W)
+// A fixed arrow remains clear even when a thumb covers the spoon.
+o(522,153,46,I);o(522,153,41,reverse?R:'#674368')
+each(24,i=>{const h=-4.65+i*.19;chip(519+dir*25*cos(h),150+25*sin(h),7,7,W)})
+for(const j of [-1,1])l(522+dir*25,157,522+dir*(24+13*j),144,O,7)
+s(reverse?'Follow the star from the spoon':k+' / 3 • '+(k===1?'Counterclockwise':'Clockwise'))
+},grab,stir,(x,y)=>{stir(x,y);held=false},()=>{held=false;reverse=0}]})
 
 make('🍉','Picnic slices','watermelon fruit slice picnic knife summer beach',
 'We bought an entire watermelon for two people and carried it to the dunes in a beach towel. You gave me the slice with the most seeds because I was losing our distance contest so badly.',
 'The picnic basket needs six half moons of melon.',
 'The pilot passes around the slices on a striped towel.',
 'Swipe across all three melons along the dotted guides. Start outside one edge and finish beyond the other.',
-({look,r,l,w,o,c,s,a})=>{
-let m=[[191,115,0],[443,122,-.95],[313,270,.68]],p=0,b,q,n=0,split=[0,0,0],miss=0
+({look,l,o,c,s,a,ping,E})=>{
+const m=[[191,115,0],[443,122,-.95],[313,270,.68]],split=[0,0,0]
+let p=0,b,q,miss=0
+function fail(){
+ b=null;miss=.85;ping()
+}
 function cut(x,y){
-if(!b)return
-q=[x,y]
-let [X,Y,A]=m[p]||[],f=([x,y])=>(x-X)*cos(A)+(y-Y)*sin(A),h=([x,y])=>abs((y-Y)*cos(A)-(x-X)*sin(A))
-if(h(q)>51||h(b)>51){b=null;miss=.85;return}
-if(f(b)*f(q)<0&&min(abs(f(b)),abs(f(q)))>53&&h(b)+h(q)<75){b=null;a(X,Y,++p===3)}
+ if(!b)return
+ q=[x,y]
+ const [X,Y,A]=m[p],along=([x,y])=>(x-X)*cos(A)+(y-Y)*sin(A),across=([x,y])=>abs((y-Y)*cos(A)-(x-X)*sin(A))
+ // Follow the whole cut, including fast swipes delivered in a single event.
+ const limit=E?46:37,edge=E?58:64
+ if(abs(along(b))<edge||across(b)>limit||across(q)>limit)return fail()
+ if(along(b)*along(q)<0&&abs(along(q))>=edge){
+  if(across(b)+across(q)>(E?78:58))return fail()
+  b=null;a(X,Y,++p===3)
+ }
 }
 return [(t,d)=>{
+if(instant)t=0
 rim(88,14,456,335,'#ffcc99');each(7,i=>chip(88,26+46*i,456,22,'#e9585655'));each(10,i=>chip(96+45*i,14,22,334,'#e9585655'))
 each(p,i=>stamp('✓',43,62+66*i,35,M))
 each(14,i=>l(98+i*33,21,98+i*33,340,'#ffcfa1',3))
@@ -5756,109 +5796,156 @@ for(let b=0;b<R;b+=4){let a=4*round(Math.sqrt(R*R-b*b)/4);chip(-a,b,2*a,4,col)}
 each(5,h=>{let x=34*cos(.35+.61*h),y=34*sin(.35+.61*h);chip(x-3,y-3,6,9,I);chip(x-3,y-4,3,3,W)});c.restore()
 }
 if(i===p){
- l(-81,0,81,0,I,4);each(11,j=>o(-80+16*j,0,4+sin(t*6-j),W))
- for(let j of [-1,1]){o(j*81,0,11,I);o(j*81,0,8,O);o(j*81,0,4,W)}
+ l(-81,0,81,0,I,6);each(9,j=>o(-64+16*j,0,4+sin(t*6-j),W))
+ for(let j of [-1,1]){
+  const start=b&&j*((b[0]-x)*cos(k)+(b[1]-y)*sin(k))>0
+  pearl(j*81,0,start?15:17,miss?R:start?M:O,'#9f413a')
+  if(start)stamp('✓',j*81,0,22,I)
+ }
 }
 if(u>0&&u<1)each(6,n=>o((n%2?1:-1)*(42+53*u),sin(n*8)*23*sin(u*PI),3*(1-u),W))
 c.restore()})
-if(b)l(...b,...q,W,5)
-miss=max(0,miss-d);s(miss?'Swipe between the two gold dots':p+(look?' / 3 • Slice in either direction':' / 3 melons • Slice in either direction'))
-},(x,y)=>{b=q=[x,y];miss=0},cut,(x,y)=>{cut(x,y);if(b)miss=.8;b=null},()=>b=null]})
+if(b){l(...b,...q,I,10);l(...b,...q,W,5)}
+miss=max(0,miss-d);s(miss?'Swipe from dot to dot':p+' / 3 • Slice in either direction')
+},(x,y)=>{b=q=[x,y];miss=0;cut(x,y)},cut,(x,y)=>{cut(x,y);if(b)fail()},()=>b=null]})
 make('📷','Everyone say cheese','photo camera snapshot photography family group portrait reunion photos friends',
 'We tried to take a serious family picture under the station clock. My brother kept blinking, your scarf kept blowing over your eyes, and you made a pigeon noise that got us all laughing at exactly the same time.',
 'The pilot needs a picture of the crew before the train leaves.',
 'The crew squeezes the best photo into a brass frame.',
 'Tap each friend, then Snap while all four have hearts. Take three photos. Keyboard: 1–4, then S.',
-({r,l,w,o,button,s,a,E,animal})=>{
-let v=[0,0,0,0],n=0,f=0,m=0,extra=0
+({r,w,button,s,a,E,animal,ping})=>{
+const v=[0,0,0,0],life=[0,0,0,0],lift=[0,0,0,0]
+let n=0,f=0,m=0,extra=0
 return [(t,d)=>{
+if(instant)t=0
 m=max(0,m-d);f=max(0,f-d)
-rim(51,24,519,209,I);rim(56,29,509,199,'#e6ae74');rim(63,36,495,185,'#411b45aa');each(4,i=>{let x=i%2?532:70,y=i<2?44:212;chip(x,y,20,4,W);chip(x+(i%2?16:0),y+(i<2?0:-16),4,20,W)})
+rim(51,24,519,209,I);rim(56,29,509,199,'#e6ae74');rim(63,36,495,185,'#411b45aa')
 each(4,i=>{
-v[i]=max(0,v[i]-d)
-let x=129+i*122,y=v[i]?134:instant?153:153+sin(t*6+i)*9
-r(x-48,y+21,96,45,[R,M,B,O][i],18)
-animal(x,y,(i+n)%4,1.18)
-if(v[i]){
-stamp('♥',x,65,instant?33:33+sin(t*7)*4,R)
-r(x-39,205,78,8,I,4);r(x-39,205,78*min(v[i]/((E?4.5:3.25)-n*.4+i*.14+extra),1),8,M,4)
-}else{
-
-w('z',x+23,y-51,26,W)
-}
+ if(v[i]&&v[i]<=d)extra=min(1.2,extra+.35)
+ v[i]=max(0,v[i]-d)
+ lift[i]=instant?+!!v[i]:cl(lift[i]+(v[i]?1:-1)*d*5,0,1)
+ const z=smooth(lift[i]),x=129+i*122,y=134+(19+sin(t*3+i)*5)*(1-z),left=v[i]/(life[i]||1)
+ r(x-48,y+21,96,45,[R,M,B,O][i],18)
+ animal(x,y,(i+n)%4,1.18)
+ if(v[i]){
+  stamp('♥',x,65+(1-z)*12,33+sin(t*7)*3,R)
+  r(x-42,202,84,12,I,4);r(x-39,205,78*left,6,left<.26?O:M,3)
+ }else{
+  if(m)disc(x+23,y-51,16,16,I)
+  w('z',x+23,y-51,26,m?O:W)
+ }
 })
-button(312,293,'Snap',v.every(x=>x>0)?M:W,162)
-each(n,i=>{let x=430+i*45;r(x-20,253,42,65,W,6);animal(x,284,i,.51)})
-if(f&&!instant)r(50,24,520,209,'rgba(255,255,255,'+f*2.5+')',20)
-s(m?'Wake the sleepy ones first':n+' of 3 photos • '+v.filter(Boolean).length+' ready')
+const ready=v.every(Boolean)
+each(4,i=>{
+ const x=i%2?532:70,y=i<2?44:212,col=ready?M:f?O:W
+ chip(x,y,20,4,col);chip(x+(i%2?16:0),y+(i<2?0:-16),4,20,col)
+})
+button(312,293,'Snap',ready?M:W,162)
+each(n,i=>{
+ const x=425+i*54,y=254+(instant?0:round(16*f))
+ r(x-25,y,50,61,W,5);r(x-22,y+3,44,44,I,3)
+ each(4,j=>animal(x-10+j%2*20,y+14+floor(j/2)*20,(i+j)%4,.225))
+ stamp('♥',x,y+54,12,R)
+})
+if(f&&!instant)r(50,24,520,209,'rgba(255,249,218,'+f*1.22+')',20)
+s(m?'Wake the sleepy ones first':n+' / 3 photos • '+(ready?'Snap now':v.filter(Boolean).length+' ready'))
 },(x,y)=>{
 if(y<239){
-let i=cl(round((x-129)/122),0,3);if(abs(x-129-i*122)>57||y<50||y>211)return
-v[i]=(E?4.5:3.25)-n*.4+i*.14+extra;m=0
-}else if(abs(x-312)>91||abs(y-293)>44)return;else if(v.every(x=>x>0)){v.fill(0);extra=m=0;f=.22;a(308,137,++n===3)}
-else{m=1;extra=min(1.2,extra+.35)}
+ const i=cl(round((x-129)/122),0,3)
+ if(abs(x-129-i*122)>58||y<49||y>215)return
+ // Keep each heart's meter calibrated to the time it actually received.
+ v[i]=life[i]=(E?4.5:3.25)-n*.4+i*.14+extra;m=0;ping(true)
+}else if(abs(x-312)>91||abs(y-293)>44)return
+else if(v.every(Boolean)){v.fill(0);extra=m=0;f=.22;a(308,137,++n===3)}
+else{m=1;ping()}
 }]})
 make('🏺','The wobbly vase','clay pottery ceramics class art date craft vase studio',
 'You had both hands wrapped around mine to keep the clay from flying off the wheel. It still came out crooked. The little vase on our kitchen shelf leans left as if it can hear us having breakfast.',
 'The workshop needs a vase for the first spring flowers.',
 'A single daisy settles against the crooked rim.',
 'Drag each band sideways to the guides. Then tap as each spinning flower crosses the central strip.',
-({r,o,l,s,w,a,E})=>{
-let v=[122,125,79,69],m=[73,52,135,95],i=-1,k=-1,u=0,offset=0,slip=0,petal=[M,P,O,B]
+({r,o,l,s,w,a,E,ping})=>{
+const v=[122,125,79,69],m=[73,52,135,95],petal=[M,P,O,B]
+let i=-1,k=-1,u=0,start=0,before=0,slip=0
+const half=()=>min(E?42:28,m[k]*(E?.55:.39))
 function drag(x,y){
-if(i<0)return
-let w=cl(abs(x-315),36,155)
-v[i]=abs(w-m[i])<(E?24:17)?m[i]:w
-if(v[i]===m[i]){i=-1;a(x,y);if(m.every((u,j)=>u===v[j])){k=0;u=300}}
+ if(i<0||abs(x-start)<9&&v[i]===before)return
+ const size=cl(abs(x-315),36,155)
+ v[i]=abs(size-m[i])<(E?24:17)?m[i]:size
+ if(v[i]===m[i]){
+  i=-1;a(x,y)
+  if(m.every((u,j)=>u===v[j])){k=0;u=300}
+ }
 }
 return [(t,d)=>{
+const spin=instant?0:t
 r(143,295,344,35,I,16);r(146,286,338,30,O,13)
 v.forEach((d,j)=>{
-let y=39+62*j
-rim(311-d,y-3,d*2+8,71,I);rim(315-d,y,d*2,66,k>j?petal[j]:d===m[j]?M:'#cd694e')
-chip(317-d,y+15,d*.25,38,'#ffe2a63a');chip(310+d*.62,y+10,d*.35,46,'#4e203257');chip(325-d,y+58,d*2-20,4,'#66213861')
-each(7,i=>chip(315+sin(t+i*1.7)*d*.72,y+18+i*5,8,2,'#ffaf8677'))
-r(319-d,y+5,d*2-8,11,d===m[j]?W:'#f5b687',6)
-each(4,k=>o(315+sin(t+k*1.57)*d*.83,y+37,5,'#ffdfad'))
-if(k<0)for(let z of [-1,1])l(315+z*m[j],y+3,315+z*m[j],y+55,W,5);else if(j<k)stamp('✿',315,y+31,55,I)
+ const y=39+62*j,done=d===m[j]
+ rim(311-d,y-3,d*2+8,71,I);rim(315-d,y,d*2,66,k>j?petal[j]:done?M:'#cd694e')
+ chip(317-d,y+15,d*.25,38,'#ffe2a63a');chip(310+d*.62,y+10,d*.35,46,'#4e203257');chip(325-d,y+58,d*2-20,4,'#66213861')
+ each(7,i=>chip(315+sin(spin+i*1.7)*d*.72,y+18+i*5,8,2,'#ffaf8677'))
+ r(319-d,y+5,d*2-8,11,done?W:'#f5b687',6)
+ each(4,k=>o(315+sin(spin+k*1.57)*d*.83,y+37,5,'#ffdfad'))
+ if(k<0&&!done)for(let z of [-1,1]){
+  const x=315+z*m[j],dir=z*Math.sign(m[j]-d)
+  l(x,y+6,x,y+54,I,9);l(x,y+6,x,y+54,j===i?M:W,4)
+  const end=315+z*d+dir*(8+2*sin(4*spin))
+  for(const col of [I,O])for(let h of [-1,1])l(end-dir*10,y+31+h*9,end,y+31,col,col===I?10:5)
+ }else if(k<0){disc(315,y+31,17,17,I);stamp('✓',315,y+31,32,W)}
+ else if(j<k)stamp('✿',315,y+31,55,I)
 })
 if(k<0)s(v.filter((u,j)=>m[j]===u).length+' / 4 bands shaped')
 else if(k<4){
-u=sin(t*1.8+offset)*m[k]*.83
-let y=70+k*62,h=E?42:28
-r(315-h,y-30,h*2,60,abs(u)<h?'#b5ffcf':W,9)
-for(const j of [-1,1])chip(313+j*h,y-25,4,50,I)
-stamp('✿',315+u,y,46,abs(u)<h?'#1c764a':I)
-slip=max(0,slip-d)
-if(slip){o(315+u,y,22,'#791735ac');w('×',315+u,y,27,W)}
-s(slip?'Wait for the next pass':'Tap when centered • '+k+' / 4 flowers')
+ // Keep the narrow neck a timing challenge. Only the flower has to move.
+ u=sin(t*1.8+k*2.2)*m[k]*.83
+ const y=70+k*62,h=half(),inBand=abs(u)<h
+ r(315-h,y-30,h*2,60,inBand?'#b5ffcf':W,9)
+ for(const j of [-1,1])chip(313+j*h,y-25,4,50,I)
+ stamp('✿',315+u,y,46,I)
+ slip=max(0,slip-d)
+ if(slip){o(315+u,y,22,'#791735ac');w('×',315+u,y,27,W)}
+ s(slip?'Wait for the next pass':'Tap when centered • '+k+' / 4 flowers')
 }
-},(x,y)=>{if(k>=0){if(slip||u===300)return;if(abs(u)<(E?42:28)){offset+=2.2;u=300;a(315,70+k*62,++k===4)}else slip=.55;return}
+},(x,y)=>{
+if(k>=0){
+ if(slip||u===300)return
+ if(abs(u)<half()){u=300;a(315,70+k*62,++k===4)}
+ else{slip=.36;ping()}
+ return
+}
 if(y<36||y>289||abs(x-315)>173)return
-let j=cl(floor((y-39)/62),0,3)
-if(v[j]!==m[j]){i=j;drag(x,y)}},drag,(x,y)=>{drag(x,y);i=-1},()=>i=-1]})
+const j=cl(floor((y-39)/62),0,3)
+if(v[j]!==m[j]){i=j;start=x;before=v[i]}
+},drag,(x,y)=>{drag(x,y);i=-1},()=>{if(i>=0)v[i]=before;i=-1}]})
 make('🎨','Paintbox window','painting paint mix colors stained glass window rainbow art',
 'In that tiny attic with the low ceiling we picked three different blues for one wall. You pressed your painty palm against mine to make the fourth. We left our handprints behind the door when we moved out.',
 'The pilot needs three new colors to finish the window.',
 'Colored light spills across the floorboards.',
 'Tap a color, then drag a second color onto the window marked with a star. Mix its shade to fill the pane.',
-({r,o,w,l,s,a})=>{
-let col=[R,'#467ae5','#ffdf65'],go=['#a14aa8','#ff8b38','#55ba82'],k=-1,n=0,wrong=-1,brush=null
+({r,o,w,l,s,a,ping})=>{
+const col=[R,'#467ae5','#ffdf65'],go=['#a14aa8','#ff8b38','#55ba82'],name=['Red','Blue','Yellow']
+let k=-1,n=0,wrong=-1,brush=null,second=-1
+const target=(x,y)=>abs(x-154-149*n)<73&&y>=53&&y<=223
+function paint(x,y){second=k=wrong=-1;a(x,y,++n===3)}
 return [(t)=>{
+if(instant)t=0
 each(3,i=>{
 let x=154+i*149,y=119
 r(x-66,90,132,128,I,9);r(x-60,95,120,117,i<n?go[i]:'#624056',8)
 disc(x,y,68,68,I);disc(x,y,60,60,go[i])
 each(8,j=>{let h=Q*(j+.5)/8,a=x+46*cos(h),b=y+46*sin(h);disc(a,b,11,11,'#ffeac450',3);chip(a-4,b-5,7,4,'#fff9d8ab')})
 each(8,j=>l(x,y,x+61*cos(Q*j/8),y+61*sin(Q*j/8),I,4))
+if(i===n&&(second>=0||brush))o(x,y,39,second>=0?M:W)
 o(x,y,33,I)
 if(i<n)each(8,j=>o(x+48*cos(Q*(j+.5)/8),y+48*sin(Q*(j+.5)/8),5+2*sin(t*5+j),W))
 stamp(i<n?'✓':n===i?'★':'',x,y,45+sin(t*5)*3,W)
 r(x-58,178,116,33,I,6);w(['Purple','Orange','Green'][i],x,195,22,W)
-r(x-60,245,120,70,k===i?M:I,19);r(x-52,252,104,54,col[i],15)
-w(['Red','Blue','Yellow'][i],x,280,22,i===2?I:W)
+const active=k===i||second===i
+r(x-60,245,120,70,active?M:I,19);r(x-52,252,104,54,col[i],15)
+w(name[i],x,280,22,i===2?I:W)
+if(active)for(const j of [-1,1])o(x+42*j,261,4,W)
 })
-if(k>=0)for(let i of [-1,1])o(154+k*149+42*i,261,4,W)
 if(brush){
  let [j,x,y]=brush
  const shade=go[j+k-1]
@@ -5866,25 +5953,30 @@ if(brush){
  l(154+j*149,276,x,y,I,9);l(154+j*149,276,x,y,go[j+k-1],5)
  o(x,y,23,I);o(x,y,19,go[j+k-1]);o(x-5,y-7,5,W)
 }
-s(n+' / 3 • '+(wrong>=0?(wrong===n?'Right mix! Drop it on the star':('You made '+['purple','orange','green'][wrong]+'. Try another mix')):brush?'Drag to the star':k<0?'Tap a color':['Red','Blue','Yellow'][k]+' + drag a second color'))
+s(n+' / 3 • '+(wrong>=0?'Mixed '+['purple','orange','green'][wrong]+'. Try again':second>=0?'Tap the star':brush?'Drag to the star':k<0?'Tap a color':name[k]+' + drag a second color'))
 },(x,y)=>{
-let i=cl(round((x-154)/149),0,2)
+if(second>=0&&target(x,y)){paint(x,y);return}
+const i=cl(round((x-154)/149),0,2)
 if(y<236||y>326||abs(x-154-i*149)>67)return
 wrong=-1
-if(k<0||k===i){k=k===i?-1:i;return}
+if(second>=0||k<0||k===i){k=second<0&&k===i?-1:i;second=-1;ping(true);return}
 brush=[i,x,y]
 },(x,y)=>{if(brush)brush=[brush[0],x,y]},(x,y)=>{
 if(!brush)return
-let j=k+brush[0]-1;brush=null;k=-1
-if(j===n&&abs(x-154-149*n)<73&&y>=53&&y<=223)a(x,y,++n===3);else wrong=j
+const j=k+brush[0]-1
+second=brush[0];brush=null
+if(j!==n){wrong=j;k=second=-1;ping();return}
+// Keep a correct mix when a thumb misses the pane. A tap can finish the stroke.
+if(target(x,y))paint(x,y)
+else ping(true)
 },()=>brush=null]})
 make('🌸','Four petal folds','origami paper folding flower craft wrapping handmade',
 'At the little restaurant we folded the paper chopstick sleeves into flowers while we waited for dinner. You made a tiny bouquet and tucked it into the front pocket of my denim jacket. I found one petal in there last week.',
 'The last flower in the bouquet still needs four folds.',
 'The pilot tucks the paper flower behind one ear.',
 'Drag each glowing paper tip to the center. Keep it there and release to crease the fold. Make all four petals.',
-({r,o,l,w,s,c,a,E})=>{
-let n=0,h=0,j=0,u=false,v=0,b=0
+({r,o,l,w,s,c,a,E,ping})=>{
+let n=0,h=0,u=false,v=0,b=0,armed=false,start=null
 function corner(i){let k=i*PI/2;return [304+144*cos(k),177+144*sin(k)]}
 function bend(x,y){
 if(!u)return
@@ -5892,38 +5984,57 @@ if(near(x,y,304,177,E?63:49))v=1
 else v=cl(1-hypot(x-304,y-177)/144,0,.99)
 }
 return [(t,d)=>{
+if(instant)t=0
 b=max(0,b-d);h=instant?v:h+(v-h)*(1-Math.exp(-d*16))
 r(230,103,148,148,I,3);r(233,106,142,142,W)
 each(4,i=>{
 c.save();c.translate(304,177);c.rotate(i*PI/2)
 let done=i<n,z=done?1:i===n?h:0,x=144*(1-z)
-c.fillStyle=done?[R,B,R,B][i]:[O,M,P,W][i]
+c.fillStyle=x<72?[R,B,R,B][i]:[O,M,P,W][i]
 c.beginPath();c.moveTo(72,-72);c.lineTo(x,0);c.lineTo(72,72);c.closePath();c.fill()
 c.save();c.clip();each(22,j=>{let a=5+(47*j)%135,b=-60+(23*j)%121;chip(a,b,7,3,'#ad476a55');chip(a+2,b-2,3,7,'#ad476a55')});l(72,0,x,0,'#97405955',4);l(72,4,x,4,'#fff9d880',3);c.restore()
 l(72,-72,72,72,I,3);l(72,-72,x,0,I,3);l(72,72,x,0,I,3)
 if(done){o(46,0,13,I);o(46,0,11,W);o(46,0,5,O)}
 else if(i===n){
- if(x<72){c.fillStyle=[R,B,R,B][i];c.beginPath();c.moveTo(72,-72);c.lineTo(x,0);c.lineTo(72,72);c.fill()}
- if(x>72)each(5,j=>o(31+(x-42)*j/5,0,3+sin(t*6+j),I))
- o(x,0,24+3*sin(t*6),I);o(x,0,15,O);o(x-4,-4,5,W)
+ if(x>72)each(5,j=>o(40+(x-60)*j/5,0,3+sin(t*6+j),I))
+ if(x>94)for(let z of [-1,1]){l(84,12*z,72,0,I,9);l(84,12*z,72,0,W,4)}
+ o(x,0,24+3*sin(t*6),I);o(x,0,17,O);o(x-4,-4,5,W)
 }
 c.restore()
 })
+if(u||armed)disc(304,177,34,34,v===1?M:O)
 disc(304,177,27,27,I);if(v===1)w('✓',304,177,33,M);else pixelCharm('🌸',304,177,44,t)
-s(b?'Release on the flower':n+' / 4 folds • '+(v===1?'Release now':'Pull the gold tip inward'))
-},(x,y)=>{u=near(x,y,...corner(n),49);b=0;v=0},bend,(x,y)=>{
-if(!u)return
-bend(x,y);u=false
-if(v===1){h=0;a(304,177,++n===4)}else b=1
-v=0
-},()=>{u=false;v=h=0}]})
+s(b?'Release on the flower':n+' / 4 folds • '+(v===1?'Release now':armed?'Tap the flower':'Pull the gold tip inward'))
+},(x,y)=>{
+ b=0;v=0
+ if(armed&&near(x,y,304,177,E?63:49)){u=true;v=1;start=null;return}
+ u=near(x,y,...corner(n),49);armed=false
+ if(u){start=[x,y];ping(true)}
+},bend,(x,y)=>{
+ if(!u)return
+ bend(x,y);u=armed=false
+ if(v===1){h=0;a(304,177,++n===4)}
+ else if(start&&near(x,y,...start,21))armed=true
+ else{b=1;ping()}
+ v=0
+},()=>{u=armed=false;v=h=0}]})
 make('⚙️','Clock doctor','clockwork workshop gears watch repair tools toys clock',
 'You took apart my alarm clock on the kitchen table with the smallest screwdriver I had ever seen. At the end we had one extra screw and a clock that ran three minutes fast. You said it knew me well.',
 'The old station clock has stopped two minutes before departure.',
 'The minute hand finally ticks forward and the whistle blows.',
 'Drag a spare gear into the gap and release. Its teeth should touch both neighbors. Repair four clocks.',
-({o,l,w,r,s,a})=>{
-let px=0,py=0,held=-1,n=0,h=0,p=-1,b=[2,0,1,2],z=[22,44,66]
+({o,l,w,r,s,a,ping})=>{
+const b=[2,0,1,2],z=[22,44,66],inside=(x,y)=>near(x,y,302,93,68)
+let px=0,py=0,held=-1,n=0,h=0,p=-1,chosen=-1,start=null,ready=false
+function preview(x,y){
+ if(held<0)return
+ // Preserve the grab point, then seat the axle as it enters the socket.
+ ready=inside(x,y)
+ const span=start?cl(hypot(start[0]-302,start[1]-93)-68,1,54):54
+ const f=cl((hypot(x-302,y-93)-68)/span,0,1)
+ px=302+(x-302+(start?144+164*held-start[0]:0))*f
+ py=93+(y-93+(start?269-start[1]:0))*f
+}
 function gear(x,y,d,t,col){
 let teeth=round(d/2)
 each(teeth,i=>{let k=t+i*Q/teeth;l(x+cos(k)*(d-9),y+sin(k)*(d-9),x+cos(k)*(d+3),y+sin(k)*(d+3),col,9)})
@@ -5932,31 +6043,48 @@ each(4,i=>{let k=t+i*Q/4;l(x,y,x+cos(k)*d*.75,y+sin(k)*d*.75,col,7)})
 pearl(x,y,13,O,'#ad5142');disc(x,y,5,5,I,2)
 }
 return [(t,d)=>{
-let j=b[n%4],u=z[j],ok=p===j
+if(instant)t=0
+const j=b[n%4],u=z[j],ok=p===j
 r(66,6,477,174,I,53)
+if(p<0)each(28,i=>{
+ const q=i*Q/28
+ o(302+u*cos(q),93+u*sin(q),2.5,held>=0&&ready?M:'#e9a671')
+})
 for(let q of [-1,1])gear(302+q*(57+u),93,57,q<0||ok?t:0,M)
 if(p>=0)gear(302,93,z[p],ok?-57*t/u:0,ok?O:R)
 else w('?',302,92,31,W)
 each(4,i=>{o(86+427*(i%2),27+131*floor(i/2),10,i<n?M:'#ad6d45');l(81+427*(i%2),26+131*floor(i/2),91+427*(i%2),30+131*floor(i/2),I,3)})
-each(3,i=>{let x=144+164*i;o(x,269,77,I);if(i!==held)gear(x,269,z[i],.3*sin(t+i),O)})
-if(held>=0){
- for(let j of [-1,1]){
-  const edge=302+j*u
-  for(let k=0;k<7;k++)chip(edge-1,61+10*k,3,6,W)
+each(3,i=>{
+ const x=144+164*i
+ o(x,269,77,I)
+ if(i===chosen||i===held)each(26,j=>o(x+73*cos(j*Q/26),269+73*sin(j*Q/26),3,W))
+ if(i!==held&&i!==p)gear(x,269,z[i],instant?0:.3*sin(t+i),O)
+})
+if(held>=0)gear(px,py,z[held],0,O)
+if(held>=0||chosen>=0||p>=0){
+ for(const side of [-1,1]){
+  const edge=302+side*u
+  for(let k=0;k<7;k++)chip(edge-2,60+10*k,4,6,p>=0?ok?M:W:O)
  }
- gear(px,py,z[held],t*.75,O)
- if(near(px,py,302,92,75)){
-  disc(302,93,9,9,I);disc(302,93,5,5,W)
- }
+ if(held>=0&&ready){disc(302,93,9,9,I);disc(302,93,5,5,W)}
 }
-s('Clock '+min(n+1,4)+' of 4 • '+(p<0?'Choose a wheel':ok?'Tick tock':p>j?'Too big':'Too small'))
+s('Clock '+min(n+1,4)+' of 4 • '+(p>=0?ok?'Tick tock':p>j?'Too big':'Too small':held>=0?ready?'Release now':'Drag into the gap':chosen>=0?'Tap the gap':'Choose a wheel'))
 if(p>=0&&(h-=d)<=0){p=-1;if(ok)a(302,92,++n===4)}
-},(x,y)=>{if(p>=0)return
-let i=cl(round((x-144)/164),0,2)
-if(near(x,y,144+i*164,269,77)){held=i;px=x;py=y}
-},(x,y)=>{px=x;py=y},(x,y)=>{
-if(held>=0&&near(x,y,302,92,75)){p=held;h=.79}
-held=-1},()=>held=-1]})
+},(x,y)=>{
+ if(p>=0)return
+ if(chosen>=0&&inside(x,y)){held=chosen;start=null;preview(x,y);return}
+ const i=cl(round((x-144)/164),0,2)
+ chosen=-1
+ if(near(x,y,144+i*164,269,77)){held=i;start=[x,y];preview(x,y);ping(true)}
+},preview,(x,y)=>{
+ if(held<0)return
+ chosen=-1
+ if(inside(x,y)){
+  p=held;h=p===b[n] ? .79 : .52
+  if(p!==b[n])ping()
+ }else if(start&&near(x,y,...start,21))chosen=held
+ held=-1
+},()=>{chosen=held=-1}]})
 make('🎆','Firework florist','fireworks festival sparks celebration new year lights night',
 'The fireworks started while we were still in line for dumplings. You lifted the lid of the takeout box so we could watch them reflected in the shiny foil. I remember the smell of sesame oil every New Year now.',
 'The festival needs one spark to set off each chain of fireworks.',
@@ -25887,11 +26015,11 @@ function coach(g){
  [[.57,291,234,524,258,1.47]],
  [[.68,360,284],[1.53,221,284]],
  [],[[.68,323,276],[1.36,161,140]],
- [],[[.65,88,115,293,115,.65]],
+ [],[[.57,110,115,272,115,.71],[2.09,396,188,490,56,.77],[3.8,250,219,376,321,.8]],
  [[.49,129,139],[.93,251,143],[1.35,373,156],[1.79,495,147],[2.26,312,291]],
- [[.68,435,71,388,71,.68]],
- [[.77,154,278],[1.54,303,277,154,115,.83]],
- [[.67,447,177,304,177,.73]],
+ [[.58,437,70,388,70,.52],[1.65,440,132,367,132,.54],[2.72,394,194,450,194,.53],[3.79,384,256,410,256,.51],[5.2,315,70]],
+ [[.62,154,278],[1.42,303,277,154,115,.84],[3.1,154,278],[3.92,452,277,303,119,.87]],
+ [[.67,447,177,304,177,.73],[1.98,304,321,304,177,.73],[3.29,160,177,304,177,.73],[4.6,304,33,304,177,.73]],
  [[.87,472,263,302,92,1.02],[3.55,144,267,302,92,.81]],[[.72,181,136,181,136,.84],[2.45,460,122,460,122,.62]],
  [[.76,160,55],[1.51,461,218]],[[.72,302,83,196,153,.91]],
  [[.52,352,182],[2.12,355,177]],
