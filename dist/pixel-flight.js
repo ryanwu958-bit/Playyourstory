@@ -2058,7 +2058,7 @@ wave=(y,t)=>{
 },
 flag=(x,y)=>{l(x,y,x,y-45,cream,4);r(x,y-45,28,18,red,3);w('♥',x+14,y-36,16)},
 a=make({look:g.look,detail:g.detail,canvas:g.c,r,d,l,w,p,fx,tone,q,e,hit,badge,wave,flag,N:()=>n,retry:()=>{n=X(0,n-1)}})
-return {...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b,elapsed=b)=>{if(!done){const dt=b?M(.55,elapsed):0;fade-=dt;a.draw(t,b,dt)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
+return {...(a.wantsHold?{wantsHold:a.wantsHold}:{}),...(a.cancel?{cancel:()=>!done&&a.cancel()}:{}),...(a.key?{key:name=>!done&&a.key(name)}:{}),draw:(t,b,elapsed=b)=>{if(!done){const dt=b?M(.55,elapsed):0;fade-=dt;a.draw(t,b,dt)}},tap:(...v)=>!done&&a.tap(...v),move:(...v)=>!done&&a.move?.(...v),up:(...v)=>!done&&a.up?.(...v)}
 }})
 trip('Cloud Post','📬','flight parcels sky jumping gift airport',
 'You had written “Open above the clouds” on the blue envelope in my backpack. Halfway to Seattle I tore it open and found a pencil drawing of the two of us in row nineteen, already asleep.',
@@ -2205,9 +2205,9 @@ trip('Cab After Midnight','🚕','taxi drive car road ride late downtown parking
 'When the taxi dropped us at the wrong number on Birch Street you made a show of inspecting the porch. “Nice place we have here,” you said. I would have walked another mile in those terrible shoes with you.',
 'Six passengers need a ride before the last streetlights go out.','Our cab pulls up beside the only lit porch.',
 'Tap where you want to coast or drag to aim. Steer around the red posts to reach all six fares.',
-({look,canvas,N,r,d,p,w,hit,q,badge,e})=>{
-let x=83,y=260,u=0,v=0,a,b,T=[[495,251],[94,90],[510,90],[72,258],[283,104],[496,250]],s=0,O=[[277,182],[416,114],[411,260]]
-return{tap(i,j){a=i;b=j},move(i,j){a=i;b=j},cancel(){a=b=null},up(i=a,j=b){if(a!=null){u=2*(i-x);v=2*(j-y);a=b=null}},draw(t,h){
+({look,canvas,N,r,d,p,w,hit,q,badge,e,tone})=>{
+let bump=0,x=83,y=260,u=0,v=0,a,b,T=[[495,251],[94,90],[510,90],[72,258],[283,104],[496,250]],s=0,O=[[277,182],[416,114],[411,260]]
+return{tap(i,j){a=i;b=j},move(i,j){a=i;b=j},cancel(){a=b=null},up(i=a,j=b){if(a!=null){u=2*(B(i,54,546)-x);v=2*(B(j,76,298)-y);a=b=null}},draw(t,h){
 r(18,42,564,288,ink,27)
 {
  const twilight=look?.key==='camper'||look?.key==='jeep'
@@ -2234,9 +2234,12 @@ for(let k of [76,155,234]){
 const friction=Math.exp(-2*h);x+=u*(1-friction)/2;y+=v*(1-friction)/2;u*=friction;v*=friction
 if(x<54||x>546)u*=-.68;if(y<76||y>298)v*=-.68
 x=B(x,54,546);y=B(y,76,298)
+bump-=h
 if(!e)O.slice(0,N()>0?N()>2?3:1:0).forEach(([i,j])=>{
 let h=t*4+i,z=H(x-i,y-j)||1;r(i-24,j-7,48,16,ink,7);d(i,j,21,cream);d(i,j,16,red);d(i,j,6,instant||S(h)>0?sun:red)
-if(z<44){let a=(x-i)/z,b=(y-j)/z;x=i+45*a;y=j+45*b;let j0=1.55*M(0,u*a+v*b);u-=a*j0;v-=b*j0}
+if(z<44){
+ if(bump<=0&&H(u,v)>34){tone(47,'Red post • steer around it');bump=.44}
+ let a=z===1&&x===i&&y===j?1:(x-i)/z,b=(y-j)/z;x=i+45*a;y=j+45*b;let j0=1.55*M(0,u*a+v*b);u-=a*j0;v-=b*j0}
 })
 let [m,n]=T[N()];for(let j=0;j<6;j++){d(227+j*30,24,9,ink);d(227+j*30,24,6,N()>j?sun:lake)}
 d(m,n,instant?38:38+3*S(6*t),mint);badge(m,n,N()+1+'')
@@ -2249,9 +2252,20 @@ if(look){
 }
 s+=h*H(u,v);if(!instant&&H(u,v)>15)each(3,i=>d(x-(u<0?-1:1)*(21+i*10),y+4+S(t*9+i)*3,2+(s%2),cream));if(a!=null){
  const dx=B(a,54,546)-x,dy=B(b,76,298)-y
- for(let i=2;i<=10;i++){
-  const X=x+dx*i/10,Y=y+dy*i/10
-  d(X,Y,5,ink);d(X,Y,3,sun)
+ // Same swept path and radius as the bollards in the driving loop.
+ let stop=1
+ if(!e)for(const [cx,cy] of O.slice(0,N()>2?3:N()?1:0)){
+  const u=cx-x,v=cy-y,len=dx*dx+dy*dy
+  const proj=(u*dx+v*dy)/(len||1),dist=44*44-(u-dx*proj)**2-(v-dy*proj)**2
+  if(dist>0&&proj>0)stop=M(stop,X(0,proj-Math.sqrt(dist/(len||1))))
+ }
+ for(let i=2;i<=12;i++){
+  const X=x+dx*i/12,Y=y+dy*i/12
+  d(X,Y,5,ink);d(X,Y,3,i/12>stop?red:sun)
+ }
+ if(stop<1){
+  const u=x+dx*stop,v=y+dy*stop
+  d(u,v,13,ink);d(u,v,10,red);w('!',u,v,16,cream)
  }
 }
 q(N()+'/6 stops · Release toward the mint circle')
@@ -2261,9 +2275,14 @@ if(H(m-x,n-y)<(e?56:40)){u=v=0;hit(m,n,6)}
 trip('Tacking Home','⛵','lake sailboat sailing ocean wind sail summer boat',
 'The wind died in the middle of the lake. You put your sweater over my knees and fished half a peach out of your pocket. For the next hour our boat went nowhere and neither of us minded.',
 'The tide is carrying our little sailboat sideways.','One last turn takes us into the quiet harbor.',
-'Tap to turn up or down. Sail through four pairs of buoys. Turn early to allow for the current.',
+'Tap to change direction. The dots show where the current will take you. Guide the hull between four pairs of buoys.',
 ({N,r,p,w,d,l,hit,q,wave,e,tone})=>{
 let h=198,s=0,x=492,speed=0,tilt=0,miss=0
+function sail(y,v,t,b){
+ v+=(s*(91+N()*6)+S(t*2.7)*16-v)*M(1,b*6.2)
+ y=B(y+v*b,81,309)
+ return [y,(y===81&&v<0)||(y===309&&v>0)?0:v]
+}
 return{tap(){if(tilt>0)return;s=s?-s:-1;tilt=.17;tone(s<0?65:60)},draw(t,b){
 wave(66,t)
 if(!instant)each(5,i=>{const x=620-(t*21+i*152)%720,y=18+i%3*14,b=5*S(t*5+i)
@@ -2272,9 +2291,7 @@ let y=[118,253,140,236][N()],span=e?53:36
 tilt-=b;miss-=b
 if(s){
  x-=b*(119+N()*12)
- speed+=(s*(91+N()*6)+S(t*2.7)*16-speed)*M(1,b*6.2)
- h=B(h+speed*b,81,309)
- if((h===81&&speed<0)||(h===309&&speed>0))speed=0
+ ;[h,speed]=sail(h,speed,t,b)
 }
 if(!instant&&miss>0)each(7,i=>d(122+32*S(7*i+miss),h-25*S(i+.5)*miss*2,4,cream))
 l(x,y-span,x,y+span,'#68eacc66',13)
@@ -2288,10 +2305,15 @@ r(69,h-3,101,8,cream,5);r(76,h+4,89,16,red,9);each(4,j=>d(91+j*19,h+10,4,ink));l
 poly(ink,132,h-69,172,h-12,132,h-12);poly(s>0?sun:cream,135,h-60,165,h-16,135,h-16)
 poly('#fa7c5f',135,h-41,146,h-41,151,h-34,135,h-34)
 l(77,h+17,161,h+17,'#aa3952',3);each(4,j=>d(91+j*19,h+10,2,sun))
-p(103,h,.84,'idle');r(132,h-71,26,9,red);each(5,j=>r(132+5*j,h-71+(instant?0:2*S(8*t+j)),5,10,red));if(s)each(6,i=>{
- const Y=B(h+(55+i*17)*s*.8,81,309)
- d(188+i*17,Y,4,ink);d(188+i*17,Y,2.7,mint)
-})
+p(103,h,.84,'idle');r(132,h-71,26,9,red);each(5,j=>r(132+5*j,h-71+(instant?0:2*S(8*t+j)),5,10,red));if(s){
+ let yp=h,vp=speed
+ for(let j=1;j<=44;j++){
+  const xx=120+j*(119+N()*12)/40
+  if(xx>x-15)break
+  ;[yp,vp]=sail(yp,vp,t+j/40,1/40)
+  if(j%5===0&&xx>174){d(xx,yp,5,ink);d(xx,yp,3,mint)}
+ }
+}
 q((s?'Tap to turn':'Tap to leave port')+'  ·  '+N()+'/4 gates')
 if(x<120){x=545;if(A(h-y)<span)hit(120,h,4);else{miss=.75;tone(46,h<y?'Too high. Turn down sooner.':'Too low. Turn up sooner.')}}
 }}
@@ -2302,7 +2324,10 @@ trip('Paper Wings','🪁','kite soaring hang glider plane breeze windy hill flig
 'Hold to rise. Let go to glide down. Fly into the four spinning ribbons.',
 ({N,r,l,p,d,w,q,hit,e,tone})=>{
 let h=190,v=0,x=504,fly=false,on=false
-return{tap(){fly=on=true},up(){on=false},draw(t,b){if(!instant)each(10,i=>{let x=640-(t*53+i*99)%720,y=76+251*S(i*.33);r(x,y,36,3,'#ffffff9c',2);r(x+13,y-6,36,3,'#ffffff6a',2)});
+let resume=false,chime=0
+return{tap(){if(!resume&&chime<=0){tone(64);chime=.5}resume=false;fly=on=true},
+ up(){on=false},cancel(){resume=on;on=false},wantsHold(){return resume},
+ draw(t,b){chime-=b;if(!instant)each(10,i=>{let x=640-(t*53+i*99)%720,y=76+251*S(i*.33);r(x,y,36,3,'#ffffff9c',2);r(x+13,y-6,36,3,'#ffffff6a',2)});
 if(fly){x-=(e?99:129)*b;v=B(v+(on?-508:388)*b,-150,150);h=B(h+v*b,58,314);if(h===58||h===314)v=0}
 let y=[108,266,171,235][N()]+12*S(2*t)
 d(x,y,34,'#ffffff80')
@@ -2318,7 +2343,21 @@ at(x,y,instant?1:1+.07*S(t*4),()=>{
 each(19,i=>r(86-i*5,h+i*1.2+(instant?0:5*S(i*.6+5*t)),6,6,i%5?red:sun))
 l(77,h-26,119,h+10,cream);l(177,h-26,119,h+10,cream)
 p(119,h+22,.86,'jump')
-each(26,i=>r(68+i*4,h-32+.8*A(i-11),5,9,i%8<4?red:sun,2))
+// Stitched canopy, a wooden spar and wind ribbon. Keep the pilot's face clear.
+for(let i=0;i<26;i++){
+ const x=68+i*4,y=h-38+.64*A(i-12),col=i%8<4?red:sun
+ r(x,y-2,5,14,ink,2);r(x,y,5,10,col,2);r(x,y+1,5,2,cream)
+}
+l(73,h-19,168,h-19,ink,4);l(76,h-19,165,h-19,sun,2)
+if(fly){
+ let yp=h,vp=v
+ for(let j=1;j<=24;j++){
+  vp=B(vp+(on?-508:388)/40,-150,150);yp=B(yp+vp/40,58,314)
+  if(yp===58||yp===314)vp=0
+  const X=120+(e?99:129)*j/40
+  if(j%4===0&&X>148&&X<x-35){d(X,yp,5,ink);d(X,yp,3,mint)}
+ }
+}
 q(N()+'/4 ribbons · '+(on?'Climbing':'Hold to lift'))
 if(H(x-120,y-h)<(e?64:48)){x=555;hit(120,h,4)}else if(x<-30){
  x=555;tone(46,h>y?'Below the ribbon · hold earlier':'Above the ribbon · glide down sooner')
@@ -2328,10 +2367,18 @@ if(H(x-120,y-h)<(e?64:48)){x=555;hit(120,h,4)}else if(x<-30){
 trip('The Night Bus','🚌','bus traffic street road city travel commute running race',
 'We had to run a block to catch the last bus. I made it through the doors and turned to see you still holding two paper cups, both full of hot chocolate. How did you do that?',
 'Road crews are painting the lanes before dawn.','Our bus rolls in just before the bakery opens.',
-'Tap a lane to move there. Pass seven roadworks through the open lane. A crash sends you back one stop.',
+'Tap or slide to change lanes. Pass seven roadworks through the open lane. A crash sends you back one stop.',
 ({look,canvas,N,r,l,p,d,w,q,hit,e,tone,retry})=>{
 let lane=1,x=300,y=43,go=0,wait=0,open=()=>[0,2,1,2,0,1,0][N()]
-return{tap(a){if((wait>0&&go)||a<90||a>510)return;lane=B(Math.floor((a-90)/140),0,2);wait=.24;go=1},draw(t,b,elapsed){
+let steering=false
+function steer(a){
+ const n=B(Math.floor((a-90)/140),0,2)
+ if(n!==lane&&wait<=0){tone(57+n*3);wait=.11}
+ lane=n
+}
+return{tap(a){steering=a>=83&&a<=517;if(steering){steer(a);go=1}},
+ move(a){if(steering&&go&&A(a-160-140*lane)>80)steer(a)},
+ up(a){if(steering&&go&&A(a-160-140*lane)>80)steer(a);steering=false},cancel(){steering=false},draw(t,b,elapsed){
 wait-=elapsed
 if(instant)t=0
 r(83,0,434,360,cream);r(87,0,426,360,ink);
@@ -2350,12 +2397,12 @@ r(83,0,434,360,cream);r(87,0,426,360,ink);
 for(let i of [78,516])each(9,j=>r(i,(j*46+t*134)%414-45,6,29,red));each(2,i=>each(6,j=>r(226+140*i,(j*71+y+700)%426-50,6,35,cream)))
 y+=b*go*(e?98:108+10*N());x+=B(lane*140+160-x,-b*610,b*610)
 each(3,i=>{let a=160+140*i
-if(i===open()){l(a,0,a,210,'#6feaca33',44);r(a-58,y-15,116,30,lake,10);w('↓',a,y,26,mint)}
+if(i===open()){l(a,0,a,210,'#6feaca33',44);r(a-58,y-15,116,30,lake,10);l(a,y-11,a,y+7,mint,5);l(a-10,y-1,a,y+9,mint,5);l(a+10,y-1,a,y+9,mint,5)}
 else{r(a-54,y-17,108,34,red,6);each(4,j=>l(a-42+25*j,y+11,a-28+25*j,y-11,cream,10));d(a,y-21,8,instant||S(8*t)>0?sun:red)}})
 if(!studioPaint(canvas,look,x,268,113,(x-160-lane*140)*.00051)){for(let i of [-1,1])r(x+43*i-6,238,12,58,ink,5);r(x-46,219,92,98,sun,14);r(x-40,226,80,62,lake,8);p(x,282,1,'idle')
 for(let k of [-1,1]){d(x+28*k,302,8,cream);r(x+45*k-6,244,12,18,red,3)}r(x-12,300,24,3,ink)
 }
-q(N()+'/7  ·  Tap the open lane')
+q(N()+'/7  ·  Follow the mint arrow')
 if(y>243){y=-36;if(A(x-160-140*open())<54&&lane===open())hit(x,242,7);else {retry();tone(47,'Roadworks! Tap the lane with the arrow.');go=0;y=43;wait=.36}}
 }}
 })
@@ -2385,7 +2432,16 @@ each(3,i=>{
  each(4,h=>r(u-48+h*23,v+9+(h%2)*5,16,2,'#e89952'))
  for(const j of [-1,1])d(u+span*j,v+4*S(5*t+i+j)+9,3,cream)
 })
-each(6,i=>{let a=i<3?26:492,b=a+(i%3)*39;w('🌿',b,32+(instant?0:6*S(t+i)),37)})
+for(const side of [-1,1])for(let i=0;i<5;i++){
+ const x=300+side*(120+i*35),y=46-11*(i%2),height=18+7*S(13*i+side),bend=instant?0:2*S(t*2+i)
+ l(x,y,x+bend,y-height,'#193f47',3)
+ for(let j=0;j<4;j++){
+  const z=x+bend*j/4,v=y-j*height/4,a=(j%2?1:-1)*side*(14-j*2)
+  poly('#193f47',z,v,z+a*.42,v-8,z+a,v-11,z+a*.72,v-2)
+  poly(j%2?'#91c358':'#63bb84',z,v-2,z+a*.42,v-7,z+a,v-11,z+a*.69,v-4)
+ }
+ if(i%2===0){d(x+bend,y-height-4,5,i===2?sun:'#ff9ba3');d(x+bend,y-height-4,2,cream)}
+}
 // The campsite stays behind as the pilot carries the little pack back.
 each(48,i=>{
  const x=i*107%600,v=i%2?313+i*19%45:2+i*19%55
@@ -19576,7 +19632,22 @@ const outings={
   story:'The trailers have started. We have just enough time to fill a bucket.',ending:'Both our hands reach for the last piece at once.',
   goal:'Drag or tap to steer the tub. Catch two fluffy pieces in each round. Dodge the red peppers. A pepper empties this round’s tub.',
   tip:'Catch two puffs • dodge the red peppers',demo:[[.58,146,279],[1.69,381,279],[2.98,457,279],[4.43,218,279],[5.61,150,279]],
-  choices:[['cocoa','Chocolate','chocolate|cocoa|巧克力'],['tea','Matcha','matcha|green tea|抹茶'],['berry','Strawberry','strawberry|strawberries|草莓'],['toffee','Caramel','caramel|toffee|焦糖'],['salt','Butter','butter|buttered|salty|sea salt|salted|黄油|奶油']]}
+  choices:[['cocoa','Chocolate','chocolate|cocoa|巧克力'],['tea','Matcha','matcha|green tea|抹茶'],['berry','Strawberry','strawberry|strawberries|草莓'],['toffee','Caramel','caramel|toffee|焦糖'],['salt','Butter','butter|buttered|salty|sea salt|salted|黄油|奶油']]},
+ reef:{id:159,title:'Reef reunion',label:'Snorkeling',icon:'🪸',
+  rx:'snorkel(?:s|ed|ing|ling|led)?|scuba(?: diving| dive)?|coral reefs?|reef dives?|diving trip|diving lessons?|浮潜|水肺潜水|珊瑚礁',
+  examples:'We went snorkeling for the first time. A sea turtle paddled past and you waved as if we knew each other.',
+  story:'The tide has swept the little swimmers apart. Can we get them back to their friends?',ending:'Six little shadows swim off together under the pier.',
+  goal:'Join each matching pair without crossing another trail. Drag or tap one square at a time. Tap a swimmer to redraw its trail. Clear three reefs.',
+  tip:'Join the twins • no crossing trails',
+  demo:[[.55,177,57,341,57,.72],[1.78,177,139,177,303,.72],[3.01,423,139,341,303,1.18,[[423,221],[423,303]]]],
+  choices:[['ray','Manta ray','sting ?rays?|manta ?rays?|eagle rays?|魔鬼鱼|蝠鲼'],['puff','Pufferfish','puffer ?fish|blowfish|puffers?|河豚'],['jelly','Jellyfish','jell(?:y ?fish|ies)|水母'],['octo','Octopus','octopus(?:es)?|octopi|章鱼'],['clown','Clownfish','clown ?fish|anemone ?fish|小丑鱼'],['turtle','Sea turtle','(?:sea )?turtles?|海龟']]},
+ frost:{id:181,title:'A scarf for two',label:'Snowman',icon:'⛄',
+  rx:'snowm(?:an|en)|snow people|snow sculptures?|snow rabbits?|snow bunn(?:y|ies)|snow cats?|snow bears?|snow penguins?|built a snow fort|堆雪人|雪兔|雪人|雪雕',
+  examples:'We built a snowman with bunny ears. You went back for a scarf because you thought it looked cold.',
+  story:'Every mitten in the neighborhood has come out to help. Even the wind wants a turn.',ending:'I take your hand. Our little friend can keep the scarf.',
+  goal:'Tap anywhere to drop each piece. The wind moves it sideways. Line up the gold dot with the two flags to build your snow friend.',
+  tip:'Drop when gold is between the flags',demo:[[1.18,300,283],[2.61,300,283],[4.3,300,283]],
+  choices:[['bunny','Bunny','rabbit(?:s)?|bunn(?:y|ies)|兔'],['cat','Cat','cats?|kittens?|kitty|猫'],['bear','Bear','bears?|熊'],['bird','Penguin','penguins?|企鹅'],['carrot','Carrot','carrots?|classic|胡萝卜']]}
 }
 function outingRead(src,pos,addLook){
  for(const [kind,o] of Object.entries(outings)){
@@ -19599,6 +19670,66 @@ function outingArt(p,kind,k){
   if(b){p.strokeStyle=ink;p.lineWidth=b;p.stroke()}
  }
  const shape=(col,...pts)=>{p.beginPath();p.moveTo(pts[0],pts[1]);for(let j=2;j<pts.length;j+=2)p.lineTo(pts[j],pts[j+1]);p.closePath();p.fillStyle=col;p.fill()}
+ if(kind==='reef'||kind==='frost'){
+  const snow=kind==='frost',white='#fffaf2',ice='#bce3f3'
+  const eye=(x,y)=>{dot(x,y,5,ink,6);dot(x+1,y-2,1.8,white)}
+  const smile=(x,y)=>{dot(x,y,6,ink,5);dot(x,y+2,4,'#fa7c82',2)}
+  const cheek=(x,y)=>dot(x,y,6,'#ff91a0',3)
+  if(snow){
+   for(const i of [-1,1]){
+    const x=50+23*i
+    if(k==='bunny'){
+     dot(50+15*i,26,11,white,23,4);dot(50+15*i,25,5,'#ff9ca7',15)
+    }else if(k==='cat'){
+     shape(ink,x-16,47,x+12*i,9,x+17*i,46,x+16,50)
+     shape(white,x-12,43,x+10*i,17,x+12*i,46,x+13,46)
+     shape('#ffadb0',x-6,40,x+9*i,25,x+8,40)
+    }else if(k==='bear'){dot(x,31,14,white,14,4);dot(x,29,8,'#ffb8af')}
+   }
+   dot(50,60,39,k==='bird'?'#446284':ice,34,4)
+   if(k==='bird'){for(const i of [-1,1])dot(50+12*i,62,21,white,25)}
+   else dot(48,57,35,white,29)
+   if(k==='carrot'||k==='bird'){
+    box(27,9,46,23,'#463251',5,4);box(28,23,44,7,red,1)
+    box(17,29,66,8,ink);dot(68,21,5,gold)
+   }
+   for(let i of [-1,1]){
+    eye(50+16*i,57);cheek(50+23*i,68)
+    if(k==='cat')for(const dy of [0,7])shape(ink,50+28*i,66+dy,50+46*i,63+dy,50+45*i,66+dy,50+28*i,69+dy)
+   }
+   if(k==='carrot'){shape(ink,43,61,76,67,43,75);shape('#ff913e',46,64,69,67,46,71)}
+   else if(k==='bird')shape('#ffb338',40,65,60,65,50,74)
+   else{dot(50,64,5,ink,3);smile(50,73)}
+   return
+  }
+  const color={turtle:'#68cfad',ray:'#6398db',puff:'#facb56',octo:'#ff7b79',jelly:'#c38afa',clown:'#fd9348'}[k]
+  if(k==='ray'){
+   shape(ink,50,21,100,22,86,57,56,71,51,99,44,72,14,57,0,22)
+   shape(color,50,26,94,26,82,53,50,68,18,53,6,26)
+   for(let i of [-1,1])dot(50+35*i,35,4,cream)
+  }
+  if(k==='clown'||k==='puff'){
+   shape(ink,63,49,96,29,96,73)
+   shape(color,70,49,92,36,92,65)
+   if(k==='puff')for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,x=47+35*Math.cos(a),y=50+35*Math.sin(a)
+    shape(ink,x+7*Math.sin(a),y-7*Math.cos(a),x+12*Math.cos(a),y+12*Math.sin(a),x-7*Math.sin(a),y+7*Math.cos(a))
+   }
+  }
+  if(k==='turtle'){
+   for(let i of [-1,1])for(let j of [-1,1])dot(50+32*i,50+22*j,11,color,13,4)
+   dot(50,51,36,'#207d73',36,4);dot(50,52,32,mint)
+  }
+  if(k==='jelly'||k==='octo')for(let j=0;j<5;j++){const x=19+15*j,y=61+(j%2)*7;box(x-6,y,14,23,color,7,3);dot(x+1,y+15,3,cream)}
+  dot(47,48,k==='turtle'?27:k==='ray'?26:37,color,k==='turtle'?24:k==='puff'?36:31,k==='ray'?0:4)
+  if(k==='clown'){box(59,22,10,52,white,4);box(16,36,7,25,white)}
+  if(k==='puff')dot(47,64,25,cream,15)
+  dot(35,30,7,'#ffffffbb',4)
+  eye(33,48);eye(61,48);cheek(27,58);cheek(67,58)
+  if(k==='octo')dot(47,58,6,ink,6,2)
+  else smile(47,58)
+  return
+ }
  if(kind==='book'){
   const color={sleuth:'#865376',spell:'#765bba',space:'#355897',verse:'#28897f',love:'#df5264'}[k]
   box(17,9,69,83,cream,7,4);box(20,13,64,71,color,4,3)
@@ -19678,8 +19809,169 @@ function outingGame(kind,key,api){
  let score=0,done=false
  function point(x,y){
   fx(x,y,Y);score++;h(68+score*2,.17)
-  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':kind==='book'?'Cat rescued!':kind==='cinema'?'Bucket filled!':'Photo saved'))
+  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':kind==='book'?'Cat rescued!':kind==='cinema'?'Bucket filled!':kind==='reef'?'Reef cleared!':kind==='frost'?'Snow stacked!':'Photo saved'))
   if(score===3){done=true;win()}
+ }
+ if(kind==='reef'){
+  const reefs=[[[0,2],[4,12],[7,14]],[[0,6],[2,10],[4,15]],[[11,0],[6,13],[15,9]]]
+  const X=n=>177+n%4*82,V=n=>57+floor(n/4)*82
+  const types=[key,...outings.reef.choices.map(v=>v[0]).filter(v=>v!==key)]
+  let paths=[[],[],[]],active=-1,finger=null,wait=0,hint=0
+  const cell=(x,y)=>{let i=round((x-177)/82),j=round((y-57)/82);return i>=0&&j>=0&&i<4&&j<4?i+4*j:-1}
+  const adjacent=(a,b)=>abs(X(a)-X(b))+abs(V(a)-V(b))===82
+  const linked=(u,i)=>u.length>1&&reefs[score][i].includes(u.at(-1))
+  function trace(n,start){
+   if(n<0||done||wait)return
+   const ends=reefs[score],which=ends.findIndex(pair=>pair.includes(n)),owner=paths.findIndex(path=>path.includes(n))
+   const a=paths[active],last=a?.at(-1)
+   if(n===last)return
+   if(which>=0&&which!==active&&start){
+    active=which;paths[active]=[n];h(59+active*3,.09);s('Follow the squares to its twin');return
+   }
+   if(!a){if(start)s('Start on a swimmer');return}
+   if(owner===active){
+    paths[active]=a.slice(0,a.indexOf(n)+1);s('Trail shortened');return
+   }
+   if(!adjacent(last,n)||owner>=0||which>=0&&which!==active){
+    if(hint<=0){s(owner>=0?'Leave room for the other trail':'One square at a time');hint=.36;h(47,.08)}
+    return
+   }
+   a.push(n)
+   if(which===active){
+    fx(X(n),V(n),M);h(72+active*3,.12)
+    const total=paths.filter(linked).length
+    active=-1;finger=null
+    if(total===3){wait=instant?.24:.65;s('All three pairs together!')}
+    else s(total+' / 3 pairs • start another trail')
+   }else h(58+2*active+a.length,.06)
+  }
+  function move(x,y){
+   if(!finger)return
+   const [u,v]=finger,count=max(1,Math.ceil(Math.hypot(x-u,y-v)/16))
+   for(let j=1;j<=count&&finger;j++){
+    const a=u+(x-u)*j/count,b=v+(y-v)*j/count,n=cell(a,b)
+    if(n>=0&&abs(a-X(n))<36&&abs(b-V(n))<36)trace(n,false)
+   }
+   if(finger)finger=[x,y]
+  }
+  return {tap(x,y){if(done||wait)return;trace(cell(x,y),true);finger=active<0?null:[x,y]},move,
+   up(x,y){if(Number.isFinite(x+y))move(x,y);finger=null},cancel(){finger=null},
+   draw(t,dt){
+    if(done)return
+    hint-=dt
+    if(wait>0&&(wait=max(0,wait-dt))===0){
+     point(300,169);if(done)return
+     paths=[[],[],[]];active=-1
+    }
+    if(instant)t=0
+    r(0,0,600,360,'#12345655')
+    for(let i=0;i<24;i++){
+     const x=(i*73%112)+472*(i%2)+4*sin(t+i),y=372-((i*79+19*t)%386)
+     d(x,y,3+i%6,'#b6f6ff80');d(x,y,2+i%6,'#23598199');d(x-1,y-2,1.5,W)
+    }
+    slab(127,7,346,346,'#173956')
+    const cols=[Y,M,P]
+    for(let n=0;n<16;n++){
+     const near=active>=0&&adjacent(n,paths[active].at(-1))&&!paths.some(a=>a.includes(n))
+     r(X(n)-38,V(n)-38,76,76,near?'#457ca0':'#295571',11)
+     d(X(n),V(n),near?6:3,near?W:'#5390a8')
+    }
+    for(let i=0;i<3;i++){
+     const path=paths[i],col=cols[i]
+     for(let j=0;j<path.length;j++){
+      const a=path[j-1],b=path[j]
+      if(j)l(X(a),V(a),X(b),V(b),col,15)
+      d(X(b),V(b),8,col)
+      if(j)d(X(b)-1,V(b)-2,3,W)
+     }
+     for(const n of reefs[score][i]){
+      const x=X(n),y=V(n)
+      d(x,y,35,I);d(x,y,32,col);d(x,y,28,'#124660')
+      icon('reef',i?types[1+(score*2+i-1)%5]:key,x,y+sin(t*2+i)*2,61)
+      if(linked(path,i)){d(x+23,y+21,12,I);l(x+17,y+21,x+22,y+26,M,4);l(x+22,y+26,x+30,y+16,M,4)}
+     }
+    }
+    label('Reef '+(score+1),64,49,109)
+    for(let i=0;i<3;i++)star(537,128+i*52,18,i<paths.filter(linked).length?Y:'#47344d')
+    if(active>=0)icon('reef',active?types[1+(score*2+active-1)%5]:key,63,196,95)
+    else pilot(64,237,1.6,wait?'cheer':'idle')
+   }}
+ }
+ if(kind==='frost'){
+  let sweep=0,fall=0,launch=0,drift=0,ok=false,blush=0
+  const winds=[0,42,-52],heights=[289,212,139],radii=[52,40,35],speeds=[176,211,251]
+  const margin=()=>[46,37,31][score]*(easy?1.33:1)
+  const where=()=>508-abs(416-(sweep*speeds[score]*(easy?.77:1))%832)
+  function tap(){
+   if(done||fall)return
+   launch=where();drift=winds[score];ok=abs(launch+drift-300)<=margin()
+   fall=.001;h(60+score*2,.11);s('Floating down…')
+  }
+  function piece(i,x,y){
+   if(i===2){icon('frost',key,x,y,91);return}
+   const a=radii[i]
+   d(x,y,a+3,I);d(x,y,a,'#a0c9ec');d(x-2,y-4,a-4,'#eafaff')
+   oval(x-a*.36,y-a*.51,12,5,'#ffffff')
+   for(let j=0;j<9;j++)d(x+sin(j*13)*a*.66,y+cos(j*41)*a*.6,2,'#c5e2f3')
+   if(i===1){
+    for(const side of [-1,1]){
+     l(x+side*32,y,x+side*68,y-27,I,7);l(x+side*54,y-16,x+side*56,y-32,I,5)
+    }
+    for(let j=0;j<2;j++){d(x,y+19*j,6,I);d(x-1,y-2+19*j,2,W)}
+   }
+  }
+  function scarf(){
+   r(265,169,69,19,I,7);r(268,171,63,14,R,6)
+   for(let i=0;i<3;i++)r(277+16*i,172,5,12,P)
+   r(312,172,19,39,I,4);r(315,175,13,33,R,2);r(315,197,13,5,Y)
+  }
+  return {tap,key(k){if(k!==' '&&k!=='Enter')return false;tap();return true},draw(t,dt){
+   if(done)return
+   if(instant)t=0
+   blush=max(0,blush-dt)
+   if(!fall)sweep+=dt
+   else{
+    const old=fall
+    fall+=dt
+    if(old<.47&&fall>=.47){
+     if(ok){h(73+score,.1);s('Snug fit!')}
+     else{h(45,.11);s(launch+drift<300?'Too far left • aim right':'Too far right • aim left')}
+    }
+    if(fall>=(ok&&score===2?1.34:.68)){
+     if(ok){point(300,heights[score]);if(done)return}
+     else blush=.42
+     fall=0;sweep=0
+    }
+   }
+   r(0,0,600,360,'#33355972')
+   for(let i=0;i<60;i++){
+    const x=9+(i*79+13*sin(i+t))%598,y=(i*51+t*(12+i%33))%360
+    d(x,y,1+i%3,'#fffaffad')
+   }
+   oval(303,340,379,26,'#cadeff');oval(265,338,391,19,'#f0fbff');oval(300,335,76,11,'#9cbdd7')
+   pilot(77,327,1.48,blush?'jump':'idle')
+   pet(518,329,1.55,-1,'home')
+   label(['Base','Body','Face'][score],70,148,108)
+   label(['Calm','Wind →','← Wind'][score],519,148,135)
+   const x=fall?launch:where(),y=heights[score],wind=winds[score],target=x+wind
+   for(let i=0;i<score;i++)piece(i,300,heights[i])
+   if(score===2)scarf()
+   const f=cap(fall/.47),ground=fall>=.47,g=cap((fall-.47)/.21)
+   const xx=ground&&ok?mix(target,300,smooth(g)):x+wind*f
+   const yy=mix(62,y,f*f)
+   if(!fall){
+    for(let j=1;j<9;j++)d(x+wind*j/9,62+(y-62)*(j/9)**2,3,W)
+    for(let side of [-1,1]){
+     const a=300+side*margin()
+     l(a,y-23,a,y+14,I,7);l(a,y-22,a,y+11,W,3)
+     poly(R,a,y-22,a+20*side,y-16,a,y-9)
+    }
+    d(target,y,11,I);d(target,y,8,Y);d(target-3,y-3,3,W)
+   }
+   if(!ground||ok)piece(score,xx,yy)
+   if(ground&&score===2&&ok)scarf()
+   if(ground&&g<1&&!instant)for(let i=0;i<10;i++)d(target+(17+g*39)*cos(i*2.4),y-36*sin(g*PI)*(i%4+1)*.38,5-3*g,W)
+  }}
  }
  if(kind==='book'){
   // Each pair of cells is one spine. Horizontal books create gaps above or
@@ -20146,7 +20438,7 @@ function styledGame(g,v){
  if(!g||!v)return g
  const outing=outings[v.kind]
  if(outing)return {...g,look:v,title:outing.title,icon:outing.icon,story:outing.story,ending:outing.ending,goal:outing.goal,
-  demo:outing.demo,tip:outing.tip,timed:!['booth','book'].includes(v.kind),build:api=>outingGame(v.kind,v.key,api)}
+  demo:outing.demo,tip:outing.tip,timed:!['booth','book','reef'].includes(v.kind),build:api=>outingGame(v.kind,v.key,api)}
  if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
  return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
@@ -21398,6 +21690,8 @@ function studioExample(v,q){
  if(outings[v.kind]){
   const o=outings[v.kind]
   const item=o.choices.find(a=>a[0]===v.key)[1]
+  if(v.kind==='reef')return 'We went snorkeling and spotted a '+item.toLowerCase()+'. You kept pointing until I could see it too.'
+  if(v.kind==='frost')return 'We made a '+item.toLowerCase()+' snowman. You wrapped your scarf around it on our way home.'
   if(v.kind==='book')return 'We went to a bookshop for a '+item.toLowerCase()+' book. I read you the first page and we stayed until closing.'
   if(v.kind==='cinema')return 'On movie night we shared a bucket of '+item.toLowerCase()+' popcorn. We finished it before the trailers ended.'
   if(v.kind==='prize')return 'We had one token left. You won a little '+item.toLowerCase()+' from the claw machine and gave it the window seat on the way home.'
@@ -23054,7 +23348,11 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
   // its own version and the player never has to choose between duplicates.
   if(!choose&&!memory&&!full){
    const extras=Object.values(outings).filter(o=>filter<0||filter===groups.length||games[o.id].group===filter)
-   shown.splice(3,0,...extras.map(o=>storyGame({id:o.id,body:o.examples,place:''})).map(g=>({...g,example:outings[g.look.kind].examples})))
+   // Lead the new collection with the latest releases. Mix other pages with
+   // the original games so both collections stay visible as the shelf grows.
+   const fresh=extras.reverse().map(o=>({...storyGame({id:o.id,body:o.examples,place:''}),example:o.examples}))
+   if(filter===groups.length)shown.unshift(...fresh)
+   else for(let i=0;i<fresh.length;i+=3)shown.splice(3+2*i,0,...fresh.slice(i,i+3))
   }
   const end=Math.min(shown.length,offset+pageSize);
   const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
@@ -24296,7 +24594,9 @@ function demoTip(id){
   14:'Hold anywhere • lift on gold',
   16:'Hold on green and release on red',
   17:'Gold between the posts • tap to jump',18:'Trace the mint path or tap one tile at a time',
-  20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
+  19:'Drag to aim • release to coast',20:'Turn early • the dots follow your drift',
+  21:'Hold to climb • release to glide',22:'Tap or slide to the mint arrow',23:'Lead the next log in the arrow’s direction',
+  28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
   59:'Keep your eye on the sugar',60:'Check the stamps row by row',
   66:'MOON ends in N. What starts with N?',94:'Hold to dig at a bright leaf pile',
@@ -24917,11 +25217,14 @@ function takeGame(g){
  if(i<0&&outings[g.look?.kind]){
   // A full draft has no blank memory to receive the example. Offer a visible
   // stop title, never silently change a personal sentence or swap in the base game.
-  const topic=outings[g.look.kind].label
+  const outing=outings[g.look.kind],item=outing.choices.find(row=>row[0]===g.look.key)[1]
+  const topic=outing.label+' · '+item
+  const matches=m=>studioRead(m).get(g.id)?.code===g.look.code
   const choices=d.stops.map((m,n)=>{
-   const selected=studioRead(m).get(g.id)?.kind===g.look.kind
-   const name=selected?m.place:[m.place,topic].filter(Boolean).join(' · ')
-   const valid=name.length<=48&&studioRead({...m,place:name}).get(g.id)?.kind===g.look.kind
+   // Preserve a specific preview (e.g. kitten, rather than a generic bear).
+   // Never save a shortened title that would resolve to a different game.
+   const name=matches(m)?m.place:[m.place,topic].filter(Boolean).join(' · ')
+   const valid=name.length<=48&&matches({...m,place:name})
    const caption=(n+1)+' · '+(valid?(name||m.body.slice(0,36)):'Edit this memory first')
    return btn(esc(caption),()=>{
     if(valid){m.place=name;m.id=g.id;m.fixed=true;m.manual=true;save()}
@@ -24946,7 +25249,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
+ const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.look?.kind==='frost'||(g.id>=19&&g.id<=23)||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
@@ -25024,7 +25327,7 @@ function play(easy=false){
   if(pressed===null||pressed!==e.pointerId||paused||over)return
   // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,8,9,14,16].includes(g.id))pauseGame()
+  if(timed&&[4,7,8,9,14,16,21].includes(g.id))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
