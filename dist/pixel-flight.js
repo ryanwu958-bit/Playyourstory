@@ -178,13 +178,13 @@ const sports=[
 "The coach wants five clean parries and replies.","Both masks come off for a bow.","Read the other blade. Tap High or Low as the attack lands. Wait for the riposte ring to shrink onto gold, then tap Return. Win five touches."],
 ["Chalk hands","🧗","climbing boulder rock gym mountain hike",
 "At the climbing gym I froze halfway up the yellow route. You sat on the mat talking about our grocery list until I felt brave enough to move. We bought three kinds of cereal on the way home.",
-"The lookout is just a few good holds away.","Our chalky handprints are together at the top.","Reach the flag on two walls. Pay the grip shown on each hold. Green refills your grip. Undo a climb if the route runs out."],
+"The lookout is just a few good holds away.","Our chalky handprints are together at the top.","Reach the flag on two walls. Pay the grip shown on each hold. A + refills your grip. Tap the previous hold or Undo to go back."],
 ["Pocket star","🎱","pool billiards snooker cue table",
 "That hotel had a pool table with one missing ball. We made up rules involving a peppermint from the front desk, and you argued very seriously that eating it should count as a foul. I kept the wrapper.",
 "Two striped balls are a long way from their pockets.","The last stripe rolled into the dark.","Hold and slide left or right along the rail to change the cut. Aim the dotted red path at a pocket. Release to shoot. Sink both stripes."],
 ["Windmill flips","🤸","gymnastics trampoline tumble flip aerial",
 "We took turns trying flips on the old trampoline until the porch light came on. You counted my first lopsided landing as a perfect ten because I had managed to keep my glasses on.",
-"The judges are looking for three clean landings.","Three perfect landings and a very formal bow.","Hold to jump and turn. Release when the needle reaches the gold zone. Land two single flips and one double."],
+"The judges are looking for three clean landings.","Three perfect landings and a very formal bow.","Hold anywhere to flip. Lift your finger when the dot enters gold. Land two single flips and one double."],
 ["Keep it up","🏐","volleyball beach sand juggling keep ups",
 "On the empty beach in October we promised to keep the ball in the air until the sun disappeared. We dropped it a dozen times, and every single time you said the sun was still there so it didn’t count.",
 "Keep the ball above the sand until sundown.","The sun finally slipped under the waves.","Tap the ball to serve. Tap each falling ball inside the gold band. Keep five in the air in a row."],
@@ -1510,23 +1510,25 @@ F=(D,span)=>{
 ;break}
 case 12:{
 const walls=[
- [[70,295,0],[173,238,1],[70,154,2],[196,96,1],[292,213,1],[278,305,2],[321,77,0],[413,173,2],[413,295,1],[535,85,1],[529,219,2]],
- [[523,302,0],[428,224,1],[535,105,2],[407,74,1],[307,233,2],[255,315,0],[307,92,2],[184,164,1],[135,285,1],[63,75,1],[65,192,2]]
+ [[70,295,0],[173,238,1],[70,154,2],[196,96,1],[292,213,1],[278,305,2],[321,77,0],[413,173,2],[413,295,1],[535,111,1],[529,219,2]],
+ [[523,302,0],[428,224,1],[535,124,2],[407,74,1],[307,233,2],[255,315,0],[307,92,2],[184,164,1],[135,285,1],[63,102,1],[65,192,2]]
 ]
 let holds=walls[0],maxGrip=E?4:3,climb=[[0,maxGrip]],start=[0,0],summit=0
 x=holds[0][0];y=holds[0][1];a=maxGrip;s('Wall 1 of 2 • follow reachable holds')
+const facingForWall=()=>holds===walls[1]?-1:1
 const allowed=j=>!climb.some(([id])=>id===j)&&near(x,y,...holds[j])<=152&&holds[j][2]<=a
 tap=(X,T)=>{
  if(u||summit)return
- if(X>=445&&X<=588&&T<=47){
+ // Leave a full thumb above the flag. The last knot is a second way back.
+ const j=holds.findIndex(([px,py])=>near(X,T,px,py)<44)
+ if((X>=436&&T<=67)||(j>=0&&j===climb.at(-2)?.[0])){
   if(climb.length<2){s('Base camp • choose a glowing hold');return}
   climb.pop();[z,a]=climb.at(-1);[x,y]=holds[z];h(54);s('Back one step • '+a+' grip'+(a===1?'':'s'));return
  }
- const j=holds.findIndex(([px,py])=>near(X,T,px,py)<44)
  if(j<0||j===z)return
  if(!allowed(j)){
   const [J,K,k]=holds[j]
-  s(climb.some(([id])=>id===j)?'Use Undo to step back':near(x,y,J,K)>152?'Just out of reach':'Find a green hold or undo a step')
+  s(climb.some(([id])=>id===j)?'Use Undo to step back':near(x,y,J,K)>152?'Just out of reach':'Find a + or undo a step')
   return
  }
  const cost=holds[j][2]
@@ -1546,18 +1548,19 @@ F=(D,span)=>{
   const [J,K]=holds[z],ease=instant?0:u*u*(3-2*u)
   x=start[0]+(J-start[0])*ease;y=start[1]+(K-start[1])*ease-(instant?0:18*sin(u*PI))
   if(u>1-1e-8){
-   u=0;x=J;y=K;f(x,y,W);climb.push([z,a])
+   u=0;x=J;y=K;if(z!==9)f(x+26*facingForWall(),y+19,W);climb.push([z,a])
    if(z===9)summit=.17
    else s(holds.some((_,j)=>allowed(j))?'Wall '+(n+1)+' of 2 • '+(holds[z][2]===0?'grip refilled':a+(a===1?' grip':' grips')+' left'):'No holds in reach • Undo to retrace')
   }
  }
  if(summit&&(summit=max(0,summit-span))===0){
-  good(x,y,2)
+  good(224,26,2)
   if(!done){
    holds=walls[1];[x,y]=holds[0];a=maxGrip;z=0;climb=[[0,maxGrip]]
    s('Wall 2 of 2 • climb toward the left flag')
   }
  }
+ const stuck=!u&&!done&&!summit&&!holds.some((_,j)=>allowed(j))
  let prev=[holds===walls[1]?556:36,362]
  for(const [id] of climb){
   const X=holds[id]
@@ -1585,6 +1588,13 @@ F=(D,span)=>{
    poly(R,X-4,T-11,X+10,T-6,X-4,T-2)
    r(X-4,T-10,5,3,W);d(X-6,T-15,3,Y)
    d(X+17,T+11,11,I);w(k,X+17,T+11,16,Y)
+  }else if(!u&&j===climb.at(-2)?.[0]){
+   // A stitched return arrow marks exactly one reversible step.
+   const ink=stuck?Y:W
+   if(stuck)for(let side of [-1,1])star(X+side*29,T,6,Y)
+   l(X-7,T-5,X+6,T-5,ink,4);l(X+6,T-5,X+9,T,ink,4)
+   l(X+9,T,X+6,T+6,ink,4);l(X+6,T+6,X-3,T+6,ink,4)
+   poly(ink,X-13,T-5,X-4,T-13,X-4,T+2)
   }else w(used?'·':String(k||'+'),X,T,25,I)
  }
  if(u&&!instant)for(let j=0;j<7;j++){
@@ -1592,12 +1602,20 @@ F=(D,span)=>{
   d(start[0]+14*u*sin(a),start[1]+u*28+9*cos(a),2.8*(1-u),'#fffadfbc')
  }
  if(summit||done)for(let side of [-1,1])star(x+side*34,y-24,7,Y)
- p(x,y+9,1.08,summit||done?'cheer':u&&!instant?'jump':'idle',holds===walls[1]?-1:1)
+ // Lean into the reach and settle with both boots on the rock.
+ const reach=instant||!u?0:sin(PI*u),facing=u?Math.sign(holds[z][0]-start[0])||1:facingForWall()
+ at(x,y+7,1,()=>p(0,0,1.16,summit||done?'cheer':reach>.2?'jump':'idle',facing),reach*facing*.19)
+ if(!u&&!summit&&!done){
+  r(x-12,y-10,24,5,I,2);r(x-11,y-9,22,3,'#df7051')
+  r(x-4,y-11,8,7,I,2);r(x-2,y-10,4,4,Y)
+ }
  // Keep both summits clear of the controls as the pilot reaches the flag.
  if(z===9)lanternCount(300,26,n+(summit?1:0),2)
  else{
   lanternCount(224,26,n,2)
-  tag('Grip '+a+' / '+maxGrip,93,27,157);tag('Undo',516,27,135)
+  tag('Grip '+a+' / '+maxGrip,93,27,157);railSign(445,5,143,53)
+  w('Undo',516,31,23,stuck?Y:W)
+  if(stuck)star(461,31,7,Y)
  }
 }
 ;break}
@@ -1724,20 +1742,28 @@ F=(D,span)=>{
 }
 ;break}
 case 14:{
-let elapsed=0,held=false,rest=0,ok=false,tip='',turn=0
+let elapsed=0,held=false,rest=0,ok=false,tip='',turn=0,regrip=false
+wantsHold=()=>regrip
 const pace=()=>[.70,.93,1.14][n]*(E?.87:1)
 const needed=()=>n===2?2:1
 const slack=()=>E?.227:.135
 const length=()=>[1.94,1.68,2.31][n]*(E?1.14:1)
 tap=()=>{
+ if(regrip){regrip=false;held=true;s(abs(a-needed())<=slack()?'Lift now':'Lift on gold');return}
  if(u||rest)return
- u=1;a=0;turn=0;elapsed=0;held=true;h(62);s('Release upright • '+needed()+(needed()===2?' turns':' turn'))
+ u=1;a=0;turn=0;elapsed=0;held=true;h(62,.13);s('Lift on gold • '+needed()+(needed()===2?' turns':' turn'))
 }
-up=()=>{if(held){held=false;h(58,.13)}}
+up=()=>{
+ if(!held)return
+ held=false
+ const inside=abs(a-needed())<=slack()
+ h(inside?72:55,.11)
+ s(inside?'On target • coming down':a<needed()?'Early • hold longer':'Late • lift sooner')
+}
 cancel=()=>{
  if(!held)return
- held=false;u=turn=a=elapsed=0
- s('Hold again to start the flip')
+ held=false;regrip=true
+ s('Hold to resume the flip')
 }
 F=(D,span)=>{
  stands(184);floor('#536c78',285)
@@ -1746,39 +1772,63 @@ F=(D,span)=>{
   for(let j=0;j<3;j++)r(X+2,284+7*j,10,3,'#33687c')
  }
  r(117,265,24,15,I);r(459,265,24,15,I)
- const wave=instant?0:rest?13*sin(rest*21):u?4*sin(t*13):6*sin(t*6)
- l(105,266,300,266+wave,I,20);l(300,266+wave,495,266,I,20)
- l(105,266,300,266+wave,A,12);l(300,266+wave,495,266,A,12)
- if(u){
+ if(u&&!regrip){
   if(!held)D=span
   elapsed+=D
-  if(held)a+=D*pace()
-  turn+=(a-turn)*(1-Math.exp(-D*14))
+  if(held){
+   const before=a
+   a+=D*pace()
+   if(before<needed()-slack()&&a>=needed()-slack()){h(67,.095);s('Lift now')}
+   if(before<=needed()+slack()&&a>needed()+slack())s('Past gold • lift sooner next time')
+  }
+  // The body and gauge use the same angle. Untuck into a feet-first landing.
+  const settle=clip((elapsed/length()-.81)/.19,0,1)
+  const landing=held?Math.round(length()*pace()):Math.round(a)
+  turn=a+(landing-a)*settle*settle*(3-2*settle)
   if(elapsed>=length()){
    ok=!held&&abs(a-needed())<=slack()
-   tip=ok?'Stuck it!':a>needed()?'Release sooner':'Hold longer'
+   tip=ok?'Stuck it!':a>needed()?'Lift sooner':'Hold longer'
    if(!ok)miss(tip)
-   else h(75,.21)
+   else h(76,.18)
    u=0;rest=.59;held=false;span=0
   }
  }
  const path=u?clip(elapsed/length(),0,1):0
- y=256-168*4*path*(1-path)+(u?0:wave)
- oval(300,269+wave,39-23*sin(path*PI),5,'#224a5e8c')
- if(u&&!instant){
-  for(let j=1;j<=6;j++)d(300-16*sin(a*2*PI-j*.22),y-35+21*cos(a*2*PI-j*.22),7-j,'#ffebb7a1')
+ const land=rest?clip(1-rest/.59,0,1):0
+ const wave=instant?0:rest?19*sin(land*PI*3)*(1-land)**2:0
+ // Woven trampoline bed and alternating spring ties.
+ for(let j=0;j<2;j++){
+  const X=106+194*j,T=266+(j?wave:0),end=266+(j?0:wave)
+  l(X,T,X+194,end,I,21);l(X,T,X+194,end,A,14)
+  l(X,T-5,X+194,end-5,'#d9fff0',3)
+  for(let i=0;i<10;i++){
+   const k=(i+.5)/10,x=X+k*194,y=T+k*(end-T)
+   l(x-2,y+1,x+1,y+5,'#219295',3)
+  }
  }
- const angle=instant?0:rest?(ok?turn-needed():turn-round(turn))*clip(rest/.55,0,1):turn
- at(300,y-33,1,()=>p(0,33,1.42,u?'jump':rest&&ok?'cheer':'idle'),2*angle*PI)
+ for(const X of [108,492]){
+  r(X-13,251,26,29,I,6);r(X-10,254,20,23,R,4)
+  r(X-8,256,16,5,'#ffb99d',2);r(X-6,267,12,5,Y)
+ }
+ y=256-(instant?.27:1)*162*4*path*(1-path)+wave
+ oval(300,261+wave,39-23*sin(path*PI),4,'#224a5e8c')
+ if(u&&!instant){
+  for(let j=1;j<=6;j++)d(300-23*sin(turn*2*PI-j*.22),y-35+25*cos(turn*2*PI-j*.22),7-j,'#ffebb7a1')
+ }
+ const squash=instant?0:max(0,wave)*.012
+ at(300,y,1+squash*.45,()=>at(0,-35,1,()=>p(0,35,1.42,u?'jump':rest&&ok?'cheer':'idle'),instant||!u?0:2*turn*PI),0,1-squash)
  const unit=326/needed()
  bar(300,328,469,43,I)
  r(89+unit*(needed()-slack()),315,2*unit*slack(),25,Y,4)
  for(let j=0;j<needed();j++)r(88+j*unit,316,3,23,'#fffc')
  const cursor=89+min(428,a*unit)
  d(cursor,328,12,R);d(cursor,328,9,W)
- tag(rest?tip:needed()===2?'Double flip':'Single flip',111,36,183)
+ const inGold=abs(a-needed())<=slack()
+ const cue=regrip?'Hold again':rest?tip:held&&inGold?'Lift now!':held&&a>needed()?'Past gold':needed()===2?'Double flip':'Single flip'
+ tag(cue,111,36,183)
+ if(held&&inGold){star(37,36,8,Y);star(184,36,8,Y)}
  if(u&&needed()===2){
-  for(let j=0;j<2;j++){const x=280+40*j;d(x,32,15,I);star(x,32,10,a>=j+1?Y:'#8b7da1')}
+  for(let j=0;j<2;j++){const x=237+126*j;d(x,32,15,I);star(x,32,10,a>=j+1-(j?slack():0)?Y:'#8b7da1')}
  }
  lanternCount(510,34,n,3)
  if(rest&&ok){
@@ -6545,7 +6595,7 @@ function hushNotes(){
   bus.gain.linearRampToValueAtTime(0,at+.015)
  }catch{bus.disconnect()}
 }
-function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});syncScore()}catch{}}
+function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});syncScore()}catch{}}
 function tone(n=66,dur=.4,delay=0,voice=''){
  if(!audio||muted||!Number.isFinite(n))return;try{
  const start=audio.currentTime+delay,f=440*2**((n-69)/12);
@@ -23503,7 +23553,7 @@ function crossing(n,retry=false){
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
  function pause(){
   if(done||!ready)return
-  paused=!paused;musicPaused=paused;syncScore();last=0;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
+  paused=!paused;musicPaused=paused;if(paused)hushNotes();syncScore();last=0;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
  }
  function steer(e){
   const box=cv.getBoundingClientRect()
@@ -23736,6 +23786,8 @@ function demoTip(id){
   8:'Tap for white hurdles and hold for red',
   10:'Alternate feet as the mint dot crosses gold',
   11:'Guard high or low, then match the rings',
+  12:'Tap glowing holds • refill on +',
+  14:'Hold anywhere • lift on gold',
   16:'Hold on green and release on red',
   17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
   20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
@@ -23804,7 +23856,7 @@ function coach(g){
  [[.65,314,300,141,290,1.71],[2.43,149,290,430,286,1.46],[4.03,430,286,146,294,1.32],[5.52,146,294,465,290,1.41]],
  [[.43,156,292],[1.005,178,282],[1.825,424,282],[2.645,178,282],[3.465,424,282],[4.135,178,282],[4.815,424,282],[5.495,178,282],[6.175,424,282]],
  [[.48,300,291],[1.67,102,290],[2.47,300,298],[4.59,497,298],[5.36,300,298]],
- [[.51,173,238],[1.24,292,213],[1.96,321,77],[2.75,413,173],[3.51,535,85]],
+ [[.51,173,238],[1.24,292,213],[1.96,321,77],[2.75,413,173],[3.51,535,111]],
  [[.56,300,309,400,305,1.13],[3.39,300,305,228,305,1.65]],
  [[.56,234,283,234,283,1.42],[3.41,231,263,231,263,1.07]],
  [[.56,250,161],[2.185,68,215],[3.81,371,213],[5.445,127,209]],
@@ -24369,7 +24421,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.id===10||g.id===11||(g.id>=51&&g.id<=54)
+ const beatGame=g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
@@ -24395,7 +24447,7 @@ function play(easy=false){
  const pauseGame=()=>{
   if(over||!timed)return
   if(!paused&&pressed!==null)interruptDrag()
-  paused=!paused;last=0;gameFrozen=musicPaused=paused;syncScore()
+  paused=!paused;last=0;gameFrozen=musicPaused=paused;if(paused)hushNotes();syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
  }
  shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">Ready when you are</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
@@ -24438,7 +24490,7 @@ function play(easy=false){
   if(pressed===null||pressed!==e.pointerId||paused||over)return
   // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,8,9,16].includes(g.id))pauseGame()
+  if(timed&&[4,7,8,9,14,16].includes(g.id))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -24454,7 +24506,7 @@ function play(easy=false){
  if(point&&!paused&&!over){wake();touch(...point);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
 }
 document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
-document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden)onBackground?.()});
+document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden){hushNotes();onBackground?.()}});
 function winScene(skip){
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
  const cue=route.solo?'':'<p class="arrival-cue">'+(n<3?'Next · Stop '+(n+1)+' of 3 · '+esc(stopName(n)):'All three lanterns lit · Home to '+esc(places[d.place]))+'</p>'
