@@ -5278,7 +5278,7 @@ function make(icon,title,tags,example,story,ending,goal,start){
 add({icon,title,tags,example,story,ending,goal,build(g){
 let {rect:r,dot:o,line:l,text:w,c}=g,E=g.easy,T=0,C=0,X=52,F=0,D=false,touch=null,hint='',stake=0,spark=[]
 const s=str=>{if(!D&&hint!==str){hint=str;g.say(str)}}
-function a(x,y,end=false){if(!instant)spark.push({x,y,k:0});g.fx(x,y,M);g.tone(65+C++%8);F=.42;stake=.5;if(end&&!D){D=true;g.say('All done!');g.win()}}
+function a(x,y,end=false,delay=0){if(!instant)spark.push({x,y,k:0});g.fx(x,y,M);const pitch=65+C++%8;if(delay)g.tone(pitch,.14,delay);else g.tone(pitch);F=.42;stake=.5;if(end&&!D){D=true;g.say('All done!');g.win()}}
 function button(x,y,label,color=W,width=94){
  let X=x-width/2;rim(X,y-30,width,65,I);rim(X+4,y-27,width-8,56,color===M?'#338777':'#b87760');rim(X+4,y-27,width-8,48,color)
  chip(X+10,y-24,width-20,4,'#ffffffaa');chip(X+6,y-16,3,21,'#ffffff88')
@@ -5298,7 +5298,7 @@ function ping(ok=false){
  g.tone(ok?60:52,.095)
  if(!ok)g.tone(48,.13,.085)
 }
-let [draw,tap,move,up,cancel]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal,ping})
+let [draw,tap,move,up,cancel,wantsHold]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal,ping})
 function input(f,x,y){if(D)return;if(Number.isFinite(x)&&Number.isFinite(y)){touch=[x,y];F=.3}if(f)f(Number.isFinite(x)?x:touch?.[0]??0,Number.isFinite(y)?y:touch?.[1]??0)}
 return {draw(t,d){
 T+=d; F=max(0,F-d);bench(-12,309,624,57)
@@ -5313,7 +5313,7 @@ o(x,y,11*(1-h),O);o(x,y,6*(1-h),W)
 return h<1
 })
 g.pilot(instant?44:X,instant?339:339-abs(sin(T*4))*3-12*sin(stake*Q),1.38,stake?'cheer':walk&&!instant?'run':F?'throw':'idle',touch&&touch[0]<X?-1:1)
-},tap:(x,y)=>input(tap,x,y),move:(x,y)=>input(move,x,y),up:(x,y)=>input(up,x,y),...(cancel?{cancel:()=>{touch=null;F=0;cancel()}}:{})}
+},tap:(x,y)=>input(tap,x,y),move:(x,y)=>input(move,x,y),up:(x,y)=>input(up,x,y),...(cancel?{cancel:()=>{touch=null;F=0;cancel()}}:{}),...(wantsHold?{wantsHold}:{})}
 }})
 }
 make('🍪','Golden minute','cookies oven bake baking chocolate chips',
@@ -5974,7 +5974,7 @@ make('🌸','Four petal folds','origami paper folding flower craft wrapping hand
 'At the little restaurant we folded the paper chopstick sleeves into flowers while we waited for dinner. You made a tiny bouquet and tucked it into the front pocket of my denim jacket. I found one petal in there last week.',
 'The last flower in the bouquet still needs four folds.',
 'The pilot tucks the paper flower behind one ear.',
-'Drag each glowing paper tip to the center. Keep it there and release to crease the fold. Make all four petals.',
+'Tap the gold tip, then the flower. Or drag the tip to the flower. Fold all four petals.',
 ({r,o,l,w,s,c,a,E,ping})=>{
 let n=0,h=0,u=false,v=0,b=0,armed=false,start=null
 function corner(i){let k=i*PI/2;return [304+144*cos(k),177+144*sin(k)]}
@@ -6004,7 +6004,7 @@ c.restore()
 })
 if(u||armed)disc(304,177,34,34,v===1?M:O)
 disc(304,177,27,27,I);if(v===1)w('✓',304,177,33,M);else pixelCharm('🌸',304,177,44,t)
-s(b?'Release on the flower':n+' / 4 folds • '+(v===1?'Release now':armed?'Tap the flower':'Pull the gold tip inward'))
+s(b?'Release on the flower':n+' / 4 folds • '+(v===1?'Release now':armed?'Tap the flower':'Tap or drag the gold tip'))
 },(x,y)=>{
  b=0;v=0
  if(armed&&near(x,y,304,177,E?63:49)){u=true;v=1;start=null;return}
@@ -6089,17 +6089,44 @@ make('🎆','Firework florist','fireworks festival sparks celebration new year l
 'The fireworks started while we were still in line for dumplings. You lifted the lid of the takeout box so we could watch them reflected in the shiny foil. I remember the smell of sesame oil every New Year now.',
 'The festival needs one spark to set off each chain of fireworks.',
 'The pilot saves the biggest bloom for the walk home.',
-'Burst every star with four sparks. Hold a star to see which neighbors it will light. Slide to aim, then release.',
-({w,o,l,c,s,a})=>{
+'Light every star in four sparks per round. Hold a star to see which ones will burst. Slide to aim, then release. Lift away to cancel.',
+({w,o,l,c,s,a,ping})=>{
 let v=[[102,104],[182,136],[244,80],[373,86],[461,122],[526,60],[148,279],[222,235],[297,290],[379,256],[476,248]],b=[],n=0,show=1,hits=0,wait=0,aim=-1,pulses=[],fail=0
+let held=false,retouch=false
+// Select the nearest visible center. The pickup halos overlap by a few
+// pixels on a phone. An empty press must never spend a spark on release.
+function target(x,y){
+ if(hits>=4||wait>0||fail>.86)return -1
+ let best=-1,radius=46
+ v.forEach(([u,w],i)=>{
+  if(b[i])return
+  const dist=Math.hypot(x-u,y-w)
+  if(dist<radius){radius=dist;best=i}
+ })
+ return best
+}
+function preview(x,y){
+ if(!held)return
+ const next=target(x,y)
+ if(next!==aim&&next!==-1)ping(true)
+ aim=next
+}
+function press(x,y){
+ retouch=false
+ held=target(x,y)!==-1
+ if(held)preview(x,y)
+ else if(!wait&&hits<4&&fail<=.86)ping()
+}
 return [(t,d)=>{
+let voice=0
 v.forEach(([x,y],i)=>{
-let k=[O,M,P][i%3]
+const k=[O,M,P][i%3]
 if(!b[i]){
+if(instant)t=0
 disc(x,y,27,27,'#40204ac4');pixelCharm('⭐',x,y,43+6*sin(4*t+i),t+i*.2);glint(x+18,y-16+3*sin(4*t+i),k)
 }else if(b[i]>0){
 let z=b[i]+=d,rad=69*sin(min(1,z)*1.57)
-if(z>.78){b[i]=-1;n++;if(n===v.length)wait=.9;a(x,y,show===2&&n===v.length)}
+if(z>.78){b[i]=-1;n++;if(n===v.length)wait=.9;a(x,y,show===2&&n===v.length,.048*voice++)}
 if(instant){glint(x,y,k);return}
 each(18,j=>{let u=j*Q/18,h=cos(u),q=sin(u)
 let drop=38*z*z
@@ -6109,7 +6136,7 @@ if(!(j%2))o(x+rad*h*.5,y+rad*q*.5+drop,2.5,O)})
 
 }else glint(x,y)
 })
-if(wait>0&&show===1&&(wait-=d)<=0){show=2;b=[];n=0;hits=0;v=[[100,158],[188,143],[255,91],[343,76],[407,140],[483,109],[211,276],[291,261],[367,291],[439,251],[518,268]]}
+if(wait>0&&show===1&&(wait-=d)<=0){show=2;b=[];n=0;hits=0;held=false;aim=-1;v=[[100,158],[188,143],[255,91],[343,76],[407,140],[483,109],[211,276],[291,261],[367,291],[439,251],[518,268]]}
 pulses=pulses.filter(e=>(e[2]+=d)<.68)
 for(let [x,y,t] of pulses)each(28,i=>o(x+105*cos(i*Q/28)*min(1,t*2.4),y+105*sin(i*Q/28)*min(1,t*2.4),max(.3,3-4*t),O))
 for(let i=0;i<4;i++){
@@ -6118,31 +6145,48 @@ for(let i=0;i<4;i++){
  if(i<4-hits){glint(x,24,O);disc(x,24,3,3,W)}
  else disc(x,24,4,4,'#875272')
 }
-if(aim>=0){let [x,y]=v[aim]
+let points=0
+if(aim>=0){
+ const [x,y]=v[aim]
  each(40,i=>o(x+105*cos(i*Q/40),y+105*sin(i*Q/40),2.8,W))
- v.forEach(([a,z],j)=>{if(!b[j]&&near(a,z,x,y,105))glint(a,z-26,M)})
+ v.forEach(([a,z],j)=>{
+  if(b[j]||!near(a,z,x,y,105))return
+  points++
+  // A small bracket over every included star stays above the fingertip.
+  const top=z-34
+  l(a-8,top-4,a,top+1,I,9);l(a,top+1,a+8,top-4,I,9)
+  l(a-8,top-4,a,top+1,M,5);l(a,top+1,a+8,top-4,M,5)
+ })
 }
-if(hits===4&&n<v.length&&!b.some(z=>z>0)){hits=0;n=0;b=[];fail=1.55}
-fail-=d
-s(fail>0?'Try again. Aim for a cluster.':'Show '+show+' / 2 • '+n+' stars • '+(4-hits)+' sparks left')
-},(x,y)=>{
-if(hits<4)aim=v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44))
-},(x,y)=>{if(hits<4)aim=v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44))},(x,y)=>{
-aim=hits<4?v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44)):-1
-if(aim<0)return
-let [X,Y]=v[aim];aim=-1;hits++;fail=0;if(!instant)pulses.push([X,Y,0])
-v.forEach(([x,y],i)=>{if(!b[i]&&near(x,y,X,Y,105))b[i]=.01})
-},()=>aim=-1]})
+if(hits===4&&n<v.length&&!b.some(z=>z>0)&&!fail){fail=1.45;ping()}
+if(fail){
+ const before=fail
+ fail=max(0,fail-d)
+ // Leave the missed stars visible before restocking the sparks.
+ if(before>.86&&fail<=.86){hits=0;n=0;b=[]}
+}
+const prefix='Show '+show+' / 2 • '
+s(wait>0?'Sky cleared!':fail>.86?'Missed '+(v.length-n)+' • Try a cluster':points?'Release for '+points+(points===1?' star':' stars'):held?'Lift here to cancel':prefix+n+' / '+v.length+' • '+(4-hits)+' sparks')
+},press,preview,(x,y)=>{
+ if(!held)return
+ held=false
+ const id=target(x,y);aim=-1
+ if(id<0)return
+ const [X,Y]=v[id]
+ hits++;fail=0
+ if(!instant)pulses.push([X,Y,0])
+ v.forEach(([x,y],i)=>{if(!b[i]&&near(x,y,X,Y,105))b[i]=.01})
+},()=>{retouch=held;held=false;aim=-1},()=>retouch]})
 make('🧵','The patch pocket','sewing stitch embroidery scarf sweater pocket fabric thread needle',
 'You mended the hole in my coat with a scrap of your old school scarf. On cold mornings I slide my hand into the pocket and feel the stripes from the wrong side. Nobody else knows they are there.',
 'The pilot tore a pocket climbing into the balloon.',
 'The new pocket is just big enough for a postcard.',
-'Sew the two edges together. Tap a hole on the left, then the hole with the same symbol on the right. Join all four.',
-({r,o,w,l,s,a})=>{
-let m=[2,0,3,1],v=[],k=-1,n=0,h=0,close=0,tip=null,z=['★','♥','●','◆'],u=[O,P,M,W],Y=i=>56+i*81
+'Tap a left symbol, then its match on the right. You can also drag between them. Sew all four pairs.',
+({r,o,w,l,s,a,ping})=>{
+let m=[2,0,3,1],v=[],k=-1,n=0,h=0,close=0,tip=null,grip=false,prior=-1,retry=-1,retouch=false,z=['★','♥','●','◆'],u=[O,P,M,W],Y=i=>56+i*81
 return [(t,d)=>{
 h=max(0,h-d)
-close=instant?n*28:close+(n*28-close)*(1-Math.exp(-d*9))
+if(!grip)close=instant?n*28:close+(n*28-close)*(1-Math.exp(-d*9))
 let j=close,L=160+j,H=461-j
 r(82,13,L-27,332,'#a04864',12);r(H-48,13,592-H,332,'#356f7b',12)
 each(11,i=>{chip(83,20+30*i,L-29,12,'#ef818e49');chip(H-46,20+30*i,587-H,12,'#83d4ca44')})
@@ -6150,49 +6194,84 @@ for(let x=95;x<L+47;x+=23){chip(x,16,9,322,'#ffb69d33');chip(620-x,16,9,322,'#5b
 each(16,i=>{l(L-47,18+20*i,L-47,28+20*i,W,3);l(H+44,18+20*i,H+44,28+20*i,M,3)})
 each(4,i=>{
 let y=Y(i),p=Y(m[i])
-if(v[i]){l(L,y,H,p,I,12);l(L,y,H,p,u[i],7)}
-for(let [x,d] of [[L,y],[H,p]]){
-disc(x,d,34,34,k===i?O:I);disc(x,d,30,30,k===i?W:'#c68469');disc(x,d,26,26,I);stamp(v[i]?'✓':z[i],x,d,31,u[i])
+if(v[i]){
+ l(L,y,H,p,I,12);l(L,y,H,p,u[i],7)
+ // Thread catches the light between the holes.
+ each(10,j=>{const f=(j+.5)/10;chip(L+(H-L)*f-1,y+(p-y)*f-3,3,4,'#fff5cb99')})
 }
-if(k===i){let [x1,y1]=tip||[L+46,y+18*sin(t*6)]
+for(let [x,d] of [[L,y],[H,p]]){
+const chosen=k===i&&x===L,miss=x===H&&h&&retry===i
+disc(x,d,34,34,miss?'#ff6378':chosen?O:I);disc(x,d,30,30,chosen?W:'#c68469');disc(x,d,26,26,I)
+stamp(v[i]?'✓':z[i],x,d,31,u[i])
+if(miss){disc(x+22,d-20,13,13,I);l(x+16,d-26,x+28,d-14,W,4);l(x+28,d-26,x+16,d-14,W,4)}
+}
+if(k===i){let [x1,y1]=tip||[L+46,y+(instant?0:13*sin(t*6))]
 l(L,y,x1,y1,u[i],6);l(x1,y1,x1+24,y1-22,W,5)}
 })
 if(n>0)each(n,i=>{let x=94+31*i;r(x,334,23,6,M,3)})
-s(n+' / 4 • '+(h?'Match the shapes':k<0?'Pick a left stitch':'Find '+z[k]+' on the right'))
+s(n+' / 4 • '+(k<0?'Pick a left stitch':(h?'Try again • ':'')+'Find '+z[k]+' on the right'))
 },(x,y)=>{
-let i=cl(round((y-56)/81),0,3)
-if(x<310){if(!v[i]&&near(x,y,160+close,Y(i),46)){k=i;h=0;tip=[x,y]}}
-else stitch(x,y)
-},(x,y)=>{if(k>=0)tip=[x,y]},(x,y)=>{if(tip&&x>=310)stitch(x,y);tip=null},()=>tip=null]
-function stitch(x,y){
-if(k>=0){
-if(near(x,y,461-close,Y(m[k]),46)){v[k]=1;k=-1;h=0;a(x,y,++n===4)}else h=1
-}
-}})
+ prior=k;retouch=false;grip=false
+ const i=cl(round((y-56)/81),0,3)
+ if(x<310){
+  if(v[i]||!near(x,y,160+close,Y(i),46))return
+  k=i;h=0;ping(true)
+ }else if(k<0||!near(x,y,461-close,Y(i),46))return
+ grip=true;tip=[x,y]
+},(x,y)=>{if(grip)tip=[x,y]},(x,y)=>{
+ if(!grip)return
+ grip=false;tip=null
+ if(x<310)return
+ const row=cl(round((y-56)/81),0,3)
+ if(!near(x,y,461-close,Y(row),46))return
+ if(m[k]===row){v[k]=1;k=-1;h=0;a(x,y,++n===4)}
+ else{retry=m.indexOf(row);h=.95;ping()}
+},()=>{retouch=grip;if(grip)k=prior;tip=null;grip=false},()=>retouch]
+})
 make('🧋','Pearl divers','boba bubble tea milk tea straw pearls drink jasmine tapioca mango',
 'The tea shop had two chairs and one of them was occupied by a sleepy orange cat. We took turns sitting down, trading our drinks each time. That was how we discovered we both liked yours better.',
 'The last six pearls are hiding under the ice.',
 'The pilot wipes a milk moustache off the goggles.',
-'Drag the straw over each dark pearl to sip it up. Ice blocks the straw, so wait for a clear spot.',
-({look,r,l,w,o,a,s})=>{
+'Hold the straw over a pearl until the ring fills. Slide to the next one. Move around the ice to sip all six.',
+({look,r,l,w,o,a,s,E,ping})=>{
 let X=302,Y=88,J=0,b=[0,0,0,0,0,0],n=0,h=0
-function aim(x,y){X=cl(x,146,469);Y=cl(y,75,285);J=1}
+let selected=-1,progress=0,blocked=false,regrip=false
+function finish(){J=0;selected=-1;progress=0;blocked=false}
+function aim(x,y){
+ if(x<104||x>508||y<36||y>331){finish();return}
+ X=cl(x,146,469);Y=cl(y,75,285);J=1;regrip=false
+}
 return [(t,d)=>{
 r(108,52,396,276,I,60);r(117,59,378,258,flavorBook[look?.flavor]?.[1]||'#ffc57a',52);
 if(look){
- studioPaint(c,look,56,112,88,.08*sin(t*2))
+ studioPaint(c,look,56,112,88,instant?0:.08*sin(t*2))
  for(let i=0;i<6;i++){
-  o(156+i*58,287+4*sin(t+i),7,'#ffffff50');o(156+i*58,285+4*sin(t+i),4,'#ffffff80')
+  o(156+i*58,287+4*sin(instant?i:t+i),7,'#ffffff50');o(156+i*58,285+4*sin(instant?i:t+i),4,'#ffffff80')
  }
 }
 r(126,66,361,31,'#ffeac3',13)
-each(11,i=>o(150+i*31,96+4*sin(t*4+i),18,'#ffeac3'))
-each(18,i=>o(156+i*18,276-(i*86+t*27)%190,4,W))
+each(11,i=>o(150+i*31,96+4*sin(instant?i:t*4+i),18,'#ffeac3'))
+each(18,i=>o(156+i*18,276-(i*86+(instant?0:t*27))%190,4,W))
 let ice=[0,1,2].map(i=>[195+110*i+49*sin(t+i),172+67*cos(1.7*t+i*2)])
-let jam=ice.some(([x,y])=>near(X,Y,x,y,37)),sipping=[]
+const jam=J&&ice.some(([x,y])=>near(X,Y,x,y,37)),sipping=[]
+if(jam&&!blocked)ping()
+blocked=jam
+let target=-1,radius=E?48:42
+const points=b.map((p,i)=>{
+ const x=196+110*(i%3)+31*cos(t+i),y=134+110*floor(i/3)+28*sin(t*1.4+i)
+ const distance=Math.hypot(X-x,Y-y)
+ if(J&&!p&&!jam&&distance<radius){radius=distance;target=i}
+ return [x,y]
+})
+if(target!==selected){selected=target;progress=0}
+if(selected>=0){
+ progress=min(1,progress+d/(E?.13:.19))
+ if(progress>=1){
+  b[selected]=.01;a(...points[selected]);selected=-1;progress=0
+ }
+}
 b.forEach((p,i)=>{
-let x=196+110*(i%3)+31*cos(t+i),y=134+110*floor(i/3)+28*sin(t*1.4+i)
-if(J&&near(x,y,X,Y,44)&&!jam&&p===0){b[i]=.01;a(x,y)}
+let [x,y]=points[i]
 if(p>0&&p<1){
  b[i]=min(1,b[i]+d*1.8)
  if(b[i]>=1)a(X,28,++n===6)
@@ -6208,9 +6287,12 @@ for(let j=5;j<Y-10;j+=23)l(X-10,j,X+10,j+9,'#ffd7bd',7)
 l(X-6,0,X-6,Y,'#ffffff90',3);o(X,Y,14,I);o(X,Y,10,jam?R:J?M:'#6d3c57')
 sipping.forEach(p=>pearl(X,Y*(1-p),11,'#774366',I))
 if(jam){l(X-4,Y-4,X+4,Y+4,W,3);l(X-4,Y+4,X+4,Y-4,W,3)}
-if(J&&!jam&&!instant)each(5,i=>{const a=Q*i/5+t*2;o(X+24*cos(a),Y+24*sin(a),2,W)})
-s(n+' / 6 • '+(jam?'Ice in the way':'Drag to sip'))
-},aim,aim,()=>J=0,()=>J=0]})
+if(selected>=0)each(12,i=>{
+ const x=X+32*cos(Q*i/12-PI/2),y=Y+32*sin(Q*i/12-PI/2)
+ o(x,y,6,I);o(x,y,4,i<12*progress?M:W)
+})
+s(n+' / 6 • '+(jam?'Move off the ice':selected>=0?'Hold to sip':'Hold over a pearl'))
+},aim,aim,finish,()=>{regrip=!!J;finish()},()=>regrip]})
 })();
 
 ;family=5;
@@ -25820,11 +25902,11 @@ const firstAction={
  77:"Tap all four friends, then Snap.",
  78:"Drag bands to the guides. Center the flowers.",
  79:"Pick one color. Drag another onto the star.",
- 80:"Drag each paper tip to the center.",
+ 80:"Tap the gold tip, then the center.",
  81:"Drag a gear between its neighbors.",
- 82:"Hold to preview. Light all stars in four tries.",
+ 82:"Hold a star to aim. Release to light its neighbors.",
  83:"Tap matching holes on opposite sides.",
- 84:"Drag the straw over each pearl.",
+ 84:"Hold over a pearl. Avoid the ice.",
  85:"Tap to cast. Tap again when the float dips.",
  86:"Choose sun or rain. Tap matching pots.",
  87:"Rub the mud. Tap the shower.",
@@ -26021,7 +26103,7 @@ function coach(g){
  [[.62,154,278],[1.42,303,277,154,115,.84],[3.1,154,278],[3.92,452,277,303,119,.87]],
  [[.67,447,177,304,177,.73],[1.98,304,321,304,177,.73],[3.29,160,177,304,177,.73],[4.6,304,33,304,177,.73]],
  [[.87,472,263,302,92,1.02],[3.55,144,267,302,92,.81]],[[.72,181,136,181,136,.84],[2.45,460,122,460,122,.62]],
- [[.76,160,55],[1.51,461,218]],[[.72,302,83,196,153,.91]],
+ [[.76,160,55],[1.51,461,218]],[[1.18,302,83,396,106,.93,[[349,89],[396,106]]]],
  [[.52,352,182],[2.12,355,177]],
  [[.55,223,51],[1.28,100,222],[1.8,376,49],[2.45,300,222]],
  [[.7,177,102,252,101,.5],[1.33,252,101,177,101,.36],[2,332,95,407,95,.4],[2.56,407,95,332,95,.44]],
