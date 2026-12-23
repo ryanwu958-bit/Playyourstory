@@ -2505,23 +2505,29 @@ q(n+'/8 · '+(j?'In the air':dest===4||dest===0?'Jump to the gold bank':reach()?
 trip('Pearl Diver','🤿','dive snorkeling swim pool scuba reef ocean beach underwater',
 'You spent ten minutes trying to point out a tiny silver fish under the pier. Through the fog on my goggles I could only make out your hand, opening and closing like an excited little mouth.',
 'Three pearls slipped out of the mermaid’s locket.','Our last bubble carries the locket back to the surface.',
-'Touch and steer to gather three pearls. Return to the surface before you run out of air or lose the last pearl from that dive.',
+'Tap or drag to gather three pearls. Tap the air bar to swim straight up. Return to the surface before you run out of air or lose the last pearl from that dive.',
 ({N,r,p,w,d,l,hit,q,wave,e,tone,retry})=>{
 let x=300,y=81,a=x,v=y,o=1,back=0,held=null,K=[[62,282],[291,226],[535,290]]
-function point(i,j){if(back)return;a=B(i,29,571);v=B(j,73,305)}
+function point(i,j){if(back)return;a=j<55?x:B(i,29,571);v=B(j,73,305)}
 return{tap:point,move:point,draw(t,b){
 if(instant)t=0
 wave(64,t);r(0,316,600,44,'#cf9359');each(6,i=>{let u=(143*i+t*23)%680-40,v=105+i*24+16*S(t*1.7+i);r(u-16,v-7,30,14,'#75cdd8',7);l(u-16,v,u-23,v-7,'#75cdd8',4);l(u-16,v,u-23,v+7,'#75cdd8',4);d(u+7,v-1,2,ink)});each(33,i=>d(18*i,325+11*C(i*6.6),3+i%6,i%3?cream:'#f7ad73'))
 each(12,i=>{let h=307-i%4*9,j=i*52+8*S(i+3*t);l(i*52,323,j,h,mint,7);l(j,h+9,j-11,h,red,4);l(j,h+6,j+9,h-6,red,4)})
 let h=back?73:v,u=M(1,161*b/X(.1,H(a-x,h-y)))
 x+=(a-x)*u;y+=(h-y)*u
-if(y<90){o=1;back=0;held=null}
+if(y<90){if(o<.95)tone(72);o=1;back=0;held=null}
 else if(!back&&(o=X(0,o-b/(e?10:5)))===0){
  back=1;v=73;a=x
  if(held){K.push(held);held=null;retry();tone(47,'Out of air! One pearl fell back.')}
  else tone(46,'Out of air · returning to the surface')
 }
-r(143,16,314,28,ink,12);r(149,21,302*o,18,o<.27?red:mint,8)
+r(143,13,314,34,ink,12);r(149,18,302*o,24,o<.3?red:mint,8)
+for(let i=1;i<10;i++)r(149+i*30,18,2,24,'#30162d44')
+if(K.length&&o>=.3&&!back){r(469,12,112,36,ink,8);w('Air ↑',525,30,19,cream)}
+if(!back&&H(x-a,y-v)>42){
+ for(let i=1;i<6;i++)d(x+(a-x)*i/6,y+(v-y)*i/6,2.5,cream)
+ d(a,v,8,ink);d(a,v,5,sun)
+}
 for(let [i,j] of K){
  d(i,j,28+2*S(t*4+i),'#ffdee472')
  oval(i,j+12,25,10,'#6b4772');oval(i,j+9,23,9,'#ff99a0')
@@ -2531,6 +2537,7 @@ for(let [i,j] of K){
 }
 // Keep the surface cue separate from the collected pearls.
 if(!K.length||o<.3||back){
+ if(!back&&o<.3&&o+b/(e?10:5)>=.3)tone(53)
  r(469,12,112,36,ink,8);w('Surface',525,30,19,cream)
  for(const i of [193,407]){
   const y=80+(instant?0:4*S(t*5))
@@ -2548,13 +2555,24 @@ if(!K.length&&y<90)hit(x,y,4)
 trip('First Tracks','🎿','ski snow skiing winter mountain slalom vacation christmas',
 'The first time we went skiing you stayed on the little slope with me all afternoon. Even the lift attendant knew our names. When I finally made one whole turn you fell over cheering.',
 'Fresh snow has buried the trail to the lodge.','There are two thin tracks in the snow for the others to follow.',
-'Tap each snow band to set a turn. Pass through all three stars and avoid rocks. Tap Ski for each of three runs.',
+'Tap or drag across each snow band to set a turn. Pass through all three stars and avoid rocks. Tap Ski for each of three runs.',
 ({N,r,p,w,d,l,hit,q,e,tone})=>{
 let stops=[180,180,180],go=0,P=[[92,263,151],[267,126,223],[120,235,84]],Y=i=>116+90*i,
 A0=()=>P[N()],rock=i=>A0()[i]<155?330:61,blocked=i=>A(stops[i]-rock(i))<33,
 ok=i=>!blocked(i)&&A(stops[i]-A0()[i])<(e?56:32)
-return{tap(x,y){if(go)return;if(x>449&&y>242){go=.001;tone(67)}
-else if(x<440){let i=B(R((y-116)/90),0,2);stops[i]=B(x,43,389);tone(60+3*i)}},
+let row=-1
+function steer(x){
+ if(row<0||go)return
+ const was=ok(row)
+ stops[row]=B(x,43,389)
+ if(!was&&ok(row))tone(70+row*2)
+}
+return{tap(x,y){
+ row=-1
+ if(go)return
+ if(x>=438&&y>239){go=.001;tone(67)}
+ else if(x<430&&y>65){row=B(R((y-116)/90),0,2);tone(60+3*row);steer(x)}
+},move:steer,up(x){if(Number.isFinite(x))steer(x);row=-1},cancel(){row=-1},
 draw(t,b,elapsed){
 if(instant)t=0
 r(17,20,399,326,'#d2ecf7ef',19)
@@ -2567,7 +2585,7 @@ oval(a,y+13,32,7,'#7c9fc0');poly(ink,a-27,y+12,a-17,y-12,a+3,y-23,a+19,y-8,a+25,
 poly('#716590',a-23,y+9,a-14,y-9,a+3,y-20,a+16,y-7,a+21,y+10)
 poly(cream,a-17,y-6,a+3,y-20,a+16,y-7,a+7,y-9,a-2,y-4,a-9,y-8)
 d(x,y,27+3*S(t*4),cream);pixelCharm('⭐',x,y,39,t)
-if(go&&i+1<=go){
+if(go&&i+1<=go&&ok(i)){
  d(x,y,13,ink);d(x,y,10,mint)
  l(x-6,y,x-2,y+5,ink,3);l(x-2,y+5,x+6,y-5,ink,3)
 }
@@ -2595,6 +2613,7 @@ for(const side of [-1,1]){
 }
 p(x,y,.8,go?'run':'idle',slope<0?-1:1)
 q(go?'Skiing…':N()+'/3 runs · '+([0,1,2].every(ok)?'Ready to ski!':'Line up each star'))
+if(go&&f<3&&f-j+1.1*elapsed>=1&&ok(j))tone(69+j*3)
 if(go&&f-j+1.1*elapsed>=1&&blocked(j)){tone(46,'Clipped the rock! Tap nearer the star.');go=0}
 if(go&&(go+=elapsed*1.1)>3.1){go=0;if([0,1,2].every(ok)){stops=[180,180,180];hit(313,315,3)}else tone(48,'Move the red gates closer to the stars.')}
 }}
@@ -2603,18 +2622,23 @@ trip('Lift 17','🚡','hotel elevator cable car lift tower floors city',
 'Room 1704 was right by the elevator. Every single ding made you sit up in bed and whisper “Room service?” even though we had only ordered one plate of fries and it had arrived an hour ago.',
 'The hotel lift keeps getting called to the wrong floors.','Everyone is home and the night desk can rest.',
 'Tap a floor to pick up a suitcase, then deliver it to the gold star. Carry one at a time.',
-({N,r,p,w,d,l,hit,q,badge})=>{
+({N,r,p,w,d,l,hit,q,badge,tone})=>{
 let y=307,k=0,m=-1,requested=false,T=[2,4,1],D=[3,0,2],Y=i=>307-65*i
-return{tap(x,j){if(x>=108&&x<=492){
- k=B(R((307-j)/65),0,4);requested=true
+return{tap(x,j){if(x>=95&&x<=505&&j>=14&&j<=340){
+ const floor=B(R((307-j)/65),0,4)
+ if(requested&&(m<0?!T.includes(floor):D[m]!==floor)){
+  tone(46,m<0?'Pick a floor with a bag':'Take this bag to floor '+(D[m]+1));return
+ }
+ k=floor;requested=true;tone(57+k*2)
 }},draw(t,b,elapsed){
 if(instant)t=0
 y+=B(Y(k)-y,-elapsed*146,elapsed*146)
 // Resolve a stop only once. A delivery need not pick up another bag on that floor.
 if(requested&&y===Y(k)){
  requested=false
- if(m<0&&T.includes(k)){m=T.indexOf(k);T[m]=-1}
+ if(m<0&&T.includes(k)){m=T.indexOf(k);T[m]=-1;tone(72)}
  else if(m>=0&&D[m]===k){m=-1;hit(370,y,3)}
+ else tone(46,m<0?'No suitcase here':'Try floor '+(D[m]+1))
 }
 r(146,11,310,338,ink,12);for(let i of [119,481])each(9,j=>{let v=31+j*37;d(i,v,10,ink);d(i,v,5,j===8-k*2?mint:sun)})
 each(5,i=>{
@@ -2624,6 +2648,7 @@ each(5,i=>{
  each(8,a=>r(169+a*18,v-21,2,41,'#9adeff22'))
  badge(199,v,i+1,i===k?'#138161':ink)
  if(dest){
+  r(162,v-26,148,49,'#ffd76233',5)
   const at=T.includes(i)?244:268
   glow(at,v,33,'#ffcc66');pixelCharm('⭐',at,v+2*S(t*4),44,t)
  }
@@ -2649,10 +2674,16 @@ q(N()+'/3  ·  '+(m<0?'Pick a suitcase':'Deliver to floor '+(D[m]+1)))
 trip('Midnight Express','🚂','railroad train rails station track railway travel conductor',
 'The night train stopped in a town with no platform lights. You counted the windows glowing on the hill and picked out the one with a crooked chimney. We planned our whole kitchen before the train moved again.',
 'The midnight express needs a conductor for five late stops.','Every carriage has a little light in its window.',
-'Tap anywhere to cycle tracks. Line up with the lit platform before the engine reaches the fork.',
+'Tap a platform directly or tap elsewhere to cycle tracks. Line up with the lit platform before the engine reaches the fork.',
 ({N,r,p,w,d,l,hit,q,badge,e,tone,detail})=>{
 let x=44,i=0,on=0,settle=0,Y=k=>82+k*100
-return{tap(){if(x<290&&settle<=0){on=1;i=(i+1)%3;tone(60+i*4);settle=.115}},draw(t,b,elapsed){
+return{tap(u,v){
+ const direct=u>=451&&v>=32&&v<=332
+ if(x<290&&(direct||settle<=0)){
+  on=1;i=direct?B(R((v-82)/100),0,2):(i+1)%3
+  tone(60+i*4);settle=.115
+ }
+},draw(t,b,elapsed){
 if(detail?.platform||detail?.train){
  const msg=detail.platform?'Platform '+detail.platform:'Last train'
  // A station sign on freestanding posts, outside every track.
@@ -2665,17 +2696,20 @@ if(detail?.platform||detail?.train){
 }
 settle-=b
 let k=[1,2,1,0,2][N()]
-r(115,26,206,39,ink,11);w(on?x<290?'Select track '+(i+1):'Track '+(i+1)+' locked':'Tap to depart',218,46,20,cream)
+r(115,26,206,39,ink,11);w(on?x<290?'Track '+(i+1):'Track '+(i+1)+' locked':'Tap to depart',218,46,20,cream)
 for(let j of [-1,0,1,2]){let h=j<0?18:290,v=j<0?290:503,y=j<0?182:Y(j)
 each(10,i=>{let t=i/10,u=h+(v-h)*t,b=182+(y-182)*t;l(u,b-15,u,b+15,'#9c654d',10)});l(h,182,v,y,ink,24);l(h,182,v,y,j===i||j<0?mint:'#ac9a88',12)
 for(let side of [-1,1])l(h,182+side*7,v,y+side*7,'#ffe5b8',1.6)
 if(j>=0){
  badge(520,y,j===k?'':j+1,j===k?'#097669':ink)
- if(j===k)pixelCharm('⭐',520,y,36,instant?0:t)
+ if(j===k){pixelCharm('⭐',534,y,33,instant?0:t);w(String(j+1),502,y,22,cream)}
  if(j===k){d(565,y,11,ink);d(565,y,instant?7:7+S(t*5),sun)}
 }}
 x+=(x<290?b:elapsed)*on*(e?84:105+N()*8)
 let y=182+100*(i-1)*X(0,x-290)/213
+if(on&&x<290){
+ r(121,57,194,5,'#71475d',2);r(121,57,194*(290-x)/246,5,i===k?mint:sun,2)
+}
 if(!instant)each(4,j=>d(x-j*11,y-44-j*11+S(t*7+j)*3,5+j,cream))
 r(x-34,y-60,41,47,lake,7);r(x-39,y-62,50,7,sun,3);r(x+20,y-40,12,25,ink,3);p(x-12,y-9,.8);r(x-34,y-19,75,24,red,6);d(x-14,y+6,9,ink);d(x+24,y+6,9,ink)
 each(2,z=>{let u=x-14+38*z
@@ -19647,7 +19681,23 @@ const outings={
   story:'Every mitten in the neighborhood has come out to help. Even the wind wants a turn.',ending:'I take your hand. Our little friend can keep the scarf.',
   goal:'Tap anywhere to drop each piece. The wind moves it sideways. Line up the gold dot with the two flags to build your snow friend.',
   tip:'Drop when gold is between the flags',demo:[[1.18,300,283],[2.61,300,283],[4.3,300,283]],
-  choices:[['bunny','Bunny','rabbit(?:s)?|bunn(?:y|ies)|兔'],['cat','Cat','cats?|kittens?|kitty|猫'],['bear','Bear','bears?|熊'],['bird','Penguin','penguins?|企鹅'],['carrot','Carrot','carrots?|classic|胡萝卜']]}
+  choices:[['bunny','Bunny','rabbit(?:s)?|bunn(?:y|ies)|兔'],['cat','Cat','cats?|kittens?|kitty|猫'],['bear','Bear','bears?|熊'],['bird','Penguin','penguins?|企鹅'],['carrot','Carrot','carrots?|classic|胡萝卜']]},
+ grove:{id:86,title:'Windowsill club',label:'Houseplants',icon:'🪴',
+  rx:'house ?plants?|indoor plants?|plant shops?|plant nurser(?:y|ies)|succulents?|cact(?:us(?:es)?|i)|monsteras?|snake plants?|aloe vera|potted plants?|terrariums?|盆栽|仙人掌|多肉|龟背竹|芦荟',
+  examples:'We picked out a tiny cactus at the plant shop. You gave it a name on the walk home.',
+  story:'Our little pots share a very tricky set of blinds.',ending:'Nine leafy faces lean into the morning light.',
+  goal:'Turn every square gold. Tap a pot to switch light and shade for it and its neighbors above, below and beside it. Light three windows.',
+  tip:'Tap a pot to flip a plus • turn all gold',
+  demo:[[.65,300,180],[2,190,70],[3.12,410,290]],
+  choices:[['aloe','Aloe','aloe(?: vera)?|芦荟'],['swiss','Monstera','monsteras?|swiss cheese plants?|龟背竹'],['snake','Snake plant','snake plants?|虎尾兰'],['rose','Echeveria','echeverias?|succulents?|多肉'],['spike','Cactus','cact(?:us(?:es)?|i)|仙人掌']]},
+ capsule:{id:133,title:'Pocket parade',label:'Capsule toys',icon:'🎁',
+  rx:'gacha(?:pon| machines?)?|gashapon|capsule toys?|toy capsules?|capsule machines?|blind boxes|blind box|扭蛋|盲盒',
+  examples:'We got matching dinosaur capsule toys at the station. Yours rode home on your shoulder.',
+  story:'The tiny parade only stops when we tap the brake.',ending:'Three new passengers peek out of your coat pocket.',
+  goal:'Tap anywhere to brake when the gold dot reaches the striped gate at the top. The toy coasts to the dot. Collect three matching toys.',
+  tip:'Brake when gold reaches the top gate',
+  demo:[[1.1,470,246],[3.25,470,246],[4.79,470,246]],
+  choices:[['dino','Dinosaur','dinosaurs?|dinos?|t rex|恐龙'],['robot','Robot','robots?|机器人'],['ghost','Ghost','ghosts?|幽灵'],['chick','Chick','chicks?|ducks?|ducklings?|小鸡|小鸭'],['mush','Mushroom','mushrooms?|toadstools?|蘑菇']]}
 }
 function outingRead(src,pos,addLook){
  for(const [kind,o] of Object.entries(outings)){
@@ -19670,6 +19720,68 @@ function outingArt(p,kind,k){
   if(b){p.strokeStyle=ink;p.lineWidth=b;p.stroke()}
  }
  const shape=(col,...pts)=>{p.beginPath();p.moveTo(pts[0],pts[1]);for(let j=2;j<pts.length;j+=2)p.lineTo(pts[j],pts[j+1]);p.closePath();p.fillStyle=col;p.fill()}
+ if(kind==='grove'||kind==='capsule'){
+  const face=(y)=>{
+   for(const s of [-1,1]){
+    dot(50+s*15,y,4.7,ink,6);dot(49+s*15,y-2,1.7,'white')
+    dot(50+s*23,y+8,5,'#ff8b96',3)
+   }
+   dot(50,y+6,5,ink,4);dot(50,y+8,3,'#ff7690',2)
+  }
+  if(kind==='grove'){
+   const green='#238875',lime='#abed85'
+   if(k==='spike'){
+    for(const i of [-1,1]){
+     box(39+24*i,34,23,18,green,8,4);box(42+30*i,22+i*5,16,24,lime,8,4)
+    }
+    box(33,11,34,51,green,16,4);box(39,15,10,39,lime,6)
+    for(let i=0;i<6;i++)dot(40+i%3*10,27+13*(i>>1),2,cream)
+    for(let i=0;i<5;i++)dot(58+7*Math.cos(i*1.257),13+7*Math.sin(i*1.257),5,red)
+    dot(58,13,5,gold)
+   }else if(k==='swiss'){
+    for(const s of [-1,1]){
+     const x=50+s*18,y=29+s*7
+     dot(x,y,23,green,21,4);dot(x-4,y-6,14,mint,11)
+     for(const j of [-1,1])dot(x+10*j,y,3,ink,6)
+     shape(ink,48,58,x-2,y-6,x+3,y-5,53,58)
+    }
+   }else if(k==='rose'){
+    for(let i=0;i<9;i++){
+     const a=i*2.4,t=31-i*2.7
+     dot(50+t*Math.cos(a),32+t*.6*Math.sin(a),14,i%2?mint:'#74bca1',13,3)
+    }
+    dot(50,34,10,lime,9,3)
+   }else for(const i of [-2,2,-1,1,0]){
+    const x=50+i*(k==='snake'?14:21),y=6+Math.abs(i)*(k==='snake'?5:13)
+    shape(ink,29,58,x,y-4,72,58);shape(i%2?green:lime,35,55,x,y+6,65,55)
+    shape('#43bc89',50,53,x,y+11,62,53)
+    if(k==='snake')for(let j=0;j<3;j++)box((x+50)/2-4,32+j*7,9,3,green)
+   }
+   box(19,53,62,41,'#de695a',11,4);box(21,57,56,32,'#ffbb77',9)
+   box(12,48,76,13,'#ff9061',5,4);box(17,51,45,4,cream)
+   face(73)
+  }else{
+   const fill={dino:mint,robot:'#8ccfff',ghost:'#fdf5ff',chick:gold,mush:cream}[k]
+   if(k==='robot'){
+    box(47,15,6,21,ink);dot(50,14,9,red,9,4)
+    for(const x of [5,78])box(x,42,17,30,gold,6,4)
+    box(14,29,72,58,fill,12,5);box(20,40,60,37,cream,9,3)
+   }else if(k==='mush'){
+    box(21,40,58,51,fill,18,5);box(6,10,88,43,red,23,5)
+    for(const x of [24,50,76])dot(x,x===50?26:36,9,cream)
+   }else{
+    if(k==='dino')for(let i=0;i<3;i++)dot(27+i*20,i===1?17:24,11,'#ff805a',11,4)
+    if(k==='chick')for(const i of [-1,1])dot(50+8*i,23,9,gold,14,4)
+    box(12,22,76,65,fill,k==='ghost'?[35,35,10,10]:32,5)
+    if(k==='ghost')for(let i=0;i<3;i++)dot(28+i*22,81,10,fill)
+    if(k==='dino')for(let i of [-1,1])dot(50+7*i,76,2,ink)
+    dot(33,35,8,'#ffffff99',4)
+   }
+   face(k==='mush'?65:53)
+   if(k==='chick')dot(50,61,11,'#f78a30',6,3)
+  }
+  return
+ }
  if(kind==='reef'||kind==='frost'){
   const snow=kind==='frost',white='#fffaf2',ice='#bce3f3'
   const eye=(x,y)=>{dot(x,y,5,ink,6);dot(x+1,y-2,1.8,white)}
@@ -19809,8 +19921,121 @@ function outingGame(kind,key,api){
  let score=0,done=false
  function point(x,y){
   fx(x,y,Y);score++;h(68+score*2,.17)
-  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':kind==='book'?'Cat rescued!':kind==='cinema'?'Bucket filled!':kind==='reef'?'Reef cleared!':kind==='frost'?'Snow stacked!':'Photo saved'))
+  s(score+' of 3 • '+(kind==='prize'?'Prize won!':kind==='fire'?'Ready to share':kind==='book'?'Cat rescued!':kind==='cinema'?'Bucket filled!':kind==='reef'?'Reef cleared!':kind==='frost'?'Snow stacked!':kind==='grove'?'Window lit!':kind==='capsule'?'Toy saved!':'Photo saved'))
   if(score===3){done=true;win()}
+ }
+ if(kind==='grove'){
+  // XOR is its own inverse. Keep the outstanding presses as a hint after a detour.
+  const rows=[[4],[0,8],[1,3,8]],near=(i,j)=>abs(i%3-j%3)+abs(Math.floor(i/3)-Math.floor(j/3))<=1
+  let todo=new Set(rows[0]),moves=0,wait=0,last=-1,pulse=0
+  const shade=i=>[...todo].reduce((v,j)=>v^Number(near(i,j)),0)
+  function tap(x,y){
+   if(done||wait||x<135||x>=465||y<15||y>=345)return
+   const i=Math.floor((x-135)/110)+3*Math.floor((y-15)/110)
+   if(todo.has(i))todo.delete(i);else todo.add(i)
+   last=i;pulse=.33;moves++
+   h(60+2*i,.12)
+   const left=Array.from({length:9},(_,j)=>shade(j)).reduce((a,b)=>a+b)
+   if(!left){wait=.68;s('All nine in the sun!')}
+   else s(left+' in shade • tap again to undo')
+  }
+  return {tap,draw(t,dt){
+   if(instant)t=0
+   if(wait>0&&(wait-=dt)<=0){
+    wait=0;point(300,180)
+    if(!done){todo=new Set(rows[score]);moves=0;last=-1}
+   }
+   pulse=Math.max(0,pulse-dt)
+   const hint=(easy||moves>=6)&&!wait?[...todo][0]:-1
+   label('Pane '+Math.min(3,score+1),67,53,110)
+   slab(482,116,104,128,I)
+   for(const j of [1,3,4,5,7]){
+    const x=534+26*(j%3-1),y=168+26*(Math.floor(j/3)-1)
+    r(x-11,y-11,22,22,j===4?W:Y,5)
+   }
+   w('Flip',534,222,20,W)
+   if(hint!=null&&hint>=0)label('Hint ♥',535,281,106,M,I)
+   slab(129,9,342,342,'#93595c')
+   for(let i=0;i<9;i++){
+    const x=190+i%3*110,y=70+110*Math.floor(i/3),dark=shade(i)
+    slab(x-53,y-53,106,106,dark?'#394768':'#ffcf64',i===hint?M:I)
+    if(dark){
+     d(x-32,y-30,11,W);d(x-27,y-34,10,'#394768')
+     for(let j=0;j<4;j++)d(x+14+7*j,y-34+6*sin(3*j),2,W)
+    }else{
+     for(let j=0;j<8;j++)d(x-32+12*cos(j*PI/4),y-31+12*sin(j*PI/4),2,W)
+     d(x-32,y-31,8,W)
+    }
+    const pop=!instant&&pulse&&last>=0&&near(i,last)?sin(PI*pulse/.33):0
+    oval(x,y+40,30,4,'#40163855')
+    icon(kind,key,x,y+6-7*pop,75+4*pop,dark?-.09:.025*sin(t*2+i))
+    if(i===hint)w('♥',x+32,y-30,24,dark?M:R)
+   }
+  }}
+ }
+ if(kind==='capsule'){
+  const toys=outings.capsule.choices.map(v=>v[0]),base=toys.indexOf(key)
+  let age=0,brake=0,from=0,miss=false
+  const speed=()=>[1.48,-1.89,2.22][Math.min(score,2)]*(easy?.73:1)
+  const angle=()=>speed()*(age-[1.28,1.61,.99][Math.min(score,2)])
+  const delta=()=>Math.atan2(sin(angle()+speed()*.18),cos(angle()+speed()*.18))
+  const width=()=>easy?.43:.32
+  function tap(){
+   if(done||brake)return
+   from=angle();miss=abs(delta())>width();brake=.001
+   h(55,.09);s('Click…')
+  }
+  return {tap,key(k){if(k!==' '&&k!=='Enter')return false;tap();return true},draw(t,dt){
+   if(instant)t=0
+   if(!done){
+    if(!brake)age+=dt
+    else if((brake+=dt)>=.72){
+     if(miss){s((delta()*speed()<0?'Too early':'Too late')+' • aim for the stripes');h(46,.14)}
+     else point(465,153)
+     brake=0;age=0
+    }
+   }
+   const u=Math.min(1,brake/.36),a=brake?from+speed()*.18*u*(2-u):angle()
+   const x=b=>213+116*sin(b),y=b=>180-116*cos(b)
+   d(213,180,172,I);d(213,180,166,'#e24c69');d(213,180,156,I)
+   d(213,180,151,'#344165')
+   for(let i=0;i<32;i++){
+    const b=PI*i/16
+    d(213+161*sin(b),180-161*cos(b),3,i%2?W:Y)
+   }
+   for(let j=0;j<5;j++){
+    const b=a+j*PI*.4
+    l(213,180,x(b),y(b),I,13);l(213,180,x(b),y(b),'#a26a8d',6)
+   }
+   d(213,180,54,I);d(213,180,49,W)
+   icon(kind,key,213,180,83)
+   for(let j=4;j>=0;j--){
+    const b=a+j*PI*.4,X=x(b),D=y(b)
+    d(X,D,37,I);d(X,D,33,j?'#b7d7ed':Y)
+    d(X,D-3,29,W)
+    icon(kind,toys[(base+j)%5],X,D,55)
+    oval(X-17,D-20,7,3,'#ffffffcc')
+   }
+   for(const v of [-1,1]){
+    const X=213+148*sin(v*width())
+    slab(X-6,6,12,45,W)
+    for(let j=0;j<3;j++)r(X-3,12+j*11,6,5,R)
+   }
+   const lead=brake?from+speed()*.18:a+speed()*.18
+   const dx=213+148*sin(lead),dy=180-148*cos(lead)
+   d(dx,dy,14,I);d(dx,dy,11,Y);d(dx-2,dy-3,3,W)
+   slab(394,52,190,250,'#a12f55')
+   label('Pocket '+score+'/3',489,83,171)
+   slab(408,112,162,79,'#462641')
+   for(let j=0;j<3;j++)d(437+j*52,151,21,'#713957')
+   for(let j=0;j<score;j++)icon(kind,key,437+j*52,151,52)
+   if(brake>.36&&!miss){
+    const v=instant?1:(brake-.36)/.36
+    icon(kind,key,x(a)+(437+52*score-x(a))*v,y(a)+(151-y(a))*v-54*sin(PI*v),57)
+   }
+   slab(411,215,156,65,brake?(miss?P:M):Y)
+   w(brake?(miss?'Miss':'Got it!'):'Brake',489,247,26,I)
+  }}
  }
  if(kind==='reef'){
   const reefs=[[[0,2],[4,12],[7,14]],[[0,6],[2,10],[4,15]],[[11,0],[6,13],[15,9]]]
@@ -20438,7 +20663,7 @@ function styledGame(g,v){
  if(!g||!v)return g
  const outing=outings[v.kind]
  if(outing)return {...g,look:v,title:outing.title,icon:outing.icon,story:outing.story,ending:outing.ending,goal:outing.goal,
-  demo:outing.demo,tip:outing.tip,timed:!['booth','book','reef'].includes(v.kind),build:api=>outingGame(v.kind,v.key,api)}
+  demo:outing.demo,tip:outing.tip,timed:!['booth','book','reef','grove'].includes(v.kind),build:api=>outingGame(v.kind,v.key,api)}
  if(v.key==='piano')return {...g,look:v,story:'The piano is waiting for a second pair of hands.',ending:'The last chord stays with us all the way home.'}
  return {...g,...(v.kind==='sky'?{demo:skyPaths[v.key].map(([x,y],i)=>[.55+.61*i,x,y])}:{}),title:v.title,story:v.story,ending:v.ending,goal:v.goal||g.goal,look:v,
   build(api){return g.build({...api,look:v})}}
@@ -21690,6 +21915,8 @@ function studioExample(v,q){
  if(outings[v.kind]){
   const o=outings[v.kind]
   const item=o.choices.find(a=>a[0]===v.key)[1]
+  if(v.kind==='grove')return 'We went to the plant shop and picked out a tiny '+item.toLowerCase()+'. You carried it home in both hands.'
+  if(v.kind==='capsule')return 'We got matching '+item.toLowerCase()+' capsule toys. You still keep yours next to your keys.'
   if(v.kind==='reef')return 'We went snorkeling and spotted a '+item.toLowerCase()+'. You kept pointing until I could see it too.'
   if(v.kind==='frost')return 'We made a '+item.toLowerCase()+' snowman. You wrapped your scarf around it on our way home.'
   if(v.kind==='book')return 'We went to a bookshop for a '+item.toLowerCase()+' book. I read you the first page and we stayed until closing.'
@@ -24596,6 +24823,8 @@ function demoTip(id){
   17:'Gold between the posts • tap to jump',18:'Trace the mint path or tap one tile at a time',
   19:'Drag to aim • release to coast',20:'Turn early • the dots follow your drift',
   21:'Hold to climb • release to glide',22:'Tap or slide to the mint arrow',23:'Lead the next log in the arrow’s direction',
+  24:'Tap the air bar to swim straight up',25:'Drag each gate to a star • then Ski',
+  26:'Take a bag to the gold star',27:'Tap the star before the fork',
   28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
   59:'Keep your eye on the sugar',60:'Check the stamps row by row',
@@ -24677,7 +24906,7 @@ function coach(g){
  [[.7,294,90,291,226,1.01],[2.15,291,226,69,281,.86]],
  [[.45,92,116],[.98,263,206],[1.54,151,296],[2.13,500,293]],
  [[.68,334,177],[2,341,112]],
- [[.63,241,138]],
+ [[.63,520,182]],
  [[1.74,349,180]],[[.55,306,184],[2.10,312,210,312,210,1.49]],
  [[.57,100,263,365,120,.96],[2.08,300,270,191,120,1.08],[4.1,500,270,215,120,.92]],
  [[.36,205,145],[2.18,146,119]],
@@ -25249,7 +25478,7 @@ function play(easy=false){
  // A paused or hidden game never consumes its celebration.
  const beat=paused?0:min(1.25,elapsed)
  // Keep the beat through short rendering stalls without skipping a note window.
- const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.look?.kind==='frost'||(g.id>=19&&g.id<=23)||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
+ const beatGame=g.look?.kind==='prize'||g.look?.kind==='fire'||g.look?.kind==='cinema'||g.look?.kind==='frost'||g.look?.kind==='capsule'||(g.id>=19&&g.id<=27)||g.id===10||g.id===11||g.id===14||(g.id>=51&&g.id<=54)
  const step=paused||over?0:beatGame?min(.105,elapsed):dt;
  if(!paused&&!over)time+=step;
  stage(g.id,instant?0:time);
