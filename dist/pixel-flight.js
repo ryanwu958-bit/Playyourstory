@@ -3304,7 +3304,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   }
  }
  const goals=[
- 'Light all nine windows','Top row 1 2 3 • bottom row 4 5 blank','Lead the water from IN to OUT',
+ 'Light all nine windows','Top 1 2 3 • Bottom 4 5 blank','Lead the water from IN to OUT',
  'Carry all three rings to post III','Begin at either lower corner','Untangle the seven ribbons',
  'Leave 4 L in the larger pail','Ferry the three passengers across','Place four queens out of one another’s reach',
  'Jump over pearls until only one remains','Complete the picture using the clues','Make eight lines of 15',
@@ -3334,13 +3334,13 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   let choices=next(s),legal=choices.find(([a])=>Array.isArray(a)?a[0]===sel&&a[1]===i:a===i);
   if(!legal){
    if(level===3&&sel>=0&&i!==sel){
-    bad=true;note('Too big • choose another post or tap again to cancel');g.tone(45,.2);return
+    bad=true;note('Too big. Try another post.');g.tone(45,.2);return
    }
    let good=choices.some(([a])=>Array.isArray(a)&&a[0]===i);
    if(i===sel){sel=-1;h=[];note(goals[level]);g.tone(56);return}
    if(sel>=0&&!good){bad=true;note(errors[level]);g.tone(45);return}
    bad=!good;sel=good?i:-1;
-   note(sel>=0?(level===5||level===11?'Now tap the second piece.':'Now choose a destination.'):level===3?'Tap a post with a ring first':level===4&&s[0]==='x'?goals[level]:errors[level]||goals[level]);
+   note(sel>=0?(level===5||level===11?'Now tap the second piece.':'Tap the destination.'):level===3?'Tap a post with a ring first.':level===4&&s[0]==='x'?goals[level]:errors[level]||goals[level]);
    g.tone(good?62:45);return
   }
   backward=false;before=s;last=at;at={};age=0;undo.push(s);s=legal[1];sel=-1;h=[];
@@ -23729,6 +23729,10 @@ body #lantern .departed :is(.hot,.bare,button){pointer-events:none!important}
 body #lantern .flight .frame:has(canvas[tabindex]){touch-action:none}
 body #lantern .flight.playing .frame canvas{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 body #lantern .flight .hud{font-variant-numeric:tabular-nums}
+body #lantern .flight .stack.cap summary{cursor:pointer;font-weight:800;min-height:40px;padding:9px 0;line-height:1.35}
+body #lantern .flight .stack.cap summary:focus-visible{outline:3px solid #a93a47;outline-offset:2px}
+body #lantern .flight .stack.cap details[open] p{margin:6px 0 10px}
+body #lantern .flight .stack.cap details[open] .writing{border-top:1px dashed #b97d66;padding-top:9px}
 body #lantern .flight.playing .stack.cap>.row>.mini:has(>button:only-child){grid-template-columns:1fr}
 /* A phone on its side gets the play area and the controls side by side.
    Keep the goal scrollable without stretching the touch coordinate system. */
@@ -25022,7 +25026,7 @@ function crossing(n,retry=false){
  const title=night?'The midnight current':'The apricot sky'
  const item=d.item||0
  let reachedAt=null,held=null,resumeY=null,seen=0,done=false,paused=false,shownTip=''
- const goal='Drag up or down to fly through five '+(item?'gold rings. Catch '+(d.joke?'“'+esc(d.joke)+'”':'the '+charmLabels[item].toLowerCase())+' in each one to earn a star.':'stars. Keep the center of the balloon on their path.')
+ const goal=item?'Fly through five rings.'+(d.joke?' Catch “'+esc(d.joke)+'”.':''):'Fly through five stars.'
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Optional throughout, including the map, a paused flight and the return.
  // Only the collected portion is retained when the player chooses to skip.
@@ -25047,12 +25051,12 @@ function crossing(n,retry=false){
   offer('skip')
   if(!f.started){
    last=0
-   $('flightdetail').textContent='Tap a height or drag to steer. Use ↑ and ↓ on a keyboard.'
+   $('flightdetail').textContent='Drag or use ↑ ↓ to steer.'
   }
   f.steer(y)
  }
  const scoreLine=()=>done&&route.haul[n-1]>f.score?'This flight '+f.score+' · Best '+route.haul[n-1]+' of 5 stars':done&&!f.score?'Your next memory is ready':'Flight '+n+' of 2 · '+f.score+' of 5 stars'
- const help=stamp(current(),'On the way to stop '+(n+1))+'<p class="to-stop">Next · '+esc(stopName(n))+'</p>'+'<p id="lf-fly-help" class="writing">'+goal+'</p><p class="muted" id="lf-flightdetail">Tap the sky or use ↑ and ↓. Flying is optional.</p>'
+ const help='<p class="to-stop">Next · '+esc(stopName(n))+'</p>'+'<p id="lf-fly-help" class="writing">'+goal+'</p><p class="muted" id="lf-flightdetail">Drag or use ↑ ↓ to steer.</p>'
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
  shell(sky+'<div class="hud" role="status" id="lf-sky-score">Touch the sky to begin · 0 of 5</div>'+closeup(help,bar),'flight',paint,title+' · '+goal)
@@ -25291,76 +25295,227 @@ function crossing(n,retry=false){
  }
 }
 
-function demoTip(id){
- if(id>=34&&id<=37)return ['One tap flips the cross of windows','Tap a neighbor to slide it into the gap','Turn the pipe where the water stops','Pick up the top ring, then tap a new post'][id-34]
- if(id>=34&&id<=50)return 'Tap Hint, then follow the gold ring'
- return ({
-  0:'Hold to aim and release to shoot',4:'Move the gold bar under the landing marker',
-  7:'Sweep back and forth until the tip reaches the rings',9:'Keep holding through each gate',
-  8:'Tap for white hurdles and hold for red',
-  10:'Alternate feet as the mint dot crosses gold',
-  11:'Guard high or low, then match the rings',
-  12:'Tap glowing holds • refill on +',
-  13:'Slide the rail • release when the marker turns mint',
-  14:'Hold anywhere • lift on gold',15:'Tap to serve • catch the falling ball in gold',
-  16:'Hold on green and release on red',
-  17:'Gold between the posts • tap to jump',18:'Trace the mint path or tap one tile at a time',
-  19:'Drag to aim • release to coast',20:'Turn early • the dots follow your drift',
-  21:'Hold to climb • release to glide',22:'Tap or slide to the mint arrow',23:'Lead the next log in the arrow’s direction',
-  24:'Tap the air bar to swim straight up',25:'Drag each gate to a star • then Ski',
-  26:'Take a bag to the gold star',27:'Tap the star before the fork',
-  28:'Tap when the landing dot is over the ledge',
-  29:'Hold to brake before touchdown',
-  30:'Match the badge • let go between the gold marks',31:'Jump on gold • hold low for flags',
-  32:'Tap a firefly and let the bar fill',33:'Match the gauge • release in mint',58:'Each flash counts, including repeats',
-  59:'Keep your eye on the sugar',60:'Check the stamps row by row',
-  66:'MOON ends in N. What starts with N?',94:'Hold to dig at a bright leaf pile',
-  91:'Visit the star first, then two blue flowers',92:'Aim where the gap will be when you land',
-  95:'Look for long ears',96:'Rest between flaps to glide down',
-  97:'Slide under the ball as it falls',98:'Pull from the frog toward a blue fly',
-  99:'Choose three pegs around a drop',100:'Wait for the penguin to stop before turning',
-  101:'Close the gate when the water meets the gold band',102:'Leave a little space, then hold still',
-  103:'Keep both pairs of feet inside the green bar',104:'Start on the left and count the time difference',
-  105:'Warm a patch twice to protect it from the next move',
-  106:'Tap when each ripple glows mint',108:'Swipe toward gold on the bounce',
-  110:'Hold to rise, release to drop',
-  113:'Pull away from the saucer to aim',114:'Slide on the lit side and release on mint',
-  115:'Cover the ring before the puck arrives',116:'Pass after the next flag appears',
-  118:'Hold on mint, lift on gold',119:'Let the bead settle after each tap',120:'Follow the beads in one stroke',
-  122:'Hold through both ropes',123:'Hold your lane past the star',
-  124:'Release inside the glowing ring',117:'Red mitts mean swipe down',
-  146:'Use the two seats on the ticket as a guide',147:'Check your speed as you pass the sign',
-  148:'You can queue a vehicle while the bridge moves',149:'Use a wall to hold one traveler still',
-  150:'Let go on amber and wait for mint',151:'After Fix, tap the wrong detail on the right',
-  152:'The triangle predicts where a release will land',153:'Save enough coins to reach the flag',
-  154:'Mirror the heights, red left and gold right',155:'Lift to rest before rounding a stall',
-  156:'Move toward the arrow and let the cabin settle',157:'Place the white dot first',
-  158:'Turn from the rider’s point of view',159:'Look for a shell where the rings cross',
-  160:'Check the planter as well as the sign',161:'Each supply can hold at most five',
-  162:'Turn until the arrow becomes a heart, then zoom',163:'Trade the quantity shown on the left',
-  164:'Release when the car and arrow face the same way',165:'Count only roofs visible from each pier',
-  166:instant?'Count the dots under each firefly':'Watch for two lights peaking together',
-  167:'Release when the slope turns mint',168:'Lead the line back to the nest',
-  169:'Tap to change tracks between berries',170:'Tap the bat again for another look',
-  171:'Line up the wings with the two gold stars',172:'Begin at the star and keep drawing',
-  173:'Each dot changes all six arms',174:'Get behind a berry to push it',
-  175:'Multiply each owl by its perch number',176:'Lift between pairs to start a new swipe',
-  177:'Plan one loop, then watch it repeat',178:'Jump only over the other color',
-  179:'Watch the white dots inside the bubble',180:'The last flower wraps to the front',
-  181:'Stay on the smooth curve at each crossing',182:'The dots trace the path through the wind',
-  183:'A mint line gives both sides room',184:'Dig from the bucket back toward the sand',
-  185:'Hold for the chime, then release',
-  186:'Swipe once per arrow, starting on the left',187:'Meet each note at the gold line',
-  188:'Copy one column at a time, then play it back',189:'Let go inside the mint band',
-  190:'Release a dash as the needle enters mint',191:'Pull the matching flower into the center',
-  192:'Count candles between cuts, including around the top',193:'The whole stack to the left flips too',
-  194:'Tap a clue to see its neighbors',195:'Save a path to the final six',
-  196:'Leave groups of four in the first bowl',197:'If the scales balance, take the spare bags',
-  198:'Let go when the stopping arrow turns mint',199:'Move the other sofas to clear the door',
-  200:'Compare the stripes and hearts on the ticket',201:'Launch beat plus rise gives the landing beat',
-  202:'Check both the paper and the tag',203:'Release when the center turns mint',
-  204:'Cover each gold slot once',205:'Remember the positions before the numbers fade'
- })[id]||'Press Start game when you’re ready'
+// Keep each first action tied to the original gift ID. Illustrated games
+// with their own mechanics supply their own instruction.
+const firstAction={
+ 0:"Hold to aim. Release to shoot.",
+ 1:"Tap to pitch. Swing on gold.",
+ 2:"Drag to aim. Release to putt.",
+ 3:"Release when the keeper moves away.",
+ 4:"Slide to meet the landing mark.",
+ 5:"Swipe up the lane to bowl.",
+ 6:"Hold at the target. Release when both lines meet.",
+ 7:"Tap to launch. Rub left and right.",
+ 8:"Tap for white hurdles. Hold for red.",
+ 9:"Drag between the flags.",
+ 10:"Alternate pedals on gold.",
+ 11:"Block high or low. Strike on the ring.",
+ 12:"Tap holds to climb. + restores grip.",
+ 13:"Slide to aim. Release on mint.",
+ 14:"Hold to flip. Release on gold.",
+ 15:"Tap the falling ball inside gold.",
+ 16:"Hold on green. Release on red.",
+ 17:"Tap when gold is between the posts.",
+ 18:"Follow the mint path to both keys.",
+ 19:"Drag to aim. Release to coast.",
+ 20:"Tap to turn between the markers.",
+ 21:"Hold to rise. Release to glide.",
+ 22:"Tap the open lane.",
+ 23:"Tap ahead of the moving log.",
+ 24:"Drag to pearls. Tap air to surface.",
+ 25:"Drag gates to stars. Tap Ski.",
+ 26:"Take each bag to its gold star.",
+ 27:"Tap the lit platform before the fork.",
+ 28:"Tap when the arc lands on the ledge.",
+ 29:"Tap to descend. Hold to brake.",
+ 30:"Drag the matching carriage into place.",
+ 31:"Tap above the rail to jump. Hold below to duck.",
+ 32:"Tap a firefly. Let the bar fill.",
+ 33:"Hold + or −. Release on the line.",
+ 34:"Tap to flip a cross. Light all nine.",
+ 35:"Tap beside the gap. Put 1–5 in order.",
+ 36:"Tap pipes to connect IN to OUT.",
+ 37:"Tap two posts. Move all rings to III.",
+ 38:"Tap a bottom corner. Use each line once.",
+ 39:"Tap two badges to uncross ribbons.",
+ 40:"Pour 4 L into the large pail.",
+ 41:"Ferry everyone right. Keep the hen safe.",
+ 42:"Place four queens without sharing a line.",
+ 43:"Jump over pearls until one remains.",
+ 44:"Paint blue runs to match the numbers.",
+ 45:"Swap numbers. Make every line total 15.",
+ 46:"Tap colors to grow the star patch.",
+ 47:"Tap mirrors to aim at the star.",
+ 48:"Set the dials. Check your guess.",
+ 49:"Use all four tickets to make 29.",
+ 50:"Tap two jars to stack matching colors.",
+ 51:"Tap the matching key on the gold line.",
+ 52:"Tap center or rim when the rings meet.",
+ 53:"Repeat the bells in order.",
+ 54:"Slide the dial to match the waves.",
+ 55:"Tap beads to stars. Sweep left to right.",
+ 56:"Trace the gold groove along the arrows.",
+ 57:"Tap two to find a pair.",
+ 58:"Count every flash. Pick the total.",
+ 59:"Tap the cup hiding the sugar.",
+ 60:"Tap the four differences.",
+ 61:"Drag the missing item into the case.",
+ 62:"Keep the moon inside the frame.",
+ 63:"Tap each word’s first and last letters.",
+ 64:"Tap the words in the original order.",
+ 65:"Tap letters to solve the clue.",
+ 66:"Start with MOON. Link last letter to first.",
+ 67:"Tap a blank, then its letter.",
+ 68:"Tap each treat when its rim turns gold.",
+ 69:"Pick a topping. Tap matching slices.",
+ 70:"Hold to pour. Release in mint.",
+ 71:"Tap to flip. Move the pan underneath.",
+ 72:"Tap flavors in ticket order.",
+ 73:"Trace the spiral. Tap six circles.",
+ 74:"Pick a bowl. Tap the matching diner.",
+ 75:"Follow the star. Reverse each lap.",
+ 76:"Swipe across each dotted line.",
+ 77:"Tap all four friends, then Snap.",
+ 78:"Drag bands to the guides. Center the flowers.",
+ 79:"Pick one color. Drag another onto the star.",
+ 80:"Drag each paper tip to the center.",
+ 81:"Drag a gear between its neighbors.",
+ 82:"Hold to preview. Light all stars in four tries.",
+ 83:"Tap matching holes on opposite sides.",
+ 84:"Drag the straw over each pearl.",
+ 85:"Tap to cast. Tap again when the float dips.",
+ 86:"Choose sun or rain. Tap matching pots.",
+ 87:"Rub the mud. Tap the shower.",
+ 88:"Tap behind the sheep to steer them.",
+ 89:"Follow with the lens. Snap on gold.",
+ 90:"Drag three boxes around six treasures.",
+ 91:"Visit a star flower, then two plain ones.",
+ 92:"Tap the next row. Avoid the logs.",
+ 93:"Join the stars in number order.",
+ 94:"Hold to dig. Numbers show distance.",
+ 95:"Tap six rabbits with pink ears.",
+ 96:"Tap to flap. Glide through five flowers.",
+ 97:"Slide under the falling ball.",
+ 98:"Drag toward a blue fly. Release to catch.",
+ 99:"Tap three pegs around a drop.",
+ 100:"Tap along a row or column to slide.",
+ 101:"Tap to close each gate on gold.",
+ 102:"Hold the yarn just ahead of the cat.",
+ 103:"Slide the umbrella over both people.",
+ 104:"Tap matching times on both clocks.",
+ 105:"Tap patches to warm the whole blanket.",
+ 106:"Tap each glowing ripple.",
+ 107:"Aim ahead of gold. Release to throw.",
+ 108:"Swipe toward gold on the bounce.",
+ 109:"Release over the float. Tap to tuck.",
+ 110:"Hold to rise. Release to slide down.",
+ 111:"Drag through a bell. Tap to catch.",
+ 112:"Tap a gap. Hold Run to cross.",
+ 113:"Pull back. Release over a saucer.",
+ 114:"Slide to aim. Release on mint.",
+ 115:"Cover the flashing ring with your glove.",
+ 116:"Tap the gold lane to pass.",
+ 117:"Tap gold mitts. Swipe down on red.",
+ 118:"Hold on mint. Release on gold.",
+ 119:"Tap either side to center the bead.",
+ 120:"Trace from gold through the white beads.",
+ 121:"Drag to aim. Release toward the basket.",
+ 122:"Tap on gold. Hold for doubles.",
+ 123:"Hold your lane through the star.",
+ 124:"Drag the baton. Release on the glow.",
+ 125:"Turn the sail into the mint arc.",
+ 126:"Tap the belt when the bun reaches the sticks.",
+ 127:"Hold to cool. Keep the needle in mint.",
+ 128:"Tap the top noodle to lift it.",
+ 129:"Tap to drop each layer into the guide.",
+ 130:"Drag the coals. Tap to flip.",
+ 131:"Press bubbles from largest to smallest.",
+ 132:"Drag slowly to the mint star.",
+ 133:"Connect three matching sweets without diagonals.",
+ 134:"Tap a roll, then a square. Avoid repeats.",
+ 135:"Tap pastries to balance the scales.",
+ 136:"Tap when a loop reaches the notch.",
+ 137:"Color the glass. Keep neighbors different.",
+ 138:"Drag the flame to the next wick.",
+ 139:"Pull up. Release in mint.",
+ 140:"Match the threads. Swipe the shuttle.",
+ 141:"Turn the heart top left. Align all four pins.",
+ 142:"Swipe rows to match both pictures.",
+ 143:"Tap coins for change. Swipe up to pay.",
+ 144:"Swipe to merge matching fruit.",
+ 145:"Pull down and left. Release on mint.",
+ 146:"Tap two seats to match the ticket.",
+ 147:"Hold to speed up. Cross signs in mint.",
+ 148:"Raise for boats. Lower for cars.",
+ 149:"Move both travelers onto their marks.",
+ 150:"Hold to tiptoe. Release on amber.",
+ 151:"Stamp matches. Tap Fix for errors.",
+ 152:"Tap to drop. Hold either side to steer.",
+ 153:"Visit each star. Finish at the flag.",
+ 154:"Tap to mirror the sailor’s flags.",
+ 155:"Drag through the lanterns in order.",
+ 156:"Slide the suitcase to level the cabin.",
+ 157:"Pick a piece. Place its white dot.",
+ 158:"Steer from the rider’s point of view.",
+ 159:"Tap shells. Find where the rings meet.",
+ 160:"Swipe to match the café. Tap the door.",
+ 161:"Pick a card. Keep supplies at zero or more.",
+ 162:"Turn and zoom to align the stars.",
+ 163:"Trade at stalls to match the list.",
+ 164:"Hold to drive. Stop inside the box.",
+ 165:"Swap towers to match both views.",
+ 166:"Tap two fireflies blinking together.",
+ 167:"Drag a slope from cloud to pot.",
+ 168:"Tap nearby squares to gather ducklings.",
+ 169:"Tap to switch tracks. Avoid thorns.",
+ 170:"Tap the bat. Pick the revealed mangoes.",
+ 171:"Drag the flock to fit the gap.",
+ 172:"Start at the star. Copy in one stroke.",
+ 173:"Tap dots to copy the small snowflake.",
+ 174:"Push the fruit onto the saucers.",
+ 175:"Move owls to balance the perches.",
+ 176:"Swipe to catch stars. Avoid rocks.",
+ 177:"Plan a loop with arrows. Tap Go.",
+ 178:"Tap frogs to swap sides.",
+ 179:"Hold to trap both blue jellies. Avoid red.",
+ 180:"Tap arrows to sort flowers by row.",
+ 181:"Follow the gold fox. Tap its den.",
+ 182:"Hold to blow. Slide to aim.",
+ 183:"Drag a fence between lambs and wolves.",
+ 184:"Dig a slope toward the bucket.",
+ 185:"Hold to orbit. Release on green.",
+ 186:"Swipe with each gold arrow.",
+ 187:"Slide to meet notes at the gold line.",
+ 188:"Tap one hole per column. Copy the tune.",
+ 189:"Hold the glowing duck. Release on green.",
+ 190:"Tap for dots. Hold for dashes.",
+ 191:"Drag the matching flower to the center.",
+ 192:"Cut three slices with equal candle counts.",
+ 193:"Tap to reverse books to the left.",
+ 194:"Place hearts to match the numbers.",
+ 195:"Match domino ends from 1 to 6.",
+ 196:"Tap how many to take. Take the last one.",
+ 197:"Pick the lighter side or the spares.",
+ 198:"Hold to roll. Release to brake.",
+ 199:"Slide sofas to free the pink one.",
+ 200:"Drag the matching sock into the basket.",
+ 201:"Tap to set the beats. Tap Toss.",
+ 202:"Tap three gifts that match both clues.",
+ 203:"Hold to turn. Release just before the star.",
+ 204:"Tap pieces to fill the gold slots.",
+ 205:"Tap balloons from highest to lowest."
+}
+function quickCue(g){
+ if(g.tip)return g.tip
+ if(g.id===68&&g.goal.startsWith('Tap the sugar jar'))return 'Tap sugar first. Then tap gold rims.'
+ if(g.id===166&&instant)return 'Tap fireflies with matching dots.'
+ return firstAction[g.id]||g.goal
+}
+function instructions(g,intro=false){
+ const keys=g.id===51?'Keys A S D F':g.id>=34&&g.id<=50?'H for hint · Backspace to undo':''
+ return '<details id="lf-rules"><summary>How to play</summary><p id="lf-goal">'+esc(g.goal)+'</p>'+
+  (keys?'<p class="muted">'+keys+'</p>':'')+
+  (intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'
 }
 function coach(g){
  let state,T=0,count=0,point=null,marker=null,glowT=-1,pending=false;
@@ -25905,9 +26060,9 @@ function launch(n){
  playclip()
 }
 function playclip(){
- const msg='Light three lanterns on the way to '+esc(places[d.place])+'. A letter is waiting at the end.'
+ const msg='Three stops. Your letter awaits in '+esc(places[d.place])+'.'
  const charm=d.joke||charmLabels[d.item||0].toLowerCase()
- const line='<p class="writing">'+msg+'</p><p class="muted" id="lf-cue">'+(d.item||d.joke?'Look for '+esc(charm)+' '+charms[d.item||0]+' on the way.':'You can play or just read the memories.')+'</p>'
+ const line='<p class="writing">'+msg+'</p><p class="muted" id="lf-cue">'+(d.item||d.joke?'Look for '+esc(charm)+' '+charms[d.item||0]+' on the way.':'Play or read at your own pace.')+'</p>'
  const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read the story',()=>readStop(0),'bare','id="lf-read"')
  shell(titlebar('All aboard, '+d.to+'!','A gift from '+d.from,0)+closeup(line,actions),'flight',boarding,'The three stops on your way to '+places[d.place])
  if(!instant)tune([55,62,67,71,74,79],.2)
@@ -25924,12 +26079,12 @@ function readStop(n){
 function intro(){
  route.reading=false
  const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo;
- let tag=solo?groups[g.group]+' · Game preview':'Stop '+(route.n+1)+' of 3 · '+(m.place||groups[g.group]);
+ let tag=solo?groups[g.group]:'Stop '+(route.n+1)+' of 3 · '+(m.place||groups[g.group]);
  let first=m.body.trim().split(/(?<=[.!?。])\s+/)[0]||'',fresh=first.length<120?first:first.slice(0,117).replace(/\s+\S*$/,'')+'…';
- let words=stamp(g,'At this stop')+((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+'<p class="writing">'+esc(g.story)+'</p><p>'+esc(g.goal)+'</p>';
- if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Read an example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
- let preview,alter=false;
- shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(instant?'Read the directions, then start when ready.':g.title+' · Opening scene')+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);if(!alter&&t>5.22&&!instant){alter=true;$('previewline').textContent='Demo · '+(g.tip||demoTip(g.id))}},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
+ let words=((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+instructions(g,true);
+ if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
+ let preview;
+ shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(quickCue(g))+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
 }
 function takeGame(g){
  const previous=d;d=draft;let i=d.stops.findIndex(m=>!m.body.trim());
@@ -25959,11 +26114,10 @@ function takeGame(g){
 function play(easy=false){
  const g=current(),checkpoint=route.n;
  let time=0,freeze=0,over=false,paused=false,pressed=null,lastPoint=null,bonus=0,fingers=[],handler,painted=false;
- const opening=g.tip||demoTip(g.id)
- const cue=opening.startsWith('Press Start game')?g.goal.split(/[.!?]/)[0]:opening
+ const cue=quickCue(g)
  function status(s){let el=$('hud');if(el&&el.textContent!==str(s)&&!over)el.textContent=str(s)}
  let reveal=0
- function win(){if(over)return;over=true;pressed=null;fingers=[];if(handler?.solvedView)reveal=.86;musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You did it! Your lantern is ready.'}
+ function win(){if(over)return;over=true;pressed=null;fingers=[];if(handler?.solvedView)reveal=.86;musicPaused=true;syncScore();fx(300,166);fx(192,220,aqua);fx(418,220,'#ff7884');tune([72,76,79,84],.115);$('hud').textContent='You lit a lantern!'}
  function draw(t,dt,elapsed=dt){
  // Only non-interactive waits follow real time on slow displays.
  // A paused or hidden game never consumes its celebration.
@@ -26010,9 +26164,15 @@ function play(easy=false){
   if(!paused&&pressed!==null)interruptDrag()
   paused=!paused;last=0;gameFrozen=musicPaused=paused;if(paused)hushNotes();syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
+  if(!paused&&rules)rules.open=false
  }
- shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue&&cue.length<=64?cue:'Ready when you are')+'</div>'+closeup(stamp(g,'How to play')+'<p id="lf-goal">'+esc(g.goal)+(g.id===51?' You can also press A S D F.':g.id>=34&&g.id<=50?' H for a hint · Backspace to undo.':'')+'</p>',
+ shell(titlebar(g.title,route.solo?groups[g.group]:'Stop '+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue)+'</div>'+closeup(instructions(g),
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>play(easy))+'</div>'+(route.solo?'':btn('Story only',()=>{if(!over)winScene(true)},'bare'))),'flight',draw,g.title+' · '+g.goal);
+ // Give players time to read. Closing help never restarts a timed challenge.
+ const rules=$('rules')
+ if(rules&&timed)rules.ontoggle=()=>{
+  if(rules.open&&!paused&&!over&&rules===$('rules'))pauseGame()
+ }
  const voice=g.look?.kind==='music'&&g.look.key!=='piano'?g.look.key:''
  // shell clears callbacks from the previous screen. Bind only after mounting.
  onBackground=()=>{
