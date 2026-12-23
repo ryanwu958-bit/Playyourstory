@@ -4522,9 +4522,9 @@ function button(x,y,label,color=W,width=94){
 }
 function animal(x,y,j,z=1){
  const key=['bear','tabby','rabbit','penguin'][j]
- if(!studioPaint(c,{kind:'animal',key},x,y,92*z,.035*sin(T*4+j),0))pixelCharm(['🧸','🐈','🐰','🐧'][j],x,y,84*z,T+j)
+ if(!studioPaint(c,{kind:'animal',key},x,y,92*z,instant?0:.035*sin(T*4+j),0))pixelCharm(['🧸','🐈','🐰','🐧'][j],x,y,84*z,T+j)
 }
-let [draw,tap,move,up]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal})
+let [draw,tap,move,up,cancel]=start({look:g.look,detail:g.detail,r,o,l,w,c,E,s,a,button,animal})
 function input(f,x,y){if(D)return;if(Number.isFinite(x)&&Number.isFinite(y)){touch=[x,y];F=.3}if(f)f(Number.isFinite(x)?x:touch?.[0]??0,Number.isFinite(y)?y:touch?.[1]??0)}
 return {draw(t,d){
 T+=d; F=max(0,F-d);bench(-12,309,624,57)
@@ -4539,7 +4539,7 @@ o(x,y,11*(1-h),O);o(x,y,6*(1-h),W)
 return h<1
 })
 g.pilot(instant?44:X,instant?339:339-abs(sin(T*4))*3-12*sin(stake*Q),1.38,stake?'cheer':walk&&!instant?'run':F?'throw':'idle',touch&&touch[0]<X?-1:1)
-},tap:(x,y)=>input(tap,x,y),move:(x,y)=>input(move,x,y),up:(x,y)=>input(up,x,y)}
+},tap:(x,y)=>input(tap,x,y),move:(x,y)=>input(move,x,y),up:(x,y)=>input(up,x,y),...(cancel?{cancel:()=>{touch=null;F=0;cancel()}}:{})}
 }})
 }
 make('🍪','Golden minute','cookies oven bake baking chocolate chips',
@@ -4839,13 +4839,14 @@ bench(95,155,466,64)
 each(3,i=>{let x=161+162*i;r(x-53,9,106,55,W,18)
 if(!studioPaint(c,look,x,35,57,0,seat[i]))food(f[seat[i]],x,35,42,t)
 r(x-30,125,60,37,I,14);r(x-27,130,54,27,[R,B,M][i],11)
-animal(x,111+3*sin(t*4+i),[1,2,0][i],.92)
+animal(x,111+(instant?0:3*sin(t*4+i)-(i===u&&h>0?6*sin(PI*h/.55):0)),[1,2,0][i],.92)
 for(let j of [-1,1]){
  disc(x+j*22,154,11,8,I);disc(x+j*22,153,9,6,W)
  chip(x+j*22-4,155,2,4,'#e09d6e');chip(x+j*22+1,155,2,4,'#e09d6e')
 }
 r(x-53,201,106,7,'#844539',3)
-if(i===u&&h>0)each(5,j=>o(x-17+j*8,145-((j+4)*9+t*66)%44,3,W))
+if(i===u&&h>0)stamp('♥',x+46,86,26,R)
+if(i===u&&h>0&&!instant)each(5,j=>o(x-17+j*8,145-((j+4)*9+t*66)%44,3,W))
 if(i===u&&h>0){if(!studioPaint(c,look,x,173,65,0,served))pixelCharm('🍜',x,173,56,t)}else {rim(x-25,162,50,26,'#eba285');chip(x-20,164,40,15,W);disc(x,162,26,8,'#9b6473');disc(x,162,20,4,'#ffc884')}
 button(x,276,look?'':f[i],i===k?M:W,119);if(look)studioPaint(c,look,x,274,61,0,i)})
 h-=d;wrong=max(0,wrong-d)
@@ -4854,7 +4855,7 @@ if(k>=0){
  for(let j=0;j<3;j++)o(x-14+j*14,326+3*sin(t*7+j),4,O)
 }
 if(wrong){
- const x=161+162*bad+sin(wrong*42)*3;o(x+53,64,15,I);w('×',x+53,64,22,W)
+ const x=161+162*bad+(instant?0:sin(wrong*42)*3);o(x+53,64,15,I);w('×',x+53,64,22,W)
  s(k<0?'Pick an order below first':'Check the order above this seat');return
 }
 s(look?n+'/7 orders • '+(k<0?'Choose a dish':'Serve the matching customer'):n+'/7 bowls • '+(k<0?'Pick broth':'Serve '+f[k]))
@@ -4868,15 +4869,20 @@ make('🍲','Stir the stars','stew soup stir cooking recipe curry pot',
 'The power cut out in the middle of dinner. We ate curry by the light of your camping lantern and you showed me how to make little galaxies in the coconut milk with the back of my spoon.',
 'The cream is settling to the bottom of the curry.',
 'Stars of coconut milk rise to the surface.',
-'Stir around the pot following the moving star. Change direction each full turn. Do three laps.',
+'Drag the spoon toward the star. Change direction each full turn. Do three laps.',
 ({look,o,w,l,s,a})=>{
-let k=0,u=0,f=0,reverse=0
+let k=0,u=0,f=0,reverse=0,held=false
+function grab(x,y){
+ held=near(x,y,284+105*cos(u),175+105*sin(u),53)
+ reverse=held?0:.86
+}
 function stir(x,y){
+if(!held)return
 let b=Math.atan2(y-175,x-284),d=Math.atan2(sin(b-u),cos(b-u))*(k===1?-1:1)
 if(!near(x,y,284,175,171)||near(x,y,284,175,38))return
 if(d<-.09||d>1.65)reverse=.46
 if(d>0&&d<1.65){u+=d*(k===1?-1:1);f+=d;reverse=0
-if(f>=Q-.15){f=0;a(x,y,++k===3)}}
+if(f>=Q-.035){f=0;u=0;a(x,y,++k===3)}}
 }
 return [(t,dt)=>{
 reverse=max(0,reverse-dt)
@@ -4912,8 +4918,8 @@ if(look){
  }
  studioPaint(c,look,517,62,84,.035*sin(t))
 }else each(25,i=>{let b=i*.4+u+t*.25;o(284+i*5*sin(b),175+i*5*cos(b),7,i%2?W:M)})
-each(24,i=>o(284+157*cos(Q*i/24),175+157*sin(Q*i/24),6,i/24<f/Q?M:'#866486'))
-let p=u+(k===1?-1:1)*(.67+.2*sin(t*3))
+each(24,i=>o(284+157*cos(Q*i/24),175+157*sin(Q*i/24),6,(i+1)/24<=f/Q?M:'#866486'))
+let p=u+(k===1?-1:1)*(.67+(instant?0:.2*sin(t*3)))
 pixelCharm('⭐',284+106*cos(p),175+106*sin(p),52,t)
 let x=284+105*cos(u),y=175+105*sin(u);l(x,y,x+66,y-38,'#733036',16);o(x,y,19,W)
 for(let i=0;i<5;i++){
@@ -4922,7 +4928,7 @@ for(let i=0;i<5;i++){
 }
 o(522,153,46,reverse?R:I);each(26,i=>{let a=.4+i*.194;chip(519+26*cos(a)*(k===1?-1:1),150+26*sin(a),7,7,W)})
 each(5,i=>chip(522+(k===1?-1:1)*16-2*i,132+i*3,4*i+4,3,W));s(reverse?'Start at the spoon and follow the star':k+' / 3 • '+(k===1?'Counterclockwise':'Clockwise'))
-},stir,stir]})
+},grab,stir,(x,y)=>{stir(x,y);held=false},()=>held=false]})
 
 make('🍉','Picnic slices','watermelon fruit slice picnic knife summer beach',
 'We bought an entire watermelon for two people and carried it to the dunes in a beach towel. You gave me the slice with the most seeds because I was losing our distance contest so badly.',
@@ -4943,7 +4949,7 @@ rim(88,14,456,335,'#ffcc99');each(7,i=>chip(88,26+46*i,456,22,'#e9585655'));each
 each(p,i=>stamp('✓',43,62+66*i,35,M))
 each(14,i=>l(98+i*33,21,98+i*33,340,'#ffcfa1',3))
 m.forEach(([x,y,k],i)=>{
-if(i<p)split[i]=min(1,split[i]+d*3.8)
+if(i<p)split[i]=instant?1:min(1,split[i]+d*3.8)
 const u=split[i]
 c.save();c.translate(x,y);c.rotate(k)
 for(let j of [-1,1]){
@@ -4966,12 +4972,12 @@ if(u>0&&u<1)each(6,n=>o((n%2?1:-1)*(42+53*u),sin(n*8)*23*sin(u*PI),3*(1-u),W))
 c.restore()})
 if(b)l(...b,...q,W,5)
 miss=max(0,miss-d);s(miss?'Swipe between the two gold dots':p+(look?' / 3 • Slice in either direction':' / 3 melons • Slice in either direction'))
-},(x,y)=>{b=q=[x,y];miss=0},cut,(x,y)=>{cut(x,y);if(b)miss=.8;b=null}]})
+},(x,y)=>{b=q=[x,y];miss=0},cut,(x,y)=>{cut(x,y);if(b)miss=.8;b=null},()=>b=null]})
 make('📷','Everyone say cheese','photo camera snapshot photography family group portrait reunion photos friends',
 'We tried to take a serious family picture under the station clock. My brother kept blinking, your scarf kept blowing over your eyes, and you made a pigeon noise that got us all laughing at exactly the same time.',
 'The pilot needs a picture of the crew before the train leaves.',
 'The crew squeezes the best photo into a brass frame.',
-'Tap each friend to get their attention. Tap Snap while all four have hearts. Take three photos.',
+'Tap each friend, then Snap while all four have hearts. Take three photos. Keyboard: 1–4, then S.',
 ({r,l,w,o,button,s,a,E,animal})=>{
 let v=[0,0,0,0],n=0,f=0,m=0,extra=0
 return [(t,d)=>{
@@ -4979,12 +4985,12 @@ m=max(0,m-d);f=max(0,f-d)
 rim(51,24,519,209,I);rim(56,29,509,199,'#e6ae74');rim(63,36,495,185,'#411b45aa');each(4,i=>{let x=i%2?532:70,y=i<2?44:212;chip(x,y,20,4,W);chip(x+(i%2?16:0),y+(i<2?0:-16),4,20,W)})
 each(4,i=>{
 v[i]=max(0,v[i]-d)
-let x=129+i*122,y=v[i]?134:153+sin(t*6+i)*9
+let x=129+i*122,y=v[i]?134:instant?153:153+sin(t*6+i)*9
 r(x-48,y+21,96,45,[R,M,B,O][i],18)
 animal(x,y,(i+n)%4,1.18)
 if(v[i]){
-stamp('♥',x,65,33+sin(t*7)*4,R)
-r(x-39,205,78,8,I,4);r(x-39,205,78*min(v[i]/4,1),8,M,4)
+stamp('♥',x,65,instant?33:33+sin(t*7)*4,R)
+r(x-39,205,78,8,I,4);r(x-39,205,78*min(v[i]/((E?4.5:3.25)-n*.4+i*.14+extra),1),8,M,4)
 }else{
 
 w('z',x+23,y-51,26,W)
@@ -4992,7 +4998,7 @@ w('z',x+23,y-51,26,W)
 })
 button(312,293,'Snap',v.every(x=>x>0)?M:W,162)
 each(n,i=>{let x=430+i*45;r(x-20,253,42,65,W,6);animal(x,284,i,.51)})
-if(f)r(50,24,520,209,'rgba(255,255,255,'+f*2.5+')',20)
+if(f&&!instant)r(50,24,520,209,'rgba(255,255,255,'+f*2.5+')',20)
 s(m?'Wake the sleepy ones first':n+' of 3 photos • '+v.filter(Boolean).length+' ready')
 },(x,y)=>{
 if(y<239){
@@ -5012,9 +5018,9 @@ function drag(x,y){
 if(i<0)return
 let w=cl(abs(x-315),36,155)
 v[i]=abs(w-m[i])<(E?24:17)?m[i]:w
-if(v[i]===m[i]){i=-1;a(x,y);if(m.every((u,j)=>u===v[j]))k=0}
+if(v[i]===m[i]){i=-1;a(x,y);if(m.every((u,j)=>u===v[j])){k=0;u=300}}
 }
-return [(t)=>{
+return [(t,d)=>{
 r(143,295,344,35,I,16);r(146,286,338,30,O,13)
 v.forEach((d,j)=>{
 let y=39+62*j
@@ -5029,14 +5035,17 @@ if(k<0)s(v.filter((u,j)=>m[j]===u).length+' / 4 bands shaped')
 else if(k<4){
 u=sin(t*1.8+offset)*m[k]*.83
 let y=70+k*62,h=E?42:28
-r(315-h,y-30,h*2,60,W,9)
+r(315-h,y-30,h*2,60,abs(u)<h?'#b5ffcf':W,9)
+for(const j of [-1,1])chip(313+j*h,y-25,4,50,I)
 stamp('✿',315+u,y,46,abs(u)<h?'#1c764a':I)
 slip=max(0,slip-d)
 if(slip){o(315+u,y,22,'#791735ac');w('×',315+u,y,27,W)}
 s(slip?'Wait for the next pass':'Tap when centered • '+k+' / 4 flowers')
 }
 },(x,y)=>{if(k>=0){if(slip||u===300)return;if(abs(u)<(E?42:28)){offset+=2.2;u=300;a(315,70+k*62,++k===4)}else slip=.55;return}
-i=cl(floor((y-39)/62),0,3);drag(x,y)},drag,()=>i=-1]})
+if(y<36||y>289||abs(x-315)>173)return
+let j=cl(floor((y-39)/62),0,3)
+if(v[j]!==m[j]){i=j;drag(x,y)}},drag,(x,y)=>{drag(x,y);i=-1},()=>i=-1]})
 make('🎨','Paintbox window','painting paint mix colors stained glass window rainbow art',
 'In that tiny attic with the low ceiling we picked three different blues for one wall. You pressed your painty palm against mine to make the fourth. We left our handprints behind the door when we moved out.',
 'The pilot needs three new colors to finish the window.',
@@ -5071,13 +5080,13 @@ s(n+' / 3 • '+(wrong>=0?(wrong===n?'Right mix! Drop it on the star':('You made
 let i=cl(round((x-154)/149),0,2)
 if(y<236||y>326||abs(x-154-i*149)>67)return
 wrong=-1
-if(k<0||k===i){k=i;return}
+if(k<0||k===i){k=k===i?-1:i;return}
 brush=[i,x,y]
 },(x,y)=>{if(brush)brush=[brush[0],x,y]},(x,y)=>{
 if(!brush)return
 let j=k+brush[0]-1;brush=null;k=-1
 if(j===n&&abs(x-154-149*n)<73&&y>=53&&y<=223)a(x,y,++n===3);else wrong=j
-}]})
+},()=>brush=null]})
 make('🌸','Four petal folds','origami paper folding flower craft wrapping handmade',
 'At the little restaurant we folded the paper chopstick sleeves into flowers while we waited for dinner. You made a tiny bouquet and tucked it into the front pocket of my denim jacket. I found one petal in there last week.',
 'The last flower in the bouquet still needs four folds.',
@@ -5092,7 +5101,7 @@ if(near(x,y,304,177,E?63:49))v=1
 else v=cl(1-hypot(x-304,y-177)/144,0,.99)
 }
 return [(t,d)=>{
-b=max(0,b-d);h+=(v-h)*min(1,d*14)
+b=max(0,b-d);h=instant?v:h+(v-h)*(1-Math.exp(-d*16))
 r(230,103,148,148,I,3);r(233,106,142,142,W)
 each(4,i=>{
 c.save();c.translate(304,177);c.rotate(i*PI/2)
@@ -5116,7 +5125,7 @@ if(!u)return
 bend(x,y);u=false
 if(v===1){h=0;a(304,177,++n===4)}else b=1
 v=0
-}]})
+},()=>{u=false;v=h=0}]})
 make('⚙️','Clock doctor','clockwork workshop gears watch repair tools toys clock',
 'You took apart my alarm clock on the kitchen table with the smallest screwdriver I had ever seen. At the end we had one extra screw and a clock that ran three minutes fast. You said it knew me well.',
 'The old station clock has stopped two minutes before departure.',
@@ -5156,7 +5165,7 @@ let i=cl(round((x-144)/164),0,2)
 if(near(x,y,144+i*164,269,77)){held=i;px=x;py=y}
 },(x,y)=>{px=x;py=y},(x,y)=>{
 if(held>=0&&near(x,y,302,92,75)){p=held;h=.79}
-held=-1}]})
+held=-1},()=>held=-1]})
 make('🎆','Firework florist','fireworks festival sparks celebration new year lights night',
 'The fireworks started while we were still in line for dumplings. You lifted the lid of the takeout box so we could watch them reflected in the shiny foil. I remember the smell of sesame oil every New Year now.',
 'The festival needs one spark to set off each chain of fireworks.',
@@ -5172,6 +5181,7 @@ disc(x,y,27,27,'#40204ac4');pixelCharm('⭐',x,y,43+6*sin(4*t+i),t+i*.2);glint(x
 }else if(b[i]>0){
 let z=b[i]+=d,rad=69*sin(min(1,z)*1.57)
 if(z>.78){b[i]=-1;n++;if(n===v.length)wait=.9;a(x,y,show===2&&n===v.length)}
+if(instant){glint(x,y,k);return}
 each(18,j=>{let u=j*Q/18,h=cos(u),q=sin(u)
 let drop=38*z*z
 l(x+rad*h*.7,y+rad*q*.7+drop*.57,x+rad*h,y+rad*q+drop,k,3)
@@ -5198,11 +5208,12 @@ fail-=d
 s(fail>0?'Try again. Aim for a cluster.':'Show '+show+' / 2 • '+n+' stars • '+(4-hits)+' sparks left')
 },(x,y)=>{
 if(hits<4)aim=v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44))
-},(x,y)=>{if(hits<4)aim=v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44))},()=>{
+},(x,y)=>{if(hits<4)aim=v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44))},(x,y)=>{
+aim=hits<4?v.findIndex(([u,h],i)=>!b[i]&&near(x,y,u,h,44)):-1
 if(aim<0)return
-let [X,Y]=v[aim];aim=-1;hits++;fail=0;pulses.push([X,Y,0])
+let [X,Y]=v[aim];aim=-1;hits++;fail=0;if(!instant)pulses.push([X,Y,0])
 v.forEach(([x,y],i)=>{if(!b[i]&&near(x,y,X,Y,105))b[i]=.01})
-}]})
+},()=>aim=-1]})
 make('🧵','The patch pocket','sewing stitch embroidery scarf sweater pocket fabric thread needle',
 'You mended the hole in my coat with a scrap of your old school scarf. On cold mornings I slide my hand into the pocket and feel the stripes from the wrong side. Nobody else knows they are there.',
 'The pilot tore a pocket climbing into the balloon.',
@@ -5212,7 +5223,7 @@ make('🧵','The patch pocket','sewing stitch embroidery scarf sweater pocket fa
 let m=[2,0,3,1],v=[],k=-1,n=0,h=0,close=0,tip=null,z=['★','♥','●','◆'],u=[O,P,M,W],Y=i=>56+i*81
 return [(t,d)=>{
 h=max(0,h-d)
-close+=(n*28-close)*d*8
+close=instant?n*28:close+(n*28-close)*(1-Math.exp(-d*9))
 let j=close,L=160+j,H=461-j
 r(82,13,L-27,332,'#a04864',12);r(H-48,13,592-H,332,'#356f7b',12)
 each(11,i=>{chip(83,20+30*i,L-29,12,'#ef818e49');chip(H-46,20+30*i,587-H,12,'#83d4ca44')})
@@ -5231,12 +5242,12 @@ if(n>0)each(n,i=>{let x=94+31*i;r(x,334,23,6,M,3)})
 s(n+' / 4 • '+(h?'Match the shapes':k<0?'Pick a left stitch':'Find '+z[k]+' on the right'))
 },(x,y)=>{
 let i=cl(round((y-56)/81),0,3)
-if(x<310){if(!v[i]&&near(x,y,160+close,Y(i),46))k=i}
+if(x<310){if(!v[i]&&near(x,y,160+close,Y(i),46)){k=i;h=0;tip=[x,y]}}
 else stitch(x,y)
-},(x,y)=>{if(k>=0)tip=[x,y]},(x,y)=>{if(tip&&x>=310)stitch(x,y);tip=null}]
+},(x,y)=>{if(k>=0)tip=[x,y]},(x,y)=>{if(tip&&x>=310)stitch(x,y);tip=null},()=>tip=null]
 function stitch(x,y){
 if(k>=0){
-if(near(x,y,461-close,Y(m[k]),46)){v[k]=1;k=-1;a(x,y,++n===4)}else h=1
+if(near(x,y,461-close,Y(m[k]),46)){v[k]=1;k=-1;h=0;a(x,y,++n===4)}else h=1
 }
 }})
 make('🧋','Pearl divers','boba bubble tea milk tea straw pearls drink jasmine tapioca mango',
@@ -5278,9 +5289,9 @@ for(let j=5;j<Y-10;j+=23)l(X-10,j,X+10,j+9,'#ffd7bd',7)
 l(X-6,0,X-6,Y,'#ffffff90',3);o(X,Y,14,I);o(X,Y,10,jam?R:J?M:'#6d3c57')
 sipping.forEach(p=>pearl(X,Y*(1-p),11,'#774366',I))
 if(jam){l(X-4,Y-4,X+4,Y+4,W,3);l(X-4,Y+4,X+4,Y-4,W,3)}
-if(J&&!jam)each(5,i=>{const a=Q*i/5+t*2;o(X+24*cos(a),Y+24*sin(a),2,W)})
+if(J&&!jam&&!instant)each(5,i=>{const a=Q*i/5+t*2;o(X+24*cos(a),Y+24*sin(a),2,W)})
 s(n+' / 6 • '+(jam?'Ice in the way':'Drag to sip'))
-},aim,aim,()=>J=0]})
+},aim,aim,()=>J=0,()=>J=0]})
 })();
 
 ;family=5;
@@ -5338,13 +5349,13 @@ function wild(title,icon,tags,example,story,ending,goal,target,setup){
  function pond(y){r(0,y,600,360-y,'#185486b8');N(22,i=>{let x=i*127%620+8*s(i+t);r(x,y+7+i*39%(344-y),20+9*s(t+i),3,'#a7f9ff83',2)})}
  let z=setup({g,r,d,q,l,p,fx,tone,say,joy,score,chip,ring,eyes,pet,bloom,pond,get n(){return n}})
  const act=f=>(x,y)=>{if(!done&&f)f(x,y)}
- return {draw(u,b){t=u;z.draw(u,b);if(!z.own){px+=cl(dx-px,-b*260,b*260);p(px,346-14*s(cl((t-last)*7,0,3.14)),1,a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up),...(z.cancel?{cancel:act(z.cancel)}:{})}
+ return {draw(u,b){t=u;z.draw(u,b);if(!z.own){if(!instant)px+=cl(dx-px,-b*260,b*260);p(px,instant?346:346-14*s(cl((t-last)*7,0,3.14)),1,!instant&&a(dx-px)>4?'run':t-last<.65?'cheer':'idle',dx<px?-1:1)}},tap:act(z.tap),move:act(z.move),up:act(z.up),...(z.cancel?{cancel:act(z.cancel)}:{})}
  }})
 }
 wild('The quiet pier','🎣','fishing fish lake pier river camping',
 'At the end of the dock, you put your jacket under my knees so I could see the fish. An hour went by without a bite. Walking home with our empty bucket, you asked if I wanted to go again tomorrow.',
 'Three bright fins are trailing our balloon in the lake.','The little fish race our basket all the way to shore.',
-'Tap the lake to cast. Tap again just as the float dips. Pull too soon or too late and the fish slips away. Catch three.',3,
+'Tap the lake or press F to cast. Repeat just as the float dips. Pull too soon or too late and the fish slips away. Catch three.',3,
 u=>{
  let {d,r,l,p,pond,score,say,chip}=u,x=0,v=0,y=0,jump=0,jx=0
  let casts=0,delay=1.3,splash=0,sx=0,ping=false
@@ -5367,8 +5378,8 @@ u=>{
   l(j-5,163,j+28,163+3*s(t*4+j),C,3)
  }p(90,103,1.2,x?'throw':'idle');l(98,75,177,27,B,6)
  v+=b
- if(x&&v>delay+.58-.06*u.n)slip('It got away!')
- if(splash>0){splash-=b;u.ring(sx,172,29-38*splash,C,2)}
+ if(x&&v>delay+.58-.06*u.n+(u.g.easy?.25:0))slip('It got away!')
+ if(splash>0){splash-=b;if(!instant)u.ring(sx,172,29-38*splash,C,2)}
  let bite=x&&v>=delay,fish=x?x+(x>412?-1:1)*max(0,112*(1-v/delay)):390+115*s(t)
  y=158+6*s(t*4)+(bite?29:0)
  if(bite){if(!ping){u.tone(75);ping=true}
@@ -5381,9 +5392,13 @@ u=>{
   d(x,y,14,B);d(x,y,12,bite?Y:P);r(x-11,y-2,22,8,W);r(x-2,y-17,4,8,B);d(x-4,y-6,2,W)
   if(bite)for(let j of [-1,1])l(x+16*j,y-15,x+26*j,y-26,Y,4)
   chip(x,111,bite?'Reel!':'Wait',bite?A:B)
+  if(bite){
+   const span=.58-.06*u.n+(u.g.easy?.25:0)
+   r(x-39,130,78,10,B,4);r(x-36,132,72*cl(1-(v-delay)/span,0,1),6,Y,3)
+  }
  }
  else if(jump<=0&&splash<=0)chip(325,153,'Tap to cast')
- let f=234+8*s(t*4)-(x?40*min(1,v/delay):0);if(jump>0){fish=jx+42*s(jump*6.28);f-=142*s(jump*3.14);jump-=b*1.35};if(!studioPaint(u.g.c,u.g.look,fish,f,79,.12*s(t*7))){cel(fish+23,f+5*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
+ let f=234+8*s(t*4)-(x?40*min(1,v/delay):0);if(jump>0){fish=jx+(instant?0:42*s(jump*6.28));f-=instant?37:142*s(jump*3.14);jump-=b*1.35};if(!studioPaint(u.g.c,u.g.look,fish,f,79,.12*s(t*7))){cel(fish+23,f+5*s(t*9),4,'...k/..kyk/.kyyk/kyhhk/.khhk/..khk/...k')
  cel(fish-4,f,4,'.....kkk/....kyyhk/..kkkrrrkkk/.kripppppprk/kppikpphpprrk/kppkkphhhprrk/kwpwwppppprk/.kwwwwwwvrk/..kkkkkkkk',{p:[P,C,Y][u.n%3],r:['#c14258','#4b8bb6','#ef8932'][u.n%3]})
 }
  }} })
@@ -5393,20 +5408,22 @@ wild('Window box','🌷','flowers plants balcony gardening seeds rose tulips',
 'Pick sun or rain, then tap every pot asking for it. Grow three flowers from seed to full bloom.',3,
 u=>{
  const {r,l,bloom,q,joy,score,say,d}=u,m=[0,0,0],sky=['☀️','💧']
- let tool=0,clouds=[],height=[0,0,0]
+ let tool=0,clouds=[],height=[0,0,0],wrong=-1
  return {tap(x,y){if(y<98){
   const next=+(x>300);if(a(x-225-150*next)>72||y<6)return
-  tool=next;u.tone(tool?60:68);return
+  tool=next;wrong=-1;u.tone(tool?60:68);say(tool?'Water a thirsty plant':'Give a plant sunshine');return
  }
  let i=cl(Math.floor(x/200),0,2)
  if(a(x-i*200-100)>75||y<193-32*m[i]||y>323)return
  if(m[i]>=4)return
- if((i+m[i])%2!==tool)return say('Try the other weather.')
- clouds.push({x:i*200+100,y:239-32*m[i],w:tool,t:0});if(++m[i]===4)score(x,y,'In bloom');else joy(x,y)},
+ if((i+m[i])%2!==tool){wrong=i;return say(tool?'This plant needs sunshine.':'This plant needs water.')}
+ wrong=-1
+ if(m[i]<3)say('Pot '+(i+1)+' · '+(m[i]+1)+' of 4 · Next, '+(tool?'sunshine':'water'))
+ if(!instant)clouds.push({x:i*200+100,y:239-32*m[i],w:tool,t:0});if(++m[i]===4)score(x,y,'In bloom');else joy(x,y)},
  draw(t,dt){sky.forEach((v,i)=>{r(158+i*150,13,134,72,i===tool?Y:B,26);weather(225+i*150,50,i)})
  function weather(x,y,i){cel(x,y,4.5,i?'....k/...kuk/...kuk/..kiuuk/.kixuuuk/.kiuuuuk/kuuuuujjk/kuuuujjjk/.kjjjjjk/..kkkkk':'.....k/..k..k..k/...kkkkk/..kyiyyyk/..kiyyyyk/kkyyyyyyhkk/..kyyyyhk/..khyyhhk/...kkkkk/..k..k..k/.....k',{k:i?'#29406b':'#954125'})}
  m.forEach((v,i)=>{
- height[i]=min(v,height[i]+dt*5.5)
+ height[i]=instant?v:min(v,height[i]+dt*5.5)
  let x=i*200+100,y=256-height[i]*32
  for(let j=0;j<4;j++){
   d(x-24+j*16,323,6,B)
@@ -5418,8 +5435,9 @@ u=>{
   if(z>0)l(x,251-j*25,x+z*(j%2?21:-21),251-j*25-14*z,L,12*z)
  })
  cel(x,284,6.4,'kkkkkkkkkkkkkkkkkkk/khhhffffhhhhhhhhhsk/ksssssssssssssssbsk/.kkkkkkkkkkkkkkkkk/..kshhsssssssssbek/..kshssssysssssbk/...khsssyyysssbk/...ksssssyssssbk/...kbssssssssbbk/....kkkkkkkkkkk')
+ if(wrong===i)u.ring(x,y-26,31,Y,4)
  if(u.g.look){
-  if(v===4)studioPaint(u.g.c,u.g.look,x,y+4,89,.085*s(t*2+i))
+  if(v===4)studioPaint(u.g.c,u.g.look,x,y+4,89,instant?0:.085*s(t*2+i))
   else{
    studioPaint(u.g.c,u.g.look,x,284,39,0)
    weather(x,y-26+4*s(t*4),(i+v)%2)
@@ -5445,10 +5463,10 @@ u=>{
    }})
   }
  }
- return{tap(X,Z){active=true;x=X;y=Z;if(u.n===6&&h(x-509,y-105)<76&&!wash)wash=1},
+ return{cancel(){active=false},tap(X,Z){active=true;x=X;y=Z;if(u.n===6&&h(x-509,y-105)<76&&!wash)wash=1},
  up(X,Z){if(Number.isFinite(X)&&Number.isFinite(Z))rub(X,Z);active=false},move:rub,draw(t,b){
- let j=139+3*s(5*t)+(wash?4*s((wash-1)*23):0)
- if(!studioPaint(u.g.c,u.g.look,300,j-13,251,.026*s(t*3)+(wash?.05*s((wash-1)*23):0),wash?1:0))pet(300,j,'#f6bd79',4);a.forEach(([x,y],i)=>{if(x){cel(x,y,4.95-2.3*scrub[i]/75,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})}else cel(300+128*s(y),y-86*((t+y*.03)%1),4,foam,{k:'#fff',x:'#b4eefeac'})})
+ let j=instant?139:139+3*s(5*t)+(wash?4*s((wash-1)*23):0)
+ if(!studioPaint(u.g.c,u.g.look,300,j-13,251,instant?0:.026*s(t*3)+(wash?.05*s((wash-1)*23):0),wash?1:0))pet(300,j,'#f6bd79',4);a.forEach(([x,y],i)=>{if(x){cel(x,y,4.95-2.3*scrub[i]/75,'.......ee/...eee.emme/..ehmme.ee/.ehmmmme/eemmmmmmee/emmmmmmmbbe/ebmmmmmbbbe/.ebbbbmbee/..eeebbe/.....ee',{e:'#583132',m:'#935537',b:'#71372b'})}else cel(300+128*s(y),y-86*((t+y*.03)%1),4,foam,{k:'#fff',x:'#b4eefeac'})})
  if(!wash&&u.n<6)a.forEach(([x,y],i)=>{
   if(!x||!scrub[i])return
   const n=Math.floor(16*scrub[i]/74)
@@ -5461,7 +5479,7 @@ u=>{
  N(6,i=>{const x=211+i*36;d(x,287,13,B);d(x,287,10,scrub[i]>74?'#6ff1c7':S);d(x-4,283,3,W)})
  if(u.n===6&&!wash){d(509,89,45,Y);u.ring(509,89,49+2*s(t*6),W,3);chip(509,155,'Rinse!')}
  q('🚿',509,89,63)
- if(wash){N(27,i=>d(177+i*10,29+(i*73+wash*195)%232,5,C));if((wash+=b)>2&&u.n===6)score(300,135,'Squeaky clean')}
+ if(wash){if(instant){for(let side of [-1,1])heart(300+side*125,103,4,P)}else N(27,i=>d(177+i*10,29+(i*73+wash*195)%232,5,C));if((wash+=b)>2&&u.n===6)score(300,135,'Squeaky clean')}
  else if(u.n<6){
   const X=active?cl(x+23,22,576):486,Z=active?cl(y-23,22,338):182+4*s(t*3)
   q('🧽',X,Z,46)
@@ -5475,7 +5493,10 @@ wild('Whistle at dusk','🐑','sheep lamb farm shepherd herding countryside hill
 u=>{
  let {r,l,pet,p,score,chip,fx}=u,px=53,py=238,flock=[[142,76],[232,238],[276,138],[375,275]],x=53,y=238,w=1
  return{own:true,tap(X,Y){x=X;y=Y;w=0;fx(x,y,C);for(let f of flock){let a=f[0]-x,b=f[1]-y,j=h(a,b)
- if(j<=174&&f[0]<478){f[2]=j<9?318:a/j*317;f[3]=j<9?0:b/j*224}}},
+ if(j<=174&&f[0]<478){
+  if(j<21){u.say('Tap the grass behind a lamb.');continue}
+  f[2]=a/j*326;f[3]=b/j*230
+ }}},
  draw(t,dt){w+=dt;r(454,0,146,360,'#438d6699');N(26,i=>{
    let x=469+((i*53)%126),y=61+((i*37)%248)
    l(x,y,x-4+s(t*3+i),y-8,'#98db78',2.3);l(x,y,x+5+s(t*3+i),y-6,'#b5eb7f',2)
@@ -5483,22 +5504,25 @@ u=>{
  })
  N(6,i=>{l(463+i*26,12,463+i*26,72,S,11);l(463+i*26,289,463+i*26,341,S,11)})
  l(459,49,600,49,Y,8);l(459,320,600,320,Y,8);chip(526,24,'Home')
- if(w<.56)u.ring(x,y,165*w/.56,W,4)
+ if(w<.56)u.ring(x,y,instant?16:174*w/.56,W,4)
  flock.forEach((f,i)=>{let [a,b,v=0,j=0]=f
- if(a<478){a=cl(a+dt*v,38,478);b=cl(b+dt*j,40,314);if(a>=478){a=516+i%2*55;b=113+88*(i>>1);score(a,b,'Home safe')}
+ if(a<478){
+ const stride=-Math.expm1(-dt*3.3)/3.3
+ a=cl(a+stride*v,38,478);b=cl(b+stride*j,40,314);if(a>=478){a=516+i%2*55;b=113+88*(i>>1);score(a,b,'Home safe')}
  flock[i]=[a,b,v*Math.exp(-dt*3.3),j*Math.exp(-dt*3.3)]}
  oval(a,b+25,22,6,'#31172e66')
- pet(a,b+4*s(7*t+i),W,.95,B)
+ pet(a,b+(instant?0:4*s(7*t+i)),W,.95,B)
  if(a>=478)heart(a,b-38+3*s(t*3+i),2.3,P)})
- px+=cl(x-px,-dt*860,dt*860);py+=cl(y-py,-dt*660,dt*660);p(px,cl(py+22,54,352),1,w<.27?'run':w<.55?'throw':'idle')}}})
+ if(instant){px=x;py=y}else{px+=cl(x-px,-dt*860,dt*860);py+=cl(y-py,-dt*660,dt*660)}p(px,cl(py+22,54,352),1,!instant&&w<.27?'run':w<.55?'throw':'idle')}}})
 wild('Wildlife in focus','🦉','owls wildlife photos camera bird owl birds hike forest',
 'At the campsite you spent twenty minutes holding a branch out of my way while I tried to photograph an owl. The picture came out blurry. The one I kept is the next frame, your face peeking between the leaves.',
 'Three owls are taking turns posing for our travel album.','All three portraits turn out perfectly round.',
-'Slide the lens over the owl. When the ring fills, tap the camera before the owl moves out. Take three portraits.',3,
+'Slide the lens over the owl. When the ring fills, tap the camera or press C before the owl moves out. Take three portraits.',3,
 u=>{
  let {r,d,l,q,eyes,ring,score,say}=u,x=155,y=199,f=0,bx,by,aimed=false,flash=0
  return{tap(X,Y){if(X>464&&Y>230){if(aimed&&f>=.99&&h(x-bx,y-by)<76){score(bx,by,'Portraits');f=0;aimed=false;flash=.34}else say(u.g.look?'Keep the subject inside the ring until it turns gold.':'Keep the lens on the owl until it turns gold.')}
  else{x=X;y=Y;aimed=true}},move(X,Y){if(X<475||Y<230){x=X;y=Y;aimed=true}},
+ up(X,Y){if(aimed&&(X<475||Y<230)){x=X;y=Y}},cancel(){aimed=false;f=0},
  draw(t,b){let i=u.n;bx=295+156*s(.54*t+i*3);by=123+53*k(.85*t+i*5)
  const memory=u.g.detail
  if(memory?.train){
@@ -5643,7 +5667,7 @@ u=>{
 }
  f=cl(f+b*(aimed&&h(x-bx,y-by)<76?1.52:-.96),0,1)
  flash=max(0,flash-b)
- if(flash)r(0,0,600,360,'rgba(255,251,218,'+flash+')')
+ if(flash&&!instant)r(0,0,600,360,'rgba(255,251,218,'+flash+')')
  ring(x,y,76,B,8);ring(x,y,76,f>=.99?Y:W,4)
  let c=u.g.c;c.beginPath();c.arc(x,y,69,-1.57,-1.57+f*6.28);c.lineWidth=8;c.strokeStyle=Y;c.stroke()
  N(u.n,i=>{r(17+i*61,15,55,63,W,5);r(21+i*61,19,47,42,B);if(!studioPaint(u.g.c,u.g.look,44+i*61,41,45,0,i===1?1:0)){d(44+i*61,41,16,'#b88c65');eyes(44+i*61,43,.85)}});r(470,240,112,100,B,26);r(475,245,102,89,f>=.99?Y:'#53416b',21)
@@ -5653,6 +5677,7 @@ u=>{
  }
  q('📷',526,286,55)
  if(f>=.99){for(let j of [-1,1])star(526+j*36,266+3*s(t*6),6,W)}
+ if(f>=.99)u.chip(525,213,"Snap!",A)
  if(!aimed&&flash===0&&u.n===0)u.chip(memory?.petName?192:287,memory?.train?327:312,'Move the lens')
  }}})
 wild('Low tide treasures','🐚','beach shells sand coast sea ocean beachcombing bucket collecting',
@@ -5664,8 +5689,8 @@ u=>{
  let drag=null
  function cast(x,y){
  drag=null
- if(!box){u.tone(63);box=[x,y];return}
- if(h(box[0]-x,box[1]-y)<15){box=null;return}
+ if(!box){u.tone(63);box=[x,y];say('Drag or tap the other corner.');return}
+ if(h(box[0]-x,box[1]-y)<15){box=null;say('Pick a new corner.');return}
  let [i,j]=box,test=([a,b])=>(a-i)*(a-x)<=0&&(b-j)*(b-y)<=0;corners=[min(x,i),min(y,j),a(x-i),a(y-j)];trace=.5;box=null
  let caughtCrab=crabs.some(test);casts++
  let pile=list.filter(test)
@@ -5675,13 +5700,17 @@ u=>{
  if(pile.length)u.joy(...pile[0]);say(bucket.length+(u.g.look?' / 6 treasures · ':' / 6 shells · ')+(3-casts)+' nets left')}
  return {tap:cast,
  move(x,y){if(box)drag=[x,y]},
- cancel(){box=drag=null},up(x,y){if(box&&h(x-box[0],y-box[1])>28)cast(x,y);drag=null},
+ cancel(){box=drag=null;say('Pick a new corner.')},up(x,y){if(box&&h(x-box[0],y-box[1])>28)cast(x,y);drag=null},
  draw(t,b){r(0,0,600,360,'#ffc6749e');pond(298+7*s(t*2));if((trace-=b)>0)r(...corners,'#fff9')
  if(drag&&box){
   const [i,j]=box,[x,y]=drag
-  r(min(i,x),min(j,y),a(x-i),a(y-j),'#acf8dc82')
-  for(let X of [i,x])u.l(X,j,X,y,A,4)
-  for(let Z of [j,y])u.l(i,Z,x,Z,A,4)
+  const inside=([cx,cy])=>(cx-i)*(cx-x)<=0&&(cy-j)*(cy-y)<=0
+  const risk=crabs.some(inside),edge=risk?'#a61d36':A
+  r(min(i,x),min(j,y),a(x-i),a(y-j),risk?'#f3465b5e':'#acf8dc82')
+  for(let X of [i,x])u.l(X,j,X,y,edge,4)
+  for(let Z of [j,y])u.l(i,Z,x,Z,edge,4)
+  for(const [cx,cy] of list)if(inside([cx,cy]))u.ring(cx,cy,37,Y,3)
+  for(const [cx,cy] of crabs)if(inside([cx,cy]))u.chip(cx,cy-47,'!',edge)
  }
  N(38,i=>u.d(i*153%600,i*173%292,3,W));if(box){let [i,j]=box;if(!drag){u.l(0,j,600,j,B,2);u.l(i,0,i,360,B,2)}
  u.d(i,j,12,B);u.d(i,j,9,P);u.d(i-2,j-2,3,W)}
@@ -22816,7 +22845,11 @@ function crossing(n,retry=false){
   steer(e)
  }
  cv.onpointermove=e=>{if(!done&&!paused&&held!==null&&e.pointerId===held)steer(e)}
- cv.onpointerup=e=>{if(e.pointerId===held)held=null}
+ cv.onpointerup=e=>{
+  if(e.pointerId!==held)return
+  if(!done&&!paused&&Number.isFinite(e.clientY))steer(e)
+  held=null
+ }
  // A phone interruption must not leave the balloon flying without its pilot.
  cv.onpointercancel=cv.onlostpointercapture=e=>{
   if(e.pointerId!==held)return
@@ -22848,8 +22881,13 @@ function crossing(n,retry=false){
   }
   for(let i=0;i<=22;i++){
    const age=i/22,v=1-age
-   const past=wakePath.find(entry=>entry.t>=f.t-age*.9)
-   const Y=mix(y,past?.y??y,smooth(age*4)),X=x-17-113*age
+   // Interpolate between samples on slow frames. Hold the earliest
+   // height until the tail has a full history instead of snapping back.
+   const at=f.t-age*.9,index=wakePath.findIndex(entry=>entry.t>=at)
+   const hi=index<0?{t:f.t,y}:wakePath[index]
+   const lo=index<0?wakePath.at(-1):wakePath[index-1]
+   const past=lo&&hi.t>lo.t?mix(lo.y,hi.y,(at-lo.t)/(hi.t-lo.t)):hi.y
+   const Y=mix(y,past,smooth(age*4)),X=x-17-113*age
    for(let side of [-1,1]){
     const h=Y+37+6*side*cos(age*8-t*3.2)+age*9*sin(age*7-t*4)
     pin(X,h,v*(i%4===0?5.3:2.6),side===1?'#ffe268':night?'#77f8ff':'#fffad9')
@@ -23141,11 +23179,17 @@ function coach(g){
  stage(g.id,instant?0:T);rect(0,0,600,360,'#2a13342e');
  c.save();state.draw(T,dt);c.restore();
  if(t<5.96){c.save();c.globalAlpha=1-smooth((t-4.7)/1.26);vignette(g,t);c.restore()}
- if(g.id===73||g.id===75){
- let k=cap((T-.53)*(g.id===73?.31:.51)),a=k*(g.id===73?11.04:7.24),h=g.id===73?130-101*k:105;
- point=[(g.id===73?285:284)+cos(a)*h,177+sin(a)*h];
+ if(g.id===75){
+ // Pause at the spoon between laps so the reversal is readable.
+ const a=PI*2*(cap((T-.55)/2.12)-cap((T-3.26)/2.12))
+ point=[284+105*cos(a),175+105*sin(a)]
+ if(T>=.55&&!count){state.tap(389,175);count=1}
+ if(count===1){state.move(...point);glowT=T;if(T>=5.38){state.up(...point);count=2}}
+ }else if(g.id===73){
+ let k=cap((T-.53)*.31),a=k*11.04,h=130-101*k;
+ point=[285+cos(a)*h,177+sin(a)*h];
  if(k>0&&k<1){if(count++===0)state.tap(...point);else state.move?.(...point);glowT=T}
- else if(g.id===73&&T>=4&&count){
+ else if(T>=4&&count){
   const j=floor((T-4)/.42)
   if(j<5){point=[285+119*cos(j*PI/3),178+119*sin(j*PI/3)]
    if(pending!==j){state.tap(...point);glowT=T;pending=j}}
@@ -23662,7 +23706,14 @@ function play(easy=false){
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  if(painted&&!paused&&!over&&typeof handler.key==='function'&&handler.key(e.key)){e.preventDefault();wake();return}
  let j='asdf'.indexOf(e.key.toLowerCase());
- if(g.id===51&&j>=0){wake();touch(144+j*104,270);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
+ const key=e.key.toLowerCase()
+ let point
+ if(g.id===51&&j>=0)point=[144+j*104,270]
+ if(g.id===77&&/^[1-4]$/.test(key))point=[129+122*(Number(key)-1),140]
+ if(g.id===77&&key==='s')point=[312,293]
+ if(g.id===85&&key==='f')point=[321,184]
+ if(g.id===89&&key==='c')point=[526,286]
+ if(point&&!paused&&!over){wake();touch(...point);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
 }
 document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
 document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden)onBackground?.()});
