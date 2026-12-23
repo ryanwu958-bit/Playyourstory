@@ -10453,22 +10453,32 @@ game({
  clues:'ping pong|pingpong|table tennis|tabletennis|ping pong table|ping pong ball|table tennis club|ping pong paddle',
  example:'We stretched a scarf between two cans to make a ping pong net. You kept bouncing the ball off the pepper shaker and calling it a trick shot.',
  story:'The pepper shaker has claimed one side of the table.',ending:'Five clean winners and not a grain of pepper spilled.',
- goal:'Tap or press S to serve. On the bounce, swipe or use ← → toward gold. Win five points.',
+ goal:'Tap to serve. When the ball bounces, swipe toward the gold corner. On a keyboard, use S and ← →. Win five points.',
  demo:[[.45,307,252],[1.57,239,275,117,242,.28],[2.86,326,274]],
  art:'...hhrrR...ww./..hpprrrR..*i./.hr*rrrrRR..../hrrrrrrrRR..../hrrrrrrRRR..../rrrrrrRRRR..../rrrrrRRRRR..../RrrRRRRRR...../.RRRRRyy....../..RRR..zdo..../........zdo.../.........zdo../..........zb..'
 },5,q=>{
  let u=0,phase=0,press=null,side=0,answer=0,spin=0,attempt=0
  const lanes=[-1,1,1,-1,1,-1,-1],speed=()=>q.easy?.61:.74+.026*q.n
- function start(){phase=1;u=0;attempt++;side=lanes[(attempt-1)%7];spin=lanes[(attempt+2)%7];q.sound(60);q.tell('Swipe toward the gold corner on the bounce')}
+ function start(){
+  phase=1;u=0;press=null;attempt++
+  side=lanes[(attempt-1)%lanes.length];spin=lanes[(attempt+2)%lanes.length]
+  q.sound(60);q.tell('Swipe toward gold on the bounce')
+ }
  const bounce=()=>u>(q.easy?.58:.73)&&u<(q.easy?1.45:1.31)
  let contact=0
  const incoming=a=>a<.84?mix(93,248,a/.84)-65*S(PI*a/.84):248-38*S(PI*(a-.84)/.62)+37*(a-.84)
  function fail(s){phase=3;u=0;press=null;q.bad(300,260,s)}
- function swipe(x){
-  if(press===null||phase!==1||A(x-press)<(q.easy?22:32))return
-  answer=Math.sign(x-press);press=null
-  if(!bounce())return fail(u<.73?'Wait for bounce':'Swipe sooner')
-  contact=u;phase=2;u=0;q.sound(74)
+ function swing(dir){
+  press=null
+  if(!bounce())return fail(u<(q.easy?.58:.73)?'Wait for the bounce':'Swipe sooner')
+  answer=dir;contact=u;phase=2;u=0;q.sound(74)
+ }
+ function swipe(x,y){
+  if(!press||phase!==1)return
+  const dx=x-press.x,dy=y-press.y,threshold=q.easy?22:32
+  // Ignore a vertical flick or a restless finger waiting for the bounce.
+  if(A(dx)<threshold||A(dx)<1.25*A(dy))return
+  swing(Math.sign(dx))
  }
  function bat(x,y,s,rot,k){at(x,y,s,()=>{
   rect(-9,8,18,46,I,6);rect(-5,15,10,36,O,4);block(-3,26,3,21,Y);block(-5,43,10,3,P)
@@ -10479,18 +10489,28 @@ game({
  return {key(k){
   if(k.toLowerCase()==='s'){if(!phase)start();return true}
   if(k!=='ArrowLeft'&&k!=='ArrowRight')return false
-  if(phase===1&&press===null){press=300;swipe(k==='ArrowLeft'?200:400)}
+  if(phase===1&&!press)swing(k==='ArrowLeft'?-1:1)
   return true
- },tap(x){if(!phase)start();else if(phase===1)press=x},cancel(){press=null},move(x){swipe(x)},up(x){swipe(x);press=null},draw(t,dt,beat=dt){
+ },tap(x,y){
+  if(!phase)start()
+  if(phase===1)press={x,y}
+ },cancel(){press=null},move:swipe,up(x,y){swipe(x,y);press=null},draw(t,dt,beat=dt){
   if(dt&&phase){
    const old=u;u+=phase===1?dt*speed():lo(.45,beat)*1.56
-   if(phase===1){if(old<.84&&u>=.84)q.sound(65);if(u>1.46)fail('Missed it')}
-   else if(phase===2&&u>=1){if(answer===side){q.ok(300+side*127,123,'Winner!');phase=3;u=0}else fail('Other corner')}
+   if(phase===1){
+    if(old<.84&&u>=.84)q.sound(65)
+    if(u>1.46)fail('Missed it')
+   }else if(phase===2&&u>=1){
+    if(answer===side){
+     q.ok(300+side*127,123,q.n===4?'Five winners!':'Winner!')
+     phase=3;u=0
+    }else fail(side<0?'Aim left':'Aim right')
+   }
    else if(phase===3&&u>.95&&q.n<5)start()
   }
   for(let x of [68,507]){block(x,282,24,57,I);block(x+3,291,7,45,T);block(x+2,329,19,5,O)}
   block(33,301,534,13,I);block(41,308,516,3,'#6595ae')
-  pilot(300,113,1.4,'throw',-1,true)
+  pilot(300,113,1.4,q.n===5?'cheer':phase===1&&u<.2?'throw':'idle',-1,true)
   poly(I,122,93,478,93,573,307,27,307);poly('#1d7893',127,97,473,97,564,300,36,300)
   poly('#1d556f',94,169,506,169,564,300,36,300)
   for(let j=1;j<8;j++){
@@ -10506,7 +10526,14 @@ game({
   }
   for(let dir of [-1,1]){
    const x=300+127*dir
-   if(dir===(side||-1)){rect(x-39,103,78,54,Y,7);star(x,128,15,I);glints(x,127,t,1.2)}
+   if(dir===(side||-1)){
+    rect(x-39,103,78,54,Y,7);rect(x-36,106,72,48,'#fff0a9',5)
+    if(phase===1&&bounce()){
+     stick(x-16,127,x+16,127,I,6)
+     stick(x+dir*16,127,x,114,I,6);stick(x+dir*16,127,x,140,I,6)
+    }else star(x,128,15,I)
+    glints(x,127,t,1.2)
+   }
    else{rect(x-19,107,38,47,I,9);rect(x-15,110,30,40,'#ae6452',6);rect(x-12,105,24,9,W);block(x-12,119,24,8,W);block(x-13,130,4,14,'#f6bd8c');block(x+5,129,6,18,'#733c43');for(let a=0;a<3;a++)dot(x-7+7*a,109,2,I)}
   }
   block(297,97,6,204,W);block(77,158,446,22,I);for(let i=0;i<55;i++)block(82+i*8,160,3,17,'#a5ccd5')
@@ -10528,7 +10555,7 @@ game({
   const p=phase===1?u:phase===2?1-u:0,x=phase===2?mix(swipeX,300+127*answer,u):mix(327,x0,p)
   const y=phase===2?mix(incoming(contact),127,u)-322*u*(1-u):phase===1?incoming(u):93
   if(phase!==3){shadow(x,120+131*p,.85);bead(x,y,13,W)}
-  badge(!phase?'Tap to serve':phase===1&&bounce()?side<0?'Swipe left':'Swipe right':phase===2?'Spin!':phase===3?'Next serve':'Watch the ball',300,327,187,phase===1&&bounce()?G:I)
+  badge(!phase?'Tap to serve':phase===1&&bounce()?side<0?'Swipe left':'Swipe right':phase===2?'Spin!':phase===3?q.n===5?'Five winners!':'Next serve':'Watch the ball',300,327,187,phase===1&&bounce()?G:I)
  }}
 })
 
@@ -10542,7 +10569,7 @@ game({
  demo:[[.49,147,258,147,258,.79],[2.27,411,180]],
  art:'...sw....ww./.ttmm..wtm../.smM...mj.../....ss....../..ssjMMMMss./sssjBjjjmmtm/mmBBjjjjsmmM/MMBjjjjjjtMM/.BBCBBBBBBM./...CCCCCC...'
 },3,q=>{
- let phase=0,force=.2,d=0,air=0,tuck=false,wet=1,x=0,fold=0,landedAt=null
+ let phase=0,force=.2,d=0,air=0,tuck=false,wet=1,x=0,fold=0,landedAt=null,inside=false
  const zone=()=>[391,282,509][lo(2,q.n)],span=()=>q.easy?56:43
  const reach=()=>210+345*force,aim=()=>A(reach()-zone())<span()
  function pos(p){return [mix(125,reach(),p),mix(136+30*force,262,p)-(420+112*force)*p*(1-p)]}
@@ -10552,7 +10579,7 @@ game({
   tuck=true;fold=air;q.sound(75);q.tell('Knees in!')
  }
  return {tap(){
-  if(phase===0){phase=1;d=0;force=0;q.sound(48);q.tell('Release above the stripes')}
+  if(phase===0){phase=1;d=0;force=0;inside=false;q.sound(48);q.tell('Release over the float')}
   else if(phase===2&&!tuck)tuckNow()
  },cancel(){if(phase===1){phase=d=force=0;q.tell("Hold to spring again")}},up(){
   if(phase!==1)return
@@ -10560,12 +10587,18 @@ game({
  },draw(t,dt){
   if(dt){
    wet+=dt
-   if(phase===1){d+=dt*(q.easy?.49:.67);force=1-A(d%2-1)}
+   if(phase===1){
+    d+=dt*(q.easy?.49:.67);force=1-A(d%2-1)
+    const aligned=aim()
+    if(aligned&&!inside)q.sound(68)
+    if(aligned!==inside)q.tell(aligned?'Release now':'Release over the float')
+    inside=aligned
+   }
    if(phase===2){air+=dt*(q.easy?.52:.69)
     if(air>=1){
      x=reach();wet=0;phase=3;landedAt=zone()
-     if(!aim())q.bad(x,257,x>zone()?'A little far':'More spring')
-     else if(!tuck)q.bad(x,257,'Tap to tuck')
+     if(!aim())q.bad(x,257,x>zone()?'Release earlier on the rise':'Hold longer on the rise')
+     else if(!tuck)q.bad(x,257,'Tap while falling')
      else q.ok(x,257,'Cannonball!')
     }
    }else if(phase===3&&wet>.91){phase=0;force=.2}
@@ -10610,7 +10643,17 @@ game({
    if(falling()&&!tuck)glow(x,y-17,45,M)
    at(x,y-26,1,()=>pilot(0,26,1.22-.27*p,tuck?'jump':'throw'),mix(-.16+air*.16,.58,p))
   }
-  if(wet<.7&&!instant){splash(x,264,wet);splash(x-15,268,wet*.8);splash(x+14,263,wet)}
+  if(wet<.7){
+   if(instant){
+    oval(x,266,35,7,'#c8f8ed');oval(x,265,29,4,'#2d7b9c')
+    for(const side of [-1,1]){
+     block(x+side*22-3,251,6,4,W)
+     block(x+side*13-2,243,4,6,M)
+    }
+   }else{
+    splash(x,264,wet);splash(x-15,268,wet*.8);splash(x+14,263,wet)
+   }
+  }
   // The little pool marshal ducks under the splash, then cheers a clean tuck.
   const happy=phase===3&&tuck&&A(x-landedAt)<w
   const dip=instant||phase!==3?0:7*S(PI*unit(wet/.42))
@@ -10645,12 +10688,17 @@ game({
  demo:[[.5,140,207,140,197,.55],[1.66,176,220,176,220,.68],[2.86,182,232,182,232,.45]],
  art:'.........wi../.......wizz../.....wwzzzo../....wwzzzr.../...wwzzrrr.../..wzzrrro...w/.wzzzzro..wms/yzzzo...ssmmB/zz...ssmmMBB./o..ssmmMBB.../..mmMMBB.....'
 },7,q=>{
- let y=213,vy=0,held=false,go=false,offset=0,i=0,mark=0,trail=[],wakeAge=0
+ let y=213,vy=0,held=false,go=false,interrupted=false,offset=0,i=0,mark=0,trail=[],wakeAge=0
  const levels=[171,236,126,207,141,222,157,181,159,217]
  const speed=()=>q.easy?109:135+q.n*4
  function water(t,x,back){return 94+back*37+11*S(t*3+x*.021)+9*C(t*2+x*.034)+hi(0,145-x)*-.24}
- return {tap(){held=go=true;q.tell('Hold to rise, release to drop')},up(){held=false},draw(t,dt){
-  if(dt&&go){
+ return {tap(){
+  held=go=true;interrupted=false;q.tell('Hold to rise, release to drop')
+ },up(){held=false},cancel(){
+  if(!held)return
+  held=false;vy=0;interrupted=true;q.tell('Hold to keep surfing')
+ },draw(t,dt){
+  if(dt&&go&&!interrupted){
    offset+=dt*speed()
    const target=held?-123:112,decay=Math.exp(-7.8*dt),oldY=y
    y=clamp(y+target*dt+(vy-target)*(1-decay)/7.8,94,288)
@@ -10703,6 +10751,14 @@ game({
   for(let j=0;j<3;j++){
    const x=371+195*j-offset,v=levels[(i+j)%10]
    if(x>633||(!j&&mark))continue
+   if(j===0&&x>158&&x<286&&A(y-v)>27){
+    const dir=v<y?-1:1
+    const tip=v-dir*32
+    stick(x,tip-dir*12,x,tip,I,7);stick(x,tip-dir*12,x,tip,W,3)
+    for(const side of [-1,1]){
+     stick(x,tip,x+side*6,tip-dir*6,I,7);stick(x,tip,x+side*6,tip-dir*6,W,3)
+    }
+   }
    glow(x,v,39,Y)
    for(let a=0;a<8;a++){let f=a*PI/4+t*.48;block(x+C(f)*23-3,v+S(f)*23-3,7,7,W)}
    bead(x,v,17,Y)
@@ -10718,13 +10774,13 @@ game({
    rect(-57,-6,111,14,I,10);rect(-53,-4,102,8,Y,7);rect(-49,-4,25,8,R)
    stick(48,0,65,-10,I,11);stick(47,-2,65,-12,Y,7)
    for(let i=-1;i<2;i++)block(31+6*i,-4,3,8,R)
-   pilot(-6,-5,1.1,held?'jump':'throw')
+   pilot(-6,-5,1.1,q.n===7?'cheer':interrupted?'idle':held?'jump':'throw')
    for(let j=0;j<22;j++){
     let a=(j*.447+t*(1.1+j%4*.14))%1,x=-32-a*(41+(j%5)*14),h=6+a*a*19-a*(1-a)*(70+A(vy)*.72)
     block(x,h,2+(j%3),3,j%2?M:W)
    }
   },vy*.0025+.035*S(5*t))
-  badge(!go?'Hold to surf':held?'Carving up':'Sliding down',313,327,194,held?G:I)
+  badge(q.n===7?'Seven suns!':interrupted?'Hold to continue':!go?'Hold to surf':held?'Carving up':'Sliding down',313,327,194,held?G:I)
  }}
 })
 
