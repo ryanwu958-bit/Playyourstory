@@ -731,17 +731,20 @@ F=(D,span)=>{
 }
 ;break}
 case 4:{
-const sport=g.look?.key,bird=sport==='bird',pickle=sport==='pickle'
+const sport=g.look?.key||'tennis',bird=sport==='bird',pickle=sport==='pickle'
 const surface=g.detail?.surface
 let target=300,streak=0,rally=0,opponent=300,goal=E?3:5,ready=true
 const range=()=>E?94:65
+const lane=X=>clip(X,range()+6,594-range())
 let pointer=false
 tap=X=>{
- q=clip(X,59,541);pointer=true
+ q=lane(X);pointer=true
  if(ready){u=1;ready=false;rally++;x=player;y=243;a=300;b=-247;h(59);s('Slide to the landing marker')}
 }
-move=X=>{if(pointer)q=clip(X,59,541)}
-up=()=>{pointer=false}
+move=X=>{if(pointer)q=lane(X)}
+// A short swipe can arrive as just a down and an up on touch screens.
+up=X=>{if(Number.isFinite(X))move(X);pointer=false}
+cancel=()=>{pointer=false}
 x=300;y=241;q=300
 let player=300
 F=D=>{
@@ -799,13 +802,22 @@ F=D=>{
   for(let k=0;k<14;k++)d(target+radius*cos(k*PI/7),255+radius*.54*sin(k*PI/7),2,W)
   d(target,255,11,'#ffe89dcb');d(target,255,5,I)
  }
- p(player,336,1.09,abs(q-player)>5?'run':flash>.6?'throw':'idle');p(opponent,58,.93,'throw',-1,true)
- if(sport){
-  studioPaint(c,{kind:'bat',key:sport},player+(player>480?-41:41),304,64,(player>480?-1:1)*(.56+(instant?0:.42*clip((flash-.5)/.35,0,1))))
-  studioPaint(c,{kind:'bat',key:sport},opponent+(opponent<120?36:-36),36,55,-.57)
+ // The racket turns around the mitten instead of floating beside it.
+ // A short backswing leads into contact, then the wrist settles.
+ function returnPose(X,Yc,size,other,wind,follow){
+  const stroke=instant?0:follow-.45*wind
+  const pose=other?wind||follow?'throw':'idle':abs(q-player)>5?'run':flash>.6?'throw':'idle'
+  castSprites.fly(X,Yc,size,pose,other?-1:1,other,null,{sport,stroke})
  }
- bar(opponent,59,117,19,R);bar(player,277,range()*2,22,Y)
- r(player-18,270,36,6,W)
+ returnPose(player,342,1.03,false,u&&b>0?clip((y-192)/67,0,1):0,clip((flash-.55)/.30,0,1))
+ returnPose(opponent,58,.88,true,u&&b<0?clip((136-y)/68,0,1):0,u&&b>0?clip((142-y)/74,0,1):0)
+ bar(opponent,59,117,16,R);bar(player,275,range()*2,16,Y)
+ // Stitch the edges of the sweet spot, leaving the pilot's face clear.
+ for(const sign of [-1,1]){
+  r(player+sign*(range()-12)-2,271,4,8,'#b96942')
+  r(player+sign*(range()-19)-1,271,2,8,'#fff1a2')
+ }
+ r(player-14,271,28,5,W)
  oval(x+3,y+8+21*sin(PI*(y-68)/191),15,5,'#0b233e69')
  if(u&&!instant)glow(x,y,8,A)
  if(bird)studioPaint(c,{kind:'shuttle'},x,y,38,u?(b<0?PI:0)+.42*sin(PI*(y-68)/191):.28)
@@ -1006,27 +1018,37 @@ F=(D,span)=>{
 ;break}
 case 7:{
 let dest=422,velocity=0,brush=300,last=null,swipe=0,rest=0,ok=false
-let acceleration=61
+let acceleration=61,brushedAt=-1
 const band=()=>E?54:38
 x=84
 tap=(X,T)=>{
  if(rest)return
  if(!u){u=1;velocity=n?144:155;acceleration=n?71:61;h(56);s('Swipe below the rink • land on the rings')}
- last=T>240?X:null
+ last=T>=233?clip(X,97,503):null
+ if(last!==null)brush=last
 }
 move=(X,T)=>{
  if(!u||rest)return
  if(T<233){last=null;return}
  X=clip(X,97,503)
  if(last!=null){
-  const drag=min(77,abs(X-last))
+  // Measure the path inside the rail. Devices report very different
+  // numbers of samples for the same gesture, especially at finger lift.
+  const drag=abs(X-last)
   velocity=Math.sqrt(velocity**2+2*acceleration*drag*(n?.276:.33))
   swipe+=drag
-  if(swipe>=72){swipe-=72;h(67,.072);f(min(570,x+43),213,A)}
+  if(swipe>=72){
+   swipe%=72
+   if(t-brushedAt>=.075){brushedAt=t;h(67,.072);if(!instant)f(min(570,x+43),213,A)}
+  }
  }
  brush=last=X
 }
-up=()=>{last=null}
+cancel=()=>{last=null}
+up=(X,T)=>{
+ if(last!==null&&Number.isFinite(X)&&Number.isFinite(T))move(X,T)
+ cancel()
+}
 F=(D,span)=>{
  pennants(73,545,12)
  stands(101);floor('#acdcf0',130)
@@ -1047,18 +1069,23 @@ F=(D,span)=>{
  q=u?x+velocity**2/(2*acceleration):x
  if(u){
   for(let j=x;j<min(588,q);j+=15)d(j,196,3,I)
-  d(min(q,583),196,12,I);d(min(q,583),196,7,E&&abs(q-dest)<=band()?A:Y)
+  d(min(q,583),196,12,I);d(min(q,583),196,7,abs(q-dest)<=band()?A:q>dest?R:Y)
  }
  const X=min(566,x+38)
- p(X,162,1.35,last!==null?'throw':'run',-1)
+ p(X,162,1.35,u?last!==null?'throw':'run':rest&&ok?'cheer':'idle',-1)
  l(X+3,121,X-12+11*sin(brush/12),191,I,6)
  r(X-26+11*sin(brush/12),185,33,10,B,4)
- if(last!=null&&u)for(let j=0;j<8;j++){
+ if(!instant&&last!=null&&u)for(let j=0;j<8;j++){
   const m=(j/8+t*3)%1
   r(X-12+sin(j*34)*m*30,193-15*sin(PI*m),4,3,W)
  }
- if(u&&abs(q-dest)>band()&&q>dest){
-  for(let k=0;k<4;k++)r(282+k*10,224,5,5,R)
+ if(u&&abs(q-dest)<=band()){
+  // A fixed pair of ticks brackets the house even when the stone covers the tip.
+  for(const side of [-1,1]){
+   const edge=dest+side*band()
+   l(edge-6,231,edge-2,235,I,6);l(edge-2,235,edge+6,225,I,6)
+   l(edge-6,231,edge-2,235,A,3);l(edge-2,235,edge+6,225,A,3)
+  }
  }
  r(x-25,200,50,6,'#517c98af')
  // A granite stone and a shadow reflected on the ice.
@@ -1078,7 +1105,7 @@ F=(D,span)=>{
  r(handle-33,299,66,19,'#6ff7e4',4);r(handle-11,268,22,34,I,4)
  for(let j=0;j<7;j++)r(handle-30+9*j,313,6,12,'#99ffee')
  lanternCount(525,55,n,2)
- tag(rest?(ok?'Right in!':x<dest?'Too short':'Too far'):u?E&&abs(q-dest)<=band()?'Let it slide':'Aim the dotted trail':'Tap to launch',300,50,239)
+ tag(rest?(ok?'Right in!':x<dest?'Too short':'Too far'):u?abs(q-dest)<=band()?'Stop sweeping':q>dest?'Too far':'Sweep the blue track':'Tap to launch',300,50,239)
  if(rest&&(rest=max(0,rest-span))===0){
   if(ok){good(dest,196,2);dest=487;if(!done)s('One more • rougher ice, longer sweep')}
   if(!done){x=84;last=null;brush=300;swipe=0}
@@ -1153,16 +1180,23 @@ F=(D,span)=>{
 ;break}
 case 9:{
 x=300;y=26;a=158;q=300
-let down=false,freeze=0,skis=[]
+let down=false,freeze=0,skis=[],waiting=false
 const width=()=>E?100:77
 const offsets=[151,430,159,461,124,428]
 const speed=()=>E?136+n*9:161+n*13
 tap=X=>{
  if(freeze){freeze=0;v=0;x=300;y=32;a=offsets[n];skis=[];s('Retry gates '+(n+1)+' and '+(n+2))}
+ if(waiting){waiting=false;s('Keep holding through the gate')}
  q=clip(X,41,559);down=true;u=1
 }
 move=X=>{if(down)q=clip(X,41,559)}
 up=()=>{down=false}
+// An interrupted gesture is different from letting go at a gate.
+// Preserve the current pair and position until the player takes the skis back.
+cancel=()=>{
+ down=false
+ if(!freeze&&u){waiting=true;u=0;v=0;q=x;s('Hold to continue from this gate')}
+}
 F=(D,span)=>{
  r(0,0,600,360,grad(0,360,'#b7d5ff19','#dcedff6d','#e1ecffd0'))
  for(let j=0;j<6;j++){
@@ -1214,7 +1248,7 @@ F=(D,span)=>{
  }
  oval(x,290,32,8,'#38619069')
  at(x,288,1,()=>p(0,0,1.4,'run',v>=0?1:-1),v*.00042)
- if(!u)tag(n?'Touch to resume':'Hold to ski',300,113,219)
+ if(!u&&!gameFrozen)tag(waiting?'Hold to continue':n?'Hold to retry':'Hold to ski',300,113,219)
  if(freeze){
   freeze=max(0,freeze-span)
   tag('Gate missed',300,112,180)
@@ -6358,8 +6392,22 @@ function stopScore(){
   const elapsed=max(0,audio.currentTime-scoreStart)
   if(playingTrack==='winter')scoreAt=(scoreAt+elapsed)%winter.duration
   else if(moment)momentAt=(momentAt+elapsed)%moment.duration
-  try{scoreSource.stop()}catch{}
-  scoreSource.disconnect();scoreSource=null
+  // Release the old loop over a few milliseconds to avoid a click at
+  // a non-zero sample. A quick resume may already own a different bus.
+  const source=scoreSource,bus=scoreBus,at=audio.currentTime
+  const detach=()=>{source.disconnect();bus?.disconnect()}
+  try{
+   const gain=bus.gain
+   if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(at)
+   else{
+    gain.cancelScheduledValues?.(at)
+    gain.setValueAtTime((playingTrack==='winter'?.62:.56)*min(1,elapsed/.27),at)
+   }
+   gain.linearRampToValueAtTime(0,at+.018)
+   source.onended=detach
+   source.stop(at+.021)
+  }catch{try{source.stop()}catch{}detach()}
+  scoreSource=scoreBus=null
  }
  if(scoreBus){scoreBus.disconnect();scoreBus=null}
  scoreLive=false;playingTrack=''
@@ -6385,6 +6433,17 @@ function syncScore(){
   scoreBus.gain.linearRampToValueAtTime(scene?.62:.56,scoreStart+.27)
   scoreSource.start(scoreStart,scene?scoreAt:momentAt);scoreLive=true
  }catch{stopScore()}
+}
+// Retire queued notes with the old instrument bus. Unmuting creates a
+// fresh bus, so a delayed flourish cannot play halfway through a new cue.
+function hushNotes(){
+ if(!master)return
+ const bus=master;master=null
+ try{
+  const at=audio.currentTime
+  bus.gain.setValueAtTime(1,at)
+  bus.gain.linearRampToValueAtTime(0,at+.015)
+ }catch{bus.disconnect()}
 }
 function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});syncScore()}catch{}}
 function tone(n=66,dur=.4,delay=0,voice=''){
@@ -6985,7 +7044,7 @@ const castSprites=(()=>{
    sew('#ffe096',1.36,-3,23,[-5,26,-3,28]);sew(B,.8,5,26,[5,29])
   },ang,dir)
  }
- function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null){
+ function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null){
   const style=uniformFor(d,alt),m=style.suit
   const {F,G,V}=ribbons[style.scarf]||colors[m],run=pose==='run',jump=pose==='jump',cheer=pose==='cheer',fling=pose==='throw'||pose==='setshot'||pose==='dribble'
   const t=instant?0:now*(dock?.36:1)+(alt?.41:0),phase=t*11.4,arc=sin(phase)
@@ -7022,13 +7081,18 @@ const castSprites=(()=>{
    ribbon(i,i+3,-.75,11,'#eac088');ribbon(i,i+3,-.75,8,W)
   }
   const near=dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
-  const far=dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
+  const far=grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
   const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
-  if(!dock&&!cheer&&!jump&&!fling)arm(1,far)
+  if(!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
   coat(lean,body,m,style.scarf)
   const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
   portrait(lean+1,head,t,style,cheer||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
-  if(dock||cheer||jump||fling)arm(1,far)
+  if(grip){
+   const angle=.86+.52*grip.stroke
+   const handX=lean+14+27*sin(far),handY=body-7+27*cos(far)
+   studioPaint(c,{kind:'bat',key:grip.sport},handX+38*sin(angle),handY-38*cos(angle),99,angle)
+  }
+  if(grip||dock||cheer||jump||fling)arm(1,far)
   arm(-1,near)
   c.restore()
  }
@@ -23545,7 +23609,9 @@ function crossing(n,retry=false){
 function demoTip(id){
  if(id>=34&&id<=50)return 'Tap Hint, then follow the gold ring'
  return ({
-  0:'Hold to aim and release to shoot',16:'Pull on green and rest on red',
+  0:'Hold to aim and release to shoot',4:'Move the gold bar under the landing marker',
+  7:'Sweep back and forth until the tip reaches the rings',9:'Keep holding through each gate',
+  16:'Pull on green and rest on red',
   17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
   20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
@@ -23605,10 +23671,10 @@ function coach(g){
  [[.54,395,221],[2.04,155,191],[3.45,355,195],[4.386,155,189]],
  [[.55,113,265,183,83,.69],[2.27,183,83,440,87,.74],[4.34,440,87,485,87,.73]],
  [[.53,300,282,170,108,.61],[2.28,300,282,425,128,.46],[4.29,300,282,202,80,2.11]],
- [[.56,300,280,135,280,1.31],[2.47,140,280,453,280,1.17],[3.91,453,280,174,280,1.1]],
+ [[.56,300,280,135,280,1.31],[2.47,140,280,453,280,1.17],[3.91,453,280,174,280,1.1],[5.26,174,280,480,280,.76]],
  [[.53,281,276,332,76,.77],[2.65,346,277,203,66,.76]],
  [[.69,356,175,354,176,.64],[3.87,303,212,303,212,1.01]],
- [[.56,100,298,500,298,.86],[1.53,496,298,451,298,.23]],
+ [[.56,112,298,186,298,1.22,[[366,298]]]],
  [[.56,319,214],[2.18,168,197],[4.28,215,188,215,188,.4]],
  [[.65,314,300,141,290,1.71],[2.43,149,290,430,286,1.46],[4.03,430,286,146,294,1.32],[5.52,146,294,465,290,1.41]],
  [[.43,156,292],[1.005,178,282],[1.825,424,282],[2.645,178,282],[3.465,424,282],[4.135,178,282],[4.815,424,282],[5.495,178,282],[6.175,424,282]],
@@ -24128,7 +24194,7 @@ function boarding(elapsed){
 function titlebar(title,desc,lit,kind='voyage',between=false){
  const bg=['memory','intro','playing'].includes(kind)?venues[current().id]:kind==='voyage'&&route.n?route.n===1?26:27:d.place;
  return '<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
-+btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(master)master.gain.value=muted?0:1;if(!muted){wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
++btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
 function closeup(html,buttons){return '<div class="stack cap">'+html+'<div class="row spread">'+buttons+'</div></div></div></div>'}
 function launch(n){
@@ -24242,7 +24308,13 @@ function play(easy=false){
   pressed=null;lastPoint=null;handler.cancel()
  }
  cv.onpointerup=release
- cv.onpointercancel=cv.onlostpointercapture=interruptDrag
+ cv.onpointercancel=cv.onlostpointercapture=e=>{
+  if(pressed===null||pressed!==e.pointerId||paused||over)return
+  // Pause the live rally, stone or descent if the device interrupts a drag.
+  // Normal pointerup has already cleared pressed before capture is released.
+  if(timed&&[4,7,9].includes(g.id))pauseGame()
+  else interruptDrag(e)
+ }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  if(painted&&!paused&&!over&&typeof handler.key==='function'&&handler.key(e.key)){e.preventDefault();wake();return}
  let j='asdf'.indexOf(e.key.toLowerCase());
@@ -24333,7 +24405,7 @@ function storefront(){
  function clear(){
   turn++;thumbs=[];particles=[];update=painting=onKey=onBackground=cv=c=route=null;handlers={};d=draft;
   root.replaceChildren();root.hidden=true;
-  stopScore();scoreAt=0;if(master){master.disconnect();master=null}
+  stopScore();scoreAt=0;hushNotes()
  }
  function reset(){
   draft=d=blank();saved=false;
