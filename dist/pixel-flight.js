@@ -14802,7 +14802,7 @@ function wild(meta,create){
    }
    if(!playing&&!won&&beat>0){wait-=beat;if(wait<=0){won=true;wait=0;api.win()}}
   }}
-  for(const method of ['tap','move','up','cancel'])if(game[method])out[method]=(x,y)=>{if(wait<0)game[method](x,y)}
+  for(const method of ['tap','move','up','cancel'])if(game[method])out[method]=(x,y)=>{if(wait<0){if(method==='tap'&&blink&&!blink.ok)blink=null;game[method](x,y)}}
   if(game.key)out.key=name=>wait<0&&game.key(name)
   return out
  }})
@@ -14817,21 +14817,27 @@ wild({
  example:'We promised we would let the fireflies go before bedtime. You unscrewed the jar under my window, and we lay there blinking our flashlight back at them.',
  story:'Six little lights have lost the other half of their conversation.',
  ending:'Three pairs of tiny lamps blink goodnight at our window.',
- goal:instant?'Pair fireflies with the same number of dots on both nights.':'Tap two fireflies that blink together. Find three pairs on each of two nights.',
+ goal:(instant?'Pair fireflies with the same number of dots on both nights.':'Tap two fireflies that blink together. Find three pairs on each of two nights.')+' Keys 1–3 above, 4–6 below.',
  demo:[[.65,111,100],[1.43,301,244],[2.44,489,100],[3.08,111,247]]
 },u=>{
  const layouts=[[0,1,2,2,0,1],[2,1,0,1,0,2]]
  let round=0,chosen=-1,miss=-1,rest=0,pairs=[],change=0
  const pt=(i,t)=>[111+189*(i%3)+(instant?0:12*sin(t*.72+i*4)),105+139*floor(i/3)+(instant?0:11*cos(t*.94+i*2))]
  return {
+  key(name){
+   if(!/^[1-6]$/.test(name))return false
+   this.tap(...pt(Number(name)-1,u.time));return true
+  },
   tap(x,y){
-   if(rest>0||change>0)return
+   if(change>0)return
    const i=layouts[round].findIndex((_,i)=>!pairs.includes(i)&&dist(x,y,...pt(i,u.time))<(u.easy?65:55))
-   if(i<0)return u.no(x,y,'Tap a drifting firefly inside its glow.')
+   if(i<0)return u.no(x,y,'Choose a firefly without a heart.')
+   if(i===miss&&rest>0)return
+   miss=-1;rest=0
    if(i===chosen){chosen=-1;u.sound(62);u.say('Choose a new firefly.');return}
    if(chosen<0){chosen=i;u.sound(70);u.say(instant?'Find the same number of dots.':'Look for the light that grows bright at the same time.');return}
    if(layouts[round][i]!==layouts[round][chosen]){
-    miss=i;rest=.63;u.no(x,y,'Out of step. Keep watching the first light.');return
+    miss=i;rest=.63;u.no(x,y,instant?'Out of step. Match the dots on your first light.':'Out of step. Keep watching the first light.');return
    }
    pairs.push(chosen,i);chosen=-1
    u.yes(x,y,pairs.length/2+' of 3 pairs',68+pairs.length)
@@ -14860,8 +14866,11 @@ wild({
     dot(x,y+12,11+5*k,'#694253')
     dot(x,y+11,9+5*k,k>.2?'#fff66e':'#9b623e')
     if(k>.42)star(x,y+11,10*k,W)
-    if(done)heart(x+22,y-15,3.2)
-    else if(u.easy||instant)for(let j=0;j<=id;j++){const a=x+13*(j-id/2);dot(a,y+39,6,K);dot(a,y+39,4,W)}
+    if(done){
+     heart(x+22,y-15,3.2)
+     for(const side of [-1,1]){rect(x+side*6-3,y+9,6,3,K);rect(x+side*9-2,y+11,4,2,K);rect(x+side*9-2,y+15,5,3,'#ff9285')}
+     rect(x-4,y+14,2,3,K);rect(x+2,y+14,2,3,K);rect(x-2,y+16,4,2,K)
+    }else if(u.easy||instant)for(let j=0;j<=id;j++){const a=x+13*(j-id/2);dot(a,y+39,6,K);dot(a,y+39,4,W)}
    })
    for(let i=0;i<15;i++)sprig(i*44,372,1.1+i%3*.25,t,i%3?'':'#fab589')
   }
@@ -14895,7 +14904,7 @@ wild({
  function tap(x,y){
   if(drop)return
   if(y<75||y>269)return u.no(x,y,'Draw below the cloud and above the pots.')
-  start=end=fit(x,y);u.sound(61)
+  start=end=fit(x,y);u.sound(61);u.say('Slope down to the star. Release when the gutter turns mint.')
  }
  function up(x,y){
   if(!start||drop)return
@@ -14956,7 +14965,7 @@ wild({
   const [a,b]=start,[c,d]=end
   const outlet=b>d?a:c,blocked=!underRain(a,c,source)||caught(a,b,c,d)||abs(b-d)<(u.easy?10:23)||abs(c-a)<40
   path(outlet,max(b,d),outlet,254,blocked?R:abs(outlet-target)<=(u.easy?55:40)?M:W,3,9)
-  line(a,b,c,d,K,16);line(a,b-2,c,d-2,blocked?R:'#dd974b',10);line(a,b-5,c,d-5,W,4)
+  line(a,b,c,d,K,16);line(a,b-2,c,d-2,blocked?R:abs(outlet-target)<=(u.easy?55:40)?M:'#dd974b',10);line(a,b-5,c,d-5,W,4)
   for(let p of [start,end]){dot(...p,11,K);dot(...p,8,S)}
   if(!drop)return
   const q=drop, f=instant?1.2:min(1.2,q.t+beat), [sx,sy]=q.via
@@ -14981,7 +14990,7 @@ wild({
  example:'We stopped our bikes for a line of ducklings. We counted six and started off, then one very late duck came tearing out of the grass.',
  story:'The smallest duckling insists on walking at the end of the line.',
  ending:'Six little tails make ripples all the way home.',
- goal:'Tap adjacent squares to gather six ducklings. Avoid rocks and your tail, then reach the nest.',
+ goal:'Tap adjacent squares to gather six ducklings. Avoid rocks and your tail, then reach the nest. Arrow keys move. Backspace undoes.',
  demo:[[.5,160,180],[1.06,230,180],[1.52,230,113],[2.1,300,113],[2.8,368,113]]
 },u=>{
  let train=[14],babies=[16,4,12,25,22,7],history=[],bad=-1,shake=0
@@ -14992,14 +15001,16 @@ wild({
   at(x,y+sin(3*t)*2,d,()=>{
    oval(0,7,17,11,K);oval(0,5,16,10,S)
    dot(5,-6,12,K);dot(5,-6,10,'#ffe788');dot(9,-8,2.4,K)
+   if(joined){rect(8,-9,2,2,W);rect(3,-3,6,3,'#ff9381')}
    rect(13,-6,7,4,'#f77b37');oval(-5,4,7,5,W)
    if(joined){rect(-2,0,14,4,R);rect(-4,3,5,5,R)}
   },0,1)
  }
+ let dragging=false
  function undo(){
   const p=history.pop()
   if(!p)return u.no(76,331,'Nothing to undo yet.')
-  train=p.train;babies=p.babies;u.sound(60);u.say('Back one ripple.')
+  bad=-1;shake=0;train=p.train;babies=p.babies;u.sound(60);u.say('Back one ripple.')
  }
  function step(x,y,drag=false){
   const row=round((y-54)/65),col=round((x-96)/68),i=row*7+col,h=train[0]
@@ -15012,21 +15023,32 @@ wild({
    if(shake>0&&bad===i)return
    bad=i;shake=.45;u.no(x,y,'That way is blocked. Try another step or Undo.');return
   }
-  history.push({train,babies})
+  bad=-1;shake=0;history.push({train,babies})
   if(history.length>150)history.shift()
   train=[i,...train];if(!got)train.pop()
   babies=babies.filter(n=>n!==i)
   if(!babies.length&&i===27){u.win(x,y,'Everyone made it home.');return}
   if(got)u.yes(x,y,babies.length?6-babies.length+' of 6 following':'Bring the parade to the nest.',69+train.length)
-  else u.sound(60+i%4,.06)
+  else{u.sound(60+i%4,.06);u.say(babies.length?6-babies.length+' of 6 following':'Bring the parade to the nest.')}
  }
  return {
-  tap(x,y){
-   if(hit(x,y,93,324,108,52))undo()
-   else if(hit(x,y,508,324,108,52)){train=[14];babies=[16,4,12,25,22,7];history=[];u.sound(62);u.say('Fresh start. Gather all six ducklings.')}
-   else step(x,y)
+  key(name){
+   if(name==='Backspace'){this.tap(93,324);return true}
+   const k=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(name)
+   if(k<0)return false
+   const [x,y]=pt(train[0])
+   step(x+[-68,68,0,0][k],y+[0,0,-65,65][k])
+   return true
   },
-  move(x,y){step(x,y,true)},
+  tap(x,y){
+   dragging=false
+   if(hit(x,y,93,324,108,52))undo()
+   else if(hit(x,y,508,324,108,52)){bad=-1;shake=0;train=[14];babies=[16,4,12,25,22,7];history=[];u.sound(62);u.say('Fresh start. Gather all six ducklings.')}
+   else if(hit(x,y,300,152,478,263)){dragging=true;step(x,y)}
+  },
+  move(x,y){if(dragging)step(x,y,true)},
+  up(x,y){if(dragging)step(x,y,true);dragging=false},
+  cancel(){dragging=false},
   draw(t,dt,beat){
    if(instant)t=0
    if(shake>0)shake-=beat
@@ -15080,12 +15102,16 @@ wild({
  example:'You held the brambles apart with a stick so I could get the biggest blackberries. A hedgehog arrived halfway through and ate all the ones we dropped.',
  story:'A little hedgehog has discovered a round blackberry patch.',
  ending:'Eight purple smudges decorate one happy nose.',
- goal:'Tap to start. Tap again to switch tracks. Roll over eight berries and avoid the thorns.',
+ goal:'Tap to start. Tap again to switch tracks. Roll over eight berries and avoid the thorns. Or press S.',
  demo:[[.53,300,180],[1.95,300,180]]
 },u=>{
  const rings=[1,0,1,1,0,1,0,0],r=i=>84+55*i
  let a=PI,start=false,outer=1,radius=r(1),count=0,next=PI+1.55,rest=0,finished=false,touch=null
  return {
+  key(name){
+   if(name.toLowerCase()!=='s')return false
+   this.tap(300,180);this.up(300,180);return true
+  },
   tap(x,y){touch=rest>0?null:[x,y]},cancel(){touch=null},
   up(x,y){
    if(rest>0||!touch)return
@@ -15095,7 +15121,11 @@ wild({
    outer=1-outer;u.sound(outer?69:63)
   },
   draw(t,dt,beat){
-   if(rest>0)rest-=beat
+   if(instant)t=0
+   if(rest>0){
+    rest=max(0,rest-beat)
+    if(!rest)u.say('Back on track. Switch before the thorns.')
+   }
    else if(start&&dt>0){
     a+=dt*(u.easy?.86:1.18)
     radius+=cap(r(outer)-radius,-dt*247,dt*247)
@@ -15164,17 +15194,24 @@ wild({
     oval(0,0,22,19,K);oval(0,0,20,17,'#964736')
     oval(6,4,16,13,'#ffd398');oval(11,8,12,7,W)
     dot(19,3,4,K);dot(18,1,1.3,W)
-    dot(9,-1,4,K);dot(8,-2,1.4,W);oval(2,6,4,2.4,'#ed8362')
+    if(rest||finished){
+     const d=rest?-1:1
+     line(6,0,9,-3*d,K,2.6);line(9,-3*d,12,0,K,2.6)
+    }else{dot(9,-1,4,K);dot(8,-2,1.4,W)}
+    oval(2,6,4,2.4,'#ed8362')
     dot(-6,-5,6,K);dot(-6,-5,4,'#efa787')
     for(let d of [-1,1])oval(d*7,15+2*sin(t*16+d),5,3,K)
    },a+PI/2)
    for(let k=1;k<=3;k++)star(...pos(300,180,a-k*.12,radius),6-k,W)
    board(67,176,103,64,K)
-   text('Tap to',67,164,19,W);text(start?'switch':'start',67,188,19,W)
-   if(start&&!rest){
+   if(rest>0){
+    text('Oops!',67,166,19,W);rect(33,187,68,5,'#6e4151');rect(33,187,68*cap(1-rest/.48),5,S)
+   }else if(finished)text('Pie time!',67,176,19,W)
+   else{text('Tap to',67,164,19,W);text(start?'switch':'start',67,188,19,W)}
+   if(start&&!finished){
     sign('Outer',534,147,97,outer?S:K,outer?K:W,17)
     sign('Inner',534,206,97,outer?K:S,outer?W:K,17)
-    if(u.easy&&rings[count]!==outer)sign('Switch!',534,267,112,M,K,18,38)
+    if(u.easy&&!rest&&rings[count]!==outer)sign('Switch!',534,267,112,M,K,18,38)
    }
 
   }
@@ -15190,20 +15227,27 @@ wild({
  example:'We were sharing a bag of mangoes when the first bats came out. I thought there were maybe ten, then the whole roof lifted into the sky.',
  story:'Our fruit bat needs a snack before the sun comes up.',
  ending:'The cave echoes with the sound of very enthusiastic chewing.',
- goal:'Tap the bat to send a ripple. Pick the three mangoes it reveals. Clear three groves.',
+ goal:'Tap the bat to send a ripple. Pick the three mangoes it reveals. Clear three groves. B sends an echo. Keys 1–4 above, 5–8 below.',
  demo:[[.52,300,175],[1.64,105,92],[2.19,492,92],[2.84,233,253]]
 },u=>{
  const trees=[[0,3,5],[1,4,7],[0,2,6]],pt=i=>[105+(i%4)*130,85+184*floor(i/4)]
  let picked=[],level=0,pulse=-10,pause=0,shift=0
  return {
+  key(name){
+   if(name.toLowerCase()==='b'){this.tap(300,176);return true}
+   if(!/^[1-8]$/.test(name))return false
+   this.tap(...pt(Number(name)-1));return true
+  },
   tap(x,y){
-   if(pause>0||shift>0)return
+   if(shift>0)return
    if(dist(x,y,300,176)<55){
     if(pulse>=0&&u.time-pulse<.75)return
-    pulse=u.time;u.sound(89,.27);u.say('Remember the gold fruit. Leave the thorn pods.');return
+    pause=0;pulse=u.time;u.sound(89,.27);u.say('Remember the gold fruit. Leave the thorn pods.');return
    }
+   if(pause>0)return
    const i=times(8,i=>i).find(i=>dist(x,y,...pt(i))<54)
-   if(i==null||picked.includes(i))return u.no(x,y,'Tap the bat to see the remaining fruit.')
+   if(i!=null&&picked.includes(i))return u.say('Already picked. Look for another mango.')
+   if(i==null)return u.no(x,y,'Tap the bat to see the remaining fruit.')
    if(pulse<0)return u.no(x,y,'First tap the bat in the middle.')
    if(!instant&&(u.time-pulse)*320<dist(...pt(i),300,176))return u.no(x,y,'Let the echo reach the branch first.')
    if(!trees[level].includes(i)){
@@ -15270,7 +15314,7 @@ wild({
   target=Math.atan2(y-177,x-300)
   if(!begin){begin=true;u.sound(65);u.say('Point the wingtip toward a gold star.')}
  }
- return {tap:point,move:point,draw(t,dt,beat){
+ return {tap:point,move:point,up:point,cancel(){},draw(t,dt,beat){
   const gap=turns[level],dif=offset(target-angle)
   const turn=min(.17,beat)
   angle+=cap(dif,-turn*4,turn*4)
@@ -15398,7 +15442,7 @@ wild({
   tap(x,y){
    if(fade>0)return
    if(!hit(x,y,196,179,356,328))return u.no(x,y,'Draw on the large dark pad.')
-   held=true;bad=0;ink=[fit(x,y)];u.sound(66)
+   held=true;u.say('Follow the gold line in one stroke.');bad=0;ink=[fit(x,y)];u.sound(66)
   },move,cancel(){if(held){held=false;ink=[]}},up(x,y){
    if(!held)return
    move(x,y);held=false
@@ -15420,7 +15464,7 @@ wild({
    if(step===3&&fade>0){
     fade=max(.38,fade-beat)
     if(fade===.38&&beat>0)u.win(469,187,'Your little dragon is awake!')
-   }else if(fade>0&&(fade-=beat)<=0){step++;ink=[]}
+   }else if(fade>0&&(fade-=beat)<=0){step++;ink=[];u.say('Spell '+(step+1)+' of 4. Start at the star.')}
    if(bad>0&&(bad-=beat)<=0)ink=[]
    board(196,179,344,313,'#2e214bee')
    for(let j=0;j<7;j++)for(let i=0;i<7;i++)dot(61+45*i,60+j*40,2.2,'#8b81a699')
@@ -15489,7 +15533,7 @@ wild({
  example:'We tried to draw the snowflakes on your mitten before the sun got them. Mine all looked like tiny forks. You kept them on the fridge until June.',
  story:'Our window needs three ice crystals before morning.',
  ending:'A whole garden of ice blooms on the glass.',
- goal:'Tap any dot on the big snowflake to change that ring on all six arms. Copy three small snowflakes.',
+ goal:'Tap any dot on the big snowflake to change that ring on all six arms. Copy three small snowflakes. Keys 1–3 go from the center out.',
  demo:[[.6,184,91],[1.15,184,46],[1.68,184,46],[2.54,184,136]]
 },u=>{
  const designs=[[1,1,2],[3,2,1],[2,3,3]],col=['#7cb3d0',W,M,S]
@@ -15517,6 +15561,10 @@ wild({
   })
  }
  return {
+  key(name){
+   if(!/^[1-3]$/.test(name))return false
+   this.tap(...point(0,Number(name)-1));return true
+  },
   tap(x,y){
    if(rest>0)return
    let best=u.easy?41:33,select=-1
@@ -15557,7 +15605,7 @@ wild({
  example:'We picked strawberries until our fingers were pink. You found a snail on the last one and carried it all the way back to the garden on a spoon.',
  story:'A determined little snail has volunteered for breakfast duty.',
  ending:'The toast is hot and the garden smells like jam.',
- goal:'Tap next to the snail or use arrow keys. Push berries onto saucers in three gardens.',
+ goal:'Tap next to the snail or use arrow keys. Push berries onto saucers in three gardens. H hints. Backspace undoes.',
  demo:[[.42,208,180],[1.07,208,239],[1.74,270,239],[2.32,270,179],[3.05,270,240]]
 },u=>{
  const levels=[
@@ -15619,8 +15667,10 @@ wild({
    step(x,y)
   },
   move(x,y){if(dragging)step(x,y,true)},
-  up(){dragging=false},cancel(){dragging=false},
+  up(x,y){if(dragging)step(x,y,true);dragging=false},cancel(){dragging=false},
   key(name){
+   if(name==='Backspace'){this.tap(57,267);return true}
+   if(name.toLowerCase()==='h'){this.tap(57,177);return true}
    const k=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(name)
    if(k<0)return false
    const [x,y]=pt(snail)
@@ -15628,6 +15678,7 @@ wild({
    return true
   },
   draw(t,dt,beat){
+   if(instant)t=0
    if(rest>0&&(rest-=beat)<=0){level++;reset();u.say('Fill the saucers.')}
    board(300,180,368,303,'#57323b')
    for(let i=0;i<30;i++){
@@ -15699,7 +15750,7 @@ wild({
   if(chosen<0)return
   const s=round((x-300)/57),i=chosen
   pointer=null
-  if(y>245){slots[i]=0;chosen=-1;u.sound(65);return}
+  if(y>245){slots[i]=0;chosen=-1;u.sound(65);u.say('Pick an owl to move it onto the branch.');return}
   if(s<1||s>4||dist(x,y,...perch(s))>62)return u.no(x,y,'Choose one of the four right perches.')
   const j=slots.indexOf(s)
   if(j!==-1&&j!==i)slots[j]=slots[i]||0
@@ -15723,9 +15774,10 @@ wild({
    else u.no(x,y,'Pick a numbered owl from the right or below.')
   },
   move(x,y){if(origin&&(pointer||dist(x,y,...origin)>10))pointer=[x,y]},
-  up(x,y){origin=null;if(pointer)place(x,y)},
+  up(x,y){this.move(x,y);origin=null;if(pointer)place(x,y)},
   cancel(){origin=pointer=null;chosen=-1;u.say('Pick an owl to try again.')},
   draw(t,dt,beat){
+   if(instant)t=0
    if(hold>0&&(hold-=beat)<=0){level++;slots=[];u.say('Make the new totals equal.')}
    const [a,b]=sums(),[left,right]=levels[level]
    tilt=mix(tilt,cap((b-a)*.82,-6,6),instant||hold>0||a===b?1:cap(beat*7))
@@ -15749,6 +15801,10 @@ wild({
     if(chosen===i)wreath(...p,36,t,S)
     owl(...p,w,-1,t)
    })
+   if(a===b&&slots.filter(Boolean).length===right.length){
+    for(const [w,n] of left)heart(perch(-n)[0],126,3.5)
+    for(const n of slots)heart(perch(n)[0],126,3.5)
+   }
    if(chosen>=0){
     for(let n=1;n<=4;n++)if(u.easy||pointer&&abs(pointer[0]-perch(n)[0])<=28.5)sign(String(n*right[chosen]),perch(n)[0],117,37,M,K,18,22)
    }
@@ -15793,8 +15849,8 @@ wild({
    if(dist(a.x+f*dx,a.y+f*dy,q.x,q.y)>(q.rock?22:u.easy?42:32))continue
    q.gone=true
    if(q.rock){
-    count=max(0,count-1);pressed=false;combo=0
-    u.no(q.x,q.y,'A rock cost a star. Try a shorter swipe.');return
+    const penalty=count>0;count=max(0,count-1);pressed=false;combo=0
+    u.no(q.x,q.y,penalty?'A rock cost a star. Try a shorter swipe.':'Rock! Stop the swipe before the smoke.');return
    }
    count=min(12,count+1)
    combo=clock-last<.55?combo+1:1;last=clock
@@ -15807,8 +15863,10 @@ wild({
   tap(x,y){started=pressed=true;born=clock;trail=[{x,y,t:clock}];combo=0;u.sound(68,.07)},
   move:slice,up(x,y){slice(x,y);pressed=false},cancel(){pressed=false;trail=[];combo=0},
   draw(t,dt,beat){
+   if(instant)t=0
    if(started){
     clock+=dt
+    if(pressed&&clock-born>(u.easy?.86:.61)){pressed=false;u.say('Lift and swipe again through two nearby stars.')}
     if(clock>=next)spawn()
     items=items.filter(q=>q.y<396&&!q.gone)
     for(let q of items){q.y+=dt*speed;q.x+=dt*q.vx}
@@ -15830,6 +15888,10 @@ wild({
     const a=trail[i-1],b=trail[i]
     line(a.x,a.y,b.x,b.y,M,13);line(a.x,a.y,b.x,b.y,W,5)
    }
+   if(pressed){
+    const f=cap(1-(clock-born)/(u.easy?.86:.61))
+    rect(232,23,136,10,K,4);rect(235,26,130*f,4,f<.25?S:M,2)
+   }
    if(!started){
     sign('Swipe through two',300,307,222)
     path(54,96,169,96,W,2.3)
@@ -15849,7 +15911,7 @@ wild({
  example:'We followed a line of ants from our picnic blanket to a hole in the wall. You broke off the tiniest corner of your sandwich for the ones at the back.',
  story:'One scout is testing a shortcut to the picnic.',
  ending:'Here comes a parade of very small sandwiches.',
- goal:'Tap arrows to plan a loop. Press Go to repeat it. Gather every crumb and reach the flag on three maps.',
+ goal:'Tap arrows to plan a loop. Press Go to repeat it. Gather every crumb and reach the flag on three maps. Arrow keys plan, Backspace edits, G starts.',
  demo:[[.49,483,127],[1.1,546,183],[1.8,528,310]]
 },u=>{
  const maps=[
@@ -15875,7 +15937,7 @@ wild({
   }
   const action=code[count%len],next=ant+[-5,1,5,-1][action]
   if(next<0||next>=20||abs(next%5-ant%5)>1||stones.includes(next)){
-   blocked=count%len;u.no(...pt(ant),'Blocked on step '+(count+1)+'. Tap Back to edit.');start();return
+   blocked=count%len;u.no(...pt(ant),'Blocked on step '+(count+1)+' (arrow '+(blocked+1)+'). Tap Back to edit.');start();return
   }
   if(action%2)face=action===1?1:-1
   from=ant;ant=next;count++;wait=.3
@@ -15887,6 +15949,7 @@ wild({
   key(name){
    const k=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(name)
    if(k>=0)this.tap(...buttons[k])
+   else if(name.toLowerCase()==='g')this.tap(539,310)
    else if(name==='Backspace')this.tap(430,310)
    else return false
    return true
@@ -15963,7 +16026,7 @@ wild({
  example:'You taught me to play leapfrog on the grass by the pond. The real frogs kept croaking each time I missed.',
  story:'The frogs are taking the evening ferry in opposite directions.',
  ending:'Both families make their connections with a hop to spare.',
- goal:'Tap a frog to hop forward or jump the other color into the gap. Swap the groups on two ponds.',
+ goal:'Tap a frog to hop forward or jump the other color into the gap. Swap the groups on two ponds. Keys 1–7 count from the left. H hints. Backspace undoes.',
  demo:[[.46,222,175],[1.15,378,175],[1.87,456,175],[2.56,300,175]]
 },u=>{
  const initial=n=>Array(n).fill(1).concat(0,Array(n).fill(-1))
@@ -15988,9 +16051,15 @@ wild({
   return -1
  }
  return {
+  key(name){
+   if(name==='Backspace'){this.tap(113,309);return true}
+   if(name.toLowerCase()==='h'){this.tap(299,309);return true}
+   if(!/^[1-7]$/.test(name)||Number(name)>pads.length)return false
+   this.tap(x(Number(name)-1),174);return true
+  },
   tap(a,b){
    if(hold>0)return
-   flying=null;hint=-1
+   hint=-1
    if(hit(a,b,299,309,116,58)){
     hint=help()
     if(hint>=0){u.sound(69);u.say('Tap the frog in the gold ring.')}
@@ -15999,10 +16068,10 @@ wild({
    }
    if(hit(a,b,113,309,121,58)){
     if(!past.length)return u.no(a,b,'No hops to undo yet.')
-    pads=past.pop();u.sound(61);u.say('One hop back.');return
+    flying=null;pads=past.pop();u.sound(61);u.say('One hop back.');return
    }
    if(hit(a,b,489,309,121,58)){
-    pads=initial(level+2);past=[];u.sound(60);u.say('Everyone back on the starting pads.');return
+    flying=null;pads=initial(level+2);past=[];u.sound(60);u.say('Everyone back on the starting pads.');return
    }
    const i=round((a-300)/78)+(pads.length-1)/2
    if(i<0||i>=pads.length||!valid(pads,i)||abs(b-177)>81){
@@ -16082,7 +16151,7 @@ wild({
  return {
   tap(x,y){
    if(ride>0)return
-   bubble={x,y,r:7};u.sound(66)
+   bubble={x,y,r:7};u.say("Release when the ring turns mint.");u.sound(66)
   },
   cancel(){if(!ride)bubble=null},
   up(){
@@ -16093,15 +16162,23 @@ wild({
     return u.no(x,y,v<0?'A red spine touched it. Release earlier.':'Cover both jelly centers. Start halfway between them.')
    }
    bubble.riders=swimmers(u.time).slice(0,2);ride=1
-   if(level===3)u.win(x,y,'All eight jellies are safe.')
+   if(level===3){u.sound(76);u.say('Last pair heading up!')}
    else u.yes(x,y,'Two little riders heading up!')
   },
   draw(t,dt,beat){
-   if(ride>0&&(ride-=beat)<=0){level++;bubble=null;u.say('Catch another pair in a single bubble.')}
+   if(ride>0){
+    if(level===3){
+     // The win freezes simulation time. Let the last riders rise into
+     // the sunbeam before holding the pose for their celebration.
+     const stop=instant?1:.54
+     ride=max(stop,ride-min(.16,beat))
+     if(beat>0&&ride===stop)u.win(bubble.x,bubble.y-(instant?0:335*(1-stop)**2),'All eight jellies are safe.')
+    }else if((ride-=beat)<=0){level++;bubble=null;u.say('Catch another pair in a single bubble.')}
+   }
    if(bubble&&ride<=0)bubble.r=min(155,bubble.r+dt*(u.easy?65:79))
    rect(0,0,600,360,'#104c764d')
    for(let i=0;i<14;i++){
-    const y=360-(t*(14+i)+91*i)%370,x=11+(i*137%566)+6*sin(t+i)
+    const drift=instant?0:t,y=360-(drift*(14+i)+91*i)%370,x=11+(i*137%566)+6*sin(drift+i)
     dot(x,y,5,'#c0ffe89f');dot(x-1,y-2,2,W)
    }
    const rise=ride>0&&!instant?335*(1-ride)**2:0,pts=swimmers(t)
@@ -16120,18 +16197,26 @@ wild({
    for(let i=0;i<2;i++){
     const x=pts[i][0],y=pts[i][1]-rise
     glow(x,y,48,'#87fff4')
-    at(x,y,1,()=>u.paint(0,0,68,t),sin(t*1.4+i)*.18,1+sin(t*3+i)*.08)
+    const pulse=instant?0:t
+    at(x,y,1,()=>u.paint(0,0,68,pulse),instant?0:sin(t*1.4+i)*.18,instant?1:1+sin(t*3+i)*.08)
     dot(x,y,4,W)
-    if(bubble&&dist(x,y+rise,bubble.x,bubble.y)<=bubble.r)wreath(x,y,34,t,M,8)
+    if(bubble&&dist(x,y+rise,bubble.x,bubble.y)<=bubble.r){
+     wreath(x,y,34,pulse,M,8)
+     if(ride>0)heart(x,y-36,3.1)
+    }
    }
-   const [x,y]=pts[2]
+   // Once a pair is safe the urchin dives away from the lift path.
+   const [sx,sy]=pts[2],dive=ride>0?(instant?1:cap((1-ride)*3.6)):0
+   const x=sx+(bubble&&sx<bubble.x?-1:1)*dive*74,y=sy+58*dive
+   c.save();c.globalAlpha*=1-dive
    for(let j=0;j<12;j++){
-    const a=t*.45+j*tau/12
+    const a=(instant?0:t*.45)+j*tau/12
     poly('#872548',...pos(x,y,a-.38,18),...pos(x,y,a,36),...pos(x,y,a+.38,18))
    }
    dot(x,y,24,K);dot(x,y,20,R)
    for(let d of [-1,1]){dot(x+8*d,y-2,5,W);dot(x+7*d,y-2,2.7,K);line(x+3*d,y-5,x+13*d,y-11,K,3)}
    line(x-6,y+10,x,y+6,K,3);line(x+6,y+10,x,y+6,K,3)
+   c.restore()
    sign('Lift '+(level+1)+' / 4',79,31,115)
   }
  }
@@ -16146,7 +16231,7 @@ wild({
  example:'The wind at the tulip farm blew my hat across three rows of flowers. You brought it back with a yellow petal still tucked in the band.',
  story:'The windmill has mixed up every row in our garden.',
  ending:'Three neat stripes of petals lead all the way to the mill.',
- goal:'Tap arrows to wrap rows right or columns down. Make each row one flower type in three gardens.',
+ goal:'Tap arrows to wrap rows right or columns down. Make each row one flower type in three gardens. Keys 1–3 above, 4–6 left. H hints. Backspace undoes.',
  demo:[[.46,303,45],[1.24,303,45],[2.08,227,45],[2.95,227,45]]
 },u=>{
  const maps=[[0,1],[1,4,2],[2,5,1,3]],base=[0,0,0,1,1,1,2,2,2]
@@ -16175,6 +16260,12 @@ wild({
   }else{sprig(x,y+24,.91,t);blossom(x,y-6,2.04,W)}
  }
  return {
+  key(name){
+   if(name==='Backspace'){this.tap(511,203);return true}
+   if(name.toLowerCase()==='h'){this.tap(511,132);return true}
+   if(!/^[1-6]$/.test(name))return false
+   this.tap(...arrow(Number(name)-1));return true
+  },
   tap(x,y){
    if(rest>0)return
    move=null;hint=-1
@@ -16195,7 +16286,7 @@ wild({
    if([0,1,2].every(matching)){
     if(level===2){move=null;u.win(302,192,'The whole garden is in bloom.')}
     else{rest=.91;u.yes(302,192,'Three tidy rows. The wind is turning.')}
-   }else{u.sound(63+k);u.say('Line up one kind of flower per row.')}
+   }else{u.sound(63+k);u.say([0,1,2].filter(matching).length+' of 3 rows in bloom.')}
   },
   draw(t,dt,beat){
    if(instant)t=0
@@ -16246,7 +16337,7 @@ wild({
  example:'A red fox stole our picnic napkin and ran into the trees. We followed the footprints in the snow until we found it hanging from a low branch.',
  story:'A family of foxes left a tangle of tracks on the way home.',
  ending:'A very cold nose peeks out of the right den.',
- goal:'Follow the gold fox’s trail from left to right. Tap its den. Solve five crossings. If the foxes swap trails, tap the new gold fox first.',
+ goal:'Follow the gold fox to its den. Solve five crossings. After a swap, tap the new fox first. Keys 1–4 pick a den. F selects the fox.',
  demo:[[1.4,540,65],[3.05,540,219]]
 },u=>{
  // Each digit swaps two adjacent trails. Multiple swaps can occur side by side.
@@ -16328,6 +16419,11 @@ wild({
   }
  }
  return {
+  key(name){
+   if(name.toLowerCase()==='f'){this.tap(55,py(which));pencil=null;return true}
+   if(!/^[1-4]$/.test(name))return false
+   this.tap(541,py(Number(name)-1));return true
+  },
   tap(x,y){
    if(reveal>0||mist>0)return
    if(x<=103&&abs(y-py(which))<39){
@@ -16443,28 +16539,29 @@ wild({
   draw(t,dt,beat){
    if(rest>0&&(rest-=beat)<=0){level++;tally=next=0;particles=[];u.say('A new breeze. Aim at the next hoop.')}
    const [x,y]=target(t),wind=rounds[level][2]
-   if(held&&rest<=0&&dt>0&&(next-=dt)<=0){
+   if(held&&rest<=0&&dt>0&&(next-=dt)<=1e-8){
     particles.push({angle:angle+.014*sin(13*t),s:0})
     next+=.18
    }
-   turf(311,t)
+   const drift=instant?0:t
+   turf(311,drift)
    sign('Hoop '+(level+1)+' / 3',83,31,124)
    sign(wind>0?'Wind  →':'Wind  ←',302,31,123)
    sign(tally+' / 5 seeds',509,31,143)
    for(let i=0;i<12;i++){
-    const x=(55*i+1200+t*wind*.85%600)%600,y=70+27*i%230+sin(i+t*2)*7
+    const x=(55*i+1200+drift*wind*.85%600)%600,y=70+27*i%230+sin(i+drift*2)*7
     line(x,y,x+wind*.31,y,W,2);rect(x-6,y+6,10,2,W)
    }
-   const sx=65+sin(t*1.1)*6
-   line(38,328,sx,270,G,9);sprig(42,327,.98,t)
-   u.paint(65,274+2*sin(t*2),84,t)
+   const sx=65+sin(drift*1.1)*6
+   line(38,328,sx,270,G,9);sprig(42,327,.98,drift)
+   u.paint(65,274+2*sin(drift*2),84,drift)
    for(let i=1;i<23;i++){
     const [a,b]=point(angle,wind,i*.074)
     if(a<595&&b>25&&b<350)dot(a,b,3.1,i%2?W:S)
    }
    line(x,y+size,x,316,'#6e4649',8);line(x-1,y+size,x-1,316,S,3)
    dot(x,y,size+6,'#3b2046');dot(x,y,size+2,S);dot(x,y,size-4,'#996352')
-   wreath(x,y,size+9,t,W,10);star(x,y,15,W)
+   wreath(x,y,size+9,drift,W,10);star(x,y,15,W)
    for(let j=0;j<tally;j++)blossom(x+(j-2)*28,313-j%2*8,.94,j%2?W:'#ff92ae')
    const prevY=target(t-dt)[1]
    for(let q of particles){
@@ -16513,7 +16610,7 @@ wild({
   [[[170,98],[205,176],[128,250]],[[433,89],[349,183],[302,271]]],
   [[[181,290],[329,237],[494,156],[453,246]],[[105,218],[208,151],[375,97]]]
  ]
- let level=0,a=null,b=null,hold=0,miss=0,span=0
+ let level=0,a=null,b=null,hold=0,miss=0
  const point=(x,y)=>[cap(x,40,560),cap(y,54,318)]
  function verdict(){
   const dx=b[0]-a[0],dy=b[1]-a[1],len=hyp(dx,dy)
@@ -16527,13 +16624,13 @@ wild({
    lo=max(lo,min(p,q));hi=min(hi,max(p,q))
   }
   const p=t=>[a[0]+dx*t,a[1]+dy*t]
-  const short=!u.easy&&(span<.12||len<138||-lo*len>72||(hi-1)*len>72)
+  const short=!u.easy&&(len<138||-lo*len>72||(hi-1)*len>72)
   return {touch,valid:valid&&!short,short,start:p(lo),end:p(hi)}
  }
  function move(x,y){if(a&&hold<=0&&miss<=0)b=point(x,y)}
  return {
-  tap(x,y){if(hold>0)return;miss=0;span=0;a=b=point(x,y);u.sound(58)},move,
-  cancel(){if(hold<=0){a=b=null;miss=span=0}},
+  tap(x,y){if(hold>0)return;miss=0;a=b=point(x,y);u.sound(58)},move,
+  cancel(){if(hold<=0){a=b=null;miss=0}},
   up(x,y){
    if(!a||hold>0||miss>0)return
    move(x,y)
@@ -16549,7 +16646,6 @@ wild({
   },
   draw(t,dt,beat){
    if(instant)t=0
-   if(a&&hold<=0&&miss<=0)span+=min(.10,beat)
    if(hold>0&&(hold-=beat)<=0){level++;a=b=null;u.say('A new field needs a fence.')}
    if(miss>0&&(miss-=beat)<=0)a=b=null
    board(300,186,533,273,grad(54,318,'#7ebd66','#487751'),'#553f42')
@@ -16570,6 +16666,7 @@ wild({
    sign('Field '+(level+1)+' / 4',300,26,139)
    fields[level].forEach((team,i)=>team.forEach(([x,y],n)=>{
     oval(x,y+19,24,7,'#28534794')
+    if(hold>0&&n===0)heart(x,y-31,3.4)
     if(!i){u.paint(x,y+sin(t*3+n)*2,65,t,level===3?-1:1);return}
     at(x,y+sin(t*3+n)*2,1,()=>{
      for(let s of [-1,1]){
@@ -16650,7 +16747,7 @@ wild({
       else u.yes(x(goal),295,'Bucket full! On to the next beach.')
       return
      }
-     if(caught%3===1)u.sound(65+caught,.09)
+     if(caught%3===1){u.sound(65+caught,.09);u.say(caught+' of 16 grains in the bucket.')}
     }else spill++
     continue
    }
@@ -16672,7 +16769,7 @@ wild({
     reset();u.sound(59);u.say('A fresh dune. Dig a smooth slope.');return
    }
    if(!hit(a,b,300,175,518,282))return u.no(a,b,'Drag through the dune to carve a channel.')
-   active=true;last=null;u.sound(54,.09);dig(a,b)
+   active=true;last=null;u.say('Guide the grains toward the bucket.');u.sound(54,.09);dig(a,b)
   },move:dig,cancel(){last=null;active=false},up(a,b){dig(a,b);last=null;active=false},
   draw(t,dt,beat){
    if(instant)t=0
@@ -16804,14 +16901,14 @@ wild({
  return {
   tap(){
    if(flight)return
-   held=true;charge=0;ready=false;u.sound(62)
+   held=true;u.say('Hold until the trail turns green.');charge=0;ready=false;u.sound(62)
   },
-  cancel(){held=ready=false;charge=0},
+  cancel(){held=ready=false;charge=0;if(!flight)u.say('Hold to orbit again.')},
   up(){
    if(!held||flight)return
    held=false
    if(charge<.22){u.no(...pathNow().a,'Hold a little longer to start orbiting.');return}
-   flight={...pathNow(),s:0};u.sound(76,.16)
+   flight={...pathNow(),s:0};u.say('Flying…');u.sound(76,.16)
   },
   draw(t,dt,beat){
    const home=route[level],dest=route[level+1]
@@ -16822,7 +16919,10 @@ wild({
     charge+=dt
     angle+=dir*dt*(u.easy?.78:1.18)
     const good=charge>=.22&&pathNow().hit
-    if(!ready&&good)u.sound(80,.13)
+    if(good!==ready){
+     if(good)u.sound(80,.13)
+     u.say(good?'Release now!':'Keep holding for the next green trail.')
+    }
     ready=good
    }
    const {a,b}=pathNow(),hit=held&&ready
@@ -23130,7 +23230,7 @@ function crossing(n,retry=false){
   }
   f.steer(y)
  }
- const scoreLine=()=>done&&route.haul[n-1]>f.score?'This flight · '+f.score+' of 5 stars':done&&!f.score?'Your next memory is ready':'Flight '+n+' of 2 · '+f.score+' of 5 stars'
+ const scoreLine=()=>done&&route.haul[n-1]>f.score?'This flight '+f.score+' · Best '+route.haul[n-1]+' of 5 stars':done&&!f.score?'Your next memory is ready':'Flight '+n+' of 2 · '+f.score+' of 5 stars'
  const help=stamp(current(),'On the way to stop '+(n+1))+'<p class="to-stop">Next · '+esc(stopName(n))+'</p>'+'<p id="lf-fly-help" class="writing">'+goal+'</p><p class="muted" id="lf-flightdetail">Tap the sky or use ↑ and ↓. Flying is optional.</p>'
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
@@ -23176,7 +23276,7 @@ function crossing(n,retry=false){
   if(!ready||done||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.key==='Escape'&&!e.repeat){pause();return}
   const way=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0
-  if(way){e.preventDefault();if(paused&&e.repeat)return;if(paused)pause();setCourse(f.goal+way*(e.repeat?14:36))}
+  if(way){e.preventDefault();if(paused&&e.repeat)return;if(!e.repeat)wake();if(paused)pause();setCourse(f.goal+way*(e.repeat?14:36))}
  }
  function finish(){
   done=true;recordFlight(n,f.score)
@@ -23285,7 +23385,7 @@ function crossing(n,retry=false){
    }
    if(f.finished){finish();reachedAt=t}
   }
-  const tip=!ready?'Flying to stop '+(n+1)+' of 3':paused?'Flight paused':done?scoreLine():!f.started?'Touch the sky to begin · 0 of 5':scoreLine()
+  const tip=!ready?'Flying to stop '+(n+1)+' of 3':paused?'Flight paused · '+f.score+' of 5 stars':done?scoreLine():!f.started?'Touch the sky to begin · 0 of 5':scoreLine()
   if(tip!==shownTip){$('sky-score').textContent=shownTip=tip}
   backdrop(night?27:26,clock,instant?.5:.1+.77*cap(f.t/12),1.13)
   currents(clock,night);weather(night?27:26,clock,.74)
@@ -23341,7 +23441,12 @@ function crossing(n,retry=false){
    for(let j=0;j<5;j++) {
     const u=instant?1:smooth((t-reachedAt-j*.048)/.54)
     const x=mix(234+33*j,235+72*j,u),y=mix(24,181-35*sin(PI*j/4),u)
-    if(j<f.score){
+    // A replay keeps the best haul. Tint the saved stars so both totals
+    // survive the reduced-motion ending as well as the return to the map.
+    if(j>=f.score&&j<route.haul[n-1]){
+     dot(x,y,14+10*u,'#3d2855')
+     pixelCharm('⭐',x,y,22+18*u,0)
+    }else if(j<f.score){
      glow(x,y,16+29*u);pixelCharm('⭐',x,y,25+29*u,clock)
      if(u>0&&u<1)for(let side of [-1,1])pin(x+side*22,y-9,5*sin(PI*u),'#fff7bf')
     }else{dot(x,y,12+8*u,'#4f2546a0');star(x,y,7+4*u,'#ffe4ae')}
@@ -23393,7 +23498,18 @@ function demoTip(id){
   160:'Check the planter as well as the sign',161:'Each supply can hold at most five',
   162:'Turn until the arrow becomes a heart, then zoom',163:'Trade the quantity shown on the left',
   164:'Release when the car and arrow face the same way',165:'Count only roofs visible from each pier',
-  169:'Tap to change tracks between berries',187:'Slide to meet each note at the line'
+  166:instant?'Count the dots under each firefly':'Watch for two lights peaking together',
+  167:'Release when the slope turns mint',168:'Lead the line back to the nest',
+  169:'Tap to change tracks between berries',170:'Tap the bat again for another look',
+  171:'Line up the wings with the two gold stars',172:'Begin at the star and keep drawing',
+  173:'Each dot changes all six arms',174:'Get behind a berry to push it',
+  175:'Multiply each owl by its perch number',176:'Lift between pairs to start a new swipe',
+  177:'Plan one loop, then watch it repeat',178:'Jump only over the other color',
+  179:'Watch the white dots inside the bubble',180:'The last flower wraps to the front',
+  181:'Stay on the smooth curve at each crossing',182:'The dots trace the path through the wind',
+  183:'A mint line gives both sides room',184:'Dig from the bucket back toward the sand',
+  185:'Hold for the chime, then release',
+  187:'Slide to meet each note at the line'
  })[id]||'Press Start game when you’re ready'
 }
 function coach(g){
