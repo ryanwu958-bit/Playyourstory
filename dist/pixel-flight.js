@@ -9418,9 +9418,9 @@ game({
    if(rest)return
    if(cue()===2){press=[x,y];return}
    if(H(x-(x<300?173:427),y-148)<94)hit(x<300?0:1)
-  },move(x,y){slip(x,y)},up(x,y){slip(x,y);press=null},draw(t,dt){
+  },move(x,y){slip(x,y)},up(x,y){slip(x,y);press=null},draw(t,dt,beat=dt){
    if(dt){
-    impact=hi(0,impact-dt);duck=hi(0,duck-dt);rest=hi(0,rest-dt)
+    impact=hi(0,impact-beat);duck=hi(0,duck-beat);rest=hi(0,rest-beat)
     if(go&&!rest&&(clock+=dt)>(q.easy?4.3:2.75)){clock=0;rest=.45;k=0;press=null;q.bad(300,193,'Try again')}
    }
    for(let s of [-1,1]){
@@ -10351,7 +10351,7 @@ registerNew({
  example:'You said the last soup dumpling was mine. We split it with the edges of two spoons, and all the soup went down my sleeve.',
  story:'Two rows of steamers go by our table one more time.',
  ending:'We both reach for the last one and split it in half.',
- goal:'Tap a belt as the next bun reaches the chopsticks. Fill the ticket in pairs. A wrong filling costs that pair.',
+ goal:'Tap a belt or press 1 (top) or 2 (bottom) as the next bun reaches the chopsticks. Fill the ticket in pairs. A wrong filling costs that pair.',
  demo:[[.48,300,139],[1.53,300,264],[2.45,300,267],[3.42,300,139],[4.25,300,263]],
  build(api){
   const k=studioKit(api),order=[0,2,0,1,2,0],lanes=[[0,1,0,1,0,1,1,0],[2,0,0,2,0,2,0,2]]
@@ -10365,7 +10365,8 @@ registerNew({
     if(k.done||grab||delay>0||y<69)return
     grab={i:y<208?0:1,u:0,bun:null}
   }
-  return {tap,draw(t,dt,beat=dt){
+  return {tap,key(name){if(!/^[12]$/.test(name))return false;tap(300,yy[+name-1]);return true},draw(t,dt,beat=dt){
+    if(instant)t=0
     const speed=rate+min(n,5)*(api.easy?3:7)
     delay=max(0,delay-dt);p+=dt*speed
     if(grab){
@@ -10441,19 +10442,22 @@ registerNew({
  build(api){
   const k=studioKit(api),power=api.easy?.67:1,zone=api.easy?.202:.141
   let heat=.35,v=0,fan=false,active=false,elapsed=0,roast=0,rot=0
-  return {tap(){fan=active=true},up(){fan=false},draw(t,dt,beat=dt){
+  return {tap(){fan=active=true},up(){fan=false},cancel(){fan=false},draw(t,dt,beat=dt){
+    if(instant)t=0
     let center=.53+.106*sin(elapsed*.89)
     if(active && !k.done){
       elapsed+=dt;center=.53+.106*sin(elapsed*.89)
-      v+=((fan?-.48:.39+.062*sin(elapsed*1.5))*power-v)*min(1,dt*6.8)
-      heat=cap(heat+dt*v,.015,.985)
+      // Integrate fan inertia across the frame so short holds have consistent weight.
+      const target=(fan?-.48:.39+.062*sin(elapsed*1.5))*power,decay=Math.exp(-7.6*dt)
+      heat=cap(heat+target*dt+(v-target)*(1-decay)/7.6,.015,.985)
+      v=target+(v-target)*decay
       if(Math.abs(heat-center)<zone){
         let old=floor(roast*.5);roast+=dt
         if(floor(roast*.5)>old)k.ok(230,139,old+1,'A warm, nutty crackle.')
         if(roast>=10){fan=false;k.finish(1.04,'The first cup is yours.')}
       }
     }
-    rot+=dt*(fan?15:2.7)
+    if(!instant)rot+=dt*(fan?15:2.7)
     wood(245)
     // Brass drum with moving beans behind its front glass.
     plaque(216,177,260,219,'#ac5937')
@@ -10536,7 +10540,7 @@ registerNew({
     return live.slice(live.indexOf(j)+1).filter(i=>(j-i)*(right(j)-right(i))<0)
   }
   function tap(x,y){
-    if(lift||k.done||ttl>.74)return
+    if(lift||k.done)return
     const side=x<300
     if(Math.abs(x-300)<143){k.no(x,y,'Tap one end of the noodle at the rim.');return}
     const distance=j=>Math.abs(py(side?j:right(j))-y)
@@ -10554,6 +10558,7 @@ registerNew({
     }
   }
   return {tap,draw(t,dt,beat=dt){
+    if(instant)t=0
     ttl=max(0,ttl-beat)
     if(lift){
       lift.q+=min(.28,beat)*2.5
@@ -10609,7 +10614,7 @@ registerNew({
  example:'Our first apartment had one plate, so you made us a sandwich with three storeys and cut it right down the middle. We ate it sitting on the kitchen floor.',
  story:'A whole lunch party has turned up with one plate.',
  ending:'You put a little flag on top and cut it down the middle.',
- goal:'Tap to drop each moving layer into the guide above your sandwich. Stack all nine. Misses get another try.',
+ goal:'Tap or press S to drop each moving layer into the guide above your sandwich. Stack all nine. Misses get another try.',
  demo:[[.94,300,180],[2.23,300,170],[3.47,300,149],[4.68,300,142]],
  build(api){
   const k=studioKit(api),layers=[0,1,2,3,4,1,3,2,5]
@@ -10647,7 +10652,8 @@ registerNew({
     fall={x:moving(),u:0,miss:Math.abs(moving()-top())>tolerance()}
     api.tone(53,.08)
   }
-  return {tap,draw(t,dt,beat=dt){
+  return {tap,key(name){if(name.toLowerCase()!=='s')return false;tap();return true},draw(t,dt,beat=dt){
+    if(instant)t=0
     const n=stack.length-1,ty=273-18*n
     if(!fall)tick+=dt*(api.easy?1.42:1.67)*(1+.045*n)
     toast=max(0,toast-dt)
@@ -10742,7 +10748,6 @@ registerNew({
      drag=u
      return
     }
-    if(y<78)return
     const i=xs.findIndex(a=>Math.abs(u-a)<73)
     if(i<0)return
     const p=pieces[i]
@@ -10758,11 +10763,12 @@ registerNew({
     if(Math.abs(u-drag)>21)lit=true
     if(lit)target=cap(u,90,510)
   }
-  return {tap,move,up(u){
+  return {tap,move,cancel(){drag=null;target=x},up(u){
     move(u)
     if(drag!==null&&!lit)k.no(x,298,'Slide the tray along its rail to light it.')
     drag=null
   },draw(t,dt,beat=dt){
+    if(instant)t=0
     x+=cap(target-x,-495*dt,495*dt)
     wood(241)
     rect(36,80,528,182,cocoa,17);rect(45,91,510,160,'#4a3040',8)
@@ -10782,9 +10788,10 @@ registerNew({
     }
     for(let i=0;i<3;i++){
       const X=xs[i],p=pieces[i],dist=Math.abs(X-x)
+      const cooking=max(0,dt-p.flip)
       p.flip=max(0,p.flip-dt)
       if(lit&&dist<67&&p.face<2&&!p.flip){
-        p.heat+=dt/duration
+        p.heat+=cooking/duration
         if(p.heat>1){p.heat=0;p.flip=.46;k.no(X,138,'A little too crispy. Try this side again.')}
         steam(X,112,t,3)
       }
@@ -10792,7 +10799,7 @@ registerNew({
       if(done){
         plaque(X,167,114,137,'#2d6a68');heart(X,151,6,mint);text('Served',X,197,21,milk)
       }else{
-        at(X,161-29*sin(p.flip*PI/.42),max(.09,Math.abs(cos(p.flip*PI/.42))),()=>{
+        at(X,instant?161:161-29*sin(p.flip*PI/.42),instant?1:max(.09,Math.abs(cos(p.flip*PI/.42))),()=>{
           rect(-6,-105,12,191,cocoa,6);rect(-3,-102,6,183,'#ffdc94')
           for(let j=0;j<4;j++)at(0,-63+j*36,1,()=>{
             rect(-38,-16,76,35,cocoa,10)
@@ -10861,7 +10868,8 @@ registerNew({
     if(largest()<0)bake=1.18
   }
   return {tap,draw(t,dt,beat=dt){
-    ripple=max(0,ripple-dt);warn=max(0,warn-dt);activeTime+=dt
+    if(instant)t=0
+    ripple=instant?0:max(0,ripple-beat);warn=max(0,warn-beat);activeTime+=beat
     if(bake){
       bake=max(0,bake-beat)
       if(!bake){
@@ -10961,6 +10969,7 @@ registerNew({
     X=x;Y=y;jerk=0
   }
   return {tap,move,up,cancel(){drag=null;X=x;Y=y;jerk=0},draw(t,dt,beat=dt){
+    if(instant)t=0
     const [a,b]=routes[n]
     const speed=api.easy?210:163-n*12,limit=api.easy?106:82
     if(wait){
@@ -10970,7 +10979,7 @@ registerNew({
         else{n++;[x,y]=routes[n];X=x;Y=y}
       }
     }else if(spill){
-      spill=max(0,spill-dt)
+      spill=max(0,spill-beat)
       if(!spill){x=X=a;y=Y=b}
     }else if(drag){
       const r=Math.hypot(X-x,Y-y),q=min(1,dt*9,speed*dt/max(.01,r))
@@ -10998,7 +11007,7 @@ registerNew({
       oval(u,267,26,10,cocoa);oval(u,266,22,8,j?'#ffe59b':'#ee687b')
       heart(u,291,3,j?tea:milk)
     }
-    dot(targetX,targetY,56,fir);dot(targetX,targetY,51,mint);dot(targetX,targetY,39,'#58b6ac')
+    dot(targetX,targetY,56,fir);dot(targetX,targetY,51,mint);dot(targetX,targetY,33,'#58b6ac')
     for(let j=0;j<12;j++)dot(targetX+44*cos(j*PI/6),targetY+44*sin(j*PI/6),3,milk)
     star(targetX,targetY,17+3*sin(t*5),milk)
     for(let i=1;i<11;i++){
@@ -11015,10 +11024,22 @@ registerNew({
       oval(0,-8,37,28,cocoa);oval(0,-10,33,26,'#73afbb')
       rect(-36,-34,72,29,cocoa,7);rect(-32,-31,64,30,'#d4f5e6')
       oval(0,-33,36,13,cocoa);oval(0,-33,33,10,milk);oval(0,-32,28,6,'#995337')
-      heart(0,-8,3.3,redJam);steam(0,-38,t,2)
+      // A worried face echoes cord tension, even if the player cannot see the color change.
+      const worried=spill||r>limit,blink=!instant&&t%3.6>3.46
+      for(const side of [-1,1]){
+        const u=side*14
+        rect(u-4+side*5,-9,9,4,'#ef9990')
+        if(wait){rect(u-5,-14,10,3,cocoa);rect(u-2,-17,5,3,cocoa)}
+        else if(blink&&!worried)rect(u-4,-12,8,3,cocoa)
+        else{rect(u-3,-18,6,9,cocoa);rect(u-2,-17,3,3,milk)}
+      }
+      if(worried){rect(-4,-12,8,9,cocoa);rect(-2,-8,4,4,rose)}
+      else{rect(-6,-11,3,4,cocoa);rect(3,-11,3,4,cocoa);rect(-3,-8,6,3,cocoa)}
+      if(wait)heart(0,-57,3.4,redJam)
+      else steam(0,-38,t,2)
     },spill?.49:cap((X-x)*.003,-.22,.22))
     if(!drag&&!wait&&!spill&&!k.done)pulse(x,y-8,t,honey,1.83)
-    if(spill)for(let i=0;i<6;i++)dot(x+(i*21-50)*(.7-spill)*2,y-34-93*sin((.65-spill)*4+i*.25),6,tea)
+    if(spill&&!instant)for(let i=0;i<6;i++)dot(x+(i*21-50)*(.7-spill)*2,y-34-93*sin((.65-spill)*4+i*.25),6,tea)
     tag(119,35,194,'Cup '+(n+1)+' of 3')
     plaque(408,36,301,45,cocoa)
     bar(278,29,260,r/limit,r>limit?redJam:r>limit*.7?honey:mint)
@@ -11065,7 +11086,7 @@ registerNew({
   }
   function up(x,y){
     if(!drag)return
-    move(x,y);drag=false
+    move(x,y);drag=false;rejected=-1
     if(path.length<3){
       if(path.length)k.no(x,y,'Link three matching sweets along an edge.')
       path=[];return
@@ -11112,6 +11133,7 @@ registerNew({
     },.07*sin(t*3+x))
   }
   return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt,beat=dt){
+    if(instant)t=0
     fall=max(0,fall-beat)
     plaque(300,191,530,298,'#843c57')
     for(let i=0;i<grid.length;i++){
@@ -11124,7 +11146,7 @@ registerNew({
       line(cx(a),cy(a),cx(b),cy(b),fir,15)
     }
     for(let i=0;i<grid.length;i++){
-      const y=cy(i)-drops[i]*smooth(fall/.41)
+      const y=cy(i)-(instant?0:drops[i]*smooth(fall/.41))
       if(y>32)sweet(cx(i),y,grid[i],instant?0:t+i)
       if(drag&&path.length){
         if(i===rejected)pulse(cx(i),y,0,redJam,1.12)
@@ -11132,7 +11154,7 @@ registerNew({
       }
     }
     if(k.done){
-      at(300,188+94*smooth(fall/.41),1,()=>{
+      at(300,188+(instant?0:94*smooth(fall/.41)),1,()=>{
         oval(0,97,112,19,'#4b23438a')
         rect(-83,-50,166,148,cocoa,10)
         rect(-78,-45,156,136,'#935a42',9)
@@ -11159,7 +11181,7 @@ registerNew({
  example:'On the train to Kyoto we opened our bento boxes and traded my two salmon rolls for your egg ones. We still order sushi that way, even at home.',
  story:'Two wooden lunch boxes are waiting for the express.',
  ending:'Every compartment has both our favorites.',
- goal:'Choose a roll, then tap a spot. No repeats in a row, column or small box. Tap your matching roll again to undo. Brass pins stay fixed.',
+ goal:'Choose a roll (1–4), then tap a spot. No repeats in a row, column or small box. Tap your matching roll again to undo. Brass pins stay fixed.',
  demo:[[.56,470,294],[1.08,127,75],[1.75,470,144],[2.25,254,77]],
  build(api){
   const k=studioKit(api),ID=this.id
@@ -11206,7 +11228,8 @@ registerNew({
     blocked=blockedCell()
     if(b.every(Boolean))ready=.88
   }
-  return {tap,draw(t,dt,beat=dt){
+  return {tap,key(name){if(!/^[1-4]$/.test(name))return false;tap(470,69+75*(+name-1));return true},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(ready){
       ready=max(0,ready-beat)
       if(!ready){if(lunch===1)k.finish();else{b=layouts[++lunch].slice();pick=1}}
@@ -11227,7 +11250,7 @@ registerNew({
     for(let j=1;j<=4;j++){
       const Y=69+75*(j-1)
       plaque(470,Y,103,60,j===pick?mint:milk)
-      roll(j,470,Y,t+j)
+      roll(j,470,Y,t+j);dot(547,Y,14,cocoa);text(j,547,Y,18,milk)
       if(j===pick)poly(mint,389+5*sin(5*t),Y,409,Y-12,409,Y+12)
     }
     tag(229,21,168,'Box '+(lunch+1)+' of 2',cocoa,milk,17,29)
@@ -11245,7 +11268,7 @@ registerNew({
  example:'The woman at the bakery gave us three croissants for the price of two. We kept breaking the third one into smaller halves, trying to make the other person take the bigger piece.',
  story:'The baker promises to pack two equally heavy bags.',
  ending:'Both bags weigh the same, right down to the last flake.',
- goal:'Tap pastries to switch sides until both pans weigh the same. Balance three batches. The numbers show grams.',
+ goal:'Tap a pastry or use its small number key to switch sides. The large numbers show grams. Balance three batches.',
  demo:[[.72,300,307],[2.06,110,307],[2.81,338,307]],
  build(api){
   const k=studioKit(api),id=this.id
@@ -11267,12 +11290,13 @@ registerNew({
     api.tone(gap<before?65:54,.17)
     if(gap===0){winWait=1.07;k.ok(300,162,number+3,'Even down to the last crumb.')}
   }
-  return {tap,draw(t,dt,beat=dt){
+  return {tap,key(name){if(!/^[1-7]$/.test(name)||+name>weights().length)return false;tap(cx(+name-1),298);return true},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(winWait){
       winWait=max(0,winWait-beat)
       if(!winWait){if(number===2)k.finish();else{number++;setup()}}
     }
-    if(transfer&&(transfer.age+=instant?.34:beat)>=.34)transfer=null
+    if(transfer&&beat&&(transfer.age+=instant?.34:beat)>=.34)transfer=null
     const gap=load(1)-load(-1),goal=cap(gap/82,-1,1)
     tilt+=(goal-tilt)*(instant?1:min(1,beat*7))
     wood(226)
@@ -11309,6 +11333,7 @@ registerNew({
       const X=cx(i),s=side[i],col=s===1?'#4670af':'#b73a4a'
       plaque(X,298,62,86,col)
       pixelCharm(badgeSymbol(id),X,276,49,t)
+      dot(X-23,262,11,cocoa);text(i+1,X-23,262,15,milk)
       text(weights()[i],X,314,23,milk)
       poly(milk,X+15*s,332,X-2*s,326,X-2*s,338)
     }
@@ -11355,6 +11380,7 @@ registerNew({
     if(jewels.every(Boolean))wait=.77
   }
   return {tap,draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait){
       wait=max(0,wait-beat)
       if(!wait){if(current)k.finish();else{current=1;reset()}}
@@ -11386,7 +11412,7 @@ registerNew({
     }
     text(jewels.filter(v=>!v).length+' left',300,171,21,honey)
     for(const d of [-1,1]){
-      const x=300+32*d
+      const x=300+100*sin(gap*(api.easy?.44:.31))*d
       rect(x-3,235,6,52,wrong?rose:mint);rect(x-4,282,-13*d,5,wrong?rose:mint)
     }
     dot(300,313,25,cocoa);dot(300,311,21,redJam);heart(300,311,4,milk)
@@ -11413,7 +11439,7 @@ registerNew({
  example:'The stained glass at the end of the chapel put a red spot on your coat. I stood beside you until the light moved and gave me a matching one.',
  story:'The afternoon sun needs a few more pieces of glass.',
  ending:'Little squares of color land on both our shoes.',
- goal:'Choose a color, then tap glass to fill it. Neighbors sharing an edge must differ. Tap a matching pane again to clear it.',
+ goal:'Choose a color (1–4), then tap glass to fill it. Neighbors sharing an edge must differ. Tap a matching pane again to clear it.',
  demo:[[.61,221,110],[1.29,478,295],[1.89,282,146],[2.61,479,66],[3.24,348,181],[4.01,480,219],[4.62,284,291]],
  build(api){
   const k=studioKit(api),cx=221,cy=181,tau=PI/3
@@ -11457,7 +11483,8 @@ registerNew({
     k.ok(X,Y,color+1,'The light shines through.',colors[color])
     if(!panes.includes(-1))k.finish(1.28,'The sun shines through every pane.')
   }
-  return {tap,draw(t,dt,beat=dt){
+  return {tap,key(name){if(!/^[1-4]$/.test(name))return false;tap(484,66+77*(+name-1));return true},draw(t,dt,beat=dt){
+    if(instant)t=0
     flash=max(0,flash-dt);ttl=max(0,ttl-dt)
     // Lead outlines and translucent enamel.
     dot(cx,cy,173,cocoa);dot(cx,cy,168,'#cf8756');dot(cx,cy,162,'#632f45');dot(cx,cy,158,cocoa)
@@ -11488,6 +11515,7 @@ registerNew({
     for(let i=0;i<4;i++){
       const y=66+i*77
       plaque(484,y,151,55,i===color?milk:'#4a2841',i===color?honey:cocoa)
+      dot(579,y,14,cocoa);text(i+1,579,y,18,milk)
       dot(441,y,19,colors[i]);symbol(441,y,i,11)
       text(titles[i],503,y,20,i===color?cocoa:milk)
     }
@@ -11553,13 +11581,14 @@ registerNew({
     else k.no(x,y,'Start on the flame with a gold halo.')
   }
   return {tap,move,cancel(){pressed=false},up(X,Y){move(X,Y);pressed=false},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(started&&!resting())clock+=dt*(api.easy?.57:1)
     if(!instant&&dt){
       while(embers.length&&t-embers[0].t>.36)embers.shift()
       const prev=embers.at(-1)
       if(pressed&&(!prev||!near(prev.x,prev.y,x,y,9)))embers.push({x,y,t})
     }
-    grace=max(0,grace-dt)
+    grace=max(0,grace-beat)
     if(pressed&&dt&&blocked(x,y))reset()
     wood(272)
     for(let i=0;i<5;i++){
@@ -11593,7 +11622,7 @@ registerNew({
       rect(e.x-size/2,e.y-9-p*17,size,size,p<.45?milk:honey)
     }
     flame(x,y,instant?0:t,1)
-    if(!pressed&&!k.done)pulse(x,y-5,t,honey,1.09)
+    if(!pressed&&!k.done&&!grace)pulse(x,y-5,t,honey,1.09)
     k.paint(beat,'Lit '+n+' / 5 · '+(resting()?'Resting · Pick up the flame to continue':'Drag the gold flame to the mint star'))
   }}
  }
@@ -11626,6 +11655,7 @@ registerNew({
     swing=.28
   }
   return {tap,move:pull,up,cancel(){if(held){held=false;height=0}},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(swing){
       swing=max(0,swing-min(.19,beat))
       if(!swing){
@@ -11637,7 +11667,7 @@ registerNew({
         }else if(p>targets[n]){
           k.no(x,235,'Too deep! Try a shorter stroke.')
           p=targets[n]*.48
-        }else api.fx(x,231,honey)
+        }else{api.fx(x,231,honey);k.clear(targets[n]-p<strength[n]*75?'Nearly level. Try a short stroke.':'Pull up for another swing.')}
       }
     }
     else if(delay){
@@ -11718,7 +11748,7 @@ registerNew({
  example:'At the weaving class you missed a stripe in your scarf. I missed the same stripe on mine so that when we sat side by side it would look deliberate.',
  story:'A tiny loom is making stripes for two winter scarves.',
  ending:'A thread of your favorite teal runs through both scarves.',
- goal:'Tap threads to match the sample above. Swipe along the bottom arrow to weave the row. Finish five rows.',
+ goal:'Tap threads (1–5) to match the sample. Swipe the shuttle or press the matching arrow key. Weave five rows.',
  demo:[[.5,237,109],[1.12,365,108],[1.71,94,303,490,303,.82],[2.91,172,125]],
  build(api){
   const k=studioKit(api)
@@ -11746,10 +11776,16 @@ registerNew({
     if(j>=0){progress=0;ttl=1;warn=j;k.no(X(j),151,'Change the marked thread to match the top row.');return}
     slide=.47;k.ok(300,226,row+2,'A stripe for each of us.')
   }
-  return {tap,move,up,cancel(){drag=false;progress=0},draw(t,dt,beat=dt){
-    ttl=max(0,ttl-dt)
+  return {tap,key(name){
+    if(drag)return false
+    if(/^[1-5]$/.test(name))tap(X(+name-1),122)
+    else if(name===(right()?'ArrowRight':'ArrowLeft')){tap(right()?96:504,302);up(right()?504:96,302)}
+    else return false
+    return true},move,up,cancel(){drag=false;progress=0},draw(t,dt,beat=dt){
+    if(instant)t=0
+    ttl=max(0,ttl-beat)
     if(slide){
-      progress=instant?1:mix(progress,1,min(1,dt/slide))
+      progress=instant?1:mix(progress,1,min(1,beat/slide))
       slide=max(0,slide-beat)
       if(!slide){if(row===4)k.finish();else{row++;progress=0}}
     }
@@ -11809,7 +11845,7 @@ registerNew({
  example:'We printed matching T-shirts in the garage. One of the cats came out with its eyes a little to the left, so you called dibs on that one.',
  story:'Three screens and a blank shirt sit on the workbench.',
  ending:'A little ginger cat peeks out of the finished shirt.',
- goal:'Turn the frame to put its heart at top left. Drag the frame onto the four pins. Tap Print for each of three colors.',
+ goal:'Turn (T) to put the heart at top left. Drag the frame onto all four pins. Print (P) each of three colors.',
  demo:[[.56,494,151],[1.18,242,158,298,193,.7],[2.4,491,242]],
  build(api){
   const k=studioKit(api),inkColors=['#4c4168','#f3813e','#ffcf62']
@@ -11853,12 +11889,16 @@ registerNew({
     else k.no(x,y,'Drag anywhere inside the square frame.')
   }
   function move(X,Y){if(drag){x=cap(X-drag[0],109,303);y=cap(Y-drag[1],110,251)}}
-  return {tap,move,cancel(){if(drag){x=drag[2];y=drag[3];drag=null}},up(X,Y){
+  return {tap,move,key(name){
+    if(drag||!/^([tp])$/i.test(name))return false
+    tap(489,name.toLowerCase()==='t'?148:239);return true
+  },cancel(){if(drag){x=drag[2];y=drag[3];drag=null}},up(X,Y){
     move(X,Y)
     if(drag&&good()){x=cx;y=cy;api.tone(74,.13);shine=.5}
     drag=null
   },draw(t,dt,beat=dt){
-    spin=min(0,spin+dt*9);shine=max(0,shine-dt)
+    if(instant)t=0
+    spin=min(0,spin+beat*9);shine=max(0,shine-beat)
     if(press){
       press=max(0,press-beat)
       if(!press){
@@ -11886,7 +11926,7 @@ registerNew({
         rect(-97,-97,194,194,'#5b344425')
         logo(n)
         border(-101,-101,202,202,cocoa,13)
-        border(-98,-98,196,196,good()?mint:'#d47945',8)
+        border(-98,-98,196,196,!spin&&good()?mint:'#d47945',8)
         for(let i of [-1,1])for(let j of [-1,1]){
           dot(i*88,j*88,13,cocoa);dot(i*88,j*88,10,good()?mint:'#dac9af');dot(i*88,j*88,6,good()?honey:tea)
         }
@@ -11928,7 +11968,7 @@ registerNew({
  example:'We made a fort out of your grandmother’s quilt and the backs of two chairs. I could tell which pieces were your old school shirts by the tiny ink spots.',
  story:'Two miniature quilts have slipped along their seams.',
  ending:'One quilt makes a roof. The other makes a door.',
- goal:'Swipe a row left or right to match the little quilt. The next row moves too. Work from top to bottom. Fix both.',
+ goal:'Swipe a row or use arrow keys on the marked row. The next row moves too. Match both little quilts from the top down.',
  demo:[[.54,298,82,188,82,.4],[1.57,177,149,284,147,.49],[2.41,184,218,284,218,.41]],
  build(api){
   const k=studioKit(api),sets=[['01310','12421','14341','21212'],['30103','03130','30303','13131']]
@@ -11949,7 +11989,7 @@ registerNew({
     jump=i;slide=.21
     const dir=Math.sign(wave)
     for(let j=i;j<=min(i+1,3);j++)offsets[j]=mod(offsets[j]+dir,5)
-    wave=-dir*(64-Math.abs(wave))
+    wave=instant?0:-dir*(64-Math.abs(wave))
     if(!offsets[i])k.ok(332,86+65*i,i+1,'That strip matches.');else api.tone(52+i*3,.14)
     if(offsets.every(a=>a===0))gone=.88
   }
@@ -11966,7 +12006,13 @@ registerNew({
       if(v===4)poly(milk,0,-18,18,0,0,18,-18,0)
     })
   }
-  return {tap,move,up,cancel(){drag=null;wave=0},draw(t,dt,beat=dt){
+  return {tap,key(name){
+    if(drag||!/^Arrow(Left|Right)$/.test(name))return false
+    const i=offsets.findIndex(v=>v!==0)
+    if(i>=0){const y=86+65*i;tap(188,y);up(name==='ArrowLeft'?125:251,y)}
+    return true
+  },move,up,cancel(){drag=null;wave=0},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(gone){
       gone=max(0,gone-beat)
       if(!gone){if(index===1)k.finish();else{index++;offsets=[3,1,2,4]}}
@@ -11999,7 +12045,8 @@ registerNew({
       const y=86+65*i
       if(!offsets[i]){dot(376,y,12,fir);star(376,y,7,mint)}
       else if(i===first&&!drag){
-        poly(honey,10,y-11,25,y,10,y+11)
+        dot(18,y,13,cocoa);text(i+1,18,y,18,honey)
+        border(36,y-32,324,64,honey,3)
         if(api.easy)text(offsets[i]>2?'→':'←',377,y,27,milk)
       }
     }
@@ -12043,6 +12090,7 @@ registerNew({
     api.tone(66+picked.size,.13)
     if(total()===target())k.ok(299,207,index+2,'Exact change. Swipe the tray up.',mint)
     else if(total()>target())k.no(cx(i),240,'Too much. Tap a raised coin to take it back.')
+    else k.clear('Choose the remaining change.')
   }
   function move(x,y){if(grab!==null)lift=cap(grab.y-y,0,106)}
   function up(x,y){
@@ -12050,9 +12098,10 @@ registerNew({
     move(x,y)
     const coin=[...picked].find(i=>near(cx(i),243,grab.x,grab.y,31))
     const still=near(grab.x,grab.y,x,y,12)
+    const sideways=abs(x-grab.x)>lift
     grab=null
     if(still&&coin!==undefined){picked.delete(coin);lift=0;api.tone(53,.1);k.clear('Coin returned. Choose your change.');return}
-    if(lift<(api.easy?28:47)){
+    if(sideways||lift<(api.easy?28:47)){
       lift=0;k.no(299,215,'Slide the tray upward to pay the customer.')
     }else{
       wait=.82;k.ok(299,123,index+4,'Exactly right. Thank you!')
@@ -12065,6 +12114,7 @@ registerNew({
     if(chosen)star(X+13,Y-21,7,mint)
   }
   return {tap,move,up,cancel(){grab=null;lift=0},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(wait){
       lift+=(94-lift)*min(1,beat*11)
       wait=max(0,wait-beat)
@@ -12118,16 +12168,15 @@ registerNew({
  example:'At the juice bar we ordered different smoothies and swapped halfway through. You always drank a little less than half, just in case I liked yours better.',
  story:'Everything is ripe except the melon on the top shelf.',
  ending:'One very big melon makes two very cold drinks.',
- goal:'Swipe straight across the tray or up and down. Two matching fruits merge. Join two pineapples to make a striped melon.',
+ goal:'Swipe straight or use the arrow keys. Two matching fruits merge. Join two pineapples to make a striped melon.',
  demo:[[.5,267,185,119,185,.45],[1.28,196,246,196,81,.42],[2.12,266,151,88,149,.47],[2.89,214,182,214,291,.41]],
  build(api){
   const k=studioKit(api)
   let b=[1,1,0,2,0,2,0,1,1,0,1,0,0,1,0,2]
-  let drag=null,anim=0,turn=0,moving=[],best=2,blooms=[],victory=false,swipeClock=0
+  let drag=null,anim=0,turn=0,moving=[],best=2,blooms=[],victory=false
   const cx=i=>100+i%4*72,cy=i=>71+floor(i/4)*72
   function tap(x,y){
     if(anim||k.done)return
-    swipeClock=0
     if(!inside(x,y,208,179,364,356)){k.no(206,180,'Begin your swipe on the fruit tray.');return}
     drag=[x,y]
   }
@@ -12135,7 +12184,6 @@ registerNew({
     if(!drag||anim||k.done)return
     const dx=x-drag[0],dy=y-drag[1];drag=null
     if(Math.hypot(dx,dy)<(api.easy?19:28)){k.no(205,195,'Swipe left, right, up or down.');return}
-    if(Math.hypot(dx,dy)>179&&swipeClock<.05){k.no(208,180,'Use a shorter swipe on the tray.');return}
     if(min(Math.abs(dx),Math.abs(dy))>.78*max(Math.abs(dx),Math.abs(dy))){k.no(208,180,'Swipe straight across or straight up and down.');return}
     const horizontal=Math.abs(dx)>Math.abs(dy),f=(horizontal?dx:dy)<0
     const n=Array(16).fill(0)
@@ -12197,8 +12245,13 @@ registerNew({
       rect(-r*.45,-r*.55,6,5,milk)
     })
   }
-  return {tap,up,cancel(){drag=null},draw(t,dt,beat=dt){
-    if(drag)swipeClock+=dt
+  return {tap,key(name){
+    if(drag||!/^Arrow(Left|Right|Up|Down)$/.test(name))return false
+    tap(208,179)
+    up(208+(name==='ArrowLeft'?-90:name==='ArrowRight'?90:0),179+(name==='ArrowUp'?-90:name==='ArrowDown'?90:0))
+    return true
+  },up,cancel(){drag=null},draw(t,dt,beat=dt){
+    if(instant)t=0
     if(anim){
       anim=max(0,anim-beat)
       if(!anim){
@@ -12209,7 +12262,7 @@ registerNew({
     wood(238)
     plaque(208,179,304,302,'#864841')
     for(let i=0;i<16;i++)rect(cx(i)-33,cy(i)-33,66,66,'#ffdea4',7)
-    if(anim){
+    if(anim&&!instant){
       for(const [from,to,v] of moving)fruit(mix(cx(to),cx(from),smooth(anim/.22)),mix(cy(to),cy(from),smooth(anim/.22)),v)
     }else b.forEach((v,j)=>{if(v)fruit(cx(j),cy(j),v,v===6?1.14+.08*sin(t*7):1)})
     if(!anim&&blooms.length)for(let j of blooms){
@@ -12280,6 +12333,7 @@ registerNew({
     },a)
   }
   return {tap,move,up,cancel(){drag=false;dx=dy=0},draw(t,dt,beat=dt){
+    if(instant)t=0
     const margin=api.easy?57:44
     if(wait){
       wait=max(0,wait-beat)
@@ -12296,7 +12350,7 @@ registerNew({
       }else if(f.t>=end){
         const X=f.landing
         if(f.hit){k.ok(tx,ty,n+2,'Straight into the bowl!');wait=.85;spice=1}
-        else{k.no(tx,ty,X<tx?'A little short. Pull farther left.':'A little long. Pull less to the left.');miss=.37}
+        else{k.no(cap(X,18,582),ty,X<tx?'A little short. Pull farther left.':'A little long. Pull less to the left.');miss=.37}
         flight=null
       }
       if(!flight)dx=dy=0
@@ -22796,8 +22850,8 @@ function vignette(g,elapsed,finish=false){
  pet(122+q*46,Y-2-abs(sin(t*5))*4,1.52,1,run?'run':'sit')
  if(!instant&&t<.72)fogPass(t,.5+t/.72*.5,!!(route&&route.n!==1))
 }
-function landing(elapsed,letter=false){
- const t=instant?9:letter?elapsed*.5+8.6:elapsed*.72
+function landing(elapsed,letter=false,carry=0){
+ const t=instant?9:letter?elapsed*.5+max(8.6,carry*.72):elapsed*.72
  const ground=narrow?260:282,feet=ground-2
  if(t<2.14){
   backdrop(27,t,.52+.13*t,1.08);currents(t,true,11-24*t)
@@ -22867,7 +22921,7 @@ function landing(elapsed,letter=false){
    swoop(304,ground-26-touch*10+(letter?4:0),(letter?.44:.49)*touch,letter)
    c.restore()
   }
-  weather(d.place,instant?0:elapsed,.72)
+  weather(d.place,instant?0:elapsed+carry,.72)
   if(t>=4.9){skylineStars(t,letter);reunionLights(t,letter)}
  }
  fogPass(t,(t-1.43)/1.42,true)
@@ -23919,8 +23973,9 @@ function arrive(){
  }
 }
 function readLetter(){
+ const carry=cine==='arrival'?showAt:0
  let farewell=btn('Watch the landing',arrive)+(site?btn('Make a gift',()=>site.go('create'),'selected'):'')+btn('Fly again',()=>start(d,route.back),'hot');
- shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true),'Fireworks above your destination');
+ shell(titlebar('For '+d.to,'Home at last',3,'letterview')+closeup('<article class="letter stack"><div class="row spread"><span style="color:#ba4845">♥</span><span class="label">'+esc(places[d.place])+'</span></div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true,carry),'Fireworks above your destination');
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
