@@ -3152,6 +3152,36 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  let {rect:r,dot:d,line:l,text:write}=g,done=false,s=initial,sel=-1,h=[],undo=[],hits=[],age=1,before=s,last={},at={},pulse=1,bad=false,spot=[515,65];
  const hint=()=>suggest?suggest(s):solve(s,next,ok,level===12?8-undo.length:Infinity);
  function note(m){g.say(m)}
+ function ribbonCount(){
+  let count=0
+  for(let i=0;i<7;i++){
+   const a=s.indexOf(i),b=s.indexOf((i+1)%7)
+   const inside=x=>x>Math.min(a,b)&&x<Math.max(a,b)
+   for(let j=i+2;j<7;j++){
+    if(i===0&&j===6)continue
+    if(inside(s.indexOf(j))!==inside(s.indexOf((j+1)%7)))count++
+   }
+  }
+  return count
+ }
+ function blocked(i){
+  if(level===4){
+   if(s[0]==='x')return goals[level]
+   if(!next(s).length)return 'Stuck. Tap Undo.'
+   const path=routes.findIndex(pair=>pair.includes(+s[0])&&pair.includes(i))
+   return +s[0]===i?'Tap another star.':path<0?'No line there.':'Line already drawn.'
+  }
+  if(level===6){
+   if(i<2)return 'Already full.'
+   if(i<4)return 'Already empty.'
+   return s[i-4]==='0'?'Fill that pail first.':'Empty the other pail first.'
+  }
+  if(level===7){
+   if(i<3&&s[i]!==s[3])return 'Tap a passenger on your side.'
+   return i!==0&&s[0]===s[1]?'Fox would eat the hen.':'Hen would eat the corn.'
+  }
+  return errors[level]||goals[level]
+ }
  function ping(){h=hint();sel=-1;if(!h.length){h=[-3];note(level===12?'Too few pours left. Tap Undo.':'That path is blocked. Tap Undo.')}else note('Follow the gold ring.')}
  function hit(i,x,y,u=78,v=u){hits.push({i,x,y,u,v})}
  function motion(id,x,y,source=id){
@@ -3161,6 +3191,12 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    // Clear both finials before carrying a ring across the posts.
    const q=Math.min(1,age/.46),slide=smooth((q-.29)/.42)
    return [a+(x-a)*slide,43+(b-43)*(1-smooth(q/.29))+(y-43)*smooth((q-.71)/.29)]
+  }
+  if(level===5&&x!==a&&!instant){
+   // Swapping badges take opposite sides of the chord.
+   const q=smooth(Math.min(1,age/.35)),len=Math.hypot(x-a,y-b)
+   const lift=Math.sin(q*Math.PI)*Math.min(35,len*.29)/len
+   return [a+(x-a)*q-(y-b)*lift,b+(y-b)*q+(x-a)*lift]
   }
   if(level===16&&source!==id&&!instant){
    // Lift the top button clear of the glass before crossing to the next jar.
@@ -3219,7 +3255,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  }
  function orb(i,x,y,a,color=sky,z=31){
   d(x,y+3,z,ink);d(x,y,z,ink);d(x,y,z-2,brass);d(x,y-2,z-3,foam);d(x,y-1,z-6,edge);d(x,y-1,z-8,color);
-  glint(x-z*.62,y-z*.61,5);w(''+a,x,y,25,ink);hit(i,x,y,z*2+12)
+  glint(x-z*.62,y-z*.61,5);w(''+a,x,y,25,ink);hit(i,x,y,z*2+(level===4||level===5?24:12))
  }
  function journal(t,bg){
   // Layered ivory pages, a folded corner and six copper rings.
@@ -3305,8 +3341,8 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  }
  const goals=[
  'Light all nine windows','Top 1 2 3 • Bottom 4 5 blank','Lead the water from IN to OUT',
- 'Carry all three rings to post III','Begin at either lower corner','Untangle the seven ribbons',
- 'Leave 4 L in the larger pail','Ferry the three passengers across','Place four queens out of one another’s reach',
+ 'Carry all three rings to post III','Tap a bottom corner. Use each line once.','Swap badges. Uncross the ribbons.',
+ 'Leave 4 L in the left pail.','Tap a passenger to cross.','Place four queens out of one another’s reach',
  'Jump over pearls until only one remains','Complete the picture using the clues','Make eight lines of 15',
  'Cover the island in eight pours','Guide the beam to the star','Set three different digits, then check',
  'Use all four tickets to reach 29','Sort three full jars by color'
@@ -3339,8 +3375,12 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    let good=choices.some(([a])=>Array.isArray(a)&&a[0]===i);
    if(i===sel){sel=-1;h=[];note(goals[level]);g.tone(56);return}
    if(sel>=0&&!good){bad=true;note(errors[level]);g.tone(45);return}
+   if(good&&h.length&&i!==h[0]){
+    // A different first tap must never leave a stale hint on the board.
+    h=level===5&&i===h[1]?[i,h[0]]:[]
+   }
    bad=!good;sel=good?i:-1;
-   note(sel>=0?(level===5||level===11?'Now tap the second piece.':'Tap the destination.'):level===3?'Tap a post with a ring first.':level===4&&s[0]==='x'?goals[level]:errors[level]||goals[level]);
+   note(sel>=0?(level===5?'Tap another badge.':level===11?'Now tap the second piece.':'Tap the destination.'):level===3?'Tap a post with a ring first.':blocked(i));
    g.tone(good?62:45);return
   }
   backward=false;before=s;last=at;at={};age=0;undo.push(s);s=legal[1];sel=-1;h=[];
@@ -3352,10 +3392,27 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    g.tone(54,.11)
    if(flow>connectedPipes(before).length)g.tone(65+flow,.22,.075)
   }else if(level===3)g.tone([76,69,60][[...s].findIndex((v,j)=>v!==before[j])],.3)
-  else g.tone(60+[0,4,7,12,9][undo.length%5]);
+  else if(level===4)g.tone([60,62,64,67,69,72,74,76,79][undo.length-1],.22)
+  else if(level===5){
+   const crossings=ribbonCount()
+   g.tone(65,.15);g.tone(76-Math.min(15,crossings),.18,.08)
+  }else if(level===6){
+   const pitch=58+2*(+s[0]+ +s[1])
+   g.tone(pitch,.14);g.tone(pitch+(i<2?5:i<4?-5:3),.22,.1)
+  }else if(level===7){
+   g.tone(s[3]==='1'?60:67,.28);g.tone(s[3]==='1'?67:60,.26,.18)
+  }else g.tone(60+[0,4,7,12,9][undo.length%5]);
   if(ok(s)){done=true;g.win();return}
-  if(!next(s).length){h=[-3];note('No moves left. Undo and try another route.')}
-  else if(g.easy)ping();else note(level===14&&i===3?'First count = right place. Second = wrong place.':level===15?'Do the calculation from left to right.':level===2?connectedPipes(s).length+' of 9 pipes carrying water':level===0?sum([...s])+' of 9 windows lit':level===4?sum([...s.slice(1)])+' of 8 lines drawn':level===8?sum([...s])+' of 4 queens placed':level===9?sum([...s])+' pearls left':level===12?(8-undo.length)+' pours left · '+flood(s).length+' of 25 tiles':goals[level])
+  if(!next(s).length){h=[-3];note('Stuck. Tap Undo.')}
+  else if(g.easy)ping()
+  else if(level===4&&before[0]==='x')note('Tap a connected star.')
+  else if(level===5){const n=ribbonCount();note(n+' crossing'+(n===1?'':'s')+' left.')}
+  else if(level===6)note(s[0]+' L in the left pail · Aim for 4 L')
+  else if(level===7){
+   const alone=next(s).some(([move])=>move===3)
+   note(s[3]==='0'?'Tap a passenger to cross.':alone?'Sail back alone or take someone.':'Bring a passenger back.')
+  }
+  else note(level===14&&i===3?'First count = right place. Second = wrong place.':level===15?'Do the calculation from left to right.':level===2?connectedPipes(s).length+' of 9 pipes carrying water':level===0?sum([...s])+' of 9 windows lit':level===4?sum([...s.slice(1)])+' of 8 lines drawn':level===8?sum([...s])+' of 4 queens placed':level===9?sum([...s])+' pearls left':level===12?(8-undo.length)+' pours left · '+flood(s).length+' of 25 tiles':goals[level])
  }
  return {draw,tap,solvedView:draw,key(name){
   if(done||!hits.length)return false
@@ -3542,13 +3599,32 @@ puzzle('The little house','✏️','drawing sketch home house pencil doodle',
 'The mapmaker has enough ink left for a single unbroken line.','Smoke curls from the chimney of the house you drew.',
 'Draw every line once. Tap a lower corner to start, then tap connected stars. Undo if you get stuck.',
 'x00000000',s=>s[0]==='x'?[[0,'000000000'],[4,'400000000']]:routes.map(([a,b],i)=>s[i+1]==='0'&&(a==s[0]||b==s[0])&&[a+b-s[0],change(change(s,0,a+b-s[0]),i+1,1)]).filter(Boolean),s=>!s.slice(1).includes('0'),
-({tile,glint,s,t,l,d,orb,motion,w})=>{
+({glint,s,t,l,d,orb,w,prev,age,backward})=>{
+ const start=s[0]==='x',here=+s[0],complete=!s.slice(1).includes('0')
+ const open=new Set(start?[0,4]:[])
+ let tip
  routes.forEach(([a,b],j)=>{
- let on=+s[j+1];l(...stars[a],...stars[b],on?jade:'#979ac7',on?10:6);
- if(on){let u=(t*.7+j*.3)%1;d(...stars[a].map((v,k)=>v+u*(stars[b][k]-v)),4,foam)}
- });
- stars.forEach(([x,y],i)=>orb(i,x,y,i==s[0]?'✎':'✦',i==s[0]?lemon:sky));
- if(s[0]!=='x'){let [x,y]=motion(0,...stars[s[0]]);w('✎',x+17,y-27+4*Math.sin(t*4),38,lemon)}
+  const on=s[j+1]==='1'
+  if(!on&&(a===here||b===here))open.add(a+b-here)
+  l(...stars[a],...stars[b],ink,11)
+  l(...stars[a],...stars[b],'#b4b6dd',6)
+  if(!on&&prev[j+1]===s[j+1])return
+  if(!on&&age>=.29)return
+  const from=stars[prev[j+1]!==s[j+1]?(backward?here:+prev[0]):a]
+  const to=stars[a+b-stars.indexOf(from)]
+  const q=prev[j+1]===s[j+1]?1:backward?1-smooth(age/.29):smooth(age/.29)
+  const end=from.map((x,k)=>x+q*(to[k]-x))
+  l(...from,...end,jade,10);l(...from,...end,foam,2)
+  if(q<1)tip=end
+ })
+ stars.forEach(([x,y],i)=>{
+  if(open.has(i)){
+   d(x,y,37+Math.sin(t*4)*2,ink);d(x,y,35+Math.sin(t*4)*2,lemon)
+   glint(x+31,y-26,6)
+  }
+  orb(i,x,y,complete?'✓':i===here&&!tip?'✎':'✦',i===here?lemon:open.has(i)?foam:complete?jade:sky)
+ })
+ if(tip)w('✎',tip[0]+13,tip[1]-11,32,lemon)
 })
 const ring=A(7,i=>[217+149*Math.sin(i*6.2831853/7),180-129*Math.cos(i*6.2831853/7)]),clear=s=>[...s].every((n,i)=>[1,6].includes(Math.abs(n-s[(i+1)%7])));
 puzzle('Tangled ribbons','🎀','holiday gifts ribbon tangle string wrapping tree',
@@ -3556,15 +3632,22 @@ puzzle('Tangled ribbons','🎀','holiday gifts ribbon tangle string wrapping tre
 'A gust of wind has twisted seven festival pennants together.','Seven ribbons lift neatly into the breeze.',
 'Swap any two badges by tapping them. Get all seven connected without any ribbon crossings.',
 '3041526',s=>pairs(7,(i,j)=>[[i,j],swap(s,i,j)]).flatMap((v)=>[v,[[v[0][1],v[0][0]],v[1]]]),clear,
-({tile,glint,s,t,l,d,orb,motion})=>{
+({tile,glint,s,t,l,d,orb,motion,sel})=>{
  let p=A(7,i=>motion(i,...ring[s.indexOf(i)]));
  p.forEach((a,i)=>{
- let b=p[(i+1)%7];l(...a,...b,ink,14);l(...a,...b,paint[i%5],8);
- for(let j=-1;j<=1;j++){
-  let x=(a[0]+b[0])/2+10*j,y=(a[1]+b[1])/2+3*Math.sin(t*5+i+j);
-  d(x,y,j?9:6,paint[i%5]);d(x,y,j?4:5,foam)
+ const b=p[(i+1)%7],aligned=[1,6].includes(Math.abs(s.indexOf(i)-s.indexOf((i+1)%7)))
+ const color=aligned?jade:paint[i%5]
+ l(...a,...b,ink,14);l(...a,...b,color,9)
+ for(let j=1;j<14;j+=2){
+  const pt=q=>a.map((v,k)=>v+(b[k]-v)*q/14)
+  l(...pt(j),...pt(j+.5),foam,2)
  }
- });p.forEach(([x,y],i)=>orb(s.indexOf(i),x,y,i+1,paint[i%5],32))
+ })
+ p.forEach(([x,y],i)=>{
+  const slot=s.indexOf(i)
+  if(slot===sel){d(x,y,39,ink);d(x,y,37,lemon)}
+  orb(slot,x,y,i+1,paint[i%5],32)
+ })
 })
 puzzle('Four liters','🪣','bucket camping water well measuring bath',
 'On our first morning camping you walked down to the well in your socks because both boots were full of rain. Breakfast was instant oatmeal, served in mugs, and you gave me all the brown sugar.',
@@ -3575,7 +3658,7 @@ puzzle('Four liters','🪣','bucket camping water well measuring bath',
  return ['5'+b,a+'3','0'+b,a+'0',''+(a-m)+(b+m),''+(a+n)+(b-n)].map((v,i)=>[i,v]).filter(a=>a[1]!==s)
 },s=>s[0]==='4',
 ({tile,glint,s,t,r,w,pad,l,motion,prev,age,d})=>{
- if(age<.46&&(+s[0]+ +s[1])===(+prev[0]+ +prev[1])){
+ if(age<.46&&s!==prev&&(+s[0]+ +s[1])===(+prev[0]+ +prev[1])){
   for(let j=0;j<12;j++){
    let q=(age*2.3+j/24)%1;
    d(217+(q-.5)*(s[0]>prev[0]?-131:131),110-80*Math.sin(q*Math.PI),4+j%3,j%2?foam:sky)
@@ -3585,11 +3668,25 @@ puzzle('Four liters','🪣','bucket camping water well measuring bath',
  let x=115+204*i,h=i?84:140,[,u]=motion(i,x,171-28*s[i]);
  tile(x,172-h/2,120,h+14,brass);r(x-52,173-h,104,h,pool,6);
  for(let j of [-1,1]){r(x+j*62-6,179-h,12,29,ink,5);r(x+j*62-4,181-h,8,24,brass,4);d(x+j*62,191-h,3,foam)}
- r(x-52,u,104,Math.max(2,173-u),sky,5);
+ if(u<170){
+ r(x-52,u,104,173-u,sky,5);
+ for(let k=0;k<7;k++){
+  const v=(t*.47+k*.29)%1
+  const y=169-v*(166-u)
+  if(y>u+7)d(x-36+(k*27)%77,y,2+k%2,foam)
+ }
  for(let j=0;j<5;j++)l(x-47+j*18,u+4+2*Math.sin(t*5+j),x-30+j*18,u+4,foam,3);
+ }
  for(let j=1;j<h/28;j++)r(x-52,171-j*28,11,2,foam);
+ if(i===0){
+  for(let j=0;j<8;j++)r(x-49+13*j,57,8,4,ink)
+  for(let j=0;j<8;j++)r(x-49+13*j,58,7,2,lemon)
+  tile(x-79,59,42,35,lemon);w('4L',x-79,58,20,ink)
+ }
  r(x-46,131,92,35,ink,10);w(s[i]+' / '+(i?3:5)+' L',x,148,22,foam);
- pad(i,x-47,216,'Fill',jade,86,61,22);pad(i+2,x+47,216,'Empty',wax,90,61,21);pad(i+4,x,294,i?'Pour left':'Pour right',lemon,178,63,22)
+ const full=+s[i]===(i?3:5),empty=s[i]==='0',blocked=empty||+s[1-i]===(i?5:3)
+ pad(i,x-47,216,'Fill',full?pool:jade,86,69,22);pad(i+2,x+47,216,'Empty',empty?pool:wax,90,69,21)
+ pad(i+4,x,294,i?'Pour left':'Pour right',blocked?pool:lemon,178,70,22)
  })
 })
 puzzle('The last ferry','🦊','river ferry fox hen grain farm boat riddle',
@@ -3601,7 +3698,7 @@ puzzle('The last ferry','🦊','river ferry fox hen grain farm boat riddle',
  let v=bits(i<3?bits(s,i):s,3);
  return (v[1]===v[3]||(v[1]!==v[0]&&v[1]!==v[2]))&&[i,v]
 }).filter(Boolean),s=>s==='1111',
-({tile,glint,s,t,r,pad,l,d,motion,w})=>{
+({tile,glint,s,t,r,pad,l,d,prev,age,w,hit})=>{
  r(123,21,188,313,'#37679a',14);
  for(let j=0;j<31;j++)for(let k of [-1,1]){
   let x=217+90*k+Math.round(3*Math.sin(.6*j+k)),y=25+10*j;
@@ -3610,15 +3707,36 @@ puzzle('The last ferry','🦊','river ferry fox hen grain farm boat riddle',
  }
  for(let j=0;j<3;j++)pixelCharm('🌸',157+j*62,47+j%2*48+Math.sin(t+j)*3,22,t);
  for(let j=0;j<25;j++){let y=28+j*12,x=146+(j*77+22*t)%112;l(x,y,x+26,y,sky,3)}
- A(3,i=>{let [x,y]=motion(i,71+s[i]*292,68+i*91);pad(i,x,y,['🦊','🐔','🌽'][i],s[i]===s[3]?lemon:pool,79,76,44)});
- let [x]=motion(3,168+98*s[3],0),y=201+4*Math.sin(t*4);
+ const q=smooth(age/.52),bank=+prev[3]+(s[3]-prev[3])*q
+ const x=168+98*bank,y=201+4*Math.sin(t*4)
+ const cargo=['🦊','🐔','🌽']
+ let passenger=-1
+ A(3,i=>{
+  if(s[i]!==prev[i]&&q<1){
+   passenger=i
+   // Anchor the destination throughout the crossing, including hints.
+   const cx=71+s[i]*292,cy=68+i*91
+   hit(i,cx,cy,88,84)
+   d(cx,cy,28,ink);d(cx,cy,25,pool)
+   for(let k=0;k<12;k++)d(cx+23*Math.cos(k*Math.PI/6),cy+23*Math.sin(k*Math.PI/6),2,lemon)
+   return
+  }
+  const side=+s[i],cx=71+side*292,cy=68+i*91
+  pad(i,cx,cy,cargo[i],s[i]===s[3]?lemon:pool,82,78,44)
+ })
+ for(let k=0;k<4;k++)l(x-29+k*6,y+27+k*6,x+29-k*6,y+27+k*6,k%2?sky:'#a9fff0',2)
  for(let j=0;j<5;j++)r(x-39+4*j,y+j*5,78-8*j,6,[ink,lemon,'#d17247','#a4473a',ink][j]);
  for(let j of [-1,0,1])d(x+j*18,y+11,3,ink);
  r(x-3,y-57,6,57,ink);r(x-1,y-57,3,57,foam);
  for(let j=0;j<10;j++)r(x+2+j*3,y-56+Math.round(2*Math.sin(t*5+j*.6)),3,21-j,wax);
  d(x,y-59,4,lemon);
  for(let j=0;j<9;j++)r(x-6-j*3,y-7-j*4,27-j*3,4,j===6?'#e9b991':foam);
- pad(3,217,291,'Sail alone',jade,160,64,22)
+ if(passenger>=0){
+  const i=passenger,cy=68+i*91,aboard=Math.min(1,q*4,(1-q)*4)
+  const cx=71+292*bank
+  w(cargo[i],cx+(x+19-cx)*aboard,cy+(y-24-cy)*aboard-14*Math.sin(aboard*Math.PI),44,ink)
+ }
+ pad(3,217,291,'Sail alone',jade,160,74,22)
 })
 
 const attack=(i,j)=>i%4===j%4||i>>2===j>>2||Math.abs((i>>2)-(j>>2))===Math.abs(i%4-j%4);
@@ -25036,7 +25154,9 @@ function crossing(n,retry=false){
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Optional throughout, including the map, a paused flight and the return.
  // Only the collected portion is retained when the player chooses to skip.
- let gate=null,ready=instant||retry,skyTime=0
+ // Only carry a finger still held as the map clears. A tap on the map
+ // or an interrupted drag must never start a flight by itself.
+ let gate=null,ready=instant||retry,skyTime=0,boardingY=null
  function offer(next){
   if(next===gate)return
   gate=next
@@ -25067,7 +25187,7 @@ function crossing(n,retry=false){
  shell(sky+'<div class="hud" role="status" id="lf-sky-score">'+esc(ready?steerHint:approach)+'</div>'+closeup('',bar),'flight',paint,title+' · '+goal+'. Tap or drag to steer, or use the arrow keys.')
  offer('skip')
  if(!ready)$('piloting').style.visibility='hidden'
- cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
+ cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{held=null;boardingY=null;if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
  function pause(){
   if(done||!ready)return
   paused=!paused;musicPaused=paused;if(paused)hushNotes();syncScore();last=0;held=null;$('flightpause').textContent=paused?'Resume':'Pause'
@@ -25077,15 +25197,17 @@ function crossing(n,retry=false){
   setCourse(360*(e.clientY-box.top)/box.height)
  }
  cv.onpointerdown=e=>{
-  if(!ready||held!==null||e.button>0||done)return
+  if(held!==null||e.button>0||done)return
   e.preventDefault();wake()
   resumeY=paused?e.clientY:null
   if(paused)pause()
   held=e.pointerId
   try{cv.setPointerCapture(held)}catch{}
-  if(resumeY===null)steer(e)
+  if(!ready)boardingY=e.clientY
+  else if(resumeY===null)steer(e)
  }
  function follow(e){
+  if(!ready){boardingY=e.clientY;return}
   // Tapping Resume keeps the selected altitude. A drag can steer on that same press.
   if(resumeY!==null&&abs(e.clientY-resumeY)<6)return
   resumeY=null;steer(e)
@@ -25093,13 +25215,13 @@ function crossing(n,retry=false){
  cv.onpointermove=e=>{if(!done&&!paused&&held!==null&&e.pointerId===held)follow(e)}
  cv.onpointerup=e=>{
   if(e.pointerId!==held)return
-  if(!done&&!paused&&Number.isFinite(e.clientY))follow(e)
-  held=null
+  if(ready&&!done&&!paused&&Number.isFinite(e.clientY))follow(e)
+  held=null;boardingY=null
  }
  // A phone interruption must not leave the balloon flying without its pilot.
  cv.onpointercancel=cv.onlostpointercapture=e=>{
   if(e.pointerId!==held)return
-  held=null
+  held=null;boardingY=null
   if(!done&&!paused&&f.started)pause()
  }
  onKey=e=>{
@@ -25203,7 +25325,13 @@ function crossing(n,retry=false){
    if(t>introTime-.96)fogPass(t,(t-introTime+.96)/1.92,night)
    return
   }
-  if(!ready&&t>=introTime+.26){ready=true;$('piloting').style.visibility=''}
+  if(!ready&&t>=introTime+.26){
+   ready=true;$('piloting').style.visibility=''
+   if(held!==null&&Number.isFinite(boardingY)){
+    steer({clientY:boardingY});dt=0
+   }
+   boardingY=null
+  }
   if(!f.started&&!paused&&ready)offer('skip')
   if(!instant&&!paused)skyTime+=dt
   const clock=skyTime
@@ -25340,8 +25468,8 @@ const firstAction={
  37:"Tap two posts. Move all rings to III.",
  38:"Tap a bottom corner. Use each line once.",
  39:"Tap two badges to uncross ribbons.",
- 40:"Pour 4 L into the large pail.",
- 41:"Ferry everyone right. Keep the hen safe.",
+ 40:"Leave 4 L in the left pail.",
+ 41:"Tap a passenger. Keep the hen safe.",
  42:"Place four queens without sharing a line.",
  43:"Jump over pearls until one remains.",
  44:"Paint blue runs to match the numbers.",
@@ -25611,6 +25739,10 @@ function coach(g){
   g.id===35?[[.72,217,118],[1.88,338,118],[3.04,338,240],[4.2,217,240],[5.36,217,118]]:
   g.id===36?[[.72,118,81],[1.52,118,81],[2.32,118,81],[3.52,118,180],[4.78,118,279]]:
   g.id===37?[[.65,84,151],[1.55,350,250],[2.57,84,200],[3.39,217,249],[4.44,350,249],[5.26,217,200]]:
+  g.id===38?[[.63,96,275],[1.63,96,142],[2.68,217,55],[3.76,338,142],[4.85,338,275]]:
+  g.id===39?[[.73,333,100],[1.82,217,51],[3.18,282,296],[4.35,333,100]]:
+  g.id===40?[[.79,68,216],[2.15,115,294],[3.61,366,216],[4.97,115,294]]:
+  g.id===41?[[.72,71,159],[2.32,217,291],[3.84,71,68],[5.22,363,159]]:
   paired?[[.6,516,194],[1.57,-1,-1],[2.4,-1,-1],[3.32,516,194],[4.27,-1,-1],[5.12,-1,-1]]:
   [[.6,516,194],[1.57,-1,-1],[2.64,516,194],[3.62,-1,-1]]
  const events=g.demo?g.demo.slice():g.id<34?plans[g.id]:g.id>=51?stage2[g.id-51]:puzzleSteps
