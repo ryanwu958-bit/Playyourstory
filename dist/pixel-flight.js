@@ -17069,13 +17069,14 @@ function chapter(meta,init){
  const id=games.length
  registerNew({...meta,art:meta.art.split('/'),build(api){
   let message='',last='',warn=0,done=false,bubbles=[],time=0
-  const say=(s,urgent=false)=>{if(urgent)warn=0;if(!warn)message=s}
-  const good=(x,y,n=72,col=aqua)=>{warn=0;api.tone(n,.29,0);api.fx(x,y,col);bubbles.push({x,y,col,a:0})}
+  const say=(s,urgent=false)=>{if(urgent&&warn){warn=0;bubbles=bubbles.filter(p=>!p.no)}if(!warn)message=s}
+  const good=(x,y,n=72,col=aqua)=>{warn=0;bubbles=bubbles.filter(p=>!p.no);api.tone(n,.29,0);api.fx(x,y,col);bubbles.push({x,y,col,a:0})}
   const miss=(x,y,s)=>{if(warn<.53){api.tone(45,.15,0);bubbles.push({x:clamp(x,21,579),y:clamp(y,21,339),col:pink,a:0,no:1})}message=s;warn=1.03}
   const win=(x=300,y=180)=>{if(!done){done=true;api.fx(x,y,gold);api.win()}}
   const action=init({say,good,miss,win,detail:api.detail,easy:api.easy,note:api.tone,mark:(x,y,z,t=0)=>pixelCharm(badgeSymbol(id),x,y,z,t)})
   return {
    ...(action.cancel?{cancel(){if(!done)action.cancel()}}:{}),
+   ...(action.key?{key(name){return !done&&action.key(name)}}:{}),
    tap(x,y){if(!done)action.tap?.(x,y)},move(x,y){if(!done)action.move?.(x,y)},up(x,y){if(!done)action.up?.(x,y)},draw(t,dt,elapsed=dt){
    // Keep skill inputs on small steps. Use foreground time for replies and reveals.
    const beat=dt?min(elapsed,1.25):0
@@ -17102,7 +17103,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
  clues:'dancing in socks|our first dance|dance floor|slow dance|prom night|prom|at prom|danced|dancing|dance|slow dancing|ballet|homecoming dance|dancing in the kitchen',
  example:'Our first dance was in the kitchen, both of us in socks. You pushed the table against the fridge and announced we had room for exactly three steps.',
  story:'The kitchen tiles will do nicely for a ballroom.',ending:'One last spin and we’re back in front of the fridge.',
- goal:'Swipe with the gold arrow. A wrong move costs one step in the current row. Dance all three rows together.',
+ goal:'Swipe with the gold arrow. A wrong move costs one step in the current row. Dance all three rows together. Arrow keys work too.',
  demo:[[.6,220,180,361,180,.3],[1.43,311,210,311,117,.3],[2.28,333,188,207,188,.3]]},
  ({say,good,miss,win,note,easy})=>{
  const bars=[[0,3,2,1],[2,2,1,0,3],[3,0,1,2,2,0]],melody=[60,64,67,72,69,67,64,62,67,65,69,72,76,74,72]
@@ -17114,6 +17115,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
   hold=null
   let dir=abs(a)>abs(b)?a>0?0:2:b>0?1:3
   if(dir!==bars[row][k]){
+   motion=-1;beat=0
    if(!easy&&k>0){
     const prev=bars[row][--k];n--
     off=clamp(off+(prev===0?-33:prev===2?33:0),-78,78)
@@ -17128,7 +17130,12 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
    row++;k=0;note(79,.35,.14)
   }
  }
- return {tap(x,y){hold=[x,y]},move:drag,cancel(){hold=null},up(x,y){drag(x,y);hold=null},draw(t,d,elapsed){
+ return {key(name){
+  const j=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(name)
+  if(j<0)return false
+  if(!hold){hold=[300,180];drag(300+60*cos(j*PI/2),180+60*sin(j*PI/2))}
+  return true
+ },tap(x,y){hold=[x,y]},move:drag,cancel(){hold=null},up(x,y){drag(x,y);hold=null},draw(t,d,elapsed){
   beat=max(0,beat-elapsed)
   for(let a of [-1,1]){
    let x=300+a*260,y=58+5*sin(t*2+a)
@@ -17142,7 +17149,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
   for(let j=0;j<5;j++){
    let w=52+j*9,h=18+5*j
    for(let i=-6;i<7;i++){
-    let x=300+(i-.5)*w,bright=abs(i-motion*2)<1.5&&beat>.12
+    let x=300+(i-.5)*w,bright=beat>.12&&(motion%2?j===(motion===1?3:0):abs(i-(motion===0?2:-2))<1.5)
     R(x,py,w-3,h-3,bright?(i%2?aqua:pink):(i+j)%2?'#9a535c':'#d98b69',4)
     R(x+5,py+2,w-13,3,'#fff2b54c')
    }
@@ -17173,7 +17180,7 @@ chapter({timed:false,title:'Dancing in socks',group:3,venue:33,icon:'🩰',
   rowData.forEach((dir,i)=>{let x=300+(i-(rowData.length-1)/2)*76,y=72-(k===i?4*abs(sin(t*4)):0);gem(x,y,30,i===k?gold:i<k?aqua:paper)
    if(i<k)check(x,y);else arrow(x,y,dir,ink,i===k?1.22:.95)})
   tag('Dance '+(row+1)+' of 3',300,321,170)
-  say(n+' / 15 steps  ·  Swipe '+['right','down','left','up'][rowData[k]??0])
+  say(n===15?'All three dances complete!':n+' / 15 steps  ·  Swipe '+['right','down','left','up'][rowData[k]??0])
  }}
 })
 // 187. Sing the contour. The score rolls continuously and missed syllables loop around.
@@ -17183,13 +17190,17 @@ chapter({title:'The high note',group:3,venue:55,icon:'🎤',
  clues:'karaoke|high note|sang along|sang together|singing along|duet|microphone|sang karaoke|to karaoke|karaoke night|at karaoke|karaoke bar|singing in the car',
  example:'I lost my nerve halfway through karaoke. You reached over with your plastic spoon for a microphone and took the high note with me.',
  story:'Our duet has one part left to sing.',ending:'The booth next door joins in for the final note.',
- goal:'Touch and slide up or down to sing. Meet 16 notes at the gold line. Missed notes come back.',
+ goal:'Touch and slide up or down to sing. Meet 16 notes at the gold line. Missed notes come back. Use ↑ and ↓ to move one line.',
  demo:[[.45,100,180,112,180,.92],[1.46,112,176,115,124,.6],[2.15,117,125,117,90,.68]]},
  ({say,good,miss,win,easy,mark})=>{
  const levels=[0,1,2,1,-1,-2,0,1,-1,0,2,1,0,-1,1,2],notes=[57,60,62,64,67]
  let run=false,p=0,i=0,score=0,y=180,prev=0
  const py=j=>180-44*levels[j],aim=(x,v)=>{run=true;y=clamp(v,76,284)}
- return {tap:aim,move:aim,draw(t,d){
+ return {key(name){
+  if(!['ArrowUp','ArrowDown'].includes(name))return false
+  aim(117,180+44*(round((y-180)/44)+(name==='ArrowUp'?-1:1)))
+  return true
+ },tap:aim,move:aim,up:aim,cancel(){},draw(t,d){
   if(instant)t=0
   const speed=easy?.99:1.32
   if(run)p+=d*speed
@@ -17225,7 +17236,7 @@ chapter({title:'The high note',group:3,venue:55,icon:'🎤',
    star(82+9*sin(a),y+34*cos(a),5,score%2?gold:aqua)
   }
   tag('Sing along',300,31,174);dots(16,score,300,332,23,6)
-  say(score+' / 16  ·  '+(!run?'Touch to sing':abs(y-py(i))<=range?'Hold this note':py(i)<y?'Slide up':'Slide down'),p-i>.44)
+  say(score===16?'All 16 notes!':score+' / 16  ·  '+(!run?'Touch to sing':abs(y-py(i))<=range?'Hold this note':py(i)<y?'Slide up':'Slide down'),p-i>.44)
  }}
 })
 // 188. A compact sequencer. Read the score and punch it into a music box.
@@ -17235,12 +17246,19 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
  clues:'music box|sheet music|wound it|lullaby|composed a song|wrote a melody|wind it up',
  example:'Grandma’s music box only had half a lullaby left in it. You wrote a melody for the missing half on the back of the electricity bill.',
  story:'Grandma’s music box has lost two lines of its lullaby.',ending:'The tiny brass dancer remembers her steps.',
- goal:'Tap one hole per column to copy each tune. In the second tune, read from right to left. Press Play.',
+ goal:'Tap one hole per column to copy each tune. In the second tune, read from right to left. Press Play. Keys 1–4 set the next hole. ← and → select. P plays.',
  demo:[[.53,99,235],[.95,166,184],[1.37,233,133],[1.79,300,82],[2.21,367,133],[2.63,434,184],[3.2,524,245]]},
  ({say,good,miss,win,note,easy,mark})=>{
- let row=0,pins=times(6,()=>-1),play=0,atNote=-1,matched=false,show=false
+ let cursor=0,row=0,pins=times(6,()=>-1),play=0,atNote=-1,matched=false,show=false
  const seq=[[3,2,1,0,1,2],[2,3,1,2,0,1]],X=i=>99+i*67,Y=j=>82+j*51,keys=[72,69,67,64],proper=i=>seq[row][row?5-i:i]
- return {tap(x,y){
+ return {key(name){
+  if(!/^[1-4]$/.test(name)&&!['ArrowLeft','ArrowRight','p','P'].includes(name))return false
+  if(play)return true
+  if(name.toLowerCase()==='p')this.tap(524,245)
+  else if(name==='ArrowLeft'||name==='ArrowRight')cursor=(cursor+(name==='ArrowRight'?1:5))%6
+  else this.tap(X(cursor),Y(Number(name)-1))
+  return true
+ },tap(x,y){
   if(play>0)return
   let i=round((x-99)/67),j=round((y-82)/51)
   if(hit(x,y,524,245,100,68)){
@@ -17248,7 +17266,7 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
    play=.001;atNote=-1;matched=pins.every((v,k)=>v===proper(k));return
   }
   if(i<0||i>5||j<0||j>3||abs(Y(j)-y)>27)return
-  pins[i]=j;note(keys[j],.32,0)
+  cursor=(i+1)%6;pins[i]=j;say('Pin placed.',true);note(keys[j],.32,0)
  },draw(t,d,elapsed){
   if(play&&d){
    // Always sound the first pin, then advance at most one column per frame.
@@ -17259,8 +17277,8 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
     play=0;atNote=-1
     if(matched){
      good(509,121,76,gold);if(row===1)win()
-     else {row=1;show=false;pins.fill(-1)}
-    }else{show=true;miss(516,246,'Check the pink columns, then play again')}
+     else {row=1;cursor=0;show=false;pins.fill(-1)}
+    }else{show=true;cursor=pins.findIndex((v,i)=>v!==proper(i));miss(516,246,'Check the pink columns, then play again')}
    }
   }
   if(instant)t=0
@@ -17268,6 +17286,7 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
   times(6,i=>{
    let x=X(i),ok=pins[i]===proper(i)
    R(x-31,54,62,210,atNote===i?gold:show&&!ok?pink:paper,5)
+   if(!play&&i===cursor)R(x-17,57,34,5,lagoon,2)
    times(4,j=>{let y=Y(j);dot(x,y,14,wood);dot(x,y-2,12,ink)
     if(pins[i]===j)gem(x,y,18,pastels[j])
     else if((easy||show)&&j===proper(i))star(x,y,8,aqua)
@@ -17295,7 +17314,7 @@ chapter({timed:false,title:'Wind it up',group:3,venue:61,icon:'🎼',
   line(523,195,523+25*cos(a),195+13*sin(a),wood,9)
   gem(523+25*cos(a),195+13*sin(a),8,gold)
   button(524,245,90,62,play?'♪':'Play',play?aqua:gold,24)
-  say('Tune '+(row+1)+' of 2  ·  '+(play?'Listen to your melody':row?'Play the bottom row backwards':'Copy the numbers along the bottom'))
+  say('Tune '+(row+1)+' of 2  ·  '+(play?'Listen to your melody':pins.every((v,i)=>v===proper(i))&&show?'Ready to play':row?'Play the bottom row backwards':'Copy the numbers along the bottom'))
  }}
 })
 // 189. Sustain a singer through each individual phrase and release in the breathing space.
@@ -17308,16 +17327,16 @@ chapter({title:'Back row choir',group:3,venue:7,icon:'🐥',
  goal:'Hold the glowing duckling to sing. Release in the green band. Finish eight solos.',
  demo:[[.48,143,182,143,182,.92],[1.88,457,182,457,182,1.18]]},
  ({say,good,miss,win,easy,note,mark})=>{
- let k=0,on=false,age=0,again=0,beat=0
+ let k=0,on=false,age=0,again=0,beat=0,lastSinger=-1
  const order=[0,2,1,0,1,2,1,0],lengths=[.9,1.16,.71,1.33,.93,.71,1.29,1.1],xOf=i=>143+i*157,limit=()=>lengths[k]||1,extra=easy?.34:.21
  return {tap(x,y){
-  if(again||on)return
+  if(on)return
   if(!hit(x,y,xOf(order[k]),188,139,167))return miss(x,y,'The duckling in the spotlight sings next')
-  on=true;beat=-1
+  on=true;beat=-1;again=0;lastSinger=-1
  },cancel(){on=false;age=again=0},up(){
   if(!on)return
   const x=xOf(order[k])
-  if(abs(age-limit())<=extra){good(x,187,76,gold);if(++k===8)win(x,155)}
+  if(abs(age-limit())<=extra+1e-9){lastSinger=order[k];good(x,187,76,gold);if(++k===8)win(x,155)}
   else miss(x,145,'A little longer · wait for green')
   age=0;on=false;again=.21
  },draw(t,d,elapsed){
@@ -17325,7 +17344,7 @@ chapter({title:'Back row choir',group:3,venue:7,icon:'🐥',
   if(on&&d){
    age+=d
    if(floor(age/.26)!==beat){beat=floor(age/.26);note([62,66,69][order[k]]+(beat%3===2?5:0),.42,0)}
-   if(age>limit()+extra){miss(xOf(order[k]),160,'Time to breathe · release sooner');on=false;age=0;again=.29}
+   if(age>limit()+extra+1e-9){miss(xOf(order[k]),160,'Time to breathe · release sooner');on=false;age=0;again=.29}
   }
   if(instant)t=0
   floorboards(237)
@@ -17345,6 +17364,7 @@ chapter({title:'Back row choir',group:3,venue:7,icon:'🐥',
    if(l)glow(x,186,81,'#ffdc75')
    mark(x,182-b,l?160:132,t)
    R(x-33,202-b,66,12,deep[i],4);R(x-30,201-b,60,7,pastels[i],3);R(x+20,207-b,11,17,deep[i])
+   if(i===lastSinger&&again>0&&!on){heart(x+39,122,3.6,pink);for(const side of [-1,1])R(x+side*33-6,184-b,12,6,pink,2)}
    if(l&&on){
     oval(x,180-b,14,8+3*sin(t*14),ink);oval(x,185-b,11,4,pink)
     times(3,j=>{let k=(j/3+t)%1;pixelCharm('♫',x+44+sin(5*k)*15,168-77*k,24+k*9,t)})
@@ -17355,7 +17375,7 @@ chapter({title:'Back row choir',group:3,venue:7,icon:'🐥',
   const xx=v=>71+v*265
   R(71,293,458,14,auburn,5);R(xx(limit()-extra),282,530*extra,36,aqua,5)
   times(12,i=>R(72+41*i,295,2,10,ink));gem(xx(age),300,15,gold)
-  say(k+' / 8  ·  '+(!on?'Hold the duckling in the light':age>=limit()-extra?'Release now':'Keep singing'),on)
+  say(k+' / 8  ·  '+(!on?'Hold the duckling in the light':age+1e-9>=limit()-extra?'Release now':'Keep singing'),on)
  }}
 })
 // 190. International Morse code for the messages US and OK, with a visual duration scale.
@@ -17375,7 +17395,7 @@ chapter({title:'Knocks through the wall',group:6,venue:19,icon:'📟',
  },cancel(){down=false;len=0},up(){
   if(!down)return
   down=false
-  if((len>=cut)===(sequence[k]==='-')){
+  if((len+1e-9>=cut)===(sequence[k]==='-')){
    good(124+(k%3)*68+(k%6>=3?218:0),82,69,gold);k++
    if(k===12)win()
    else if(k%3===0){echo=.78;note(76,.1,.13);note(76,.1,.28);note(76,.3,.43)}
@@ -17383,7 +17403,7 @@ chapter({title:'Knocks through the wall',group:6,venue:19,icon:'📟',
   len=0
  },draw(t,d,elapsed){
   echo=max(0,echo-elapsed)
-  if(down&&d){len+=d;if(len>=cut&&!sounded){sounded=1;note(72,.37,0)}}
+  if(down&&d){len+=d;if(abs(len-cut)<1e-9)len=cut;if(len>=cut&&!sounded){sounded=1;note(72,.37,0)}}
   floorboards(267)
   for(let j=0;j<2;j++){
    let x=192+j*218;card(x,69,196,90,night)
@@ -17395,7 +17415,7 @@ chapter({title:'Knocks through the wall',group:6,venue:19,icon:'📟',
    })
   }
   card(299,174,340,57,plum)
-  R(141,157,111,34,sky,6);R(254,157,203,34,aqua,6)
+  R(141,157,111,34,sky,6);R(254,157,203,34,down&&len>=cut&&sequence[k]==='.'?pink:aqua,6)
   text('Dot',194,174,21,ink);text('Dash',355,174,21,ink)
   let x=141+min(310,len/cut*113)
   poly(gold,x-10,144,x+10,144,x,160);R(x-2,146,4,52,gold)
@@ -17418,7 +17438,7 @@ chapter({title:'Knocks through the wall',group:6,venue:19,icon:'📟',
   if(down||echo>0)glow(521,249,57,'#ffdc48')
   if(echo>0&&!instant)times(3,i=>{let y=199-48*(1-echo)-21*i;star(511+20*sin(i+t*9),y,9,gold)})
   dots(12,k,300,304,21,5)
-  say(k+' / 12  ·  '+(down&&len>=cut?'Dash ready · release':sequence[k]==='-'?'Hold to reach Dash, then release':'Tap once for a dot'),down)
+  say(k+' / 12  ·  '+(down&&len>=cut?(sequence[k]==='-'?'Dash ready · release':'Too long for a dot · release and retry'):sequence[k]==='-'?'Hold to reach Dash, then release':'Tap once for a dot'),down)
  }}
 })
 
@@ -17446,13 +17466,14 @@ chapter({timed:false,title:'A ribbon for the bouquet',group:6,venue:47,icon:'�
   if(i===2)dot(x,y,r*.32,lagoon)
  }
  function middle(x,y){return hit(x,y,228,286,easy?131:107,easy?136:114)}
+ const ready=hand=>middle(hand.x,hand.y)&&abs(hand.x-hand.from)>=44&&strands[hand.i]===targets[k]
  return {tap(x,y){
   let i=x<228?0:2
   if(!hit(x,y,108+120*i,288,121,108))return miss(x,y,'Start at one of the two outside flowers')
   twist=0;hand={i,x,y,from:x}
  },cancel(){hand=null},move(x,y){
   if(!hand)return
-  hand.x=clamp(x,35,418);hand.y=clamp(y,40,321)
+  hand.x=clamp(x,35,418);hand.y=clamp(y,40,360)
  },up(x,y){
   if(!hand)return
   let {i,from}=hand;hand=null
@@ -17496,6 +17517,7 @@ chapter({timed:false,title:'A ribbon for the bouquet',group:6,venue:47,icon:'�
   times(3,i=>{
    if(i===1){
     if(!hand)bloom(228,285,strands[1],47,t)
+    else if(ready(hand)){glow(228,285,65,aqua);check(228,285,1.3,aqua)}
     else star(228,285,13+2*sin(t*5),milk)
     return
    }
@@ -17511,6 +17533,7 @@ chapter({timed:false,title:'A ribbon for the bouquet',group:6,venue:47,icon:'�
    let {x,y,i}=hand
    cord(189+i*39,tail,x,y,strands[i])
    gem(x,y-5,37,milk);bloom(x,y-5,strands[i],54,t)
+   if(ready(hand)){gem(x+29,y-31,15,aqua);check(x+29,y-31,.75)}
   }
   card(504,179,127,301,night)
   text('Next',504,51,20,milk)
@@ -17520,7 +17543,7 @@ chapter({timed:false,title:'A ribbon for the bouquet',group:6,venue:47,icon:'�
    bloom(504,y,targets[n],j?44:50,t)
   }
   text(k+' / '+targets.length,504,306,19,milk)
-  say(k+' / 12  ·  '+(hand&&middle(hand.x,hand.y)?'Release in the ring':'Drag the '+['pink','yellow','mint'][targets[k]??0]+' flower to the middle'))
+  say(k+' / 12  ·  '+(hand&&ready(hand)?'Release in the ring':hand&&strands[hand.i]!==targets[k]?'Try the other flower':'Drag the '+['pink','yellow','mint'][targets[k]??0]+' flower to the middle'))
  }}
 })
 // 192. All twelve possible cuts lie between candle sockets. Every valid partition is accepted.
@@ -17542,7 +17565,7 @@ chapter({timed:false,title:'A wish for everyone',group:2,venue:56,icon:'🍰',
  const quota=()=>row+2
  return {tap(x,y){
   if(hold)return
-  if(hit(x,y,502,297,129,58)){cuts=[];return}
+  if(hit(x,y,502,297,129,58)){cuts=[];say('Start with any gold mark.',true);return}
   const radius=hypot(x-217,y-180)
   if(radius<86||radius>183)return miss(x,y,'Tap a gold mark on the rim')
   const k=(12+round(atan2(x-217,180-y)*6/PI))%12
@@ -17596,7 +17619,7 @@ chapter({timed:false,title:'A wish for everyone',group:2,venue:56,icon:'🍰',
   if(detail?.years)cakeCharm(detail.years,499,72,t,.84);else mark(499,76,79,t);text('3 slices',499,135,21,milk);text(quota()+' candles',499,166,21,gold);text('each',499,191,20,gold)
   dots(3,cuts.length,499,223,29)
   button(500,297,133,54,'Reset')
-  say('Cake '+(row+1)+' of 2  ·  '+(hold?'Make a wish!':cuts.length===3?'Pink slices need a change. Tap a cut to lift it.':'Give each slice '+quota()+' candles'))
+  say('Cake '+(row+1)+' of 2  ·  '+(hold?'Make a wish!':cuts.length===3?'Pink slices need a change. Tap a cut to lift it.':cuts.length+' / 3 cuts · '+quota()+' candles each'))
  }}
 })
 // Find the first move of a shortest solution, including from an arbitrary detour.
@@ -17619,7 +17642,7 @@ chapter({timed:false,title:'Library cart',group:2,venue:12,icon:'📚',
  clues:'library|bookshelf|bookstore|bookshop|our books|borrowed a book|favorite book|study hall',
  example:'The library cart squeaked whenever you rolled it past my seat in study hall. I kept a stack of books to return just so you would have to come back.',
  story:'There’s only room on the cart to flip a whole stack.',ending:'The librarian saves us two seats by the window.',
- goal:'Tap a book to reverse it and every book to its left. Sort each shelf from 1 upwards.',
+ goal:'Tap a book to reverse it and every book to its left. Sort each shelf from 1 upwards. Keys 2–6 choose the stack size. H hints.',
  demo:[[.54,218,202],[1.54,300,202],[2.56,382,202]]},
  ({say,good,miss,win,easy,note,mark})=>{
  const decks=['32415','361425'],x=i=>300+(i-(s.length-1)/2)*82,
@@ -17628,19 +17651,27 @@ chapter({timed:false,title:'Library cart',group:2,venue:12,icon:'📚',
  let row=0,s=decks[0],before=s,hint=null,flip=.0,last=0,hold=0,steps=0
  const help=()=>{hint=guide(s,solved,next)}
  if(easy)help()
- return {tap(u,v){
-  if(hold||flip>.08)return
-  if(hit(u,v,472,311,147,59)){help();note(72,.2,0);return}
-  if(hit(u,v,126,311,147,59)){s=before=decks[row];steps=0;hint=null;if(easy)help();return}
+ return {key(name){
+  if(name.toLowerCase()==='h'){this.tap(472,311);return true}
+  if(name==='1'||(name==='6'&&!row))return false
+  if(!/^[1-6]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(x(i),205)
+  return true
+ },tap(u,v){
+  if(hold)return
+  if(hit(u,v,472,311,147,59)){flip=0;help();say("Follow the arrow.",true);note(72,.2,0);return}
+  if(hit(u,v,126,311,147,59)){say('Start again.',true);flip=0;s=before=decks[row];steps=0;hint=null;if(easy)help();return}
+  if(flip>.08)return
   let i=round((u-x(0))/82)
   if(v<74||v>262||i<1||i>=s.length)return miss(u,v,'Tap any book except the leftmost one')
   before=s;s=reverse(s,i);last=i;steps++;flip=instant?0:.45;hint=null
   good(x(i),215,61+i*2)
-  if(solved(s)){hold=.81;if(row===1)win()}
+  if(solved(s))hold=.81
   else if(easy)help()
  },draw(t,d,elapsed){
   flip=max(0,flip-elapsed)
-  if(d&&hold&&(hold=max(0,hold-elapsed))===0&&row===0){row++;steps=0;s=before=decks[row];hint=null;if(easy)help()}
+  if(d&&hold&&(hold=max(0,hold-elapsed))===0){if(row===1)win();else{row++;steps=0;s=before=decks[row];hint=null;if(easy)help()}}
   card(300,164,529,185,'#3b1b37dc')
   for(let i=0;i<19;i++){
    let x=45+i*28
@@ -17691,12 +17722,12 @@ chapter({timed:false,title:'A heart in the margins',group:2,venue:54,icon:'💟'
  const find=()=>{hint=[...A].find(i=>target[i]!== '*')??times(25,i=>i).find(i=>!A.has(i)&&target[i]==='*')??-1}
  if(easy)find()
  return {tap(x,y){
-  if(hit(x,y,478,295,157,58)){hot=-1;find();return}
-  if(hit(x,y,478,226,157,56)){A.clear();hint=hot=-1;if(easy)find();return}
+  if(hit(x,y,478,295,157,58)){hot=-1;find();say('Look for the gold square.',true);return}
+  if(hit(x,y,478,226,157,56)){A.clear();say('Fresh page.',true);hint=hot=-1;if(easy)find();return}
   let i=times(25,i=>i).find(i=>hit(x,y,X(i),Y(i),55))
   if(i==null)return
-  if(clues.includes(i)){hint=-1;hot=i;glint=2.27;note(60+2*count(i),.17,0);return}
-  if(A.has(i)){A.delete(i);note(55,.15,0)}
+  if(clues.includes(i)){hint=-1;hot=i;say('Counting neighbors.',true);glint=2.27;note(60+2*count(i),.17,0);return}
+  if(A.has(i)){A.delete(i);say('Heart removed.',true);note(55,.15,0)}
   else{
    if(A.size===5)return miss(x,y,'Tap one of the five hearts to move it')
    A.add(i);good(X(i),Y(i),63+2*A.size,pink)
@@ -17740,7 +17771,7 @@ chapter({timed:false,title:'Domino night',group:6,venue:35,icon:'🎲',
  clues:'dominoes|domino night|domino game|game night|played domino|board game night',
  example:'Grandpa rapped a domino on the table every time he won. By the end of game night you had taught me to tap back with my spoon.',
  story:'One last train of dominoes before the table gets cleared.',ending:'Grandpa drums his fingers in applause.',
- goal:'Tap a tile with a matching end. Use every domino to go from 1 to 6. Tap Undo to back up.',
+ goal:'Tap a tile with a matching end. Use every domino to go from 1 to 6. Tap Undo to back up. Keys 1–4 above, 5–8 below. Backspace undoes. H hints.',
  demo:[[.54,230,207],[1.46,370,207],[2.31,90,294]]},
  ({say,good,miss,win,easy})=>{
  const pieces=[[2,6],[1,3],[3,5],[2,4],[5,4],[1,2],[1,4],[4,2]]
@@ -17759,12 +17790,20 @@ chapter({timed:false,title:'Domino night',group:6,venue:35,icon:'🎲',
  function tile(x,y,p,q,s,hi){
   at(x,y,s,()=>{button(0,0,106,61,'',hi?gold:milk);R(-2,-27,4,48,auburn);spots(-26,-3,p,1);spots(26,-3,q,1)})
  }
- return {tap(x,y){
+ return {key(name){
+  if(name.toLowerCase()==='h'){this.tap(468,111);return true}
+  if(name==='Backspace'){this.tap(132,111);return true}
+  if(!/^[1-8]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(X(i),Y(i))
+  return true
+ },tap(x,y){
   if(hit(x,y,132,111,117,53)){
+   say('Check the exposed number.',true)
    if(played.length)used^=1<<played.pop()[2]
    hint=null;blocked=false;flight=0;if(easy)help();return
   }
-  if(hit(x,y,468,111,117,53)){help();if(hint==null)miss(x,y,'Undo the last tile to find another path');return}
+  if(hit(x,y,468,111,117,53)){help();say('Follow the gold tile.',true);if(hint==null)miss(x,y,'Undo the last tile to find another path');return}
   let i=pieces.findIndex((p,i)=>hit(x,y,X(i),Y(i),128,75));if(i<0||used&(1<<i))return
   let n=step([tail(),used],i)
   if(!n)return miss(x,y,'Choose a domino with '+tail()+' on one end')
@@ -17805,7 +17844,7 @@ chapter({timed:false,title:'Domino night',group:6,venue:35,icon:'🎲',
    tile(x,y+(i===hint?4*sin(t*5):0),p,q,1,i===hint)
    if(i===hint)star(x+(tail()===p?-26:26),y-31+3*sin(5*t),10,aqua)
   })
-  say(played.length+' / 8  ·  '+(!next([tail(),used]).length?'Undo to try another route':hint==null?'Match the exposed number':'Play the gold tile'))
+  say(played.length+' / 8  ·  '+(played.length===8&&tail()===6?'Complete!':!next([tail(),used]).length?'Undo to try another route':hint==null?'Match the exposed number':'Play the gold tile'))
  }}
 })
 
@@ -17816,7 +17855,7 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
  clues:'trick or treat|trick or treating|halloween candy|candy bowl|last sweet|party favors|last piece of candy',
  example:'You emptied your Halloween candy on my carpet and pushed all the strawberry ones over to me. I knew you liked those best because your mouth was pink.',
  story:'One strawberry sweet gets saved for the winner.',ending:'We split the final sweet into two very sticky halves.',
- goal:'Take turns with your friend. Tap how many sweets to take. Take the last one to win each bowl.',
+ goal:'Take turns with your friend. Tap how many sweets to take. Take the last one to win each bowl. Press 1–4 to take sweets. H toggles the hint.',
  demo:[[.65,385,304],[2.31,215,304]]},
  ({say,good,miss,win,easy,note,mark})=>{
  const amount=[11,14],per=[3,4],buddy=['Kitty','Pup','Bunny'][d.pet]||'Friend'
@@ -17838,11 +17877,18 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
   mode=theirs?0:1;who=theirs?buddy+' took '+k:buddy+'’s turn'
   if(theirs)turn=.47
  }
- return {tap(x,y){
+ return {key(name){
+  if(name.toLowerCase()==='h'){this.tap(536,44);return true}
+  if(!/^[1-4]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(X(i+1),304)
+  return true
+ },tap(x,y){
   if(hit(x,y,536,44,100,58)){tip=!tip;return}
   if(mode||turn)return
   const k=times(maxTake(),i=>i+1).find(i=>hit(x,y,X(i),304,82,68))
-  if(!k||k>left)return miss(x,y,'Pick a number below the bowl')
+  if(k>left)return miss(x,y,'Only '+left+' left in the bowl.')
+  if(!k)return miss(x,y,'Pick a number below the bowl')
   take(k,false)
  },draw(t,d,elapsed){
   if(d&&turn&&(turn=max(0,turn-elapsed))===0){
@@ -17876,7 +17922,7 @@ chapter({timed:false,title:'The very last sweet',group:6,venue:22,icon:'🍬',
   tag(left+' left  ·  '+who,291,36,331,20)
   button(533,40,96,50,tip?'Hide':'Hint',gold,19)
   if(tip&&!mode){let goodTake=left%size()
-   tag(goodTake?'Leave '+(left-goodTake)+' for '+buddy:'Try leaving a multiple of '+size(),300,76,320,18,aqua)}
+   tag(left===1?'Take the last sweet!':left<=maxTake()?'Take all '+left+' to win!':goodTake?'Leave '+(left-goodTake)+' for '+buddy:'Aim for groups of '+size(),300,76,320,18,aqua)}
   for(let i=1;i<=maxTake();i++){
    const active=!turn&&!mode&&left>=i;button(X(i),304,72,62,i,active?(tip&&i===left%size()?aqua:gold):'#b5a3aa',26)
   }
@@ -17890,24 +17936,29 @@ chapter({timed:false,title:'Nine paper bags',group:2,venue:58,icon:'🛍️',
  clues:'grocery shopping|paper bags|corner store|went grocery shopping|shopping bags|bag of fruit|peaches|bag of peaches|market stall',
  example:'The man at the corner store wrapped our peaches in nine little paper bags. You weighed every one in your hands to decide which I should eat first.',
  story:'One bag is a peach short, and the scale knows which.',ending:'The missing peach rolls out of a coat pocket.',
- goal:'Drag the higher bags to the basket. If both sides are level, drag the spare bags. Find the light bag three times.',
+ goal:'Drag the higher bags to the basket. If both sides are level, drag the spare bags. Find the light bag three times. Use ← for left, → for right or ↓ for spare.',
  demo:[[.61,161,125,502,292,.58],[2.46,300,273,502,292,.64]]},
  ({say,good,miss,win,easy,mark})=>{
  const answer=[2,4,6],xs=[161,439,300]
  let k=0,picks=times(9,i=>i+1),angle=0,hold=0,start=0,bounce=0,carry=null
  const wanted=()=>picks.length===9?floor(answer[k]/3):answer[k]%3
  function tiles(i){let n=picks.length/3;return picks.slice(n*i,n*(i+1))}
- return {tap(x,y){
+ return {key(name){
+  const i=['ArrowLeft','ArrowRight','ArrowDown'].indexOf(name)
+  if(i<0)return false
+  if(!hold&&!carry){this.tap(xs[i],i===2?289:156+angle*(i===0?1:-1));this.up(504,295)}
+  return true
+ },tap(x,y){
   if(hold)return
   let i=xs.findIndex((v,j)=>hit(x,y,v,j===2?289:156+angle*(j===0?1:-1),214,j===2?103:133))
   if(i<0)return miss(x,y,'Pick up the bags first')
-  carry={i,x,y}
+  carry={i,x,y};say('Bring the bags to the basket.',true)
  },cancel(){carry=null},move(x,y){if(carry){carry.x=x;carry.y=y}},up(x,y){
   if(!carry)return
   let {i}=carry;carry=null
   if(!hit(x,y,504,295,160,107))return miss(x,y,'Drag the bags to the basket on the right')
   if(i!==wanted()){bounce=.42;return miss(x,y,wanted()===2?'Level pans! Try the spare bags':'The lighter side rises')}
-  good(504,292,picks.length===9?67:74)
+  bounce=0;good(504,292,picks.length===9?67:74)
   hold=.63
  },draw(t,d,elapsed){
   start+=elapsed
@@ -17976,9 +18027,9 @@ chapter({title:'Recess seesaw',group:6,venue:18,icon:'🛝',
  demo:[[.48,151,301,151,301,.60],[2.01,449,301,449,301,1.02]]},
  ({say,good,miss,win,easy})=>{
  let x=300,v=0,a=0,press=0,k=0,stable=0,shake=0
- const spots=[176,404,237,469,300],radius=easy?44:31
+ const spots=[176,404,237,439,300],radius=easy?44:31
  function steer(u,y){press=abs(u-300)<28?0:u<300?-1:1}
- return {tap:steer,move:steer,up(){press=0},draw(t,d){
+ return {tap:steer,move:steer,up(){press=0},cancel(){press=0;stable=0},draw(t,d){
   a+=(press*.186-a)*min(1,10*d)
   if(d){
    if(press)v+=(press*(easy?165:236)-v)*min(1,6*d)
@@ -18007,7 +18058,7 @@ chapter({title:'Recess seesaw',group:6,venue:18,icon:'🛝',
    times(16,i=>R(-241+i*32,8,15,4,wood))
    R(target-300-radius,-8,2*radius,16,stable?aqua:gold,3)
    for(let i of [-1,1])R(target-300+i*radius-2,-19,5,20,milk)
-   pilot(-239,-6,1.39,'idle',1);pilot(239,-6,1.39,'idle',-1,true)
+   pilot(-239,-6,1.39,stable&&target<300?'cheer':'idle',1);pilot(239,-6,1.39,stable&&target>300?'cheer':'idle',-1,true)
    glow(target-300,-34,41,'#ffca46')
    star(target-300,-44-6*sin(5*t),14,gold)
    let h=shake*30*abs(sin(t*15))
@@ -18028,7 +18079,7 @@ chapter({title:'Recess seesaw',group:6,venue:18,icon:'🛝',
   button(149,303,220,68,'Left',press===-1?gold:milk,24);button(451,303,220,68,'Right',press===1?gold:milk,24)
   arrow(89,300,2);arrow(508,300,0)
 
-  say(k+' / 5  ·  '+(stable?'Perfect, stay still':abs(x+v*.094-target)<=radius?'Release now':target<x?'Roll left':'Roll right'))
+  say(k+' / 5  ·  '+(stable?'Perfect, stay still':abs(x+v*.094-target)<=radius?(press?'Release now':'Let it settle'):target<x?'Roll left':'Roll right'))
  }}
 })
 // 199. Two reversible sliding rooms. Each sofa spans two floor tiles.
@@ -18069,15 +18120,15 @@ chapter({timed:false,title:'Through the front door',group:2,venue:21,icon:'🛋�
    s=change[1];count++
   }
   if(!count){if(!drag.rebuffed)miss(x,y,'Slide a different sofa out of the way');drag.rebuffed=true;return}
-  drag.steps+=sign*count
+  say('Sofa moved.',true);drag.steps+=sign*count
   note(57+j*3,.17,0);drag.rebuffed=false;hint=null;pulse=.2
   if(solved(s)){hold=.75;drag=null;good(346,177,76);if(stage===1)win()}
   else if(easy)help()
  }
  return {tap(x,y){
   if(hold)return
-  if(hit(x,y,479,227,160,56)){help();return}
-  if(hit(x,y,479,298,160,55)){s=rooms[stage].slice();hint=null;if(easy)help();return}
+  if(hit(x,y,479,227,160,56)){help();say('Follow the arrow.',true);return}
+  if(hit(x,y,479,298,160,55)){s=rooms[stage].slice();say('Room reset.',true);hint=null;if(easy)help();return}
   let j=s.findIndex((v,i)=>hit(x,y,(X(v)+X(v+step(i)))/2,(Y(v)+Y(v+step(i)))/2,step(i)===1?120:60,step(i)===1?60:120))
   drag=j<0?null:{j,x,y,steps:0}
  },move,cancel(){drag=null},up(x,y){move(x,y);drag=null},draw(t,d,elapsed){
@@ -18161,13 +18212,13 @@ chapter({title:'One sock short',group:6,venue:21,icon:'🧦',
   if(++k===order.length)win(495,250)
  }
  return {tap(x,y){
-  moving=true
   let n=null,nearest=43
   for(let i of order.slice(k)){
    const [u,v]=pos(i),r=hypot(x-u,y-v)
    if(r<nearest){nearest=r;n=i}
   }
-  if(n!=null)hand={n,x,y}
+  if(n!=null){moving=true;hand={n,x,y};say('Check the ticket.',true)}
+  else miss(x,y,'Grab a sock inside the dryer.')
  },move(x,y){if(hand){hand.x=x;hand.y=y}},cancel(){hand=null},up:drop,draw(t,d,elapsed){
   age=max(0,age-elapsed)
   if(moving&&!hand)angle+=d*(easy?.27:.56)*(1+k*.068)
@@ -18192,14 +18243,15 @@ chapter({title:'One sock short',group:6,venue:21,icon:'🧦',
   card(492,93,146,126,paper)
   text('Find me',493,53,20,ink);sock(493,107,order[k]??0,1.19)
   let soft=hand&&hit(hand.x,hand.y,494,263,193,158)
-  if(soft)glow(494,236,104,'#fff28c')
+  const match=soft&&hand.n===order[k]
+  if(soft)glow(494,236,104,match?'#fff28c':pink)
   oval(493,242,87,31,ink);oval(493,238,80,22,auburn)
-  order.slice(0,k).forEach((n,i)=>sock(449+31*(i%4),231-12*floor(i/4)-(i===k-1?48*age:0),n,.65,sin(i)*.5))
+  order.slice(0,k).forEach((n,i)=>sock(449+31*(i%4),231-12*floor(i/4)-(i===k-1&&!instant?48*age:0),n,.65,sin(i)*.5))
   R(412,241,162,84,ink,16);R(418,245,150,74,wood,12)
   times(4,j=>times(6,i=>R(420+i*24,253+j*15,21,12,(i+j)%2?honey:paper,4)))
-  R(405,238,175,12,soft?aqua:honey,7);dots(8,k,493,339,19,5)
+  R(405,238,175,12,soft?(match?aqua:pink):honey,7);dots(8,k,493,339,19,5)
   if(hand)sock(hand.x,hand.y-12,hand.n,1.23,.13*sin(t*8))
-  say(k+' / 8  ·  '+(soft?'Release here':'Find the '+['pink','yellow','mint','blue'][color(order[k]??0)]+(order[k]<4?' stripe':' heart')))
+  say(k+' / 8  ·  '+(soft?(match?'Release here':'Check the color and pattern'):'Find the '+['pink','yellow','mint','blue'][color(order[k]??0)]+(order[k]<4?' stripe':' heart')))
  }}
 })
 
@@ -18211,7 +18263,7 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
  clues:'graduation|graduated|we graduated|you graduated|i graduated|graduation day|commencement|senior year|graduation caps|last day of school|class of',
  example:'At graduation I threw my cap behind the row of chairs. You handed me yours for the photo and went looking for mine in the grass.',
  story:'The class has agreed to meet at the top of the sky.',ending:'For one beat the caps hang together above the stadium.',
- goal:'Tap to change each launch beat. Launch plus rise must match the number below. Press Toss. Finish three rounds.',
+ goal:'Tap to change each launch beat. Launch plus rise must match the number below. Press Toss. Finish three rounds. Keys 1–4 change beats. T tosses.',
  demo:[[.51,126,251],[1.03,126,251],[1.63,473,251],[2.21,493,315]]},
  ({say,good,miss,win,note,easy,mark,detail})=>{
  const flights=[[1,3,2],[2,1,3,4],[4,2,3,1]],targets=[4,5,6]
@@ -18219,12 +18271,19 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
  const n=()=>launch.length,goal=()=>targets[row],rise=i=>flights[row][i],
  xOf=i=>300+524/n()*(i-(n()-1)/2),ok=i=>launch[i]+rise(i)===goal()
  function run(){time=.001;beat=-1}
- return {tap(x,y){
+ return {key(name){
+  if(name.toLowerCase()==='t'){this.tap(490,317);return true}
+  if(Number(name)>n())return false
+  if(!/^[1-4]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(xOf(i),250)
+  return true
+ },tap(x,y){
   if(time||pause)return
   if(hit(x,y,490,317,162,65)){run();return}
   let i=launch.findIndex((_,j)=>hit(x,y,xOf(j),180,524/n(),205))
   if(i<0)return miss(x,y,'Change the launch numbers below the caps')
-  launch[i]=launch[i]%(goal()-1)+1;note(60+launch[i]*3,.22,0)
+  say('Beat changed.',true);launch[i]=launch[i]%(goal()-1)+1;note(60+launch[i]*3,.22,0)
  },draw(t,d,elapsed){
   if(pause&&d&&(pause=max(0,pause-elapsed))===0){
    if(launch.every((_,i)=>ok(i))){
@@ -18274,7 +18333,7 @@ chapter({timed:false,title:'Caps in the air',group:6,venue:17,icon:'🎓',
    times(g,i=>{let x=224+(i-(g-1)/2)*45;gem(x,316,16,time>=i+1?gold:paper);text(i+1,x,315,16,ink)})
   }else tag('Launch + Rise = '+g,202,317,260,21)
   button(490,316,150,54,time?pause?(aligned?'Peak!':'Retry'):'Rising':'Toss',time?paper:gold,22)
-  say('Round '+(row+1)+' of 3  ·  '+(time?'The class is in the air':aligned?'All set · press Toss':tried?'Change pink numbers to reach '+g:'Tap to set each launch beat'))
+  say('Round '+(row+1)+' of 3  ·  '+(pause?(aligned?'Together!':'Change the pink numbers'):time?'The class is in the air':aligned?'All set · press Toss':tried?'Change pink numbers to reach '+g:'Tap to set each launch beat'))
  }}
 })
 // 202. Match two independent features of a gift. Each paper color has a separate printed motif.
@@ -18284,7 +18343,7 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
  clues:'christmas presents|wrapping paper|gift box|wrapped gifts|christmas morning|secret santa|wrapped presents',
  example:'We used the Sunday comics for wrapping paper on Christmas morning. You saved the funny page with the dog for the smallest gift box.',
  story:'Someone shuffled the parcels for three families of triplets.',ending:'Every last present finds the right stocking.',
- goal:'Tap three presents matching both rules on the card. Check the paper and tag. Tap again to undo. A wrong set reshuffles. Find three sets.',
+ goal:'Tap three presents matching both rules on the card. Check the paper and tag. Tap again to undo. A wrong set reshuffles. Find three sets. Keys 1–3 above, 4–6 below. H hints.',
  demo:[[.47,91,109],[1.24,365,109],[2.09,226,249]]},
  ({say,good,miss,win,easy,note,mark})=>{
  const boxes=[['00','11','02','20','01','12'],['00','01','11','22','10','21'],['01','12','00','11','20','21']]
@@ -18304,8 +18363,9 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
  }
  function help(){
   let route=solve(picks)
-  if(!route){picks=[];route=solve(picks);miss(511,224,'Those gifts clash. Try the glowing one.')}
-  hint=route[picks.length]
+  // Keep the player's picks. Suggest a removal that leaves a solvable pair or single.
+  hint=route?route[picks.length]:picks.find(i=>solve(picks.filter(j=>i!==j)))??picks.at(-1)
+  say('Look for gold.',true)
  }
  if(easy)help()
  function box(x,y,c,j,sel,t,guide){
@@ -18334,14 +18394,22 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
   if(j===0)heart(x,y+13,3.7,rose)
   else if(j===1)star(x,y+12,12,deep[4])
   else{dot(x,y+12,12,lagoon);dot(x,y+12,6,aqua)}
-  if(sel){gem(x+35,y-28,13,aqua);check(x+35,y-28,.65)}
+  if(sel&&guide){
+   gem(x+35,y-28,16,rose);R(x+26,y-30,18,5,milk,1)
+  }else if(sel){gem(x+35,y-28,13,aqua);check(x+35,y-28,.65)}
  }
- return {tap(x,y){
-  if(pause||bad||unwrap>.11)return
+ return {key(name){
+  if(name.toLowerCase()==='h'){this.tap(507,305);return true}
+  if(!/^[1-6]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(X(i),Y(i))
+  return true
+ },tap(x,y){
+  if(pause||bad)return
   if(hit(x,y,507,305,128,59)){help();note(74,.3,0);return}
   let i=boxes[set].findIndex((_,j)=>hit(x,y,X(j),Y(j),105,110))
   if(i<0)return
-  hint=null;unwrap=.28
+  hint=null;unwrap=instant?0:.28
   if(picks.includes(i)){picks.splice(picks.indexOf(i),1);note(53,.21,0)}
   else{picks.push(i);note(59+picks.length*4,.22,0)}
   if(picks.length===3){
@@ -18370,7 +18438,7 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
   }
   boxes[set].forEach((p,i)=>{
    let selected=picks.includes(i)
-   box(X(i)+(bad&&selected?5*sin(t*31):0),Y(i)-(selected?5:0)-(pause&&selected?10*sin(pause*PI):0)-(selected&&i===picks.at(-1)?9*sin(unwrap/.28*PI):0),+p[0],+p[1],selected,t,hint===i)
+   box(X(i)+(bad&&selected?5*sin(t*31):0),Y(i)-(selected?5:0)-(pause&&selected&&!instant?10*sin(pause*PI):0)-(selected&&i===picks.at(-1)?9*sin(unwrap/.28*PI):0),+p[0],+p[1],selected,t,hint===i)
   })
   card(511,147,141,230,paper)
   mark(511,68,58,t)
@@ -18383,7 +18451,7 @@ chapter({timed:false,title:'Every last present',group:2,venue:15,icon:'🎁',
    if(!matches(picks,j)){const y=148+60*j;line(467,y+6,553,y+6,rose,3)}
   }
   button(509,306,126,55,'Hint',gold)
-  say('Family '+(set+1)+' of 3  ·  '+(pause?'Perfect trio!':'Check both the wrapping and the tag'))
+  say('Family '+(set+1)+' of 3  ·  '+(pause?'Perfect trio!':hint!=null?(picks.includes(hint)?'Remove the gold-framed gift':'Choose the gold-framed gift'):'Check both the wrapping and the tag'))
  }}
 })
 // 203. Two bands with independent inertia. No reaction window expires while switching hands.
@@ -18404,7 +18472,7 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
   let j=x>300?1:0
   if(lock[j])return miss(x,y,'Turn the other ring now')
   held=j
- },up(){held=-1},cancel(){if(held>=0)speed[held]=0;held=-1},draw(t,d,elapsed){
+ },up(){if(held>=0&&!speed[held])miss(X(held),167,'Hold longer to turn the band.');held=-1},cancel(){if(held>=0)speed[held]=0;held=-1},draw(t,d,elapsed){
   if(d&&pause&&(pause=max(0,pause-elapsed))===0){
    if(k===2)win()
    else{k++;lock.fill(false);held=-1}
@@ -18444,7 +18512,7 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
    let j=x+89*cos(p),l=y+89*sin(p)
    gem(j,l,18,lock[i]?aqua:sky,deep[3]);star(j,l,10,milk)
    if(lock[i]){check(x,y,2,aqua);heart(x,y+42,3,pink)}
-   else if(held===i){text(on?'Release':'Turning',x,y,21,on?aqua:milk);arrow(x,y+31,i?0:2,gold)}
+   else if(held===i){text(on?'Release':'Turning',x,y,21,on?aqua:milk);arrow(x,y+31,2*p/PI+spin(i),gold)}
    else{
     if(detail?.rings){
      const letter=detail.initials[i]
@@ -18462,7 +18530,7 @@ chapter({title:'Two little rings',group:6,venue:13,icon:'💍',
   if(pause&&!instant)times(12,i=>heart(300+201*cos(i*2.44),45+(i*23+t*72)%235,2.6,pink))
   dots(3,k+Number(!!pause),300,28,35,9)
   tag(pause?'A perfect match':'Bring each gem to its star',300,321,338)
-  say('Pair '+(k+1)+' of 3  ·  '+(pause?'A perfect match':held>=0?'Release when the center turns green':lock[0]?'Hold the right band':lock[1]?'Hold the left band':'Hold either band to turn it'),held>=0)
+  say('Pair '+(k+1)+' of 3  ·  '+(pause?'A perfect match':held>=0?(abs(diff(angle[held]+speed[held]/7.8,target[k][held]))<=radius?'Release now':'Release when the center turns green'):lock[0]?'Hold the right band':lock[1]?'Hold the left band':'Hold either band to turn it'),held>=0)
  }}
 })
 // 204. Brass leaves slide over each other. Every tooth must be present exactly once.
@@ -18472,7 +18540,7 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
  clues:'house keys|spare key|our keys|front door|housewarming|our address|apartment keys|got the keys',
  example:'You put our house keys on the same ring before we remembered we worked different hours. For a week our spare key lived in the toe of my boot.',
  story:'The little brass keys have come apart in the move.',ending:'The last key turns, and someone starts the kettle.',
- goal:'Tap pieces to fill the gold slots exactly once. Pink teeth stick out or overlap. Tap to remove. Make three keys.',
+ goal:'Tap pieces to fill the gold slots exactly once. Pink teeth stick out or overlap. Tap to remove. Make three keys. Keys 1–3 above, 4–6 below. H hints.',
  demo:[[.55,107,200],[1.44,489,200],[2.84,300,198]]},
  ({say,good,miss,win,easy,note,mark,detail})=>{
  const trays=[['1000101','0110100','0100010','1001100','0011010','1100001'],['1010001','0010100','0010110','1100001','0111000','1001000'],['0100011','1001000','0011001','0010100','0110100','1000011']]
@@ -18498,13 +18566,19 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
    else R(u+4,y-11,5,5,'#ffffff62')
   }
  }
- return {tap(x,y){
+ return {key(name){
+  if(name.toLowerCase()==='h'){this.tap(519,108);return true}
+  if(!/^[1-6]$/.test(name))return false
+  const i=Number(name)-1
+  this.tap(X(i),Y(i))
+  return true
+ },tap(x,y){
   if(hold)return
-  if(hit(x,y,519,108,124,58)){help();note(72,.23,0);return}
+  if(hit(x,y,519,108,124,58)){help();say('Look for gold.',true);note(72,.23,0);return}
   let i=trays[stage].findIndex((v,j)=>hit(x,y,X(j),Y(j),180,87))
   if(i<0)return
   hint=-1
-  if(selected.includes(i)){selected.splice(selected.indexOf(i),1);note(53,.2,0)}
+  if(selected.includes(i)){selected.splice(selected.indexOf(i),1);say("Piece removed.",true);note(53,.2,0)}
   else{
    selected.push(i);note(61+2*selected.length,.21,0)
    if(times(7,j=>count(j)===+goals[stage][j]).every(Boolean)){hold=.88;good(224,88,76,gold)}
@@ -18532,9 +18606,9 @@ chapter({timed:false,title:'Keys to our place',group:2,venue:0,icon:'🔐',
   })
   if(hold){
    glow(92,90,57,'#ffc65d');heart(92,89,4,rose)
-   const x=128+260*(1-hold/.88)
+   const x=instant?258:128+260*(1-hold/.88)
    R(x,84,3,23,milk);star(x,88,11,milk)
-   for(let i=0;i<7;i++)star(151+36*i,38-9*sin(hold*PI),5+sin(t*6+i),aqua)
+   for(let i=0;i<7;i++)star(151+36*i,38-(instant?0:9*sin(hold*PI)),5+sin(t*6+i),aqua)
   }
   else{
    R(167,103,167,4,'#ffe297')
@@ -18566,7 +18640,7 @@ chapter({title:'Ten seconds to midnight',group:6,venue:3,icon:'🎈',
  goal:'Tap balloons from 5 to 1, then from 10 to 1. When numbers fade, tap Peek to light them up.',
  demo:[[.58,102,130],[1.26,396,130],[2.03,202,130],[2.62,498,130],[3.25,300,140]]},
  ({say,good,miss,win,note,easy,mark})=>{
- let roundNo=0,next=5,light=0,wait=0,started=false,burst=[],pop=0
+ let roundNo=0,next=5,light=0,wait=0,started=false,burst=[]
  const values=[[5,3,1,4,2],[4,7,1,9,6,2,10,5,8,3]],X=(i,t)=>100+100*(i%5)+7*sin(1.6*t+i*4),Y=(i,t)=>roundNo?91+floor(i/5)*121+6*sin(2*t+i*2):140+9*sin(2*t+i*2)
  let phase=0
  function balloon(x,y,i,v,t){
@@ -18617,22 +18691,22 @@ chapter({title:'Ten seconds to midnight',group:6,venue:3,icon:'🎈',
   }
  }
  return {tap(x,y){
-  if(wait||pop>.13)return
-  if(roundNo&&hit(x,y,476,314,145,64)){light=easy?5:2.45;note(74,.26,0);return}
+  if(wait)return
+  if(roundNo&&hit(x,y,476,314,145,64)){say('Peek',true);light=max(light,easy?5:2.45);note(74,.26,0);return}
   let i=-1,near=51
   values[roundNo].forEach((v,j)=>{
    const r=hypot(X(j,phase)-x,Y(j,phase)-y)
    if(v<=next&&r<near){near=r;i=j}
   })
   if(i<0)return
-  if(values[roundNo][i]!==next){light=1.67;return miss(x,y,'Find number '+next+' first')}
+  if(values[roundNo][i]!==next){light=max(light,1.67);return miss(x,y,'Find number '+next+' first')}
   x=X(i,phase);y=Y(i,phase)
-  good(x,y,81-next*2,pastels[i%6]);pop=.2
+  good(x,y,81-next*2,pastels[i%6])
   if(!instant)burst.push({x,y,i,age:0})
   if(!started){started=true;light=easy?9:2.74}
   if(--next===0)wait=roundNo?1.56:.94
  },draw(t,d,elapsed){
-  phase=t;light=max(0,light-elapsed);pop=max(0,pop-elapsed)
+  phase=t;light=max(0,light-elapsed)
   if(wait&&d&&(wait=max(0,wait-elapsed))===0){
    if(roundNo)win()
    else{roundNo=1;next=10;started=false;burst=[];light=0}
@@ -18663,7 +18737,7 @@ chapter({title:'Ten seconds to midnight',group:6,venue:3,icon:'🎈',
    }
   }
   tag('Next   '+next,roundNo?176:300,roundNo?316:330,165,22)
-  say('Tap '+next+(roundNo?'  ·  Peek for another look':'  ·  Count down from five'))
+  say('Tap '+next+(roundNo&&started&&!light&&!easy?'  ·  Peek to reveal numbers':roundNo?'  ·  Peek for another look':'  ·  Count down from five'))
  }}
 })
 })();
@@ -23042,7 +23116,10 @@ function vignette(g,elapsed,finish=false){
  if(!instant&&t<.72)fogPass(t,.5+t/.72*.5,!!(route&&route.n!==1))
 }
 function landing(elapsed,letter=false,carry=0){
- const t=instant?9:letter?elapsed*.5+max(8.6,carry*.72):elapsed*.72
+ // Continue the reunion without skipping the last second of the sky when
+ // the letter opens. Early opens start with all ten star slots settled.
+ const t=instant?9:letter?elapsed*.5+max(7.6,carry*.72):elapsed*.72
+ const reading=letter?(instant?1:smooth(elapsed/.82)):0
  const ground=narrow?260:282,feet=ground-2
  if(t<2.14){
   backdrop(27,t,.52+.13*t,1.08);currents(t,true,11-24*t)
@@ -23055,7 +23132,7 @@ function landing(elapsed,letter=false,carry=0){
   const touch=smooth((t-6.1)/.57),rest=smooth((t-6.7)/.73)
   const reveal=smooth((t-6.37)/.66)
   if(t>5.88){
-   c.save();c.globalAlpha*=smooth((t-5.88)/.9)*(letter?.27:.69)
+   c.save();c.globalAlpha*=smooth((t-5.88)/.9)*mix(.69,.27,reading)
    fireworks((t-5.88)*1.38,letter?3:5);c.restore()
   }
   for(let j=0;j<8;j++){
@@ -23109,11 +23186,11 @@ function landing(elapsed,letter=false,carry=0){
   }
   if(touch>0){
    c.save();c.globalAlpha*=touch
-   swoop(304,ground-26-touch*10+(letter?4:0),(letter?.44:.49)*touch,letter)
+   swoop(304,ground-26-touch*10+4*reading,mix(.49,.44,reading)*touch,letter)
    c.restore()
   }
   weather(d.place,instant?0:elapsed+carry,.72)
-  if(t>=4.9){skylineStars(t,letter);reunionLights(t,letter)}
+  if(t>=4.9){skylineStars(t,letter,reading);reunionLights(t,letter)}
  }
  fogPass(t,(t-1.43)/1.42,true)
 }
@@ -23139,7 +23216,7 @@ function starStrip(letter=false){
   Array.from({length:10},(_,i)=>'<i class="'+(i<n?'lit':'')+'">★</i>').join('')+
   '</span><b>'+label+'</b></div>'
 }
-function skylineStars(t,letter){
+function skylineStars(t,letter,reading){
  const n=collected(),center=inset?292:308
  if(instant)t=0
  const reach=min(narrow?174:inset?min(188,view.w*.207):185,max(0,n-1)*(narrow?24:28))
@@ -23150,7 +23227,7 @@ function skylineStars(t,letter){
   const u=n===1?.5:i/(n-1),fade=instant||letter?1:ease((t-4.9-i*.25)/.42)
   if(!fade)continue
   const X=center+(u-.5)*reach*2,Y=top+height*(1-sin(PI*u))+3*sin(t*1.5+i*.72)
-  c.save();c.globalAlpha*=fade*(letter?.8:1)
+  c.save();c.globalAlpha*=fade*mix(1,.8,reading)
   if(prev){
    const endX=mix(prev[0],X,fade),endY=mix(prev[1],Y,fade)
    line(prev[0],prev[1],endX,endY,'#ffeaa5c4',1.3)
@@ -23509,7 +23586,16 @@ function demoTip(id){
   181:'Stay on the smooth curve at each crossing',182:'The dots trace the path through the wind',
   183:'A mint line gives both sides room',184:'Dig from the bucket back toward the sand',
   185:'Hold for the chime, then release',
-  187:'Slide to meet each note at the line'
+  186:'Swipe once per arrow, starting on the left',187:'Meet each note at the gold line',
+  188:'Copy one column at a time, then play it back',189:'Let go inside the mint band',
+  190:'Release a dash as the needle enters mint',191:'Pull the matching flower into the center',
+  192:'Count candles between cuts, including around the top',193:'The whole stack to the left flips too',
+  194:'Tap a clue to see its neighbors',195:'Save a path to the final six',
+  196:'Leave groups of four in the first bowl',197:'If the scales balance, take the spare bags',
+  198:'Let go when the stopping arrow turns mint',199:'Move the other sofas to clear the door',
+  200:'Compare the stripes and hearts on the ticket',201:'Launch beat plus rise gives the landing beat',
+  202:'Check both the paper and the tag',203:'Release when the center turns mint',
+  204:'Cover each gold slot once',205:'Remember the positions before the numbers fade'
  })[id]||'Press Start game when you’re ready'
 }
 function coach(g){
