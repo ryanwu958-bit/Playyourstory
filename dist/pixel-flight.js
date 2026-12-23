@@ -190,7 +190,7 @@ const sports=[
 "Keep the ball above the sand until sundown.","The sun finally slipped under the waves.","Tap the ball to serve. Tap each falling ball inside the gold band. Keep five in the air in a row."],
 ["Tug at the fair","🪢","tug of war carnival rope sports day team fair",
 "The teacher handed us the far end of the rope because we were the shortest kids there. We slipped into the grass together. You pulled a daisy from my hair and pinned it to my shirt like a medal.",
-"Our team has one last pull at the county fair.","The ribbon crosses our line to a thunder of boots.","Hold to pull while the other team rests. Let go when they brace to recover your strength. Get the ribbon past the gold post."]
+"Our team has one last pull at the county fair.","The ribbon crosses our line to a thunder of boots.","Hold anywhere on green. Let go on red to recover strength. Pull the ribbon left past the gold line."]
 ]
 sports.forEach(([title,icon,tags,example,story,ending,goal],i)=>add({title,icon,tags,example,story,ending,goal,build(g){
 let flash=0,trail=[]
@@ -205,7 +205,7 @@ rings=(x,y,b)=>[I,W,R,W,Y].forEach((a,j)=>d(x,y,b*(1-j*.2),a)),
 ball=(x,y,b=15,k=Y)=>{d(x,y,b+2,I);d(x,y,b,k);d(x-b*.35,y-b*.4,b*.28,"#ffffffad")},
 good=(x,y,N)=>{f(x,y,Y);h(69+ ++n);flash=.85;s(n+" / "+N+"   •   Nicely done!");if(n>=N&&!done){done=1;win()}},
 miss=msg=>{s(msg);h(47);err++}
-let t=0,n=0,u=0,x=0,y=0,v=0,a=0,b=0,z=0,q=0,err=0,done=0,F=()=>{},tap=()=>{},up=()=>{},move=()=>{},cancel=null
+let t=0,n=0,u=0,x=0,y=0,v=0,a=0,b=0,z=0,q=0,err=0,done=0,F=()=>{},tap=()=>{},up=()=>{},move=()=>{},cancel=null,wantsHold=null
 // Cut paper pennants, scarf-waving spectators and the warm brass scoreboard.
 function pennants(from,to,top){
  const span=to-from
@@ -1114,24 +1114,34 @@ F=(D,span)=>{
 ;break}
 case 8:{
 let race=false,held=false,hitLate=false,age=0,stumble=0,hitPost=false,passed=false,scroll=0
-const tall=()=>n===1||n===3||n===4
+// Keep the departing hurdle at its original height until it leaves the track.
+let regrip=false
+const tall=(i=n)=>i===1||i===3||i===4
+wantsHold=()=>regrip
+cancel=()=>{regrip=!!(held&&u&&age<.245&&!stumble);held=false}
 const speed=()=>E?190+n*8:224+n*12
 x=526;y=256
 tap=()=>{
+ if(regrip){regrip=false;held=true;return}
  if(!race){race=true;h(57);s('Jump before the hurdle • hold for red');return}
- if(!stumble&&!u){u=1;held=true;age=0;v=-318;h(62)}
+ if(!stumble&&!u){u=1;held=true;age=0;v=-318;h(tall()?65:62,.14)}
 }
 up=()=>{held=false}
 F=(D,span)=>{
  for(let j=0;j<5;j++){
   const X=568-((scroll*.42+j*160)%800)+68
-  r(X,90,4,81,'#4d3358')
-  poly(j%2===0?Y:A,X-31,109+(instant?0:5*sin(t*3+j)),X+3,90,X+3,122)
+  r(X,84,4,87,'#4d3358')
+  d(X+2,84,4,I);d(X+2,83,2,Y)
+  const sway=instant?0:4*sin(t*3+j)
+  poly(I,X-34,103+sway,X+3,86,X+3,117)
+  poly(j%2===0?Y:A,X-29,103+sway,X,90,X,113)
+  r(X-7,94,3,14,'#fff4ce')
  }
  stands(166);floor('#b54a45',228)
  for(let i of [235,280,316,347])r(0,i,600,4,W)
  for(let j=0;j<8;j++)r((j*97+790-scroll%776)%776-64,300,42,5,'#ffdba6')
- const height=tall()?84:35
+ const high=tall(passed?n-1:n),height=high?84:35
+ if(regrip)D=span=0
  if(race&&!stumble){
   x-=D*speed();if(!instant)scroll+=D*speed()
   if(!u&&!instant)for(let i=0;i<5;i++){
@@ -1152,8 +1162,12 @@ F=(D,span)=>{
  r(x-4,256-height,6,height,'#efb157')
  r(x-23,254,46,6,I)
  r(x-25,251-height,50,16,I)
- r(x-22,254-height,44,10,tall()?R:W)
- for(let k=-1;k<=1;k++)r(x-2+k*14,254-height,6,10,tall()?W:R)
+ r(x-22,254-height,44,10,high?R:W)
+ for(let k=-1;k<=1;k++)r(x-2+k*14,254-height,6,10,high?W:R)
+ if(high)for(let y0 of [192,204]){
+  l(x-7,y0,x,y0-6,I,7);l(x,y0-6,x+7,y0,I,7)
+  l(x-7,y0,x,y0-6,Y,3);l(x,y0-6,x+7,y0,Y,3)
+ }
  if(x<110&&x>67&&y>256-height-2&&!hitPost){
   hitPost=true;stumble=.61;span=0;hitLate=!u||v<0;f(x,253-height,R)
   miss(hitLate?'Jump a little sooner':tall()?'Hold through takeoff for extra height':'Jump a little later')
@@ -1168,13 +1182,15 @@ F=(D,span)=>{
    s(n?'Checkpoint • tap to resume at hurdle 3':'Tap to try the first hurdle again')
   }
  }else if(x< -35){x=E?[550,447,541,492,577][n%5]:553-40*(n%3);passed=false}
- oval(89,259,28,5,'#49274277')
+ const lift=clip((256-y)/110,0,1)
+ oval(89,259,28-10*lift,5-2*lift,'#49274277')
  p(89,y+(stumble&&!instant?7*sin(stumble*14):0),1.61,stumble?'idle':u?'jump':race?'run':'idle')
- tag(!race?n?'Tap to resume':'Tap to run':stumble?hitLate?'Jump sooner':tall()?'Hold longer':'Jump later':tall()?'Tall • hold':'Low • tap',300,42,206)
+ tag(regrip&&!gameFrozen?'Hold to continue':!race?n?'Tap to resume':'Tap to run':stumble?hitLate?'Jump sooner':tall()?'Hold longer':'Jump later':tall()?'Tall • hold':'Low • tap',300,42,206)
  for(let k=0;k<5;k++){
   let x=222+k*39
   d(x,332,12,I);d(x,332,8,k<n?A:k===n?Y:'#5f4457')
   if(k===1)r(x+17,322,4,21,W)
+  if(k>=n&&tall(k))poly(k===n?I:W,x-6,334,x,327,x+6,334,x+3,336,x,332,x-3,336)
  }
 }
 ;break}
@@ -1812,20 +1828,40 @@ let running=false,held=false,stamina=1,clock=0,turn=0,tired=false
 x=366
 const period=()=>[2.35,1.42,1.97,2.74,2.52][turn%5]
 const split=()=>[.55,.63,.57,.53,.59][turn%5]
-tap=()=>{running=held=true;h(57)}
-up=()=>{if(held){h(53,.09);held=false}}
+let cue='',lastGrip=-1,pull=0,counter=0,interrupted=false
+wantsHold=()=>interrupted
+tap=()=>{
+ if(!running)s('Pull the ribbon left • rest on red')
+ interrupted=false;running=held=true
+ if(!tired&&t-lastGrip>.14){h(57,.09);lastGrip=t}
+}
+cancel=()=>{
+ interrupted=held&&!tired&&clock<=period()*split()
+ held=false
+ if(tired)s('Recovering strength')
+}
+up=()=>{held=false;if(tired)s('Recovering strength')}
 F=D=>{
+ if(D)interrupted=false
  if(running){
   clock+=D
-  if(clock>=period()){clock-=period();turn++;h(65,.11)}
+  if(clock>=period()){clock-=period();turn++}
  }
- const frac=clock/period(),brace=frac>split(),effort=held&&!tired
+ const frac=clock/period(),brace=frac>split()
  if(held){
   stamina=max(0,stamina-D*(brace?.75:.52))
-  if(stamina===0&&!tired){tired=true;miss('Let go to recover')}
+  if(stamina===0&&!tired){tired=true;err++;h(47,.14)}
  }else{
   stamina=min(1,stamina+D*1.10)
   if(stamina>.35)tired=false
+ }
+ const effort=held&&!tired
+ const next=tired?'recover':brace?'rest':'pull'
+ if(running&&D&&cue!==next){
+  // One distinct note at each change of phase. No chatter from repeated taps.
+  if(cue&&!tired)h(brace?52:69,brace?.17:.12)
+  cue=next
+  s(tired?held?'Let go to recover':'Recovering strength':brace?'Rest • release until green':'Pull • hold anywhere')
  }
  if(running){
   // Let the opposing team plant their feet before the heavy counter-pull.
@@ -1836,32 +1872,65 @@ F=D=>{
  }
  stands(171);floor('#4b7e4b',260)
  for(let j=0;j<35;j++)r((j*41)%600,268+j*47%91,8,5,'#95bb64')
- r(207,144,13,146,I,5);r(210,147,7,141,Y)
- poly(Y,213,145,171,157,213,170)
+ // Gold finish stripe and the team's six distance markers.
+ r(209,261,14,32,I,3);r(212,261,8,29,Y,2)
+ for(let j=0;j<6;j++){
+  const X=228+24*j
+  r(X-2,273,19,10,I,2);r(X,275,15,6,x<X+12?A:'#917079',2)
+ }
+ for(let j=0;j<2;j++){
+  const X=189-16*j
+  poly(I,X+9,266,X-5,278,X+9,290,X+15,284,X+7,278,X+15,272)
+  poly(Y,X+9,270,X,278,X+9,286,X+12,283,X+6,278,X+12,273)
+ }
+ // Plant the boots, then lean from the ankles as tension changes.
+ pull+=(Number(effort)-pull)*min(1,D*11)
+ counter+=(Number(brace)-counter)*min(1,D*11)
+ const crew=[]
  for(let j of [-1,1]){
-  let X=x+142*j,act=j<0?effort:brace
-  const shift=act&&!instant?9+3*sin(t*14):0
-  p(X+j*58,260,1.52,act?'run':'idle',-j,j<0)
-  p(X+j*shift,263,1.85,act?'throw':'idle',-j,j>0)
-  if(act&&!instant)for(let k=0;k<4;k++){
-   const age=(t*2+k*.25)%1
-   d(X+j*(38+21*age),258-13*sin(PI*age),6*(1-age),'#ffe5abbf')
+  const force=j<0?pull:counter
+  for(let back of [1,0]){
+   const X=x+j*(back?177:111),Yc=back?261:265,size=back?1.31:1.63
+   const angle=instant?0:j*force*(.14+.025*sin(t*10+back))
+   const alt=back?j<0:j>0
+   oval(X,Yc-1,29,5,'#29183369')
+   at(X,Yc,1,()=>p(0,0,size,force>.55?'heave':'grip',-j,alt),angle)
+   crew.push([X,Yc,size,-j,alt,angle])
+   if(force>.5&&!instant)for(let k=0;k<3;k++){
+    const z=(t*2+k/3+.14*back)%1
+    r(X+j*(15+18*z),Yc-11*sin(PI*z),5*(1-z),3,'#ffe5abbf')
+   }
   }
  }
- const bend=instant?0:(effort?2:5)*sin(t*(effort?19:4))
- for(let j=0;j<6;j++)r(216+24*j,276,13,4,x<216+j*24?A:'#deaf6d')
- for(let j=0;j<37;j++){
-  const X=x-185+j*10,Yc=201+bend*cos(j*.32)
-  r(X,Yc-8,12,15,I);r(X,Yc-5,12,9,j%2?'#f2bb70':'#bd784d')
+ // Braid the strands at glove height. The middle sags on a slack rope.
+ const sag=instant?0:4*(1-max(pull,counter))
+ for(let j=-25;j<=25;j++){
+  const X=x+j*8,Yc=round(239+sag*(1-j*j/625))
+  r(X-4,Yc-6,9,13,I)
+  r(X-4,Yc-4,8,9,'#a9563b')
+  poly(j%2?'#ee9d56':'#ffe493',X-4,Yc-4,X+1,Yc-4,X+5,Yc+4,X,Yc+4)
+  r(X-3,Yc-4,5,2,'#fff4c3')
  }
- poly('#6d243e',x-14,189,x+14,189,x+16,251,x,239,x-16,251)
- r(x-11,181,22,61,R,6);r(x-6,185,5,48,'#ffd3a6')
+ for(const [X,Yc,size,dir,alt,angle] of crew)
+  at(X,Yc,1,()=>castSprites.ropeHands(size,dir,alt),angle)
+ const knot=round(239+sag)
+ const flutter=instant?0:round(3*sin(t*5))
+ poly('#6d243e',x-12,knot,x+12,knot,x+11+flutter,271,x+flutter,264,x-11+flutter,271)
+ poly(R,x-9,knot,x+9,knot,x+8+flutter,266,x+flutter,261,x-8+flutter,266)
+ r(x-14,knot-12,28,23,I,6);r(x-11,knot-9,22,17,R,4)
+ r(x-7,knot-7,14,4,'#ffd3a6',2)
  bar(300,84,351,34,I)
  const span=336*split()
  r(132,74,span,20,'#319c80',5);r(132+span,74,336-span,20,'#a34a63',5)
  r(130+span,71,4,26,W)
  d(132+336*frac,84,12,I);d(132+336*frac,84,9,Y)
- tag(!running?'Hold to pull':tired?'Let go':brace?'Rest':'Pull!',300,36,207)
+ tag(!running?'Hold to pull':tired?held?'Let go':'Recovering':brace?'Rest':'Pull!',300,36,207)
+ for(const side of [-1,1]){
+  const X=300+side*126
+  d(X,36,17,I);d(X,36,14,tired||brace?R:A)
+  if(tired||brace){r(X-6,29,4,14,I);r(X+2,29,4,14,I)}
+  else poly(I,X+5,27,X-7,36,X+5,45)
+ }
  bar(300,314,341,38,I)
  r(139,304,322*stamina,20,stamina>.26?B:R,9)
  for(let j=1;j<10;j++)r(139+32*j,304,2,20,'#121e3f80')
@@ -1870,7 +1939,7 @@ F=D=>{
 }
 ;break}
 }
-return {...(cancel?{cancel}:{}),draw(T,D,elapsed=D){
+return {...(cancel?{cancel}:{}),...(wantsHold?{wantsHold}:{}),draw(T,D,elapsed=D){
  if(done)return
  t=T
  // Keep the fine steps for aiming. Once released, the ball can move
@@ -7083,17 +7152,18 @@ const castSprites=(()=>{
   const near=dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
   const far=grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
   const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
-  if(!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
+  const pulling=pose==='heave'||pose==='grip'
+  if(!pulling&&!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
   coat(lean,body,m,style.scarf)
   const head=body-41+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,style,cheer||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
+  portrait(lean+1,head,t,style,cheer||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
   if(grip){
    const angle=.86+.52*grip.stroke
    const handX=lean+14+27*sin(far),handY=body-7+27*cos(far)
    studioPaint(c,{kind:'bat',key:grip.sport},handX+38*sin(angle),handY-38*cos(angle),99,angle)
   }
   if(grip||dock||cheer||jump||fling)arm(1,far)
-  arm(-1,near)
+  if(!pulling)arm(-1,near)
   c.restore()
  }
  // Coat, shadow, glint, ear tip and muzzle patch. A white blaze, tabby
@@ -7192,7 +7262,15 @@ const castSprites=(()=>{
   if(pup){ear(-1);ear(1)}
   c.restore()
  }
- return {fly,friend}
+ function ropeHands(size,dir,alt){
+  const m=uniformFor(d,alt).suit
+  c.save();c.scale(dir*size/2,size/2)
+  const shoulder=-41
+  mitt(14,shoulder,m,-1.23,1,false)
+  mitt(-14,shoulder,m,-1.17,-1,true)
+  c.restore()
+ }
+ return {fly,friend,ropeHands}
 })()
 
 function pilot(x,y,s=1,pose='idle',dir=1,alt=false){castSprites.fly(x,y,s,pose,dir,alt)}
@@ -23611,7 +23689,7 @@ function demoTip(id){
  return ({
   0:'Hold to aim and release to shoot',4:'Move the gold bar under the landing marker',
   7:'Sweep back and forth until the tip reaches the rings',9:'Keep holding through each gate',
-  16:'Pull on green and rest on red',
+  8:'Tap for white hurdles and hold for red',16:'Hold on green and release on red',
   17:'Watch where the dotted arc ends',18:'Follow the mint paths to the keys',
   20:'Turn early to drift between the buoys',28:'Tap when the landing dot is over the ledge',
   29:'Hold to brake before touchdown',58:'Each flash counts, including repeats',
@@ -24261,7 +24339,7 @@ function play(easy=false){
   rect(176,134,248,93,'#592544',12);rect(180,138,240,82,paper,10)
   rect(194,149,212,2,'#edc19c')
   text('Paused',300,171,24,'#73243d')
-  text('Tap here to resume',300,199,18,'#684557')
+  text(handler.wantsHold?.()?'Hold to resume':'Tap here to resume',300,199,18,'#684557')
  }
  }
  // Hide pause for untimed puzzles and other turn-based boards.
@@ -24287,7 +24365,7 @@ function play(easy=false){
  function pos(e,r=cv.getBoundingClientRect()){return [cap(600*(e.clientX-r.left)/r.width,0,599.99),cap(360*(e.clientY-r.top)/r.height,0,359.99)]}
  function touch(x,y){if(!painted||over)return;if(paused){pauseGame();return}if(!instant)fingers.push({x,y,t:0});handler.tap?.(x,y)}
  function release(e){if(pressed===null||e&&e.pointerId!==pressed)return;pressed=null;if(!over&&lastPoint)handler.up?.(...(e?.type==='pointerup'?pos(e):lastPoint))}
- cv.onpointerdown=e=>{if(pressed!==null||e.button>0)return;e.preventDefault();wake();if(paused){pauseGame();return}if(!painted||over)return;pressed=e.pointerId;try{cv.setPointerCapture(pressed)}catch{}lastPoint=pos(e);touch(...lastPoint)};
+ cv.onpointerdown=e=>{if(pressed!==null||e.button>0)return;e.preventDefault();wake();if(paused){pauseGame();if(!handler.wantsHold?.())return}if(!painted||over)return;pressed=e.pointerId;try{cv.setPointerCapture(pressed)}catch{}lastPoint=pos(e);touch(...lastPoint)};
  cv.onpointermove=e=>{
   if(e.pointerId!==pressed||over||paused||!handler.move)return
   // Preserve the bend in a fast stroke on a touch screen. The browser may
@@ -24310,9 +24388,9 @@ function play(easy=false){
  cv.onpointerup=release
  cv.onpointercancel=cv.onlostpointercapture=e=>{
   if(pressed===null||pressed!==e.pointerId||paused||over)return
-  // Pause the live rally, stone or descent if the device interrupts a drag.
+  // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,9].includes(g.id))pauseGame()
+  if(timed&&[4,7,8,9,16].includes(g.id))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
