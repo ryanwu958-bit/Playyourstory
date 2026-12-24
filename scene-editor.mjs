@@ -12,7 +12,7 @@ export function createDesigner(){
    <button type="button" class="memory-polish"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m3 13 10-10 4 4-10 10-5 1zM11 5l4 4M3 13l4 4M11 17h7"/></svg>Polish</button>
    <button type="button" class="memory-suggest"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 14c0-3-3-3-3-7a6 6 0 0 1 12 0c0 4-3 4-3 7zM8 17h4M9 19h2"/></svg>Suggest details</button>
   </div>
-  <div class="memory-output"></div>
+  <div class="priority-detail" aria-live="polite"></div><div class="memory-output"></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
     <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 30 seconds</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
@@ -26,11 +26,34 @@ export function createDesigner(){
    $('.scene-offer').remove()
   }
   const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
-  let flight=null,version=0
+  let flight=null,version=0,focus=''
+  const priority=$('.priority-detail')
+  // Only offer a focus on deliberate selection. Typing is never a request.
+  function showSelection(){
+   if(flight||!eligibility())return
+   const value=input.value,selection=value.slice(input.selectionStart,input.selectionEnd).trim()
+   const eligible=selection&&selection.length<=64&&selection!==value.trim()&&!/[<>\p{Cc}]/u.test(selection)&&/[\p{L}\p{N}]/u.test(selection)
+   priority.replaceChildren()
+   if(focus&&value.includes(focus)){
+    add('span',priority,'Next design will focus on “'+focus+'”.').dir='auto'
+    add('button',priority,'Clear focus').onclick=()=>{focus='';priority.replaceChildren();input.focus()}
+   }else if(eligible){
+    const choose=add('button',priority,'Focus the game on “'+selection+'”')
+    choose.dir='auto'
+    choose.onclick=()=>{
+     if(input.value!==value||flight)return
+     focus=selection;showSelection()
+    }
+   }
+  }
+  input.addEventListener('select',showSelection)
+  input.addEventListener('keyup',e=>{if(e.shiftKey||e.key==='Escape')showSelection()})
+  input.addEventListener('pointerup',()=>setTimeout(showSelection,0))
   const label=()=>editor.childElementCount?'Design another version':original
   function unlock(){
    polish.disabled=suggest.disabled=button.disabled=false
    editor.inert=false
+   priority.inert=false
    panel.removeAttribute('aria-busy')
    button.textContent=label()
    progress(false)
@@ -41,6 +64,7 @@ export function createDesigner(){
   }
   function reset(){
    version++
+   focus='';priority.replaceChildren()
    cancel()
    editor.replaceChildren()
    status.textContent='';result.replaceChildren()
@@ -118,10 +142,14 @@ export function createDesigner(){
    add('strong',head,plan.title).dir='auto'
    add('span',head,plan.place+' · '+plan.name).dir='auto'
    const goal=add('p',editor,card.goal,'scene-goal')
-   const detailsUsed=[...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
+   const detailsUsed=[plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
    if(detailsUsed.length){
     const cues=add('div',editor,'','scene-cues')
     for(const word of [...new Set(detailsUsed)])add('span',cues,word).dir='auto'
+   }
+   if(plan.journey){
+    const path=add('ol',editor,'','scene-journey')
+    for(const beat of plan.journey.beats)add('li',path,beat).dir='auto'
    }
    if(plan.sequence){
     const path=add('ol',editor,'','scene-journey')
@@ -153,6 +181,23 @@ export function createDesigner(){
     opt.value=value;opt.selected=value===plan.color
    }
    color.onchange=()=>{copy.color=color.value;peek(copy)}
+   const timing=plan.challenge&&(['journey','claw','guard','catch','aim','find','repair','share','recover'].includes(plan.mode)||['reels','grill'].includes(plan.challenge.twist))
+   if(timing){
+    const change=(key,caption,pairs)=>{
+     const el=add('select',add('label',details,caption))
+     for(const [val,title] of pairs){
+      const opt=add('option',el,title)
+      opt.value=String(val);opt.selected=plan.challenge[key]===val
+     }
+     el.onchange=()=>{
+      copy.challenge={...copy.challenge,[key]:key==='rounds'?Number(el.value):el.value}
+      const next=show(copy)
+      if(next){goal.textContent=next.goal;peek(copy)}
+     }
+    }
+    change('pace','Pace',[['relaxed','Gentle'],['steady','Steady'],['brisk','Lively']])
+    if(!['journey','recover'].includes(plan.mode))change('rounds','Rounds',[[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']])
+   }
    const row=add('div',editor,'','scene-actions')
    const use=add('button',row,'Use this game','green')
    use.type='button'
@@ -192,6 +237,7 @@ export function createDesigner(){
    const design=action==='design',payload={consent:true,memory}
    if(!design)payload.action=action
    else{
+    if(focus&&memory.includes(focus))payload.focus=focus
     const used=avoid()
     if(used.length)payload.avoid=used
    }
@@ -202,6 +248,7 @@ export function createDesigner(){
    const deadline=setTimeout(()=>controller.abort(),design?61000:23000)
    const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
    watcher.observe(document.body,{childList:true,subtree:true})
+   priority.inert=true
    panel.setAttribute('aria-busy','true')
    editor.inert=true
    polish.disabled=suggest.disabled=true
@@ -299,6 +346,8 @@ body #lantern .scene-studio textarea{min-height:68px}
 .scene-studio[aria-busy=true] .scene-status::before{content:"";width:10px;height:10px;flex:none;background:#c2603e;box-shadow:3px 3px #ffd274;animation:pys-pulse .72s steps(3,end) infinite alternate}
 @keyframes pys-pulse{from{transform:translateY(2px) rotate(-9deg)}to{transform:translateY(-4px) rotate(15deg)}}
 @media(prefers-reduced-motion:reduce){.scene-studio[aria-busy=true] .scene-status::before{animation:none}}
+.scene-studio .priority-detail:not(:empty){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 9px;margin:6px 0 10px;border-radius:9px;background:#fdfaf0;color:#245349;font:600 15px/1.38 DM,system-ui,sans-serif}
+body :is(#lantern,#try-one) .scene-studio .priority-detail button{padding:4px 0;min-height:36px;margin:0;border:0;box-shadow:none;background:transparent;color:#245349;text-decoration:underline;text-underline-offset:3px;font:600 15px/1.38 DM,system-ui,sans-serif;overflow-wrap:anywhere;max-width:100%}
 .scene-studio .scene-cues{display:flex;flex-wrap:wrap;gap:6px}
 .scene-studio .scene-cues span{padding:5px 9px;border-radius:9px;background:#e6edda;color:#245349;font:600 13px/1.2 DM,system-ui,sans-serif;overflow-wrap:anywhere}
 .scene-studio .scene-journey{display:grid;gap:5px;margin:0;padding-left:21px;font-size:14px;line-height:1.4}
