@@ -11773,17 +11773,20 @@ game({
   }
   hand=[x,y]
   if(index===form().length){
-   q.ok(x,y,'Glide!');rest=.58;index=0;drag=false;hand=null
-  }
+   q.ok(x,y,q.n===4?'Five strokes!':'Glide!');rest=.58;index=0;drag=false;hand=null
+  }else q.tell('Keep tracing to '+(index+1))
  }
  return {tap(x,y){
-  if(rest)return
+  if(rest||drag)return
   const [a,b]=form()[0]
-  if(H(x-a,y-b)<(q.easy?69:50)){drag=true;index=1;hand=[x,y];q.sound(62);q.tell('Follow the white beads without lifting')}
-  else q.bad(x,y,'Start on gold')
- },move:follow,cancel(){if(drag){index=0;drag=false;hand=null;q.tell("Start again at the gold bead")}},up(x,y){
+  if(H(x-a,y-b)<(q.easy?69:50)){
+   q.clearBadge();drag=true;index=1;hand=[x,y];q.sound(62);q.tell('Keep tracing to 2')
+  }else q.bad(x,y,'Start on gold')
+ },move:follow,cancel(){
+  if(drag){index=0;drag=false;hand=null;q.tell('Start again at the gold bead')}
+ },up(x,y){
   if(drag)follow(x,y)
-  if(drag){q.bad(x,y,'One long stroke');index=0;drag=false;hand=null}
+  if(drag){q.bad(x,y,'Lifted early. Start on gold');index=0;drag=false;hand=null}
  },draw(t,dt,beat=dt){
   if(dt){advance+=(q.n+index/5-advance)*lo(1,beat*5);stroke=hi(0,stroke-beat);rest=hi(0,rest-beat)}
   pool(67,t,'#208bb6')
@@ -11811,7 +11814,9 @@ game({
   stick(x-17,y+5,x-39,y-7-24*stroke,O,7);stick(x-38,y-7-24*stroke,x-8,y-15-29*stroke,O,6)
   dot(x,y,22,I);dot(x,y,19,'#ffbc85');oval(x-1,y-10,20,11,'#fc5164');block(x-20,y-12,37,5,W)
   oval(x-8,y-16,5,2,'#ffaba1');star(x+7,y-13,4,Y)
-  block(x+4,y+9,6,2,I);block(x+10,y+7,2,2,I);oval(x-6,y+8,4,2,'#f98071')
+  if(q.n===5){oval(x+6,y+7,5,3,I);block(x+3,y+4,5,2,W)}
+  else{block(x+4,y+9,6,2,I);block(x+10,y+7,2,2,I)}
+  oval(x-6,y+8,4,2,'#f98071')
   block(x-15,y-4,35,10,I);for(let j=0;j<2;j++)block(x-4+j*13,y-2,10,6,M)
   for(let j=0;j<8;j++){
    let z=(j/8+t*1.67)%1
@@ -11832,7 +11837,7 @@ game({
    bead(a,b,j===completed?21:16,j<completed?M:j===completed?Y:W)
    text(j+1,a,b,18,I)
   })
-  badge(rest?'Breathe…':drag?'Keep tracing':'Start on gold',310,328,192,drag?G:I)
+  badge(q.n===5?'Five strokes!':rest?'Breathe…':drag?'Trace to '+(index+1):'Start on gold',310,328,192,drag?G:I)
  }}
 })
 
@@ -11853,7 +11858,7 @@ game({
  ]
  const hole=()=>holes[lo(2,q.n-(sunk?1:0))]
  let sunk=false
- let from=hole().start,to=null,u=0,rest=0,hit=null,preview=null
+ let from=hole().start,to=null,u=0,rest=0,hit=null,preview=null,aimCue='',blocked=false
  const radius=()=>q.easy?250:205
  function aim(x,y){
   const [a,b]=from,l=H(x-a,y-b),n=lo(1,radius()/hi(1,l))
@@ -11883,10 +11888,15 @@ game({
    return H(from[0]+p*dx-a,from[1]+p*dy-b)<r*(q.easy?.77:1)+4
   })
  }
+ function setPreview(x,y){
+  preview=aim(x,y);blocked=inTheWay(preview)
+  aimCue=short(preview)?'Aim farther':blocked?'Pine ahead':near(...preview)?'Basket in reach':'Clear shot'
+  q.tell(aimCue)
+ }
  return {tap(x,y){
   if(to||rest)return
-  preview=aim(x,y);q.tell('Release on a clear line')
- },move(x,y){if(preview)preview=aim(x,y)},cancel(){if(preview){preview=null;q.tell("Choose your line again")}},up(x,y){
+  q.clearBadge();hit=null;setPreview(x,y)
+ },move(x,y){if(preview)setPreview(x,y)},cancel(){if(preview){preview=null;q.tell('Choose your line again')}},up(x,y){
   if(!preview)return
   const target=aim(x,y)
   preview=null
@@ -11950,7 +11960,7 @@ game({
    block(x-3,y-3,6,6,I);block(x-2,y-2,4,4,W)
   }
   if(preview){
-   const [a,b]=preview,k=inTheWay(preview)||short(preview)?R:M
+   const [a,b]=preview,k=blocked||short(preview)?R:M
    trace(t=>[mix(from[0],a,t),mix(from[1],b,t)],0,1,k,.055)
    oval(a,b,22,11,I);oval(a,b,20,9,k);oval(a,b,15,5,I)
   }
@@ -11958,8 +11968,16 @@ game({
   shadow(x,y,1.2)
   if(to){trace(point,u,1,W,.11);y-=64*S(PI*u)}
   oval(x,y-8,24,11,I);oval(x,y-11,21,8,R);oval(x,y-12,12,4,Y);block(x-13,y-16,12,2,W)
-  if(hit&&rest)glints(...hit,t,1.2)
-  badge(to?'In flight':rest?hit?'Try again':'Chains!':preview?short(preview)?'Aim farther':inTheWay(preview)?'Pine ahead':near(...preview)?'Basket in reach':'Clear shot':'Drag to aim',300,334,211,preview?short(preview)||inTheWay(preview)?'#9e3f5a':G:I)
+  if(hit&&rest){
+   const [a,b]=hit
+   for(let side of [-1,1]){
+    stick(a-8,b+8*side,a+8,b-8*side,I,7)
+    stick(a-8,b+8*side,a+8,b-8*side,'#ffca99',3)
+   }
+   if(!instant)glints(a,b,t,1.2)
+  }
+  const tone=preview?(blocked||short(preview)?'#9e3f5a':G):I
+  badge(q.n===3?'Three baskets!':to?'In flight':rest?hit?'Try again':'Chains!':preview?aimCue:'Drag to aim',300,334,211,tone)
  }}
 })
 
@@ -11977,6 +11995,8 @@ game({
  let phase=0,u=0,air=0,held=false,hits=0,failed=false,jumped=false
  const pair=()=>[0,1,0,1,1][lo(q.n,4)]
  const period=()=>q.easy?1.61:1.27-.047*q.n
+ const open=q.easy?.75:.704
+ const jumpWindow=()=>u>=period()*open&&u<=period()-.04
  const high=(age=air)=>age>0?unit(lo(age/.12,(.77-age)/.14)):0
  function rope(t,k,offset,front){
   const phase=hi(0,(t-offset)/period()),s=C(PI*phase)
@@ -11996,8 +12016,18 @@ game({
  }
  return {tap(){
   if(!phase){phase=1;q.sound(56);q.tell('Jump when the bead reaches gold');return}
-  if(phase===1&&!jumped){jumped=held=true;air=.001;q.sound(63)}
- },cancel(){if(held&&!failed&&hits<=pair()){air=u=hits=0;jumped=false;q.tell("Jump again on gold")}held=false},up(){held=false},draw(t,dt,beat=dt){
+  if(phase!==1||jumped||failed)return
+  if(!jumpWindow()){
+   q.bad(300,256,u<period()*open?'Too early. Jump on gold':'Jump sooner next turn')
+   failed=true
+   return
+  }
+  q.clearBadge();jumped=held=true;air=.001;q.sound(63)
+  q.tell(pair()?'Hold for both ropes':'Over the rope!')
+ },cancel(){
+  if(held&&!failed&&hits<=pair()){air=u=hits=0;jumped=false;q.tell('Jump again on gold')}
+  held=false
+ },up(){held=false},draw(t,dt,beat=dt){
   if(dt&&phase){
    // Resolve the rope at its crossing time. Releasing a held jump starts the descent.
    function nextAir(delta){
@@ -12012,10 +12042,10 @@ game({
     if(pair()&&before<period()+.302&&u>=period()+.302)test(nextAir(period()+.302-before))
     air=nextAir(dt);if(air>.77)air=0
     if(u>=period()+(pair()?.52:.26)){
-     if(!failed)q.ok(300,192,hits===2?'Double!':'Clear!')
+     if(!failed)q.ok(300,192,q.n===4?'Five rounds!':hits===2?'Double!':'Clear!')
      u=0;phase=2;held=false
     }
-   }else if((u+=beat)>.49){phase=1;u=0;hits=0;failed=jumped=false;air=0}
+   }else if((u+=beat)>.49){phase=1;u=0;hits=0;failed=jumped=false;air=0;q.clearBadge();q.tell(pair()?'Two ropes. Jump and hold on gold':'One rope. Tap on gold')}
   }
   const clock=phase===1?u:0
   grass(256,t)
@@ -12028,11 +12058,11 @@ game({
   for(let j=0;j<4;j++)stick(466+j*15,296,481+j*15,317,[W,R,Y,B][j],6)
   for(let i=0;i<2;i++){const x=i?536:64;shadow(x,269,1.4);pilot(x,269,1.76,'throw',i?-1:1,true)}
   rope(clock,Y,0,false);if(pair())rope(clock,M,.302,false)
-  shadow(300,274,1.61-.62*high());pilot(300,273-high()*76,1.83,air?'jump':'idle')
+  shadow(300,274,1.61-.62*high());pilot(300,273-high()*76,1.83,q.n===5?'cheer':air?'jump':'idle')
   rope(clock,Y,0,true);if(pair())rope(clock,M,.302,true)
-  const w=340,x=130,v=clock/period()
+  const w=340,x=130
   rect(120,293,360,42,I,10);block(130,311,340,6,'#64496f')
-  const open=q.easy?.75:.704,close=1-.04/period()
+  const close=1-.04/period()
   const left=x+w*.78*open,right=x+w*.78*close
   rect(left,301,right-left,26,'#997233',6);block(right-3,300,4,28,Y)
   for(let j=0;j<=pair();j++){
@@ -12040,8 +12070,8 @@ game({
    if(clock<period()+j*.302+.03)bead(p,314,10,j?M:Y)
    if(j<hits&&phase===1)star(488+j*22,312,9,j?M:Y)
   }
-  const ready=phase===1&&!jumped&&!failed&&v>=open&&v<=close
-  badge(!phase?'Tap to turn':phase===2?'Next round':failed?'Try again':hits>pair()?'Clear!':jumped&&held&&pair()?'Keep holding':jumped?(air?'In the air':'Next try'):ready?pair()?'Jump and hold':'Jump now':pair()?'Two ropes':'One rope',306,53,225,ready?G:I)
+  const ready=phase===1&&!jumped&&!failed&&jumpWindow()
+  badge(q.n===5?'Five rounds!':!phase?'Tap to turn':phase===2?'Next round':failed?'Try again':hits>pair()?'Clear!':jumped&&held&&pair()?'Keep holding':jumped?(air?'In the air':'Next try'):ready?pair()?'Jump and hold':'Jump now':pair()?'Two ropes':'One rope',306,53,225,ready?G:I)
  }}
 })
 
