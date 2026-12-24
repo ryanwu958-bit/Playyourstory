@@ -419,7 +419,7 @@ reviewOverride=null
 briefError=true
 assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
 briefError=false
-const limited={ip:'throttled'}
+const limited={ip:'throttled',env:{...env,PYS_VISITOR_LIMIT:'12'}}
 for(const delta of [{pace:'hyper'},{rounds:7},{payoff:'<script>'},{twist:'unknown'}]){
  assert.equal(validStory({...example,challenge:{...challenge,...delta},illustration},example.id),false)
 }

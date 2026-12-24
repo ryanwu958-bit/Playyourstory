@@ -120,9 +120,15 @@ const seen=[]
 const DB={prepare:sql=>({bind:(...values)=>({run:async()=>{seen.push(values);return {meta:{changes:1}}},first:async()=>null})}),batch:async()=>[]}
 const post=stage=>feedback(new Request(ORIGIN+'/api/feedback',{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({stage})}),
  {DB,STRIPE_MODE:'live'},ORIGIN,request=>request.text())
-for(const stage of ['src_gift','src_page','src_search','src_tiktok','src_direct','buy_gift','buy_instagram','visit','checkout_click'])assert.equal((await post(stage)).status,200,stage)
-for(const stage of ['src_','src_https://example.com','buy_everything','src_Gift','source'])assert.equal((await post(stage)).status,400,stage)
+for(const stage of ['src_gift','src_page','src_search','src_tiktok','src_direct','buy_gift','buy_instagram','visit','checkout_click','fall_visitor','fall_timeout','fall_network'])assert.equal((await post(stage)).status,200,stage)
+for(const stage of ['src_','src_https://example.com','buy_everything','src_Gift','source','fall_','fall_whatever'])assert.equal((await post(stage)).status,400,stage)
 assert.deepEqual(seen.map(row=>row[1]).slice(0,3),['src_gift','src_page','src_search'])
+
+// A failed design reports which kind of failure it was, and nothing else.
+const editor=readFileSync('scene-editor.mjs','utf8')
+for(const name of editor.match(/'fall_[a-z]+'/g))assert.equal((await post(name.slice(1,-1))).status,200,name)
+assert.ok(new Set(editor.match(/'fall_[a-z]+'/g)).size>=7)
+assert.match(readFileSync('wrangler.jsonc','utf8'),/"observability": \{\s+"enabled": true/)
 
 // Source counts: the browser reduces a visit to one name
 const reactions=read('reactions.js')

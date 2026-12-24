@@ -378,6 +378,8 @@ function feedbackServer(){
 // D1-only analytics. Never trust the browser for sales or expose a public stats API.
 const stages = new Set(['visit','trial','trial_win','editor','first_stop','three_stops',
   'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no','paint_ready','paint_kept',
+  // Why a design ended without a game.
+  'fall_daily','fall_visitor','fall_busy','fall_timeout','fall_provider','fall_error','fall_invalid','fall_network',
   // Which kind of link brought a visit (src_) and a checkout click (buy_). Never an address.
   ...['gift','page','tiktok','instagram','youtube','reddit','x','facebook','pinterest','search','other','direct'].flatMap(name=>['src_'+name,'buy_'+name])])
 const schema = [
@@ -656,7 +658,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail))count(e.detail)
+    if(['scene_request','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')

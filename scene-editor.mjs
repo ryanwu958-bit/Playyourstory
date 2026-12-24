@@ -445,6 +445,7 @@ export function createDesigner(){
     add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live()){cancel();recover()}}
     status.textContent=''
    }
+   let named=false
    try{
     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify(payload),signal:controller.signal})
@@ -459,7 +460,7 @@ export function createDesigner(){
       :reason==='visitor'?'Too many requests from this network. '+(when?'Try again at '+when+' local time.':'Try again in 10 minutes.')
       :'The workshop is busy. Please try again later.'
      status.textContent=message+' Your words are unchanged.'
-     if(design){event('scene_fallback');stuck=true}
+     if(design){event('scene_fallback');event(reason==='daily'?'fall_daily':reason==='visitor'?'fall_visitor':'fall_busy');stuck=true}
      return
     }
     if(response.status===422){
@@ -467,7 +468,12 @@ export function createDesigner(){
      if(design)event('scene_detail')
      return
     }
-    if(!response.ok)throw Error()
+    if(!response.ok){
+     // Say which kind of failure it was, so the funnel can tell them apart.
+     const why=design?(await response.json().catch(()=>null))?.reason:''
+     if(design&&live()){named=true;event(why==='timeout'?'fall_timeout':why==='provider'?'fall_provider':'fall_error')}
+     throw Error()
+    }
     const data=await response.json()
     if(!live())return
     status.textContent=''
@@ -481,13 +487,13 @@ export function createDesigner(){
     }
     if(!data.plan||!show(data.plan)){
      status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
-     event('scene_fallback');stuck=true;return
+     event('scene_fallback');event('fall_invalid');stuck=true;return
     }
     event('scene_ready')
     drawPlan(data.plan,token,source)
    }catch{
     if(live()){
-     if(design){event('scene_fallback');stuck=true}
+     if(design){event('scene_fallback');if(!named)event('fall_network');stuck=true}
      status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
