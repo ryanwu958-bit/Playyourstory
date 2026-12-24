@@ -323,10 +323,16 @@ details p{padding:0 0 18px}
 .more a:hover{border-color:var(--red);color:var(--red)}
 .end{text-align:center}
 .end .buttons{justify-content:center}
-footer{border-top:1px solid var(--line);padding:30px 0;font-size:15px}
+footer{padding:240px 0 34px;font-size:15px;color:#f6e3cf;background:#2b1433 url(/pages/night-village.png) 70% 0/auto 228px repeat-x;image-rendering:pixelated}
 footer .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px}
-footer a{text-decoration:none}
+footer a,footer .brand{text-decoration:none;color:#fbe9d6}
+footer a:hover{color:#ffd98a}
 footer .brand{font-size:22px;margin-right:auto}
+@media(max-width:899px){footer{padding-top:164px;background-size:auto 152px}}
+.gift-art{display:block;width:144px;height:108px;margin:-6px 0 10px -6px;image-rendering:pixelated}
+.adrift{display:block;width:104px;height:136px;margin:0 auto 26px;image-rendering:pixelated;animation:adrift 5s ease-in-out infinite}
+@keyframes adrift{0%,100%{transform:translate(-14px,4px) rotate(-4deg)}50%{transform:translate(14px,-8px) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){.adrift{animation:none}}
 .lost{min-height:62vh;display:grid;place-items:center;text-align:center}
 .lost h1{font-size:clamp(36px,6vw,58px);margin-bottom:14px}
 .lost p{max-width:520px;margin:0 auto}
@@ -432,7 +438,7 @@ ${header(cta)}
 
 <section class="tint"><div class="wrap">
 <h2>Give it like a <em>real gift</em></h2>
-<div class="grid">${givings.map(([h,p])=>`<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+<div class="grid">${givings.map(([h,p],i)=>`<div class="card"><img class="gift-art" src="/pages/gift-${['card','moment','fix'][i]}.png" width="144" height="108" alt="" loading="lazy"><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
 <p class="lead" style="margin-top:26px">Not opened yet? Full refund within 14 days. <a href="/#refunds">Refund policy</a></p>
 </div></section>
 
@@ -469,6 +475,7 @@ ${icons}
 <body>
 ${header('/#create')}
 <main><section class="lost"><div class="wrap">
+<img class="adrift" src="/pages/balloon.png" width="104" height="136" alt="">
 <h1>This page <em>drifted off course.</em></h1>
 <p>The address may be mistyped or out of date. If you are opening a gift, use the whole link you were sent, including everything after <b>#open=</b>.</p>
 <div class="buttons" style="justify-content:center"><a class="btn" href="/">Go to the home page</a><a class="soft" href="/#gifts">My gifts</a><a class="soft" href="/#help">Gift help</a></div>

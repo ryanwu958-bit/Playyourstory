@@ -28,6 +28,8 @@ The gift page waits under a dark sky with one lantern (`.waiting` in flight.html
 
 `artwork.js` draws every `canvas[data-art]` it finds, including ones stamped later from the landing template. `card`, `moment` and `fix` are the three scenes under “Give it like a real gift”. `horizon` is the night village above the footer: its roofs carry snow only in the Christmas season, its lanterns come on when it scrolls into view, and it stops when the page is paused. Styles are in `artwork.css`. The footer tag stays a bare `<footer>` because the recovery test looks for it, so its night styling hangs on `footer:has(canvas.horizon)`.
 
+The occasion pages and the not-found page carry no scripts, so they use still exports of the same pictures: `pages/night-village.png` behind the footer, `pages/gift-card.png`, `gift-moment.png` and `gift-fix.png` in the gift cards, and `pages/balloon.png` adrift above the not-found heading. When a scene in `artwork.js` changes, open a page holding its canvas with reduced motion on, save the canvas as a PNG and replace the file.
+
 ## Checkout
 
 One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
