@@ -161,7 +161,7 @@ function baseStoryGame(m){`)
 replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1);rect(0,0,600,360,'#41113a22');")
 replace('function coach(g,solo=false){','function coach(g,solo=false){if(g.directed)return g.preview();')
 replace('let words=instructions(g,true)',`let words=(g.plan?'<p dir="auto" class="writing">'+esc(g.story)+'</p>':'')+instructions(g,!g.plan)`)
-replace('const ending=skip||!route.solo?', 'const ending=(!g.plan&&(skip||!route.solo))?')
+replace('if(solo&&route.own){','if(solo&&route.own&&!g.plan){')
 replace('photo:source?.photo};','photo:source?.photo,plan:source?.plan};')
 replace('value.stops.map(m=>venues[m.id])','value.stops.flatMap(m=>[venues[m.id],directScene(m.plan)??venues[m.id]])')
 replace('filter(m=>m.id>=0).map(m=>venues[m.id])','filter(m=>m.id>=0).flatMap(m=>[venues[m.id],directScene(m.plan)??venues[m.id]])')
@@ -235,7 +235,20 @@ replace('function paintDraw(t){',`function paintDraw(t,dt=0){
 replace("const tag=solo?groups[g.group]", "const tag=solo?(g.plan?'Your game':groups[g.group])")
 replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let offer=false,ranking=null")
 replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(g.plan.challenge?.setup?'</p><p class=\"gold\" dir=\"auto\">'+esc(g.plan.challenge.setup):'')")
-replace("'<p class=\"gold\">'+esc(g.ending)+'</p>'", "((g.plan?.challenge&&!skip)?'<p class=\"gold\" dir=\"auto\">'+esc(g.plan.challenge.payoff)+'</p><p dir=\"auto\">'+esc(g.ending)+'</p>':'<p class=\"gold\" dir=\"auto\">'+esc(g.ending)+'</p>')")
+// Give the recipient the whole memory only after play. Highlight the actual
+// callback in its original sentence. Separately edited endings still appear.
+replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`,`
+ const words=String(m.body||''),line=g.plan?String(g.ending||'').trim():''
+ const quoteAt=line&&line.length>=2?words.lastIndexOf(line):-1
+ const exact=quoteAt>=0
+ const written=exact&&!skip?
+  esc(words.slice(0,quoteAt))+'<mark style="color:inherit;background:#ffdf84;padding:0 .04em;border-radius:3px;box-decoration-break:clone">'+esc(line)+'</mark>'+esc(words.slice(quoteAt+line.length)):
+  esc(words)
+ const ending=g.plan?
+  ((g.plan.challenge&&!skip)?'<p class="gold" dir="auto">'+esc(g.plan.challenge.payoff)+'</p>':'')+
+  (exact?'':'<p dir="auto">'+esc(g.ending)+'</p>'):
+  skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`)
+replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
 replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")
 replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
 replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1);g.worldInk?.(instant?0:time);")
