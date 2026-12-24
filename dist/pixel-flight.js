@@ -13714,7 +13714,7 @@ registerNew({
  example:'At afternoon tea you let me try jam first on one scone and cream first on the other. I still think the best one was the half of yours you handed me under the table.',
  story:'Three cups need a gentle ride across the long table.',
  ending:'The last cup arrives with both sugar cubes aboard.',
- goal:'Drag the cup to the star. Keep the cord short to avoid spills. Lift to rest, then drag again. Serve three cups.',
+ goal:'Drag each cup slowly to the star. Lift to rest, then drag again.',
  demo:[[.5,85,218,494,132,2.71]],
  build(api){
   const k=studioKit(api),routes=[[85,218,494,132],[493,252,91,106],[80,111,509,248]]
@@ -13723,6 +13723,7 @@ registerNew({
     if(k.done||wait||spill)return
     if(!near(x,y,u,v,73)){k.no(x,y,'Start by holding the teacup.');return}
     drag=[x-u,y-v]
+    k.clear('Drag slowly. Lift to rest.')
   }
   function move(u,v){if(drag){X=cap(u+drag[0],54,546);Y=cap(v+drag[1],84,286)}}
   function deliver(){
@@ -13733,7 +13734,8 @@ registerNew({
     if(!drag)return
     move(u,v);drag=null
     const [,,tx,ty]=routes[n]
-    if(near(x,y,tx,ty,33)&&near(X,Y,x,y,(api.easy?106:82)*.83))deliver()
+    // Let a slow release in the saucer settle the last bit of lag.
+    if((near(x,y,tx,ty,33)||near(X,Y,tx,ty,33)&&near(x,y,tx,ty,53))&&near(X,Y,x,y,(api.easy?106:82)*.83))deliver()
     X=x;Y=y;jerk=0
   }
   return {tap,move,up,cancel(){drag=null;X=x;Y=y;jerk=0},draw(t,dt,beat=dt){
@@ -13754,7 +13756,7 @@ registerNew({
       x+=(X-x)*q;y+=(Y-y)*q
       jerk=r>limit?jerk+dt:max(0,jerk-2*dt)
       if(jerk>.22){
-        k.no(x,y,'A splash! Slow down or lift to rest.')
+        k.no(x,y,'A splash! Drag more slowly.')
         drag=null;spill=.65;jerk=0;X=x;Y=y
       }else if(near(x,y,routes[n][2],routes[n][3],33)&&r<limit*.83){
         deliver()
@@ -13805,17 +13807,21 @@ registerNew({
       else{rect(-6,-11,3,4,cocoa);rect(3,-11,3,4,cocoa);rect(-3,-8,6,3,cocoa)}
       if(wait)heart(0,-57,3.4,redJam)
       else steam(0,-38,t,2)
-    },spill?.49:cap((X-x)*.003,-.22,.22))
+    },instant?0:spill?.49:cap((X-x)*.003,-.22,.22))
     if(!drag&&!wait&&!spill&&!k.done)pulse(x,y-8,t,honey,1.83)
     if(spill&&!instant)for(let i=0;i<6;i++)dot(x+(i*21-50)*(.7-spill)*2,y-34-93*sin((.65-spill)*4+i*.25),6,tea)
     tag(119,35,194,'Cup '+(n+1)+' of 3')
-    plaque(408,36,301,45,cocoa)
-    bar(278,29,260,r/limit,r>limit?redJam:r>limit*.7?honey:mint)
+    const warning=r>limit,close=r>limit*.68
+    const cue=wait?'Served!':spill?'Spill!':!drag?'Pull':warning?'Lift!':close?'Slower':'Steady'
+    plaque(402,35,342,42,cocoa)
+    text(cue,290,36,22,warning?'#ffb9ae':close?honey:milk)
+    bar(347,29,206,r/limit,warning?redJam:close?honey:mint)
+    rect(486,25,4,22,milk)
     if(drag&&jerk>0){
       const p=cap(jerk/.22)
-      rect(278,50,260,4,tea);rect(278,50,260*p,4,rose)
+      rect(347,49,206,4,tea);rect(347,49,206*p,4,rose)
     }
-    k.paint(beat,wait?'Delivered!':drag?(r>limit?'Pause your hand!':'Keep the meter below red'):'Drag the trolley toward the mint star')
+    k.paint(beat,wait?'Delivered!':drag?(warning?'Lift now to avoid a spill':close?'Slow down a little':'Keep going · Lift to rest'):'Drag the cup slowly to the star')
   }}
  }
 })
@@ -13828,7 +13834,7 @@ registerNew({
  example:'We took turns filling a paper bag at the penny sweet shop. I only noticed on the bus that you had picked out every green gummy bear for me.',
  story:'The corner shop has one paper bag left.',
  ending:'There are exactly enough green ones to share.',
- goal:'Drag through three or more matching sweets. Turn corners but skip diagonals. Bag 24 in all.',
+ goal:'Link 3 or more alike. No diagonals. Trace back to undo. Collect 24.',
  demo:[[.4,74,81,225,81,.88],[1.8,376,79,526,79,1]],
  build(api){
   const k=studioKit(api),cols=7,rows=4
@@ -13838,8 +13844,11 @@ registerNew({
   let path=[],drag=false,count=0,fall=0,last=null,turns=0,rejected=-1
   const drops=grid.map(()=>0)
   function sample(x,y){
-    const i=grid.findIndex((_,j)=>near(x,y,cx(j),cy(j),api.easy?38:32))
-    if(i<0)return
+    // Touch the entire tile, including its corners. Retain a small seam
+    // while tracing so a diagonal cannot graze a third sweet.
+    const col=cap(round((x-74)/75),0,cols-1),row=cap(round((y-81)/74),0,rows-1)
+    const i=row*cols+col
+    if(!inside(x,y,cx(i),cy(i),path.length?68:84,path.length?66:82))return
     rejected=-1
     if(path.length>1&&path.at(-2)===i){path.pop();api.tone(55,.09);return}
     if(!path.length||(!path.includes(i)&&grid[i]===grid[path[0]]&&neighbor(i,path.at(-1)))){
@@ -13856,7 +13865,7 @@ registerNew({
     if(!drag)return
     move(x,y);drag=false;rejected=-1
     if(path.length<3){
-      if(path.length)k.no(x,y,'Link three matching sweets along an edge.')
+      if(path.length)k.no(x,y,'Drag through three alike · No diagonals')
       path=[];return
     }
     turns++;count+=path.length
@@ -13900,7 +13909,7 @@ registerNew({
       star(-9,-12,3+sin(t*3),milk)
     },.07*sin(t*3+x))
   }
-  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt,beat=dt){
+  return {tap(x,y){if(!fall&&!k.done){drag=true;last=[x,y];k.clear('Drag through 3 matching sweets');sample(x,y)}},move,up,cancel(){path=[];drag=false;rejected=-1},draw(t,dt,beat=dt){
     if(instant)t=0
     fall=max(0,fall-beat)
     plaque(300,191,530,298,'#843c57')
@@ -13935,8 +13944,10 @@ registerNew({
         sweet(-7,27,1,t)
       })
     }
-    tag(300,25,222,min(count,24)+' of 24'+(path.length?'   +'+path.length:'   ·   Pick & mix'))
-    k.paint(beat,count+' of 24 · Drag a chain of matching sweets')
+    const n=path.length,ready=n>=3
+    tag(300,24,270,min(count,24)+' of 24'+(n?'   +'+n:'   ·   Pick & mix'),cocoa,ready?mint:milk,22)
+    const hint=rejected>=0?'Match the next sweet · No diagonals':ready?'Lift to bag '+n+' sweets':n?'Link '+(3-n)+' more of this kind':'Drag through 3 matching sweets'
+    k.paint(beat,hint)
   }}
  }
 })
@@ -21694,6 +21705,7 @@ function episode(m){
  cue(192,/\b(?:blew|blow|blowing) out (?:the |my |your |our |all )*candles?\b|吹蜡烛/,'candles',68)
  cue(73,/\b(?:decorated|baked|baking|bake|making|frosted|decorating) (?:[a-z]+ ){0,4}cake\b|生日蛋糕/,'cake',68)
  cue(0,/\b(?:basketball|hoop)\b/,'basketball',9)
+ cue(132,/\b(?:afternoon tea|high tea|tea (?:trolley|party|ceremony|tray|set)|teatime|tea and scones?|scones? and tea)\b/,'tea service',54)
  cue(70,/\b(?:latte|lattes|cappuccino|café|cafe|coffee shop|coffee date)\b|咖啡/,'café',22)
  cue(68,/巧克力饼干|曲奇饼|烤饼干/,'cookies',68)
  cue(103,/\b(?:drench(?:ed)?|rain-soaked)\b/,'rain',8)
@@ -26879,6 +26891,114 @@ function unfinished(value){
  const i=value.stops.findIndex(m=>!validMoment(m)||m.fixed===false)
  return i>=0?i+1:value.note.trim()?5:4
 }
+// Optional, local corrections. Only suggest known slips, never rewrite a draft on input.
+function spelling(field){
+ if(!field?.insertAdjacentElement)return
+ const slips=new Map()
+ for(const row of [
+  'the teh hte thhe','and adn','you yuo yoiu','your yuor yoru','were wree',
+  'when wehn whne','that taht thta','with wiht wtih','this tihs thsi','there tehre',
+  'their thier','our oour','always alwasy allways','very vrey','first frist fisrt',
+  'night nigth niight','laughed lauged','smile smiel','happy happpy','love lvoe loev lovve',
+  'lovely lovley','forever foever forevr forver','favorite favortie','beautiful beatiful beautifull beutiful','because becuase beacuse becasue',
+  'friend freind','friends freinds','really realy relly','remember remeber rember rememeber','memories memroies memmories',
+  'memory memroy','together togther togehter togetehr toghether','tomorrow tomorow tommorrow','birthday brithday birhtday','anniversary aniversary anniversery',
+  'Christmas Christams Chirstmas','surprise suprise','again agian','thank thnak','thanks thnaks',
+  'through throuhg','played playd palyed','playing playnig palying','walked walekd','station staion',
+  'school shcool','coffee coffe cofee','cookies cookeis','chocolate choclate chocalate','strawberries strawberies',
+  'basketball basketbal baskteball','badminton badmiton badmintion badmington','tennis tennnis tenis','piano paino piona','guitar gutiar',
+  'clarinet clarient','squash sqaush','restaurant resturant restaraunt'
+ ]){
+  const [word,...wrong]=row.split(' ')
+  for(const w of wrong)slips.set(w.toLowerCase(),word)
+ }
+ // Common adjacent key swaps in longer words from the game catalogue.
+ for(const word of 'afternoon birthday anniversary celebrate restaurant chocolate strawberry strawberries basketball badminton volleyball football footballs snowboarding swimming baseball bowling icecream skating rollerblading kayaking gymnastics skateboarding tennis pickleball concert piano violin clarinet ukulele trumpet saxophone guitar dancing karaoke camping hiking picnic favorite favourite beautiful sunshine fireworks airport station bicycle photograph pictures meeting together through memories memory playing surprise journey Christmas presents holiday vacation remember tomorrow always friends laughed pancakes cookies cupcakes dumplings sandwiches popcorn candy flowers cooking'.toLowerCase().split(' ')){
+  for(let i=1;i<word.length;i++){
+   if(word[i-1]===word[i])continue
+   const swap=word.slice(0,i-1)+word[i]+word[i-1]+word.slice(i+1)
+   if(!slips.has(swap))slips.set(swap,word)
+  }
+ }
+ slips.set('icecream','ice cream')
+ const phrases=new Map(Object.entries({
+  '记忆犹心':'记忆犹新','迫不急待':'迫不及待','不知不决':'不知不觉','一如继往':'一如既往','无微不致':'无微不至',
+  '再接再励':'再接再厉','心有灵夕':'心有灵犀','那时侯':'那时候','小时侯':'小时候','的时侯':'的时候',
+  '一见钟晴':'一见钟情','不离不充':'不离不弃','每时每克':'每时每刻','没关糸':'没关系','陪拌':'陪伴',
+  '我门':'我们','你门':'你们','自已':'自己','己经':'已经','以经':'已经',
+  '一其':'一起','一辈了':'一辈子','一值陪':'一直陪','永元':'永远','回亿':'回忆',
+  '回意':'回忆','记得那夭':'记得那天','好象':'好像','下次在见':'下次再见','喜换':'喜欢',
+  '幸幅':'幸福','幸褔':'幸福','感动的哭':'感动地哭','笑的很开心':'笑得很开心','开开心心的笑':'开开心心地笑',
+  '羽毛求':'羽毛球','兰球':'篮球','巧克利':'巧克力','草莓蛋高':'草莓蛋糕','圣诞快了':'圣诞快乐',
+  '生曰快乐':'生日快乐','生日快了':'生日快乐','我門':'我們','你門':'你們','回憶裡的那夭':'回憶裡的那天',
+  '己經':'已經','以經':'已經','聖誕快了':'聖誕快樂','生曰快樂':'生日快樂'
+ }))
+ const words=new RegExp([...phrases.keys()].join('|')+'|[A-Za-z0-9_]+','g')
+ const row=document.createElement('div')
+ row.className='row';row.style.flexWrap='wrap'
+ row.setAttribute('role','group')
+ row.setAttribute('aria-label','Spelling')
+ const label=field.closest('label')||field
+ label.insertAdjacentElement('afterend',row)
+ let undo=null,composing=false,ignored=new Set()
+ const chinese=s=>/[\u3400-\u9fff]/.test(s)
+ function find(value){
+  for(const hit of value.matchAll(words)){
+   const old=hit[0],start=hit.index,end=start+old.length
+   if(ignored.has(old))continue
+   let word=phrases.get(old)
+   if(!word){
+    if(!/^[A-Za-z][a-z]+$/.test(old))continue
+    word=slips.get(old.toLowerCase())
+    if(!word)continue
+    if(old[0]===old[0].toUpperCase())word=word[0].toUpperCase()+word.slice(1)
+   }
+   if(value.length+word.length-old.length>field.maxLength)continue
+   const token=value.slice(0,start).split(/\s/).pop()+old+value.slice(end).split(/\s/,1)[0]
+   if(/@|:\/\/|www\.|[a-z]\.[a-z]|[#/]/i.test(token))continue
+   return {start,end,old,word}
+  }
+ }
+ function draw(focus=false){
+  row.replaceChildren()
+  row.hidden=true
+  if(composing||field.readOnly)return
+  const value=field.value,hit=find(value)
+  function option(title,aria,run,style='bare'){
+   const b=document.createElement('button')
+   b.style.whiteSpace='normal';b.style.overflowWrap='anywhere';b.type='button';b.className=style;b.textContent=title;b.setAttribute('aria-label',aria)
+   b.onclick=()=>{
+    if(field.readOnly||field.value!==value||composing)return
+    run();draw(true)
+   }
+   row.appendChild(b)
+  }
+  if(hit){
+   const {start,end,old,word}=hit,zh=chinese(old)
+   option(old+' → '+word,zh?'把'+old+'改为'+word:'Replace '+old+' with '+word,()=>{
+    undo={before:value,after:value.slice(0,start)+word+value.slice(end),zh}
+    field.setRangeText(word,start,end,'preserve')
+    field.oninput()
+   },'green')
+   option(zh?'保留':'Keep',zh?'保留'+old:'Keep '+old,()=>ignored.add(old))
+  }
+  if(undo){
+   const title=undo.zh?'撤销':'Undo'
+   option(title,undo.zh?'撤销更正':'Undo correction',()=>{
+    if(value!==undo.after)return
+    field.value=undo.before;undo=null;field.oninput()
+   })
+  }
+  row.hidden=!row.childElementCount
+  if(focus)(row.firstElementChild||field).focus({preventScroll:true})
+ }
+ function changed(){undo=null;draw()}
+ field.addEventListener('compositionstart',()=>{composing=true;row.hidden=true})
+ field.addEventListener('compositionend',()=>{composing=false;changed()})
+ field.addEventListener('input',changed)
+ draw()
+}
+
 function edit(step=0,fromReview=false,openFields=fromReview){
  if(site)site.editing(step)
  d=draft;let of=step-1,m=d.stops[of]
@@ -27208,6 +27328,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   save();meter()
  }
  area.oninput=place.oninput=changed
+ if(!active)spelling(area)
  meter();nav();if(!active)photoEditor(m,of,meter);if(notePads.has(m))writing()
  if(active)reveal(true)
  return
@@ -27221,7 +27342,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
    const add=(start&&!/\s/.test(field.value[start-1])?'\n\n':'')+t.replace(/…$/,'')+' '
    if(field.value.length+add.length>5000){formError('No room for that line. Shorten the letter first.');return}
    field.setRangeText(add,start,start,'end');$('ideas').open=false
-   field.focus();write()
+   field.focus();field.dispatchEvent(new Event('input',{bubbles:true}))
   }
   const seeds='<details class="starters" id="lf-ideas"><summary>Need a first line?</summary><div class="stack tight">'+starters.map(t=>btn(esc(t),()=>insert(t),'bare')).join('')+'</div></details>'
   const letter='<div class="stack tight sheet"><div class="letterhead"><label for="lf-letter">Your letter</label>'+letterStamp()+'</div><textarea id="lf-letter" class="linepaper" dir="auto" maxlength="5000" rows="7" placeholder="I wish we could do that day all over again…">'+esc(d.note)+'</textarea>'+signedBy+
@@ -27254,7 +27375,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
    if(!read){$('letter').focus();signStamp(!!d.note.trim())}
   }
   photoEditor(d,3,meter)
-  $('letter').oninput=write;signStamp(!!d.note.trim());signature()
+  $('letter').oninput=write;spelling($('letter'));signStamp(!!d.note.trim());signature()
   $('letter').onchange=()=>signStamp(!!d.note.trim())
   $('readback').disabled=!d.note.trim();meter();return
  }
@@ -28349,7 +28470,7 @@ const firstAction={
  130:"Slide the coals. Tap to flip, then serve.",
  131:"Press bubbles from largest to smallest.",
  132:"Drag the cup slowly to the star.",
- 133:"Connect three matching sweets without diagonals.",
+ 133:"Drag through 3 matching sweets.",
  134:"Tap a roll, then a square. Avoid repeats.",
  135:"Tap pastries to balance the scales.",
  136:"Tap when a loop reaches the notch.",
