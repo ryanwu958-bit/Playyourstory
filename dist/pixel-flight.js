@@ -13417,7 +13417,9 @@ registerNew({
       heart(x+25,43,3,milk)
       for(const d of [-1,1])star(x+95*d,76+15*sin(t*6+d),10,milk)
     }
-    tag(531,30,92,n+' / 9')
+    // Keep the counter off the trolley, especially under the last top bun.
+    tag(300,329,120,n+' / 9')
+    if(instant)toast=0
     for(let i=0;i<stack.length;i++)piece(stack[i],291-i*18+toast*11*sin(i*.5+toast*19),i?layers[i-1]:-1)
     const width=tolerance(),hit=Math.abs(moving()-top())<=width
     if(n<9){
@@ -13431,21 +13433,25 @@ registerNew({
       if(fall){
         const f=fall;f.u+=dt*2.65
         const y=mix(pickY,ty,min(1,f.u)**2),m=max(0,f.u-1),dir=f.x>=top()?1:-1
-        piece(f.x+dir*m*190,y+m*m*350,layers[n],dir*m)
+        if(!instant||m===0)piece(f.x+dir*m*190,y+m*m*350,layers[n],dir*m)
+        else for(const side of [-1,1])line(f.x-9,ty+9*side,f.x+9,ty-9*side,redJam,6)
         if(f.u>=1&&!f.miss){
           lastMiss=null;stack.push(cap(mix(top(),f.x,.65),180,420));k.ok(f.x,ty,n,'Nice and steady.');toast=.31
           tick=n%2?0:PI;fall=null;misses=0
           if(stack.length===10)k.finish(1.08,'Nine layers and a little flag!')
         }else if(f.u>1.7){
           lastMiss=f.x
-          k.no(f.x,ty,f.x<top()?'Left of the guide. Aim between the posts.':'Right of the guide. Aim between the posts.')
+          k.no(f.x,ty,f.x<top()?'Too far left · Tap at “Drop”':'Too far right · Tap at “Drop”')
           tick=n%2?PI:0;fall=null;misses++
         }
       }else{
         piece(moving(),pickY,layers[n])
         poly(cocoa,moving()-13,86,moving()+13,86,moving(),102)
         poly(gate,moving()-9,88,moving()+9,88,moving(),98)
-        if(hit)star(moving()+105,pickY,8,mint)
+        if(hit){
+          star(moving()+105,pickY,8,mint)
+          tag(moving(),119,87,'Drop',mint,cocoa,20,29)
+        }
         const dir=sin(tick)<0?-1:1
         for(let side of [-1,1])line(moving()+dir*21,31+side*5,moving()+dir*29,31,honey,4)
         if(lastMiss!==null){
@@ -13454,7 +13460,7 @@ registerNew({
         }
       }
     }
-    k.paint(beat,'Stacked '+n+' of 9 · Tap as the pointer turns mint')
+    k.paint(beat,'Stacked '+n+' of 9 · Tap at “Drop”')
   }}
  }
 })
@@ -13477,14 +13483,20 @@ registerNew({
     if(k.done)return
     if(y>=250){
      if(Math.abs(u-x)>102){k.no(u,y,'Start on the tray, then slide to a skewer.');return}
-     drag=u
+     drag={start:u,origin:x,moved:false}
+     target=x
      return
     }
     const i=xs.findIndex(a=>Math.abs(u-a)<73)
     if(i<0)return
     const p=pieces[i]
     if(p.face===2||p.flip>0)return
-    if(p.heat<low){if(p.heat>0)p.heat=max(0,p.heat-.13);k.no(xs[i],154,'Keep it over the coals until the meter reaches mint.');return}
+    if(p.heat<low){
+      const under=lit&&Math.abs(xs[i]-x)<67
+      k.no(xs[i],154,!lit?'Slide the coals to start.':!under?'Slide the coals under this skewer.':
+        p.face?'Wait for “Serve now”.':'Wait for “Flip now”.')
+      return
+    }
     p.face++;p.heat=0;p.flip=.42
     const done=p.face===2
     k.ok(xs[i],127,i+(done?4:1),done?'Straight onto the plate.':'Turned! Now the other side.')
@@ -13492,12 +13504,20 @@ registerNew({
   }
   function move(u){
     if(drag===null)return
-    if(Math.abs(u-drag)>21)lit=true
-    if(lit)target=cap(u,90,510)
+    const dx=u-drag.start
+    if(Math.abs(dx)>21)drag.moved=lit=true
+    if(drag.moved)target=cap(drag.origin+dx,90,510)
   }
-  return {tap,move,cancel(){drag=null;target=x},up(u){
+  const closestSkewer=u=>xs.reduce((a,b)=>Math.abs(b-u)<Math.abs(a-u)?b:a)
+  return {tap,move,cancel(){
+    if(drag)target=closestSkewer(drag.origin)
+    drag=null
+  },up(u){
     move(u)
-    if(drag!==null&&!lit)k.no(x,298,'Slide the tray along its rail to light it.')
+    if(!drag)return
+    if(!lit)k.no(x,298,'Slide the tray along its rail to light it.')
+    // Snap between the three burners so the tray never idles in a cold gap.
+    else if(drag.moved)target=closestSkewer(target)
     drag=null
   },draw(t,dt,beat=dt){
     if(instant)t=0
@@ -13562,8 +13582,17 @@ registerNew({
       const X=x+j*18
       rect(X-8,272,16,20,cocoa,5);rect(X-6,274,12,9,lit?honey:'#d8865c',4)
     }
+    const slot=xs.findIndex(X=>Math.abs(X-x)<67)
+    const pan=pieces[slot]
     text(lit?'Slide coals':'Move coals',x,312,19,milk)
-    k.paint(beat,count+' / 3 served · '+(lit?'Tap to turn or serve in the mint zone':'Slide the coals to light them'))
+    if(lit&&pan&&pan.face!==2){
+      const X=xs[slot]
+      poly(cocoa,X-16,262,X,243,X+16,262)
+      poly(pan.heat>=low?mint:honey,X-10,259,X,248,X+10,259)
+    }
+    k.paint(beat,count+' / 3 served · '+(!lit?'Slide the coals to light them':!pan?'Slide under a skewer':
+     pan.face===2?'Slide to the next skewer':pan.heat>=low?(pan.face?'Tap to serve':'Tap to flip'):
+     pan.face?'Wait for “Serve now”':'Wait for “Flip now”'))
   }}
  }
 })
@@ -13589,14 +13618,20 @@ registerNew({
   function tap(x,y){
     if(k.done||bake)return
     let i=-1,best=Infinity
+    // Give the last small bubbles a thumb-sized target. A dimple is inert
+    // and an actual bubble takes priority over another bubble's padding.
     boards[stageN].forEach(([u,v,r],j)=>{
-      const distance=Math.hypot(u-x,v-y)/max(28,r+5)
-      if(!removed.includes(j)&&distance<=1&&distance<best){i=j;best=distance}
+      const distance=Math.hypot(u-x,v-y)
+      if(removed.includes(j))return
+      const gap=distance-r
+      if(distance<=max(44,r+6)&&gap<best){i=j;best=gap}
     })
+    if(best>0&&boards[stageN].some(([u,v,r],j)=>removed.includes(j)&&Math.hypot(u-x,v-y)<r*.56))return
     if(i===-1)return
-    if(i!==largest()){warn=.92;wrong=i;k.no(x,y,'Look for a bigger bubble first.');return}
+    if(i!==largest()){warn=.92;wrong=i;k.no(x,y,'Try the bigger bubble between the marks.');return}
     pressed=i;removed.push(i);ripple=.38;warn=0;activeTime=0
-    k.ok(x,y,removed.length,'A little pocket for the butter.',milk)
+    const [cx,cy]=boards[stageN][i],left=boards[stageN].length-removed.length
+    k.ok(cx,cy,removed.length,left?'Press the biggest bubble · '+left+' left':'Ready for the oven!',milk)
     if(largest()<0)bake=1.18
   }
   return {tap,draw(t,dt,beat=dt){
@@ -13606,7 +13641,7 @@ registerNew({
       bake=max(0,bake-beat)
       if(!bake){
         if(stageN===2)k.finish()
-        else{stageN++;removed=[];activeTime=0}
+        else{stageN++;removed=[];pressed=-1;activeTime=0}
       }
     }
     wood(97)
@@ -13656,6 +13691,7 @@ registerNew({
         rect(s*12-2,7,5,3,rose)
       }
       if(golden){heart(1,-66,3.4,redJam);oval(0,8,4,3,redJam)}
+      else if(pressed>=0&&ripple>.10&&!warn){oval(0,7,5,4,tea);rect(-2,8,5,2,rose)}
       else if(warn)dot(0,8,3,tea)
       else rect(-2,8,5,2,redJam)
     })
@@ -28369,8 +28405,8 @@ const firstAction={
  126:"Tap the belt when the bun reaches the sticks.",
  127:"Hold to cool. Keep the needle in mint.",
  128:"Tap an uncovered noodle at the rim.",
- 129:"Tap to drop each layer into the guide.",
- 130:"Drag the coals. Tap to flip.",
+ 129:"Tap when “Drop” appears.",
+ 130:"Slide the coals. Tap to flip, then serve.",
  131:"Press bubbles from largest to smallest.",
  132:"Drag the cup slowly to the star.",
  133:"Connect three matching sweets without diagonals.",
