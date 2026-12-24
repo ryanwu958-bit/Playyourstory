@@ -14,6 +14,20 @@ The opening scene (`prologue` in pixel-flight.js) sets up the letter. It is too 
 
 Characters and companions are plotted on one integer grid in `castSprites`. One sprite pixel is one playfield unit at scale 1. Finished frames are cached. Keep the `fly`, `friend`, `ropeHands` and `bust` signatures stable because the games call them directly. The storefront sprites and the animated layer over each painting live in dist/critters.js. Its light positions were traced from the paintings, so update them when a painting changes.
 
+## Night, lamplight and scene changes
+
+`gloom(level,pools)` draws the darkness at one playfield unit per cell in ten stepped levels. Each pool is `[x,y,radius,strength]`. It clears the cells the last pass lit before adding the new pools, so keep that step when changing it. `lampReach` asks the same question for anything that should only exist in the light. `nightLife` uses it for the warm wash on the boards, the two moths, and whatever falls through the lantern light: snow in Snowfall Village, petals, leaves or dust elsewhere, and fireflies in the two warm worlds. `farLamps` thins the dark over the lamps painted into each world, from `sceneSets[place].lamp`.
+
+`nightStars` and `handwriting` are drawn on the screen, not in the scene, so the camera can move beneath them. Both fade as the town lights up. The name on the opening frame uses the handwriting font and waits until it has loaded.
+
+`keepScene` opens a story beat through a ring of light. The map, the landing and the letter keep their cloud pass or their continuous shot, a game still starts with a quick fade, and reduced motion skips all of it.
+
+The gift page waits under a dark sky with one lantern (`.waiting` in flight.html). The sealed and error cards share that backdrop.
+
+## Storefront artwork
+
+`artwork.js` draws every `canvas[data-art]` it finds, including ones stamped later from the landing template. `card`, `moment` and `fix` are the three scenes under “Give it like a real gift”. `horizon` is the night village above the footer: its roofs carry snow only in the Christmas season, its lanterns come on when it scrolls into view, and it stops when the page is paused. Styles are in `artwork.css`. The footer tag stays a bare `<footer>` because the recovery test looks for it, so its night styling hangs on `footer:has(canvas.horizon)`.
+
 ## Checkout
 
 One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
