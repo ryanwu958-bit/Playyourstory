@@ -26980,69 +26980,11 @@ function edit(step=0,fromReview=false,openFields=fromReview){
  const lead='<div class="stack moment-text"><section class="stack entry-fields" id="lf-entry"><div class="label">Memory '+step+' of 3</div><h2>'+asks[of]+'</h2><p class="muted" id="lf-pick-hint">'+(pick?'Your pick · '+esc(pick.title):hints[of])+'</p>'
  const fields=field('loc','Name this stop (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+
   '<label>Your memory<textarea id="lf-body" dir="auto" rows="4" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
- const suggestion=site?.matchAvailable&&!handpicked()?'<details class="starters" id="lf-ai" hidden><summary>Match with AI</summary>'+
-  '<p class="muted">Send only this memory’s text to OpenAI for a game and title. Photos and your letter stay here. Skip this for on-device matching.</p>'+
-  '<button type="button" class="green" id="lf-ai-send">Send this memory</button><div id="lf-ai-result" role="status"></div></details>':''
  const receipt='<section id="lf-receipt" tabindex="-1" hidden></section>'
  const tools='</section>'+receipt+'<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
  const scene=()=>'<div class="postcard-scene">'+canvas()+'<div id="lf-draw-label" role="status">A game for '+esc(d.to||'your person')+'</div></div>'
- shell(top+'<div class="studio wide moments">'+lead+fields+suggestion+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
+ shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
  const box=$('panel'),area=$('body'),place=$('loc')
- // Online suggestion. Only the approved stop title and stable game ID are
- // saved, so old link readers, offline games and playback need no API.
- const ai=suggestion&&$('ai'),result=$('ai-result')
- let request=null
- function resetSuggestion(){
-  request?.abort()
-  request=null
-  if(!ai)return
-  result.replaceChildren()
-  $('ai-send').hidden=false
- }
- if(ai){
-  site.matchAvailable().then(on=>{if(ai.isConnected&&on)ai.hidden=false})
-  ai.ontoggle=()=>{if(!ai.open)resetSuggestion()}
-  $('ai-send').onclick=async()=>{
-   if(request||active||drawing||!ai.open)return
-   if(notePads.has(m)){formError('Finish your notes first.');return}
-   if(!/[\p{L}\p{N}]/u.test(m.body)){formError('Write a memory first.');area.focus();return}
-   formError('')
-   const body=m.body,name=m.place,task=request=new AbortController()
-   const current=()=>task===request&&ai.isConnected&&ai.open&&!active&&!drawing&&
-    m===draft.stops[of]&&body===area.value&&name===place.value&&body===m.body&&name===m.place
-   const timer=setTimeout(()=>task.abort(),14000)
-   $('ai-send').hidden=true
-   result.textContent='Finding a game…'
-   try{
-    const suggestion=await site.suggest(body,task.signal)
-    if(!current())return
-    const {id,title}=suggestion
-    if(!Number.isInteger(id)||!games[id]||typeof title!=='string'||title.length>48||!title.trim())throw Error()
-    const proposed={...m,id,place:name.trim()?name:title.trim()}
-    const looks=studioRead(proposed)
-    if(d.stops.some((p,i)=>i!==of&&sameScene(p,id,looks)))throw Error()
-    const game=storyGame(proposed)
-    const accept=()=>{
-     if(!current()||notePads.has(m))return
-     place.value=m.place=proposed.place
-     ranking=null;untouched=false;offer=false
-     pick=draftPick(game)
-     ai.open=false
-     draw(false)
-    }
-    result.innerHTML='<strong>'+esc(game.title)+'</strong>'+(name.trim()?'':'<p dir="auto">“'+esc(proposed.place)+'”</p>')+
-     '<div class="row">'+btn('Use this match',accept,'green','id="lf-ai-accept"')+
-     btn('Dismiss',()=>{ai.open=false;resetSuggestion();ai.querySelector("summary").focus()},'bare moment-link')+'</div>'
-    $('ai-accept').focus({preventScroll:true})
-   }catch{
-    if(current()){
-     request=null
-     result.textContent='No new suggestion. Use the regular match or try again.'
-     $('ai-send').hidden=false
-    }
-   }finally{clearTimeout(timer)}
-  }
- }
  function meter(){
   const left=1100-m.body.length
   $('meter').textContent=(notePads.has(m)?'Notes not added':written()||saved||writeProblem?draftLabel():'')+(left<=100&&!active?' · '+left+' characters left':'')
@@ -27138,7 +27080,6 @@ function edit(step=0,fromReview=false,openFields=fromReview){
    formError('Add a word so we can find a game.');area.focus();return
   }
   if(!another&&!confirmArt())return
-  resetSuggestion()
   formError('')
   const choices=shortlist()
   if(another){
@@ -27252,7 +27193,6 @@ function edit(step=0,fromReview=false,openFields=fromReview){
 
  function changed(){
   if(active||drawing)return
-  resetSuggestion()
   formError('')
   if(untouched&&area.value===m.body&&place.value===m.place)return
   if(untouched){

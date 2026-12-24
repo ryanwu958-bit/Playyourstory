@@ -2,21 +2,6 @@
 const $=id=>document.getElementById(id), app=$('app'), root=$('lantern')
 const art=['village','bay','paris','singapore','a0-0','a0-1']
 const host={
-  // Availability carries no story data. A POST only follows a separate
-  // consent click in the online editor. Never include the rest of a stop.
-  async matchAvailable(){
-    try{
-      const res=await fetch('/api/match',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(4000)})
-      return res.ok&&(await res.json()).enabled===true
-    }catch{return false}
-  },
-  async suggest(memory,signal){
-    const res=await fetch('/api/match',{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,
-      body:JSON.stringify({memory,consent:true})})
-    if(!res.ok)throw Error('Match unavailable')
-    return res.json()
-  },
   go(hash){
     if(location.hash==='#'+hash) render()
     else location.hash=hash
@@ -183,9 +168,7 @@ function render(){
   }
   else if(path==='privacy'){
     app.innerHTML=`<section class="wrap gift-privacy"><h1>Your stories</h1>
-      <h2>While you write</h2><p>Your browser resizes each photo and removes its file metadata. This browser saves your draft locally. Regular matching runs on your device. Anyone using this browser profile can see it. If storage is full, the draft may last only until you close this tab.</p>
-      <h2>Optional AI matching</h2><p>When you choose “Send this memory”, PlayYourStory sends the text in that memory box to OpenAI to suggest a game and a stop title. Leave out any details you want to keep private. We don’t send your uploaded photos, letter, other stops or separate name fields for AI matching. You decide whether to use the suggestion.</p>
-      <p>We request no response storage. OpenAI may retain content in abuse monitoring logs for up to 30 days by default. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" rel="noreferrer">OpenAI data controls</a></p>
+      <h2>While you write</h2><p>Your browser resizes each photo and removes its file metadata. Your draft, including photos, stays in this browser while you edit. Anyone using this browser profile can see it. If storage is full, the draft may last only until you close this tab.</p>
       <h2>At checkout</h2><p>Your browser encrypts your story, photos and letter together before sending them to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
       <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can see your photos and read your letter. Share it privately.</p>
       <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save your links and offline games before clearing site data. A .txt backup contains the full private link. <a class="gift-access" href="#restore">Restoring a link</a> checks the order number with our server, then opens the gift on your device and saves its key and encrypted copy in this browser. If you lose every copy and browser key, we can’t recover your gift.</p>
