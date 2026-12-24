@@ -173,7 +173,7 @@ assert.equal(flipped.intro,'You dropped the chicken barbecue.')
 assert.equal(flipped.illustration.details.length,0)
 const took='Our brown dog Pickles stole my chicken at the barbecue while I reached for the lemonade.'
 const lemonade={source:'lemonade',item:'lemonade',motion:'perch',color:'yellow'}
-pictures=[...pictures,lemonade]
+pictures=[...pictures,lemonade,{...lemonade,source:'the lemonade',item:'cup'}]
 event={...principal,move:'guard',trigger:'stole',reply:''}
 revision=null
 fixture=[{...dropped,mode:'guard',actor:'dog',title:'Pickles!',intro:'Pickles eyed the chicken.',evidence:'stole my chicken',ending:'Pickles stole my chicken'}]
@@ -183,6 +183,7 @@ assert.equal(snack.mode,'guard')
 assert.equal(snack.item,'chicken')
 assert.deepEqual(snack.illustration.culprit,illustration.culprit)
 assert.deepEqual(snack.illustration.details,[lemonade])
+assert.match(snack.challenge.setup,/chicken.*plate/i)
 assert(!validStory({...snack,mode:'catch'},130))
 illustration.culprit={name:'Buddy',coat:'brown',outcome:'stole'}
 assert.equal((await send({consent:true,memory:took}))[1].plan.illustration.culprit.name,'')
