@@ -18,7 +18,8 @@ const good={...example,evidence:'the green frog'}
 const ask={consent:true,memory}
 const challenge={pace:'steady',rounds:3,twist:'drift',setup:'One last chance?',payoff:'Frog delivered!'}
 const illustration={light:'dusk',sky:'stars',details:[],icon:null}
-let firstPass
+let firstPass,help,revision,patch
+const jsonAnswer=object=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(object)}]}]})
 let ip=1,bytes=0,requests=0,fixture=[good],seen
 async function send(body=ask,options={}){
  const request=new Request((options.host||origin)+'/api/scene',{method:options.method||'POST',headers:{origin:options.origin||origin,'Content-Type':options.type||'application/json','cf-connecting-ip':options.ip||'test-'+(ip++)},body:options.method==='GET'?undefined:JSON.stringify(body)})
@@ -30,6 +31,24 @@ globalThis.fetch=async (url,opts)=>{
  requests++
  seen={url,opts,body:JSON.parse(opts.body)}
  bytes+=Buffer.byteLength(opts.body)
+ assert.equal(seen.body.store,false)
+ const kind=seen.body.text.format.name
+ if(kind==='polish_memory'||kind==='remember_details'){
+  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory'])
+  return jsonAnswer(help)
+ }
+ if(kind==='game_challenger'||kind==='scene_finish'){
+  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory','draft'])
+  if(kind==='game_challenger')return jsonAnswer({replacement:revision||null})
+  if(patch==='offline')throw Error('finishing pass offline')
+  if(patch==='truncated')return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'}})
+  return jsonAnswer(patch||{})
+ }
+ if(kind==='game_brief'){
+  const {memory}=JSON.parse(seen.body.input)
+  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory'])
+  return jsonAnswer({anchors:[memory.slice(0,12),'not in source'],mission:'One prize',play:'Get ready to reach',payoff:'Try it',alternate:'A second chance'})
+ }
  if(seen.body.text.format.name==='playtest'){
   const data=JSON.parse(seen.body.input)
   assert.deepEqual(Object.keys(data),['memory','draft'])
@@ -54,13 +73,38 @@ for(const o of [{env:{}},{host:'https://preview.example'},{origin:'https://examp
 for(const b of [{...ask,photo:'test'},{...ask,consent:false},{...ask,otherStop:'x'},{...ask,letter:'test'},{...ask,memory:'x'.repeat(1101)},{memory},null,{},[]])assert.equal((await send(b))[0],400)
 assert.equal(requests,0)
 assert.deepEqual(await send(),[200,{plan:{...example,challenge,illustration}}])
-assert.equal(requests,2)
+assert.equal(requests,5)
 assert.equal(seen.url,'https://api.openai.com/v1/responses')
 assert.equal(seen.opts.redirect,'manual')
 assert.equal(seen.body.store,false)
 assert.equal(seen.body.text.format.strict,true)
-assert.deepEqual(JSON.parse(firstPass.body.input),{memory})
+assert.equal(JSON.parse(firstPass.body.input).memory,memory)
+assert.deepEqual(JSON.parse(firstPass.body.input).brief.anchors,[memory.slice(0,12)])
+assert.equal(firstPass.body.reasoning.effort,'low')
+assert.equal(seen.body.reasoning.effort,'medium')
 assert(!seen.body.instructions.includes(memory))
+const finish={intro:'One more try for the green frog?',setup:'Wait for the gold glow.',payoff:'Green frog aboard!',rounds:4,pace:'relaxed'}
+patch=finish
+revision={...good,title:'Kyoto in green'}
+assert.deepEqual(await send(),[200,{plan:{...example,title:revision.title,intro:finish.intro,challenge:{...challenge,setup:finish.setup,payoff:finish.payoff,rounds:4,pace:'relaxed'},illustration}}])
+revision={...good,evidence:'fake quote'}
+for(patch of ['offline','truncated',{...finish,rounds:9},{...finish,setup:'<script>'},{...finish,payoff:'Visit www.example.com'},{...finish,setup:finish.intro},{...finish,setup:'Move the cookie to the g'},{...finish,setup:'The glow is soft,'},{...finish,intro:'Win 309 frogs'}]){
+ assert.deepEqual(await send(),[200,{plan:{...example,challenge,illustration}}])
+}
+patch=revision=null
+const film='On movie night we cuddled in the dark theater during the second showing.'
+const filmPlan={...good,mode:'catalog',item:'ticket',id:63,scene:'original',name:'Ticket',title:'Second showing',intro:'Back to the dark theater?',ending:'we cuddled',place:'Cinema',evidence:'the second showing'}
+for(const id of [63,105]){
+ fixture=[{...filmPlan,id,scene:id===63?'original':'cinema'}]
+ const [ok,result]=await send({consent:true,memory:film})
+ assert.equal(ok,200)
+ assert.equal(result.plan.scene,'cinema')
+ assert.equal(result.plan.challenge.twist,'reels')
+ assert(validStory(result.plan,id))
+ assert(!validStory({...result.plan,id:68},68))
+ assert(!validStory({...result.plan,scene:'kitchen'},id))
+}
+fixture=[good]
 for(const [bad,expected] of [['incomplete',503],['failure',503],['busy',429],['decline',422],[{...good,id:-1},422],[{...good,id:206},422],[{...good,count:99},422],[{...good,title:'<script>'},422],[{...good,intro:'Only 7727 attempts!'},422],[{...good,scene:'arbitrary'},422],[{...good,extra:1},422],[{...good,evidence:'red balloon'},422]]){
  fixture=[bad]
  assert.equal((await send())[0],expected)
@@ -69,7 +113,7 @@ const wrong={...good,title:'La última papa frita en el café',intro:'Una mano e
 fixture=[wrong,good]
 const n=requests
 assert.equal((await send())[0],200)
-assert.equal(requests,n+3)
+assert.equal(requests,n+6)
 assert.equal(narrativeLanguage('你错过了去京都的末班车。'),'Chinese')
 assert.equal(narrativeLanguage(memory),'English')
 const trip='We found the red umbrella, carried your letter through the rain and caught the last train with seconds to spare.'
@@ -92,6 +136,25 @@ assert.equal(validStory({...quest,sequence:null},49),false)
 assert.equal(validStory({...example,sequence:null},136),true)
 assert.equal(validStory({...example,sequence:quest.sequence},136),false)
 fixture=[good]
+const polish={consent:true,action:'polish',memory:'the 2 of us waited at the theater.'}
+help={polished:'The 2 of us waited at the theater.'}
+let count=requests
+assert.deepEqual(await send(polish),[200,help])
+assert.equal(requests,count+1)
+for(const x of ['<spam>','I waited for 3 days.', '','Call at 800-111-2222', 'https://example.com']){
+ help={polished:x}
+ assert.equal((await send(polish))[0],422)
+}
+const suggest={...polish,action:'suggest'}
+help={questions:['Which film was it?', 'What did you do while you waited?']}
+assert.deepEqual(await send(suggest),[200,help])
+help={questions:['Which film was it?', 'Which film was it?', '<script>']}
+assert.equal((await send(suggest))[0],422)
+count=requests
+for(const item of [{...ask,action:'secret'}, {...polish,letter:'x'}, {...suggest,avoid:[]},{...ask,avoid:[{id:1,mode:'catalog',name:'private'}]},{...ask,avoid:[{id:300,mode:'claw'}]}])assert.equal((await send(item))[0],400)
+assert.equal(count,requests)
+assert.equal((await send({...ask,avoid:[{mode:'catalog',id:63}]}))[0],200)
+assert(firstPass.body.instructions.includes('Already used game types'))
 const limited={ip:'throttled'}
 for(const delta of [{pace:'hyper'},{rounds:7},{payoff:'<script>'},{twist:'unknown'}]){
  assert.equal(validStory({...example,challenge:{...challenge,...delta},illustration},example.id),false)
@@ -106,4 +169,4 @@ assert(!JSON.stringify(db.prepare('SELECT * FROM gift_rate').all()).match(/throt
 assert(validStory(example,136))
 assert(!validStory(example,0))
 assert.equal(storySchema().properties.evidence,undefined)
-console.log('Scene privacy, language, validation, retry, daily and visitor limits passed',requests,'mock calls',Math.round(bytes/requests),'bytes per request')
+console.log('Five passes, opt-in writing, privacy, language, validation, retry, daily and visitor limits passed',requests,'mock calls',Math.round(bytes/requests),'bytes per request')
