@@ -30250,6 +30250,7 @@ const bayer4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
 // Darkness with stepped pools of lamplight. Two playfield units per cell, and
 // an ordered dither between six levels, so the falloff is drawn, not blurred.
 let nightInk=null,nightLit=null,nightBox=null
+const nightShade=typeof Uint32Array==='function'?new Uint32Array(11):[]
 // How much lamplight reaches a point. The darkness, the falling snow and the
 // moths all ask the same question, so they always agree about where it is light.
 function lampReach(pools,X,Y){
@@ -30261,11 +30262,14 @@ function lampReach(pools,X,Y){
  }
  return lit
 }
-// One playfield unit per cell and ten stepped levels. The ordered dither only
-// softens the edge between neighbouring bands, so faces stay clean.
+// Ten stepped levels, and an ordered dither that only softens the edge between
+// neighbouring bands, so faces stay clean. A desktop with cores to spare gets
+// one playfield unit per cell. Phones get two, a quarter of the work.
+let nightCell=2
+try{if(matchMedia('(pointer:fine)').matches&&navigator.hardwareConcurrency>=8)nightCell=1}catch{}
 function gloom(level,pools=[]){
  if(level<=.01)return
- const {x,y,w,h}=view,W=Math.ceil(w)+2,H=Math.ceil(h)+2,N=10
+ const S=nightCell,{x,y,w,h}=view,W=Math.ceil(w/S)+2,H=Math.ceil(h/S)+2,N=10
  try{
   nightCanvas??=document.createElement('canvas')
   if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H;nightInk=null;nightLit=null;nightBox=null}
@@ -30282,25 +30286,33 @@ function gloom(level,pools=[]){
     let x0=W,y0=H,x1=0,y1=0
     for(const [u,v,r,s] of pools){
      if(!(r>0)||!(s>0))continue
-     const a0=max(0,floor(u-r-x)),a1=min(W,Math.ceil(u+r-x)+1),b0=max(0,floor(v-r*.82-y)),b1=min(H,Math.ceil(v+r*.82-y)+1)
+     const a0=max(0,floor((u-r-x)/S)),a1=min(W,Math.ceil((u+r-x)/S)+1),b0=max(0,floor((v-r*.82-y)/S)),b1=min(H,Math.ceil((v+r*.82-y)/S)+1)
      if(a0>=a1||b0>=b1)continue
      x0=min(x0,a0);y0=min(y0,b0);x1=max(x1,a1);y1=max(y1,b1)
+     const gain=s*1.55,step=S/r
      for(let j=b0;j<b1;j++){
-      const Y=(y+j-v)/(r*.82),YY=Y*Y
+      const Y=(y+j*S-v)/(r*.82),YY=Y*Y
       if(YY>=1)continue
-      for(let i=a0;i<a1;i++){const X=(x+i-u)/r,q=X*X+YY;if(q<1)nightLit[j*W+i]+=s*(1-q)*(1-q)*1.55}
+      let X=(x+a0*S-u)/r
+      for(let i=a0;i<a1;i++,X+=step){const q=X*X+YY;if(q<1){const e=1-q;nightLit[j*W+i]+=gain*e*e}}
      }
     }
     nightBox=x0<x1&&y0<y1?[x0,y0,x1,y1]:null
-    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
-     const lit=nightLit[j*W+i]
-     if(lit<=0)continue
-     const k=cap((1-min(1,lit))*N+(bayer4[(j&3)*4+(i&3)]-7.5)/17,0,N)
-     ink[j*W+i]=(round(full*round(k)/N)<<24|40<<16|7<<8|11)>>>0
+    // The eleven possible inks, worked out once per pass.
+    const shade=nightShade,soften=S===1?1/17:1/44
+    for(let n=0;n<=N;n++)shade[n]=(round(full*n/N)<<24|40<<16|7<<8|11)>>>0
+    for(let j=y0;j<y1;j++){
+     const row=j*W,weave=(j&3)*4
+     for(let i=x0;i<x1;i++){
+      const lit=nightLit[row+i]
+      if(lit<=0)continue
+      const k=(lit>=1?0:(1-lit)*N)+(bayer4[weave+(i&3)]-7.5)*soften
+      ink[row+i]=shade[k<=0?0:k>=N?N:(k+.5)|0]
+     }
     }
     a.putImageData(nightInk,0,0)
     const keep=c.imageSmoothingEnabled
-    c.imageSmoothingEnabled=false;c.drawImage(nightCanvas,x,y,W,H);c.imageSmoothingEnabled=keep
+    c.imageSmoothingEnabled=false;c.drawImage(nightCanvas,x,y,W*S,H*S);c.imageSmoothingEnabled=keep
     return
    }
   }
@@ -30415,6 +30427,39 @@ function handwriting(words,x,y,size,reveal,a,t){
   const X=left+span*reveal,Y=y+sin(t*23)*size*.12
   c.save();c.globalAlpha*=a;glow(X,Y,size*.42,'#ffd98a');pin(X,Y,3.2,'#fff7df');c.restore()
  }
+}
+// Whoever stands by the lantern takes its colour: warm on the near side, a
+// cool shade on the far one. The figure is drawn alone on a sheet that shares
+// the screen's pixel grid, tinted there, and set back exactly where it was.
+let lampSheet=null
+function inLamplight(x,y,half,tall,lightX,strength,draw){
+ let a=null,m=null
+ if(strength>.02)try{
+  m=c.getTransform()
+  lampSheet??=document.createElement('canvas')
+  a=lampSheet.getContext('2d')
+  if(!a||a===c||a.canvas!==lampSheet||!m||!(m.a>0)||m.b||m.c||!a.setTransform)a=null
+ }catch{a=null}
+ if(!a){draw();return}
+ const k=m.a,left=m.a*(x-half)+m.e,top=m.d*(y-tall)+m.f,X=floor(left),Y=floor(top)
+ const W=Math.ceil(half*2*k)+2,H=Math.ceil((tall+8)*m.d)+2
+ if(!(W>2&&H>2)||W*H>2.4e6){draw();return}
+ if(lampSheet.width!==W||lampSheet.height!==H){lampSheet.width=W;lampSheet.height=H}
+ a.setTransform(1,0,0,1,0,0);a.globalCompositeOperation='source-over';a.globalAlpha=1;a.clearRect(0,0,W,H)
+ a.setTransform(m.a,0,0,m.d,m.e-X,m.f-Y)
+ a.imageSmoothingEnabled=c.imageSmoothingEnabled
+ const keep=c
+ c=a
+ try{draw()}finally{c=keep}
+ const near=lightX>=x?x+half:x-half,far=lightX>=x?x-half:x+half
+ const tint=a.createLinearGradient(near,0,far,0),warm=(.36*strength).toFixed(3),soft=(.15*strength).toFixed(3),cool=(.42*strength).toFixed(3)
+ tint.addColorStop(0,'rgba(255,176,84,'+warm+')');tint.addColorStop(.3,'rgba(255,176,84,'+warm+')')
+ tint.addColorStop(.3,'rgba(255,176,84,'+soft+')');tint.addColorStop(.47,'rgba(255,176,84,'+soft+')')
+ tint.addColorStop(.47,'rgba(40,22,86,0)');tint.addColorStop(.66,'rgba(40,22,86,0)')
+ tint.addColorStop(.66,'rgba(40,22,86,'+cool+')');tint.addColorStop(1,'rgba(40,22,86,'+cool+')')
+ a.globalCompositeOperation='source-atop';a.fillStyle=tint;a.fillRect(x-half-1,y-tall-1,half*2+2,tall+10)
+ a.globalCompositeOperation='source-over'
+ c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(lampSheet,X,Y);c.restore()
 }
 // A small cloud of breath when someone speaks in the cold.
 function breath(x,y,dir,t,a=1){
@@ -30548,8 +30593,11 @@ function prologue(){
   // The sender, a lantern on the boards between them, then the traveller.
   oval(L.leo,ground,17*s,3,'#2a123880')
   const wave=gone>.5?{stride:0,hello:.62+.34*sin(t*7),touch:0,rest:1}:null
-  if(wave)castSprites.fly(L.leo,ground-2,s,'home',1,true,wave)
-  else castSprites.fly(L.leo,ground-2,s,id==='letter'?'lift':id==='town'||id==='names'?'point':talk('from')?'talk':'idle',1,true)
+  const glowing=instant?0:cap((.9-wake0)*-4+1)*(1-burn)*(1-smooth(gone/1.2))
+  inLamplight(L.leo,ground-2,34*s,80*s,lampX,glowing,()=>{
+   if(wave)castSprites.fly(L.leo,ground-2,s,'home',1,true,wave)
+   else castSprites.fly(L.leo,ground-2,s,id==='letter'?'lift':id==='town'||id==='names'?'point':talk('from')?'talk':'idle',1,true)
+  })
   const flick=instant?1:1+.05*sin(t*8.3)+.03*sin(t*19)-(id==='dark'?.42*max(0,sin(min(1,u/.9)*PI))*(floor(t*22)%3?1:.3):0)
   lamp(lampX,lampY,.62,true)
   if(id==='letter')swoop(L.leo+1,ground-67*s-7*ease(u/.25)+1.4*sin(t*4),.3*ease(u/.22),false)
@@ -30560,11 +30608,14 @@ function prologue(){
    const looks=gone?1:roar>0&&(id==='whoosh'||id==='joke'&&u<1.15)?1:-1
    if(!board){
     oval(mx,ground,17*s*(1-hop*.5),3,'#2a123880')
-    castSprites.fly(mx,my,s*(1-.3*hop),hop>0?'jump':arrive<.98||gone&&off>.01?'run':talk('to')?'talk':'idle',looks,false)
+    inLamplight(mx,my,34*s,80*s,lampX,glowing*smooth((arrive-.6)/.4),()=>castSprites.fly(mx,my,s*(1-.3*hop),hop>0?'jump':arrive<.98||gone&&off>.01?'run':talk('to')?'talk':'idle',looks,false))
    }
    const pr=id==='meet'?smooth((u-.18)/1.4):1,po=smooth((gone-.12)/1.3),ph=cap((gone-1.12)/.4)
    const startle=roar>0&&roar<.5&&!instant?9*sin(PI*roar/.5):0
-   if(!board)pet(mix(mix(L.pet+320,L.pet,pr),L.ship+9,po),ground-2-startle-32*sin(PI*ph)-12*ph,s*.86*(1-.3*ph),gone?1:-1,pr<.98||gone?'run':'sit')
+   if(!board){
+    const px=mix(mix(L.pet+320,L.pet,pr),L.ship+9,po),py=ground-2-startle-32*sin(PI*ph)-12*ph
+    inLamplight(px,py,30*s,50*s,lampX,glowing*smooth((pr-.6)/.4),()=>pet(px,py,s*.86*(1-.3*ph),gone?1:-1,pr<.98||gone?'run':'sit'))
+   }
    if(id==='go')emote(L.mia,ground-62*s,'!',u)
    if(id==='whoosh')emote(L.pet,ground-38*s,'!',u-.2)
    if(id==='keep')emote(L.leo,ground-62*s,'♥',u-.5)
