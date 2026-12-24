@@ -298,6 +298,17 @@ function directGame(g,m){
   const balance=[.31,.63,.39,.68][seed%4]
   let cut=balance>.5?.27:.73
   const close=()=>abs(cut-balance)<=.087-.007*N
+  // Keep the hint in sync after a miss, including a drag past the midpoint.
+  let missedCut=false
+  function hintCut(){
+   if(won||auto)return
+   api.say(close()?'Even! Tap Split.':missedCut?'Move the cut a little '+(cut<balance?'right.':'left.'):tip)
+  }
+  function setCut(value){
+   if(won)return
+   cut=cap(value,.08,.92)
+   hintCut()
+  }
   function split(){
    if(auto&&!instant&&!won){
     cut=mix(balance>.5?.27:.73,balance,smooth((t-.75)/1.72))
@@ -332,7 +343,7 @@ function directGame(g,m){
   function move(x,y){
    if(won)return
    if(find){a=cap(x,56,544);b=cap(y,79,291)}
-   else if(share&&y<284)cut=cap(.5+(x-300)/132,.08,.92)
+   else if(share&&y<284)setCut(.5+(x-300)/132)
   }
   function tap(x,y){
    if(won)return
@@ -343,14 +354,14 @@ function directGame(g,m){
     if(x>=228&&x<540&&y>=74&&y<310)swap(focus=floor((x-228)/w)+cols*floor((y-74)/h))
    }else if(y>=284&&abs(x-300)<103){
     if(close())win(300,162)
-    else api.say('Move the cut a little '+(cut<balance?'right.':'left.'))
+    else{missedCut=true;hintCut()}
    }else move(x,y)
   }
   function key(k){
    const dx=+(k==='ArrowRight')-(k==='ArrowLeft'),dy=+(k==='ArrowDown')-(k==='ArrowUp')
    if(dx||dy){
     if(find)move(a+dx*53,b+dy*44)
-    if(share)cut=cap(cut+.05*dx,.08,.92)
+    if(share&&dx)setCut(cut+.05*dx)
     if(repair)focus=cap(focus+dx+cols*dy,0,tiles.length-1)
    }else if(k==='Enter'||k===' '){
     if(!won){if(repair)swap(focus);else if(find)tap(a,b);else tap(300,314)}
