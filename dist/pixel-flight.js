@@ -12090,16 +12090,21 @@ game({
  const next=i=>gaps[(lap+i)%gaps.length]
  const loc=(a,z)=>[300+(177+66*z)*C(a),163+(65+55*z)*S(a)]
  const spacing=PI*.64,approach=.55
+ const laneButton=x=>A(x-169)<=107?0:A(x-431)<=107?1:null
  function wheel(x,y,r){bead(x,y,r,I);dot(x,y,r*.56,O)}
- function steer(x){
-  const side=x<300?0:1
+ function steer(x,y){
+  const side=laneButton(x)
+  if(side===null||y<311||y>352)return false
   if(!held||side!==desired)q.sound(side?68:62)
   desired=side;held=true
+  return true
  }
  return {tap(x,y){
-  if(y<268){q.tell('Use the two lane buttons below the track');return}
-  running=true;steer(x);q.tell('Hold until you pass the star')
- },move(x){if(held)steer(x)},cancel(){held=false;coast=0;desired=lane},up(){held=false},draw(t,dt){
+  if(!steer(x,y)){q.tell('Hold Inside or Outside');return}
+  running=true;q.clearBadge();q.tell('Hold through the gold star')
+ },move(x,y){if(held)steer(x,y)},cancel(){
+  if(held){held=false;coast=0;desired=lane;q.tell('Hold a lane to keep skating')}
+ },up(){held=false},draw(t,dt){
   if(dt&&running){
    const glide=held?dt:lo(coast,dt)
    if(held)coast=q.easy?.25:.14
@@ -12114,7 +12119,7 @@ game({
    const atGate=prevLane+clamp(diff,-4.5*dt*(1-entry/(advance||1)),4.5*dt*(1-entry/(advance||1)))
    if(advance&&dist>=spacing-approach&&!blocked&&hi(A(atGate-next(0)),A(lane-next(0)))>(q.easy?.60:.46)){
     const [x,y]=loc(angle,lane)
-    blocked=true;collision=.43;q.bad(x,y,'Clipped!')
+    blocked=true;collision=.43;q.bad(x,y,'Clipped! Switch to '+(next(0)?'Outside':'Inside'))
    }
    if(dist>=spacing){
     const [x,y]=loc(angle,lane)
@@ -12158,7 +12163,7 @@ game({
   const [x,y]=loc(angle,lane)
   shadow(x,y,.95)
   at(x,y,1,()=>{
-   pilot(0,-2,.89,collision?'jump':coast?'run':'idle',S(angle)>0?-1:1)
+   pilot(0,-2,.89,collision?'jump':lap===6?'cheer':coast?'run':'idle',S(angle)>0?-1:1)
    block(-13,-5,26,6,Y);wheel(-10,1,5);wheel(10,1,5)
   },collision&&!instant?S(18*collision)*.36:0)
   text(blocked?'Go around':!held?'Hold '+(next(0)?'outside':'inside'):next(0)?'Outside':'Inside',300,163,22,Y)
@@ -12167,7 +12172,11 @@ game({
    for(let j=0;j<7;j++)block(260+j*12,186,8,4,j<7*distance?dist<spacing-approach?Y:M:P)
    if(held&&desired!==next(0))for(let side of [-1,1])stick(300+13*(2*next(0)-1),137,300,137+8*side,W,4)
   }
-  for(let j=0;j<2;j++)badge(j?'Outside':'Inside',169+262*j,330,208,held&&desired===j?G:I)
+  for(let j=0;j<2;j++){
+   const cx=169+262*j
+   badge(j?'Outside':'Inside',cx,330,208,held&&desired===j?G:I)
+   if(!blocked&&next(0)===j)star(cx-80,330,9,Y)
+  }
  }}
 })
 
@@ -12192,14 +12201,14 @@ game({
  return {tap(x,y){
   if(rest)return
   const [a,b]=get()
-  if(H((x-a)*1.32,y-b)<(q.easy?72:54)){drag=[x,y];q.sound(60);q.tell('Follow the circle and release inside')}
-  else q.bad(x,y,'Grab orange')
- },move(x,y){if(drag)drag=[x,y]},cancel(){if(drag){drag=null;q.tell("Pick up the baton again")}},up(x,y){
+  if(H((x-a)*1.32,y-b)<(q.easy?72:54)){drag=[x,y];q.clearBadge();q.sound(60);q.tell('Release when the circle glows')}
+  else q.bad(x,y,'Grab the orange baton')
+ },move(x,y){if(drag)drag=[x,y]},cancel(){if(drag){drag=null;q.tell('Pick up the baton again')}},up(x,y){
   if(!drag)return
   const good=lit(x,y)
   pass={x,y,good,target:dest()}
   if(good){q.ok(x,y,'Clean pass');rest=.82;drop=0}
-  else{q.bad(x,y,'Try again');drop=.49;rest=.5}
+  else{q.bad(x,y,'Missed the circle');drop=.49;rest=.5}
   drag=null
  },draw(t,dt){
   if(dt){
@@ -12232,10 +12241,15 @@ game({
   trace(a=>[mix(x,u,a),mix(y,v,a)-27*S(a*PI)],0,1,Y,.09)
   if(!rest){
    const r=q.easy?55:39
+   dot(u,v,r+5,'#351f4cc9')
+   dot(u,v,r-4,hit?'#366853':'#764f62')
    for(let j=0;j<19;j++){
     let a=(instant?0:t*1.6)+2*PI*j/19;bead(u+r*C(a),v+r*S(a),4,hit?M:Y)
    }
-   if(hit)glow(u,v,54,M)
+   if(hit){
+    glow(u,v,r+14,M)
+    stick(u-13,v-2,u-5,v+7,W,5);stick(u-5,v+7,u+14,v-10,W,5)
+   }
   }
   if(drag){
    const gap=H(drag[0]-u,drag[1]-v)
@@ -12250,7 +12264,15 @@ game({
    const p=instant?1:unit(1-drop/.49)
    baton(pass.x,mix(pass.y,clamp(pass.y+83,252,315),p*p),.75+3*p)
   }
-  else{if(!instant)glints(x,y,t,1.3);baton(x,y,.39)}
+  else{
+   if(!rest)for(let j=0;j<4;j++){
+    const sx=(-1)**j,sy=j<2?-1:1
+    const px=x+sx*21,py=y+sy*32
+    stick(px,py,px-sx*7,py,Y,3);stick(px,py,px,py-sy*7,Y,3)
+   }
+   if(!instant)glints(x,y,t,1.3)
+   baton(x,y,.39)
+  }
   badge(hit?'Release!':drag?'Into the circle':pass?.good?q.n===4?'Home!':'Next runner':rest?'Dropped':'Drag the baton',300,312,212,hit?G:I)
  }}
 })
@@ -12270,12 +12292,15 @@ game({
  const width=()=>q.easy?.58:.41
  const lineUp=()=>A(Math.atan2(S(angle-aim()),C(angle-aim())))<width()
  function move(x,y){
-  if(held&&H(x-148,y-191)>22)angle=Math.atan2(y-191,x-148)
+  if(held&&H(x-148,y-191)>22){
+   angle=Math.atan2(y-191,x-148)
+   go=true
+  }
  }
  return {tap(x,y){
   if(H(x-148,y-191)>121){q.tell('Touch the round dial to steer');return}
-  go=held=true;move(x,y);q.sound(56);q.tell('Keep the yellow handle inside mint')},move,up(x,y){move(x,y);held=false},
- cancel(){if(held){held=go=false;charge=0;q.tell('Set the sail again')}},
+  held=true;move(x,y);q.sound(56);q.tell('Turn the handle into mint')},move,up(x,y){move(x,y);held=false},
+ cancel(){if(held){held=go=false;charge=0;q.tell('Turn the handle to restart')}},
  draw(t,dt){
   if(dt){
    if(go)turn+=dt
@@ -12301,7 +12326,7 @@ game({
   for(let i=0;i<17;i++){let a=x-26-i*6;block(a,y+S(t*6+i)*7,11,4,M);if(i%2)block(a,y-8-A(S(i+t*5))*19,6,6,W)}
   at(x,y,1,()=>{
    rect(-62,-4,132,16,I,9);rect(-57,-2,122,10,R,6);stick(55,2,78,-8,I,11);stick(54,0,77,-10,Y,7)
-   block(-56,-1,84,4,W);pilot(-23,-3,1.19,'throw')
+   block(-56,-1,84,4,W);pilot(-23,-3,1.19,q.n===5?'cheer':rest?'smile':'throw')
    at(12,-6,1,()=>{
     stick(0,0,0,-148,I,8);stick(0,0,0,-148,W,4)
     poly(I,3,-146,90,-37,3,-15);poly(breeze?M:Y,5,-132,81,-41,5,-20)
@@ -12329,8 +12354,9 @@ game({
   }
   stick(148,191,148+76*C(angle),191+76*S(angle),I,11)
   stick(148,191,148+76*C(angle),191+76*S(angle),Y,6)
-  bead(148+76*C(angle),191+76*S(angle),15,Y);bead(148,191,12,W)
+  bead(148+76*C(angle),191+76*S(angle),15,breeze?M:Y);bead(148,191,12,W)
   rect(274,309,268,31,I,8);rect(280,315,256*unit(charge),19,M,5)
+  for(let j=1;j<4;j++)block(279+j*64,318,2,13,breeze?I:'#fff5d969')
   if(go&&!rest&&!breeze){
    const delta=Math.atan2(S(a-angle),C(a-angle))
    for(let j=1;j<8;j++){
@@ -12338,7 +12364,7 @@ game({
     bead(148+49*C(d),191+49*S(d),1+j*.38,j>5?M:Y)
    }
   }
-  badge(!go?'Drag the handle':rest?'Next gust':breeze?'Steady…':'Find the wind',319,41,224,breeze?G:I)
+  badge(q.n===5?'Lighthouse!':!go?'Drag the handle':rest?'Next gust':breeze?'Hold steady':'Turn toward mint',319,41,224,breeze?G:I)
  }}
 })
 
