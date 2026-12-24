@@ -188,6 +188,202 @@ function directGame(g,m){
   rect(166,19,268,37,plum,10);fitInk(place,300,37,243,20,sun)
  }
  const card={...g,plan:p,sceneInk,cameo,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
+ // A sequence is a small scripted adventure. Only these five controls
+ // interpret model data. Every frame, input and transition runs locally.
+ if(mode==='sequence'&&p.sequence){
+  const {objective}=p.sequence
+  const steps=p.sequence.steps.map((step,j)=>j?step:{...step,item:p.item,color:p.color,name:p.name})
+  const controls={
+   collect:'Pick the matching keepsake.',
+   guide:'Tap the glowing stops in order, or drag through them.',
+   time:'Tap when the object swings into the gold ring.',
+   mend:'Tap two pieces to swap them.',
+   share:'Drag the cut until both plates match. Tap Split.'
+  }
+  if(!Array.isArray(steps)||steps.length<2||steps.length>3||
+    steps.some(k=>!k||typeof k.action!=='string'||typeof k.name!=='string'))return card
+  const props=steps.map(k=>makeSceneInk(k.item,k.color,k.item==='cookie'&&/heart|心形|爱心/i.test(k.name+' '+m.body))?.prop)
+  if(props.some(x=>!x)||steps.some(k=>!Object.hasOwn(controls,k.gesture)))return card
+  const length=steps.length,tip=objective
+  const goal=steps.map((k,j)=>(j+1)+'. '+k.action+' · '+controls[k.gesture]).join(' ')
+  const timed=steps.some(k=>k.gesture==='time')
+  function quest(api,auto=false){
+   let j=0,step,art,verb,child,age=0,cleared=false,pause=0,focus=0,wrong=0,hint='',failures=0
+   let path=[],node=0,swing=0,X=0,Y=0,caughtX=0,caughtY=0
+   const say=s=>{if(hint!==s){hint=s;api.say(s)}}
+   function check(x,y,s){
+    line(x-7*s,y,x-2*s,y+5*s,base,3*s);line(x-2*s,y+5*s,x+8*s,y-6*s,base,3*s)
+   }
+   function banner(){
+    rect(9,5,582,52,base,13);rect(12,8,576,46,plum,11)
+    art(40,31,40)
+    const chars=Array.from(step.action),lines=chars.length>28
+    if(lines){
+     const at=Math.ceil(chars.length/2),space=chars.lastIndexOf(' ',at+3)
+     const b=space>=at-6?space:at
+     fitInk(chars.slice(0,b).join(''),274,21,416,18,milk)
+     fitInk(chars.slice(b).join('').trim(),274,41,416,18,milk)
+    }else fitInk(step.action,274,31,416,21,milk)
+    for(let k=0;k<length;k++){
+     const x=565-(length-k-1)*31,done=k<j||k===j&&cleared
+     dot(x,31,14,done?pool:k===j?sun:base)
+     if(done)check(x,31,.85)
+     else fitInk(k+1,x,31,21,18,k===j?base:milk)
+    }
+   }
+   function begin(){
+    step=steps[j];art=props[j];verb=step.gesture
+    child=null;age=focus=wrong=failures=pause=node=0;cleared=false
+    const instruction=verb==='collect'?'Tap '+step.name+'.':controls[verb]
+    say(instruction)
+    if(verb==='mend'||verb==='share'){
+     const plan={...p,...step,sequence:null,mode:verb==='mend'?'repair':'share',count:2}
+     child=directGame(g,{...m,plan}).build({...api,quest:true,auto,win:()=>finish(300,175)})
+    }
+    if(verb==='guide'){
+     const k=(j%2?1:-1)
+     path=[[80,182],[226,180+70*k],[376,180-66*k],[521,185]]
+    }
+   }
+   function finish(x,y){
+    if(cleared)return
+    caughtX=x;caughtY=y;cleared=true;pause=0
+    if(!child)api.fx(x,y,sun)
+    if(j+1===length)api.win()
+    else say(step.name+' ✓')
+   }
+   function miss(){wrong=.46;failures++}
+   const rank=q=>(q+length-1)%length
+   const center=q=>300+(q-(length-1)/2)*181
+   const timedHit=()=>abs(X-300)<47+min(18,failures*5)
+   function choose(q){
+    if(rank(q)===j)finish(center(q),173)
+    else{miss();say('Look for '+step.name+'.')}
+   }
+   function advance(){
+    if(++node===path.length-1)finish(...path[node])
+    else api.fx(...path[node],sun)
+   }
+   function tap(x,y){
+    if(cleared)return
+    if(child){child.tap(x,y);return}
+    if(verb==='collect'){
+     for(let q=0;q<length;q++)if(abs(x-center(q))<85&&y>=80&&y<=293)choose(focus=q)
+    }else if(verb==='guide')move(x,y)
+    else if(timedHit())finish(X,Y)
+    else{miss();say('Watch for the gold glow.')}
+   }
+   function move(x,y){
+    if(cleared)return
+    if(child){child.move(x,y);return}
+    if(verb==='guide'){
+     const [A,B]=path[node+1]
+     if(Math.hypot(x-A,y-B)<57)advance()
+    }
+   }
+   function key(k){
+    if(cleared)return false
+    if(child)return child.key(k)
+    if(verb==='collect'&&/^[123]$/.test(k)&&+k<=length)choose(focus=+k-1)
+    else if(verb==='collect'&&['ArrowLeft','ArrowRight'].includes(k))focus=(focus+length+(k==='ArrowLeft'?-1:1))%length
+    else if(k==='Enter'||k===' '){
+     if(verb==='collect')choose(focus)
+     else if(verb==='guide')advance()
+     else tap(300,170)
+    }else return false
+    return true
+   }
+   function shelf(){
+    for(let q=0;q<length;q++){
+     const k=rank(q),x=center(q),glint=(auto&&age>1.32||failures||cleared)&&k===j
+     const y=170+(instant?0:4*sin(age*2.9+q))
+     const edge=glint?sun:focus===q?milk:'#dfa576'
+     rect(x-79,87,158,203,base,23);rect(x-75,91,150,195,edge,20)
+     rect(x-71,95,142,187,grad(95,282,'#64376b','#ce6173','#ffd288'),17)
+     for(let d of [-1,1])star(x+d*55,119,6,edge)
+     oval(x,224,54,9,'#6a314d72');glow(x,y,66,glint?'#ffde66':'#ffe9ad')
+     props[k](x+(focus===q&&wrong&&!instant?6*sin(38*wrong):0),y,106)
+     rect(x-69,243,138,37,base,10);fitInk(steps[k].name,x,261,129,19,milk)
+     dot(x,90,19,base);dot(x,90,15,edge);fitInk(q+1,x,90,21,19,base)
+     if(auto&&age>1.88&&k===j&&!cleared)choose(q)
+    }
+   }
+   function route(){
+    for(let q=1;q<path.length;q++){
+     const [x,y]=path[q-1],[u,v]=path[q]
+     line(x,y,u,v,base,12);line(x,y,u,v,q<=node?pool:'#aa6084',7)
+     for(let h=1;h<8;h++)dot(mix(x,u,h/8),mix(y,v,h/8),2,milk)
+    }
+    for(let q=0;q<path.length;q++){
+     const [x,y]=path[q],lit=q===node+1
+     if(lit)glow(x,y,58,'#ffd05a')
+     dot(x,y,27,base);dot(x,y,23,q<=node?pool:lit?sun:plum)
+     if(lit)star(x,y,13+2*sin(age*5),milk)
+     else if(q<node)check(x,y,1.28)
+     else if(q>node)fitInk(q,x,y,24,20,milk)
+    }
+    const [x,y]=path[node]
+    glow(x,y,51,'#ffbc38');art(x,y,84)
+    for(const d of [-1,1]){
+     const X=300+215*d
+     oval(X,315,39,7,'#351d417a')
+     pilot(X,310,1.45,cleared?'cheer':d>0?'idle':'throw',-d,d>0)
+    }
+    if(!cleared&&auto&&age>.83*(node+1))advance()
+   }
+   function pendulum(){
+    if(!cleared){
+     swing=instant?[-.8,-.42,0,0,.42,.8,.42,0,0,-.42][floor(age*2.6)%10]:sin(age*(1.84-.15*min(4,failures))-PI/2)
+     X=300+swing*193;Y=232-94*swing*swing
+    }
+    const ready=timedHit()
+    line(300,67,X,Y,base,9);line(300,67,X,Y,sun,4)
+    dot(300,67,13,base);dot(300,67,8,sun)
+    glow(300,232,95,ready?'#ffcc47':'#d55b9a')
+    dot(300,232,59,base);dot(300,232,54,ready?sun:plum);dot(300,232,44,base)
+    for(let q=0;q<12;q++)dot(300+49*cos(q*PI/6),232+49*sin(q*PI/6),3,milk)
+    if(ready)for(let d of [-1,1])star(300+d*77,232,13,sun)
+    art(X,Y,97,swing*.18)
+    for(const d of [-1,1]){
+     const x=300+d*189
+     oval(x,292,37,7,'#351d417a');pilot(x,289,1.64,cleared?'cheer':'idle',-d,d>0)
+    }
+    if(auto&&age>1.7&&ready&&!cleared)finish(X,Y)
+   }
+   function draw(t,dt){
+    if(instant&&auto)dt=0
+    if(cleared){
+     pause+=dt
+     if(pause>.93&&j+1<length){j++;begin()}
+    }else age+=dt
+    wrong=max(0,wrong-dt)
+    if(child)child.draw(t,dt)
+    else if(verb==='collect')shelf()
+    else if(verb==='guide')route()
+    else pendulum()
+    banner()
+    if(!child){
+     rect(150,307,300,40,base,10);rect(154,311,292,32,plum,7)
+     fitInk(place,300,327,244,20,milk)
+     for(const d of [-1,1])star(300+132*d,327,6,sun)
+    }
+    if(cleared&&!child)stardust(caughtX,caughtY,instant?0:t,19,64,53)
+   }
+   begin()
+   return {tap,move,draw,key,solvedView:draw}
+  }
+  function preview(){
+   let game,clock=0
+   return (t,dt)=>{
+    if(t<1.5&&!instant)return cameo(t)
+    if(!game||clock>length*4.1){game=quest(gameAPI(),true);clock=0}
+    stage(g.id,t,i)
+    c.save();game.draw(clock,dt);c.restore();clock+=dt
+   }
+  }
+  return {...card,tip,goal,timed,directed:true,preview,build:api=>quest(api)}
+ }
+
  const calm=find||repair||share
  if(!claw&&!guard&&!basket&&!aim&&!calm)return card
  // Slower memories have no countdown. Each goal works with taps, a drag
@@ -374,13 +570,13 @@ function directGame(g,m){
    if(find)search()
    else if(repair)mend()
    else split()
-   sign(t,repair?tiles.filter((k,j)=>j===k).length:+won)
+   if(!api.quest)sign(t,repair?tiles.filter((k,j)=>j===k).length:+won)
   }
   return {draw,move,tap,key,solvedView:draw}
  }
 
  function build(api,auto=false){
-  if(calm)return puzzle(api,auto)
+  if(calm)return puzzle(api,auto||!!api.auto)
   let age=0,n=0,done=false,clock=12,depart=0,drop=0,success=false,paused=0,errors=0
   let x=300,X=190,Y=80,lead=0,flash=0,left=true,flying=0
   const tx=386,reach=()=>min(62,40+errors*6)
