@@ -12505,7 +12505,7 @@ registerNew({
  example:'You said the last soup dumpling was mine. We split it with the edges of two spoons, and all the soup went down my sleeve.',
  story:'Two rows of steamers go by our table one more time.',
  ending:'We both reach for the last one and split it in half.',
- goal:'Tap a belt or press 1 (top) or 2 (bottom) as the next bun reaches the chopsticks. Fill the ticket in pairs. A wrong filling costs that pair.',
+ goal:'Tap a belt on its mint cue, or press 1 for top and 2 for bottom. A wrong filling costs that pair.',
  demo:[[.48,300,139],[1.53,300,264],[2.45,300,267],[3.42,300,139],[4.25,300,263]],
  build(api){
   const k=studioKit(api),order=[0,2,0,1,2,0],lanes=[[0,1,0,1,0,1,1,0],[2,0,0,2,0,2,0,2]]
@@ -12515,9 +12515,14 @@ registerNew({
   function items(i,travel=p){
     return lanes[i].map((color,j)=>({color,j,x:mod(300+space*j+(i?160-travel:travel-58)+72,space*8)-72}))
   }
+  function withinReach(i,travel){
+    return items(i,travel).find(v=>abs(v.x-300)<(api.easy?47:36)&&(emptyUntil.get(8*i+v.j)||0)<=travel)
+  }
   function tap(x,y){
-    if(k.done||grab||delay>0||y<69)return
-    grab={i:y<208?0:1,u:0,bun:null}
+    if(k.done||grab||delay>0)return
+    const i=yy.findIndex(lane=>abs(y-lane)<=48)
+    if(i<0)return
+    grab={i,u:0,bun:null}
   }
   return {tap,key(name){if(!/^[12]$/.test(name))return false;tap(300,yy[+name-1]);return true},draw(t,dt,beat=dt){
     if(instant)t=0
@@ -12527,12 +12532,12 @@ registerNew({
       let a=grab;a.u+=dt
       if(a.u>=.12 && a.bun===null){
         const atClose=p-(a.u-.12)*speed
-        const b=items(a.i,atClose).find(v=>Math.abs(v.x-300)<(api.easy?47:36)&&(emptyUntil.get(8*a.i+v.j)||0)<=atClose)
+        const b=withinReach(a.i,atClose)
         a.bun=b||false
         if(!b || b.color!==order[n]){
           const resend=b&&n%2===1
           if(resend)n--
-          k.no(300,yy[a.i],!b?'Catch them between the chopsticks.':resend?'Wrong filling. Try that pair again.':'Find the bun in the highlighted box.')
+          k.no(300,yy[a.i],!b?'Too soon or too late. Wait for mint.':resend?'Wrong filling. Try that pair again.':'Find the bun in the highlighted box.')
           a.bun=false;delay=.63
         }else{
           emptyUntil.set(8*a.i+b.j,atClose+460)
@@ -12544,6 +12549,7 @@ registerNew({
     wood(85,'#905244','#e39a59','#6e303b')
     for(let i=0;i<2;i++){
       const y=yy[i],a=grab?.i===i?grab:null
+      const ready=!grab&&!delay&&n<6&&withinReach(i,p+.12*speed)?.color===order[n]
       rect(0,y-48,600,96,cocoa);rect(0,y-42,600,83,'#56516c')
       for(const b of items(i)){
         if(b.x< -54||b.x>654)continue
@@ -12564,8 +12570,12 @@ registerNew({
         rect(294+d*32,y-62,12,7,redJam)
       }
       if(a?.bun)bun(mix(a.bun.x,300,smooth(lift*3)),y-9-70*lift,1-lift*.65,a.bun.color,t)
-      repeat(2,j=>{const x=268+j*64;rect(x,y+42,6,11,honey)})
-      if(api.easy||!n)pulse(300,y-2,instant?0:t,honey,1.35)
+      repeat(2,j=>{const x=268+j*64;rect(x,y+40,6,12,ready?mint:honey)})
+      if(ready){
+        tag(300,y+34,94,'Tap now',mint,cocoa,16)
+        star(249,y+32,6,mint);star(351,y+32,6,mint)
+        pulse(300,y-2,instant?0:t,mint,1.35)
+      }
       const dir=i?-1:1
       for(let j=0;j<3;j++)for(let side of [-1,1]){
         const u=46+dir*j*12
@@ -12637,6 +12647,8 @@ registerNew({
     }
     steam(220,57,t,5)
     plaque(472,163,152,236,'#46777d')
+    const cold=heat<center-zone,hot=heat>center+zone
+    const instruction=!active?'Hold to start':cold?(fan?'Let go to warm':'Warming…'):hot?(fan?'Cooling…':'Hold to cool'):fan?'Fanning':'Warming'
     tag(472,74,116,k.done?'Ready!':ceilTime(10-roast),cocoa,milk,21)
     dot(472,163,66,cocoa);dot(472,163,59,'#23425b')
     if(k.done){
@@ -12654,8 +12666,7 @@ registerNew({
         oval(29,-8,25,13,'#3aa5a7');oval(27,-12,25,12,fan?mint:'#86d5cd')
       },rot+j*PI/2)
       dot(472,163,12,cocoa);dot(472,163,8,honey)
-      const cold=heat<center-zone,hot=heat>center+zone
-      tag(472,254,130,!active?'Hold to start':cold?(fan?'Let go':'Warming'):hot&&!fan?'Hold to cool':fan?'Fanning':'Warming',fan?honey:cocoa,fan?cocoa:milk,17)
+      tag(472,254,136,instruction,fan?honey:cocoa,fan?cocoa:milk,16)
     }
     plaque(300,326,500,42,cocoa)
     rect(66,316,468,20,'#e6654c',6);rect(66,316,468*center,20,'#5887d7',6)
@@ -12667,7 +12678,7 @@ registerNew({
       dot(coast,301,4,cocoa);dot(coast,301,2,milk)
     }
     rect(needle-5,307,10,37,cocoa);rect(needle-2,306,4,37,milk)
-    k.paint(beat,!active?'Hold to start the fan':heat>center+zone?'Too hot · Hold to cool':heat<center-zone?'Too cool · Let go to warm':'Just right · '+floor(roast)+' of 10 seconds')
+    k.paint(beat,!active?'Hold to start the fan':hot?'Too hot · '+instruction:cold?'Too cool · '+instruction:'Just right · '+floor(roast)+' of 10 seconds')
   }}
   function ceilTime(v){return max(0,Math.ceil(v))+' sec'}
  }
@@ -12688,7 +12699,9 @@ registerNew({
   const perm=[[2,0,3,1],[3,4,2,0,1],[4,2,5,1,3,0]],levels=[[3,1,0,2],[0,2,4,1,3],[1,3,4,0,5,2]]
   const colors=['#ffd35c','#fe846c','#96df82','#ffe9ad','#85f0da','#f5a2ca']
   let roundNo=0,live=levels[0].slice(),lift=null,flash=-1,ttl=0
-  const py=i=>184+(i-(perm[roundNo].length-1)/2)*(perm[roundNo].length===4?66:51)
+  const step=()=>perm[roundNo].length===4?66:51
+  const middle=()=> (perm[roundNo].length-1)/2
+  const py=i=>184+(i-middle())*step()
   const right=i=>perm[roundNo][i]
   function blockers(j){
     return live.slice(live.indexOf(j)+1).filter(i=>(j-i)*(right(j)-right(i))<0)
@@ -12697,15 +12710,15 @@ registerNew({
     if(lift||k.done)return
     const side=x<300
     if(Math.abs(x-300)<143){k.no(x,y,'Tap one end of the noodle at the rim.');return}
-    const distance=j=>Math.abs(py(side?j:right(j))-y)
-    const i=live.slice().sort((a,b)=>distance(a)-distance(b)).find(j=>distance(j)<=(api.easy?36:30)&&abs(x-(side?88:512))<56)
-    if(i===undefined)return
+    const endpoint=Math.round(middle()+(y-184)/step())
+    const i=side?endpoint:perm[roundNo].indexOf(endpoint)
+    if(!live.includes(i)||abs(y-py(endpoint))>(api.easy?36:30)||abs(x-(side?88:512))>=56)return
     const over=blockers(i)
     if(over.length){
       flash=over.at(-1)
       while(blockers(flash).length)flash=blockers(flash).at(-1)
       ttl=1.05
-      k.no(side?88:512,py(side?i:right(i)),'Another noodle crosses over it. Lift a marked end first.')
+      k.no(side?88:512,py(side?i:right(i)),'Another noodle crosses over it. Lift a glowing end first.')
     }else{
       lift={i,q:0};live.splice(live.indexOf(i),1);ttl=0
       k.ok(x,y,5-live.length,'Lifted cleanly!')
@@ -12715,11 +12728,11 @@ registerNew({
     if(instant)t=0
     ttl=max(0,ttl-beat)
     if(lift){
-      lift.q+=min(.28,beat)*2.5
+      lift.q+=min(.28,beat)*(instant?10:2.5)
       if(lift.q>=1){
         lift=null
         if(!live.length){
-          if(roundNo===2)k.finish()
+          if(roundNo===2)k.finish(.44,'Three bowls, ready to share.')
           else live=levels[++roundNo].slice()
         }
       }
@@ -12753,7 +12766,7 @@ registerNew({
       }
     }
     for(const j of live)paint(j,0)
-    if(lift)paint(lift.i,lift.q)
+    if(lift&&!instant)paint(lift.i,lift.q)
     tag(300,24,162,'Bowl '+(roundNo+1)+' of 3')
     k.paint(beat,'Tap a strand that lies on top · '+live.length+' left')
   }}
