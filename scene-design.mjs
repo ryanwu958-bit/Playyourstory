@@ -869,7 +869,7 @@ async function reserve(db,bucket,until,limit){
  const result=await db.prepare(`INSERT INTO gift_rate (bucket,hits,until_at) VALUES (?,1,?)
    ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits`)
    .bind(bucket,until,limit).first()
- return !!result
+ return result?.hits||0
 }
 async function allowance(env,request){
  const now=Math.floor(Date.now()/1000),slot=Math.floor(now/600)
@@ -1315,18 +1315,23 @@ export async function design(request,env,origin,readBody){
  const started=Date.now(),elapsed=()=>Date.now()-started
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),writing?19500:55000)
  try{
-  if(!await allowance(env,request))return failed('limit',429)
+  if(!await allowance(env,request))return response(429,{reason:'visitor',resetAt:(Math.floor(Date.now()/600000)+1)*600000})
+  let conserve=false
   async function run(instructions,input,format,effort,max_output_tokens,signal=abort.signal){
    const day=Math.floor(Date.now()/86400000)
    const limit=Number(env.PYS_SCENE_DAILY_LIMIT||300)
-   if(!Number.isSafeInteger(limit)||limit<=0||!await reserve(env.DB,'scene:day:'+day,(day+1)*86400,limit))return failed('limit',429)
+   if(!Number.isSafeInteger(limit)||limit<=0)return failed('configuration')
+   const used=await reserve(env.DB,'scene:day:'+day,(day+1)*86400,limit)
+   if(!used)return response(429,{reason:'daily',resetAt:(day+1)*86400000})
+   // Save the last fifth for essential design, art review and writing.
+   conserve=used>=limit*.8
    const reply=await fetch('https://api.openai.com/v1/responses',{
     method:'POST',redirect:'manual',signal,
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.PYS_OPENAI_KEY},
     body:JSON.stringify({model:'gpt-5.4-mini',store:false,reasoning:{effort},instructions,
      input:JSON.stringify(input),max_output_tokens,text:{format}})
    })
-   if(!reply.ok)return failed(reply.status===429?'limit':'provider',reply.status===429?429:503)
+   if(!reply.ok)return failed(reply.status===429?'provider_busy':'provider',reply.status===429?429:503)
    const result=await reply.json()
    if(result.status==='incomplete'&&result.incomplete_details?.reason==='max_output_tokens'&&effort!=='none'&&signal===abort.signal&&!signal.aborted){
     return run(instructions,input,format,'none',max_output_tokens)
@@ -1339,7 +1344,7 @@ export async function design(request,env,origin,readBody){
   // Extra passes use their own deadlines. A slow or rejected revision
   // never discards a validated draft or consumes the art pass's time.
   async function extra(ms,...args){
-   if(ms<=0||abort.signal.aborted)return
+   if(conserve||ms<=0||abort.signal.aborted)return
    const revision=new AbortController()
    const deadline=setTimeout(()=>revision.abort(),ms)
    const stop=()=>revision.abort()
