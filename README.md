@@ -10,10 +10,6 @@ The storefront, Lantern Flight editor and 206 games are in dist. The current pla
 
 The player keeps the 600 × 360 game coordinates independent of the canvas buffer. The buffer follows the display density with a pixel limit for mobile devices. The same pilot, companion and badge artwork runs in the game, previews and new downloads. The three-stop map uses crosswind.webp at scenery index 65. Keep this file in the preloader and the offline export alongside both flight backgrounds. Test the map on narrow displays, with long stop names and with reduced motion enabled.
 
-The opening scene (`prologue` in pixel-flight.js) sets up the letter. It is too dark to read, three lights are out, and each game brings one back. `gloom` draws the darkness, and `landing` lifts it a third at a time as the lanterns arrive. The scene names both people and, when every memory has a place, all three places. Skip intro is always available and a replay goes straight to the map.
-
-Characters and companions are plotted on one integer grid in `castSprites`. One sprite pixel is one playfield unit at scale 1. Finished frames are cached. Keep the `fly`, `friend`, `ropeHands` and `bust` signatures stable because the games call them directly. The storefront sprites and the animated layer over each painting live in dist/critters.js. Its light positions were traced from the paintings, so update them when a painting changes.
-
 ## Checkout
 
 One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
@@ -33,6 +29,10 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 ## Designing a game from a memory
 
 `scene-design.mjs` turns one memory into a plan. In order: a brief finds the heart (who did what to whom, and how it felt) and compares three concepts; a director picks the interaction; a reviewer hides the captions and asks whether the two people would recognize the moment, and can send it back once with the reason; a last pass edits the captions. Plain code then checks every claim against the sender's words. An unusual memory gets a simpler true scene, never an empty result.
+
+A memory without one specific detail is held back. The sender gets one question and three example answers to react to, and there is no skip. `rule` is what makes a scene theirs: a third person who was there, what the spill landed on, shaky hands, a speech cut short, the kindness that made a dog follow, the hours someone drove. Every part is quoted. Someone who has died is never staged.
+
+After each preview the sender answers "Is this the two of you?". The counts are `fit_yes`, `fit_almost` and `fit_no` in `pys_funnel`. The share of `fit_yes` is the number to improve.
 
 `vigil` is for staying with someone. `mishap` is for things that went wrong. A `journey` can have a `pursuer`. Each needs proof in the sender's own words.
 

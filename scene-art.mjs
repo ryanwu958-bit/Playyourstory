@@ -156,6 +156,7 @@ function sceneMotif({item,id,color,name='',source=''},body='',look){
   if(item==='book'&&/photo|album|picture book|相册|照片/.test(s))return 'album'
   if(item==='book'&&/music|piano|sheet|score|钢琴|乐谱/.test(s))return 'music'
   if(item==='glasses'&&/sunglasses|shades|墨镜|太阳镜/.test(s))return 'shades'
+  if(item==='shoes'&&/\bslippers?\b|拖鞋/.test(s))return 'slippers'
   if(item==='shoes'&&/\bboots?\b|雨靴|靴子/.test(s))return 'boots'
   if(item==='ring'&&/\b(?:ruby|emerald|sapphire|pearl)s?\b|红宝石|祖母绿|蓝宝石|珍珠/.test(s))
    return /ruby|红宝石/.test(s)?'ruby':/emerald|祖母绿/.test(s)?'emerald':/sapphire|蓝宝石/.test(s)?'sapphire':'pearl'
@@ -1014,6 +1015,13 @@ function makeSceneInk(item,color,motif){
       b(x-12,-28,21,53,base);b(x-9,-25,15,47,mid)
       o(x+4,17,15,11,base);o(x+4,16,12,8,mid);b(x-12,22,30,7,base);b(x-10,23,25,3,lo)
       b(x-10,-24,17,7,lo);b(x-8,-14,4,31,hi);shine(x+8,14)
+     }
+    }else if(motif==='slippers'){
+     // A soft open-backed pair, seen from the front.
+     for(const x of [-15,15]){
+      o(x,17,14,9,base);o(x,16,12,7,'#ffe9c9');o(x,6,14,17,base);o(x,6,11.5,14.5,'#f6d3ab')
+      f(base,x-14,4,x-11,-9,x,-13,x+11,-9,x+14,4,x+8,9,x-8,9);f(mid,x-11.5,4,x-9,-7,x,-10.5,x+9,-7,x+11.5,4,x+7,6.5,x-7,6.5)
+      l(hi,2,x-7,-5,x-2,-8,x+3,-8);l(milk,2.4,x-9,5,x,7.4,x+9,5)
      }
     }else for(let v of [-23,2]){
      f(base,-29,v,-10,v,3,v+6,21,v+8,30,v+15,30,v+23,-29,v+23)
@@ -4566,10 +4574,92 @@ function illustratedBeat(t,finish){
  }
 
  // A side-scrolling trip in three legs. All geometry and input stay local.
+  // Whoever ran after them. A costume and an expression, never a likeness.
+  // Feet at y. The same two-stride run as the pilots, drawn a little taller.
+  function figure(who,x,y,t,s=1,near=0,rest=false,shock=false){
+   const ink='#241e3c',ivory='#fff8e4',gold='#ffcf55',rose='#fc6e67',wrap=(v,n)=>(v%n+n)%n
+   const look=who.look,cross=who.mood==='cross',fun=who.mood==='playful'
+   const T=instant?0:t*11,leg=rest?0:sin(T),hop=rest?0:abs(cos(T))*3
+   c.save();c.translate(round(x),round(y));c.scale(s,s)
+   oval(0,1,25,5,'#160e335e')
+   if(look==='dog'||look==='cat'||look==='goose'){
+    c.translate(0,-hop)
+    if(look==='goose'){
+     for(const d of [-1,1]){line(d*5,-10,d*5+leg*d*7,-1,ink,5);line(d*5,-10,d*5+leg*d*7,-1,'#ff9b3d',2.4);rect(d*5+leg*d*7-3,-2,8,4,'#ff9b3d')}
+     poly(ink,-27,-24,-34,-34,-15,-30);oval(-4,-20,23,15,ink);oval(-4,-21,20,12,ivory);oval(-8,-24,13,7,'#e4d9e6')
+     line(10,-26,15,-47,ink,14);line(10,-26,15,-47,ivory,9);dot(17,-50,10,ink);dot(17,-50,7.4,ivory)
+     poly(ink,22,-56,38,-49,22,-43);poly('#ff9b3d',23,-53,35,-49,23,-46);dot(19,-52,1.9,ink)
+     if(cross)line(14,-57,22,-54,ink,2.4)
+    }else{
+     const [hi,fur,deep]=sceneFur(sceneCoat(look,m.body||'',look==='cat'?'orange':'brown'))
+     for(const d of [-13,-7,8,14]){const k=(d%2?1:-1)*leg*7;line(d,-13,d+k,-2,ink,7);line(d,-13,d+k,-2,deep,3.6)}
+     line(-18,-20,-31,-31+leg*3,ink,8);line(-18,-20,-31,-31+leg*3,fur,4)
+     oval(-1,-18,21,12,ink);oval(-1,-19,18.4,9.4,fur);oval(-4,-23,12,4,hi)
+     makeSceneInk(look,'brown',sceneCoat(look,m.body||'',look==='cat'?'orange':'brown'))?.prop(17,-31,33)
+    }
+   }else{
+    const coat={waiter:['#fffaf0','#d9c9d6'],chef:['#fffaf0','#dccfda'],guard:['#4866b0','#2c3d78'],person:['#7a8f6a','#4d6350'],parent:['#b0604f','#7d3d42'],elder:['#7f86a8','#565c80']}[look]
+    const pants={waiter:'#2f2a4a',chef:'#5a6484',guard:'#263058',person:'#55486b',parent:'#4b4a66',elder:'#5b5468'}[look]
+    for(const d of [-1,1]){
+     const kx=d*5+leg*d*7,fy=-3-max(0,leg*d)*5
+     line(d*5,-17,kx,fy,ink,10);line(d*5,-17,kx,fy,pants,5.4)
+     rect(kx-5,fy-1,13,6,ink,3);rect(kx-3,fy,9,3,'#6b3a3f',1)
+    }
+    c.translate(0,-hop*.7)
+    // Back arm, torso, then the front arm with whatever the costume carries.
+    line(-10,-33,-20,-26+leg*5,ink,9);line(-10,-33,-20,-26+leg*5,coat[1],5)
+    rect(-14,-40,28,27,ink,8);rect(-11,-38,22,23,coat[0],6);rect(-11,-38,6,23,coat[1],5)
+    if(look==='waiter'){
+     poly('#342b52',-11,-37,-2,-37,1,-24,-2,-14,-11,-14);poly('#342b52',11,-37,4,-37,1,-24,4,-14,11,-14)
+     poly(rose,-6,-38,0,-35,-6,-31);poly(rose,8,-38,2,-35,8,-31);rect(-9,-17,20,7,ink,2);rect(-8,-17,18,6,ivory,2)
+    }else if(look==='chef'){
+     for(const v of [-33,-26,-19]){dot(-2,v,1.6,ink);dot(5,v,1.6,ink)}
+     poly(rose,-7,-39,9,-39,1,-31)
+    }else if(look==='guard'){rect(-11,-22,22,4,ink);rect(-1,-22,5,4,gold);star(5,-31,4,gold)}
+    else{rect(-1,-38,3,23,coat[1]);dot(0,-29,1.7,ink);dot(0,-21,1.7,ink)}
+    const wave=rest?0:sin(T*.5)*3,hx=22,hy=rest&&!shock?-24:-46+wave
+    line(10,-33,hx,hy,ink,9);line(10,-33,hx,hy,coat[0],5);dot(hx,hy,5.6,ink);dot(hx,hy,3.6,'#f3b48c')
+    if(!rest&&(look==='waiter'||look==='person'&&fun===false)){
+     // An unpaid bill reads instantly for a waiter. Other people just reach out.
+     if(look==='waiter'){
+      c.save();c.translate(hx+3,hy-11);c.rotate(.14*sin(T*.5));rect(-8,-13,17,24,ink,2);rect(-6,-11,13,20,ivory)
+      for(const v of [-8,-4,0])rect(-4,v,9,1.6,'#a58a9c');rect(0,4,5,2.4,rose);c.restore()
+     }
+    }
+    if(look==='chef'&&!rest){line(hx,hy,hx+6,hy-17,ink,5);line(hx,hy,hx+6,hy-17,'#d79b64',2.4);oval(hx+7,hy-20,6,7,ink);oval(hx+7,hy-20,3.8,5,'#e9b782')}
+    // Large head, matching the pilots, with a readable mood.
+    dot(0,-54,17.5,ink);dot(0,-54,15,'#f3b48c');oval(-5,-51,8,10,'#dd8f70');oval(2,-55,12,12,'#f7c19b')
+    if(look==='chef'){rect(-14,-78,28,14,ink,7);dot(-9,-78,9,ink);dot(9,-78,9,ink);dot(0,-82,10,ink);rect(-11,-76,22,11,ivory,4);dot(-9,-78,6.5,ivory);dot(9,-78,6.5,ivory);dot(0,-82,7.5,ivory);rect(-13,-68,26,5,ink);rect(-11,-67,22,3,'#e2d6df')}
+    else if(look==='guard'){rect(-17,-72,34,11,ink,5);rect(-14,-70,28,7,'#4866b0',3);rect(2,-63,19,5,ink,2);star(1,-67,4,gold)}
+    else{
+     const hair=look==='waiter'?'#3a2540':look==='elder'?'#e6e0ea':look==='parent'?'#4a3140':'#8a4a36'
+     poly(ink,-19,-50,-19,-64,-11,-74,6,-75,17,-67,18,-57,9,-63,-7,-61,-13,-50)
+     poly(hair,-16,-52,-16,-63,-9,-71,5,-72,14,-66,15,-61,8,-66,-9,-63,-13,-55)
+    }
+    if(look==='parent'||look==='elder'){for(const d of [-1,1]){dot(5+d*6.4,-53,5.6,ink);dot(5+d*6.4,-53,3.9,'#fff6e6')};line(3,-53,7,-53,ink,1.6)}
+    for(const d of [-1,1]){
+     dot(5+d*6,-53,2.5,ink);dot(4.4+d*6,-54,.9,ivory)
+     if(cross)line(5+d*3,-57.5,5+d*10,-61,ink,2.8)
+    }
+    if(look==='waiter'){line(1,-46.5,5,-48.5,ink,3);line(5,-48.5,10,-46.5,ink,3)}
+    if(cross&&look!=='waiter')line(1,-44,9,-45,ink,2.4)
+    else if(shock){oval(5,-44,3.4,4.6,ink);oval(5,-43.4,1.8,2.8,'#c94f5e');for(const d of [-1,1])line(5+d*3,-61,5+d*9,-62.5,ink,2.2)}
+    else if(!cross){line(1,-46,5,-43,ink,2);line(5,-43,10,-46,ink,2)}
+    oval(-4,-47,3,1.8,'#ff8d80');oval(13,-47,2.4,1.8,'#ff8d80')
+   }
+   c.restore()
+   if(!rest&&cross&&!instant){
+    // Two puffs of steam. They grow when the gap closes.
+    for(const d of [-1,1]){const q=wrap(t*1.6+(d>0?.5:0),1);dot(x+d*(17+q*9)*s,y-(74+q*9)*s,(2+3*q)*(1-q*.6)*s*(1+near*.6),'#fff6eccc')}
+   }
+   if(near>.6)for(const d of [-1,0,1])line(x+(25+abs(d)*-3)*s,y-(66+d*9)*s,x+(33-abs(d)*3)*s,y-(69+d*13)*s,gold,3)
+  }
  // It wobbles, they try, and it goes anyway. The outcome is the punchline,
  // so nobody can lose and nobody can prevent it.
  if(mode==='mishap'&&p.mishap){
-  const {fate,beats}=p.mishap,sink=fate==='sink'
+  const {fate,beats}=p.mishap,sink=fate==='sink',rule=p.rule||{}
+  const struck=rule.struck&&makeSceneInk(rule.struck.item,rule.struck.color,sceneMotif(rule.struck,m.body))?.prop
+  const {witness,talk}=rule,nervous=rule.nerves==='shaky'
   const zh=/[\u3400-\u9fff]/.test(beats.join('')),tr=(a,b)=>zh?b:a
   const tip=tr('Tap the high side to level it.','点翘起来的那一边，把它压平。')
   const goal=tr('Tap the left or right side to keep it level. It will wobble more and more. Arrow keys work too.','点左边或右边，让它保持平稳。它会越晃越厉害。也可以用左右方向键。')
@@ -4591,8 +4681,26 @@ function illustratedBeat(t,finish){
    rect(0,y,600,360-y,'#2c6f93e0');rect(0,y,600,4,'#c9f6ff')
    for(let j=0;j<34;j++){const x=((j*61-t*34)%640+640)%640-20;rect(x,y+10+(j*17)%(350-y),14+j%12,2,'#9fe6f266')}
   }
+  // Somebody was in the middle of saying something. The lines fill in like
+  // handwriting, and the last one is never finished. No invented words.
+  function speech(x,y,q,u,t){
+   const gone=cap(u*2.2,0,1)
+   if(gone>=1)return
+   c.save();c.translate(x,y-20*gone);c.globalAlpha=1-gone
+   rect(-66,-62,132,64,base,15);poly(base,-14,0,14,0,x<300?18:-18,17);rect(-62,-58,124,56,'#fffaf0',12);poly('#fffaf0',-9,-3,9,-3,x<300?14:-14,11)
+   const goal=2.62*q
+   for(let j=0;j<3;j++){
+    const len=cap(goal-j,0,1)*98
+    for(let k=0;k<len;k+=4)rect(-49+k,-46+j*17+(instant?0:1.5*sin(k*.45+j)),3.4,3.4,j===2?'#b56a77':'#5d3b57')
+    if(goal>j&&goal<j+1&&!u){dot(-49+len,-45+j*17,3.6,ruby)}
+   }
+   if(u)rect(-49+.62*98+4,-12,18,4,ruby)
+   c.restore()
+  }
   // angle in radians, u is how far the ending has run from 0 to 1
-  function scenery(t,angle,u,calm){
+  const talker=talk?(/\byour?\b|你/iu.test(talk.source)?-1:1):0
+  function scenery(t,angle,u,calm,q=.4,shake=0){
+   if(shake&&!instant&&!u)angle+=shake*.045*sin(t*41)+shake*.02*sin(t*67)
    const drop=ease(cap(u*1.25,0,1)),laugh=u>.72||calm===2
    if(sink){
     const level=276,down=drop*62
@@ -4602,12 +4710,24 @@ function illustratedBeat(t,finish){
     for(const d of [-1,1])pilot(d*82,-6,1.6,laugh?'cheer':'idle',-d,d>0)
     c.restore()
     water(t,level+10)
+    if(talker)speech(300+talker*82,level-96+down,q,u,t)
     if(u>.1)for(let j=0;j<14;j++){const q=((instant?.4:t*.9)+j*.17)%1;dot(300+(j-6.5)*24+6*sin(j+t*3),level+58-56*q,2+4*q,'#e6fbffb0')}
     return
    }
    oval(300,floorY+8,232,17,'#1d103066')
+   const landX=300+seedling*(witness?74:102)
+   if(witness){
+    // Standing behind the tray, right where it is about to go wrong.
+    figure({...witness,mood:'neutral'},landX,floorY-14,t,1.78,0,true,u>.3)
+   }
+   if(struck){const pop=u>.55&&u<.8?-9*sin((u-.55)/.25*PI):0;struck(landX,floorY-10+pop,witness?50:58,0,t)}
    for(const d of [-1,1])pilot(300+d*196,floorY+4,1.9,laugh?'cheer':u>.05?'jump':'throw',-d,d>0)
-   const pivot=floorY-66
+   if(talker)speech(300+talker*150,floorY-104,q,u,t)
+   if(nervous&&!u){
+    // Hearts beat faster and sweat flies, more with every correction.
+    for(let j=0;j<3;j++){const k=(((instant?.3:t*(1+shake))+j*.33)%1),X=300-196+(j-1)*17;oval(X,floorY-104-22*k,2.6,4,'#a7e6ff'+round((1-k)*230).toString(16).padStart(2,'0'))}
+   }
+   const pivot=floorY-(witness?52:66)
    if(u<=0){
     // One long tray between them.
     c.save();c.translate(300,pivot);c.rotate(angle)
@@ -4618,7 +4738,7 @@ function illustratedBeat(t,finish){
     c.restore();return
    }
    c.save();c.translate(300,pivot+drop*46);c.rotate(seedling*(.34+drop*.24));rect(-150,-2,300,17,base,8);rect(-146,1,292,10,'#c77a4b',5);c.restore()
-   const x=300+seedling*(56+drop*46),y=pivot-36+drop*(floorY-pivot+10)-(drop>=1?0:46*sin(PI*drop))
+   const x=300+seedling*((witness?30:56)+drop*(witness?48:46)),y=pivot-36+drop*(floorY-pivot+10)-(drop>=1?0:46*sin(PI*drop))
    if(fate==='break'&&drop>=.98){
     for(const d of [-1,1]){c.save();c.translate(x+d*21,y);c.rotate(d*.34);c.beginPath();c.rect(d<0?-42:0,-44,42,88);c.clip();prop(0,0,70,0,t);c.restore()}
     for(let j=0;j<7;j++)poly(j%2?sun:milk,x-52+j*17,floorY-2,x-46+j*17,floorY-11,x-41+j*17,floorY-1)
@@ -4630,14 +4750,17 @@ function illustratedBeat(t,finish){
    if(drop>=1&&u<.9)for(let j=0;j<8;j++){const a=j*PI/4;line(x+38*cos(a),floorY-26+26*sin(a),x+54*cos(a),floorY-26+37*sin(a),sun,4)}
   }
   function hold(api,auto=false){
-   let q=0,angle=.05*seedling,speed=0,end=0,done=false,saves=0,whoa=0,after=0
-   const push=d=>{if(done||q>=1)return;speed+=d*.62;if(abs(angle)>.12)saves++}
+   let q=0,angle=.05*seedling,speed=0,end=0,done=false,saves=0,whoa=0,after=0,shake=nervous?.35:0
+   // Being nervous is the rule. Every hurried correction makes hands shake
+   // harder, and a breath in between settles them.
+   const push=d=>{if(done||q>=1)return;speed+=d*(nervous?.62+.5*shake*sin(q*60):.62);if(nervous)shake=min(2.6,shake+.42);if(abs(angle)>.12)saves++}
    function tap(x){push(x<300?-1:1)}
    function key(k){if(k==='ArrowLeft')push(-1);else if(k==='ArrowRight')push(1);else if(k===' '||k==='Enter')push(angle>0?-1:1);else return false;return true}
    function draw(t,dt){
     if(instant&&auto)dt=0
     if(q<1){
      q=min(1,q+dt/total)
+     if(nervous)shake=max(.35+q*.9,shake-dt*.55)
      if(instant)angle=.14*seedling*(floor(q*8)%2?1:-1)*(.4+q)
      else{
       const rough=(api.easy?.6:1)*(.5+q*1.5)
@@ -4653,11 +4776,11 @@ function illustratedBeat(t,finish){
      if(end>=1){done=true;api.win()}
     }else after+=dt
     whoa=max(0,whoa-dt)
-    scenery(t,angle,end,0)
+    scenery(t,angle,end,0,q,shake)
     const span=total/beats.length,n=min(beats.length-1,floor(q*total/span)),at=q*total-n*span
     caption(beats[n],end?1:min(1,at/.4))
     if(!end){
-     const hint=whoa?tr('Whoa!','哎呀！'):q>.86?tr('Oh no...','完了完了……'):tr('Keep it level','稳住')
+     const hint=nervous&&shake>1.7?tr('Breathe. Slower.','深呼吸，慢一点'):whoa?tr('Whoa!','哎呀！'):q>.86?tr('Oh no...','完了完了……'):tr('Keep it level','稳住')
      rect(205,322,190,31,base,10);fitInk(hint,300,338,172,18,whoa||q>.86?sun:milk)
      const side=angle>0?1:-1
      if(abs(angle)>.13||auto||q<.12){const x=300-side*244;glow(x,188,34,'#ffd064');dot(x,188,21,base);dot(x,188,18,sun);poly(base,x-8,184,x+8,184,x,197)}
@@ -4669,7 +4792,7 @@ function illustratedBeat(t,finish){
   function postcard(t,finish=false){
    if(instant)t=0
    stage(g.id,t,i,0,paperArt?.sky);worldInk(t)
-   scenery(t,.13*sin(t*2.4),finish?1:0,finish?2:0)
+   scenery(t,.13*sin(t*2.4),finish?1:0,finish?2:0,.45,nervous?.8:0)
    if(!finish){rect(174,14,252,42,base,12);fitInk(place,300,35,224,22,milk)}
   }
   function preview(){
@@ -4686,7 +4809,9 @@ function illustratedBeat(t,finish){
   // Staying is the whole game. Press and hold, and the hours go by. Letting
  // go only pauses the night. Nothing is scored and nothing can be lost.
  if(mode==='vigil'&&p.vigil){
-  const {together,from,to,beats}=p.vigil
+  const {together,from,to,beats}=p.vigil,rule=p.rule||{}
+  const seat=rule.seat&&rule.seat!=='none'?rule.seat:'',ride=rule.road||null
+  const rideArt=ride&&makeSceneInk({car:'car',train:'train',plane:'plane',bike:'bike',bus:'bus'}[ride.by]||'car','blue','')?.prop
   const zh=/[\u3400-\u9fff]/.test(beats.join('')),tr=(a,b)=>zh?b:a
   const apart=together==='apart',sky0=paperArt?.sky
   const tip=tr('Press and hold. Stay as long as it takes.','按住屏幕，一直陪着。')
@@ -4699,6 +4824,30 @@ function illustratedBeat(t,finish){
   // Most vigils pass through the dark, even from dusk to dawn.
   const steps=from==='night'?['night',to]:to==='night'?[from,'night']:[from,'night',to]
   const span=4.4,total=beats.length*span+1.4
+  // Holding also covers the distance. One milestone for each hour they came.
+  const miles=ride?({two:2,three:3,four:4,five:5,six:6,seven:7,eight:8}[String(ride.length).toLowerCase().match(/[a-z]+/)?.[0]]||+(String(ride.length).match(/\d/)?.[0]||0)||({两:2,三:3,四:4,五:5,六:6,七:7,八:8}[String(ride.length)[0]])||3):0
+  const roadTime=ride?2.2+miles*.95:0
+  function road(q,t,held){
+   const far=q*(miles*420),sky=mix(0,1,q)
+   rect(0,0,600,360,grad(0,250,'#3a2c66',q>.6?'#e98a7c':'#b8627f'))
+   for(let j=0;j<30;j++)star((j*173)%590+5,(j*47)%118+8,1.3+j%3*.6,'#fff2c0aa')
+   for(const [k,h,col] of [[.12,64,'#54407e'],[.3,40,'#3d2f63']])for(let x=-40;x<640;x+=8){const w=x+far*k;rect(x,236-h-18*sin(w*.011)-9*sin(w*.027),9,150,col)}
+   rect(0,236,600,124,'#2b2347');rect(0,236,600,4,'#d99a7a')
+   for(let j=0;j<9;j++){const x=((j*86-far)%774+774)%774-90;rect(x,296,46,6,'#ffe3a8')}
+   for(let j=0;j<5;j++){const x=((j*170-far*1.15)%850+850)%850-120;rect(x,150,5,92,'#1d1735');rect(x-2,146,30,6,'#1d1735');glow(x+25,158,42,'#ffc766');rect(x+17,151,14,6,'#ffe9a8')}
+   for(let j=1;j<=miles;j++){
+    const x=330+j*420-160-far
+    if(x<-70||x>680)continue
+    rect(x-3,196,6,50,'#1d1735');rect(x-29,164,58,36,'#1d1735',7);rect(x-26,167,52,30,q*miles>=j-.4?'#ffd064':'#3d8f80',5);fitInk(String(j),x,183,40,22,q*miles>=j-.4?base:milk)
+   }
+   if(ride.by==='walk'||ride.by==='run'){pilot(215,308,2,held?'run':'idle',1,false)}
+   else{oval(222,306,74,9,'#120c26aa');glow(312,284,held?64:30,'#fff0b5');rideArt(222,268+(held&&!instant?1.4*sin(t*17):0),128,0,t)}
+  }
+  function bench(x,y){
+   if(seat==='steps')for(let k=0;k<3;k++){rect(x-118-k*24,y-24+k*15,236+k*48,17,base,3);rect(x-115-k*24,y-21+k*15,230+k*48,11,['#d8a27c','#c48a69','#b0775a'][k],2);rect(x-115-k*24,y-21+k*15,230+k*48,3,'#f6cda3')}
+   else if(seat==='bench'){for(const d of [-1,1])rect(x+d*92-5,y-14,10,34,base,2);for(const [v,h] of [[-54,12],[-36,12],[-14,14]]){rect(x-118,y+v,236,h,base,4);rect(x-115,y+v+3,230,h-6,'#c7794c',2)}}
+   else if(seat==='curb'){rect(0,y-13,600,34,base);rect(0,y-10,600,12,'#d9cfd6');rect(0,y+2,600,16,'#8f8398');for(let k=0;k<8;k++)rect(k*82+10,y-10,3,28,'#6f6279')}
+  }
   function air(q){
    const f=cap(q,0,.9999)*(steps.length-1),k=floor(f),u=smooth(f-k)
    const a=hours[steps[k]],b=hours[steps[k+1]]
@@ -4751,16 +4900,19 @@ function illustratedBeat(t,finish){
    else fitInk(a,300,y+1,472,22,base)
    c.restore()
   }
-  function room(q,t,held,done){
+  // The first few seconds show one of them alone, and the other arriving.
+  function room(q,t,held,done,came=1){
    const dark=air(q)
    heavens(q,t,dark)
    const breathe=instant?0:sin(t*1.5),warm=held||done?1:.55
    const gapX=apart?178:38,floorY=274
+   if(seat&&!apart)bench(300,floorY-2)
    if(!apart){glow(300,floorY-40,150*warm,'#ffb65d');oval(300,floorY+2,96,12,'#1d103055')}
    for(const d of [-1,1]){
     const x=300+d*gapX
     if(apart){glow(x,floorY-34,86*warm,d<0?'#ffb65d':'#ffa27c');oval(x,floorY+2,58,10,'#1d103066')}
-    pilot(x,floorY,1.86+.012*breathe,'idle',-d,d>0)
+    const walker=ride&&d<0&&came<1,px=walker?mix(-60,x,smooth(came)):x
+    pilot(px,floorY-(seat==='steps'?14:0),1.86+.012*breathe,walker?'run':'idle',walker?1:-d,d>0)
    }
    if(apart){
     // Each of them holds the same object, lit from inside.
@@ -4768,14 +4920,14 @@ function illustratedBeat(t,finish){
     thread(q,t,300-gapX+66,300+gapX-66,floorY-62)
    }else{
     // Sitting together, the lights make an arch over both of them.
-    thread(q,t,166,434,floorY-62,-86)
+    if(came>=1)thread(q,t,166,434,floorY-62,-86)
     const y=floorY-116+2*breathe
-    glow(300,y,34*warm,'#ffe3a0');prop(300,y,38,0,t)
+    if(came>=1){glow(300,y,34*warm,'#ffe3a0');prop(300,y,38,0,t)}
    }
    accents.slice(0,2).forEach((bit,k)=>bit.draw(k?548:52,floorY-6,38,0,t))
   }
   function stay(api,auto=false){
-   let q=0,held=false,credit=0,idle=0,shown=0,done=false,after=0
+   let q=0,held=false,credit=0,idle=0,shown=0,done=false,after=0,trip=ride?0:1,came=ride?0:1
    const say=s=>api.say(s)
    const line=()=>min(beats.length-1,floor(q*total/span))
    function tap(){if(done)return;held=true;credit=max(credit,.35);idle=0}
@@ -4790,11 +4942,21 @@ function illustratedBeat(t,finish){
     if(instant&&auto)dt=0
     const on=held||credit>0||auto
     if(!done){
-     if(on){q=min(1,q+dt/total);credit=max(0,credit-dt);shown=min(1,shown+dt*1.8);idle=0}
+     if(on&&trip<1){trip=min(1,trip+dt/roadTime);credit=max(0,credit-dt);shown=1;idle=0}
+     else if(on&&came<1){came=min(1,came+dt/(instant?.1:1.5));credit=max(0,credit-dt);shown=1;idle=0}
+     else if(on){q=min(1,q+dt/total);credit=max(0,credit-dt);shown=min(1,shown+dt*1.8);idle=0}
      else{idle+=dt;shown=max(.42,shown-dt*.7)}
      if(q>=1){done=true;api.win()}
     }else after+=dt
-    room(instant&&auto?.62:q,t,on,done)
+    if(trip<1){
+     road(instant&&auto?.5:trip,t,on)
+     words(ride.source,on||trip?1:0,60)
+     if(!on){rect(132,298,336,40,'#241536e6',14);fitInk(trip?tr('Keep going. Hold.','继续开，按住'):tr('Hold to go to them','按住，去找对方'),300,319,312,20,'#ffe9b0')}
+     if(!trip&&!instant){const r=(t*.7)%1;c.save();c.globalAlpha=(1-r)*.85;dot(222,268,30+40*r,'#fff3cf44');c.restore()}
+     return
+    }
+    room(instant&&auto?.62:q,t,on,done,came)
+    if(came<1)return
     const at=q*total-line()*span,fade=done?1:cap(min(at/.55,1),0,1)
     words(beats[line()],fade*shown*(q>0||auto?1:0))
     if(!done&&!on&&(q===0||idle>1.1)){
@@ -4832,6 +4994,11 @@ function illustratedBeat(t,finish){
  if(mode==='journey'&&p.journey){
   const {travel,destination,beats}=p.journey
   const runner=p.journey.pursuer||null
+  // It came along because somebody was kind to it first. So the game starts
+  // with that kindness, and a good turn brings it closer instead of away.
+  const gift=runner&&p.rule?.gift||null,friend=!!gift&&runner.mood!=='cross'
+  const giftArt=gift&&makeSceneInk(gift.item,gift.color,sceneMotif(gift,m.body))?.prop
+  const zhRun=/[\u3400-\u9fff]/.test(beats.join(''))
   const trainRide=travel==='train',boat=travel==='boat',air=travel==='flight',bike=travel==='bike',car=travel==='road'
   const {light,sky}=paperArt||{}
   const rain=sky==='rain',snow=sky==='snow',night=light==='night'||sky==='stars',twilight=light==='dusk'||light==='dawn'
@@ -5182,84 +5349,7 @@ function illustratedBeat(t,finish){
    }
    c.restore()
   }
-  // Whoever ran after them. A costume and an expression, never a likeness.
-  // Feet at y. The same two-stride run as the pilots, drawn a little taller.
-  function chaser(x,y,t,s=1,near=0,rest=false){
-   if(!runner)return
-   const look=runner.look,cross=runner.mood==='cross',fun=runner.mood==='playful'
-   const T=instant?0:t*11,leg=rest?0:sin(T),hop=rest?0:abs(cos(T))*3
-   c.save();c.translate(round(x),round(y));c.scale(s,s)
-   oval(0,1,25,5,'#160e335e')
-   if(look==='dog'||look==='cat'||look==='goose'){
-    c.translate(0,-hop)
-    if(look==='goose'){
-     for(const d of [-1,1]){line(d*5,-10,d*5+leg*d*7,-1,ink,5);line(d*5,-10,d*5+leg*d*7,-1,'#ff9b3d',2.4);rect(d*5+leg*d*7-3,-2,8,4,'#ff9b3d')}
-     poly(ink,-27,-24,-34,-34,-15,-30);oval(-4,-20,23,15,ink);oval(-4,-21,20,12,ivory);oval(-8,-24,13,7,'#e4d9e6')
-     line(10,-26,15,-47,ink,14);line(10,-26,15,-47,ivory,9);dot(17,-50,10,ink);dot(17,-50,7.4,ivory)
-     poly(ink,22,-56,38,-49,22,-43);poly('#ff9b3d',23,-53,35,-49,23,-46);dot(19,-52,1.9,ink)
-     if(cross)line(14,-57,22,-54,ink,2.4)
-    }else{
-     const [hi,fur,deep]=sceneFur(sceneCoat(look,m.body||'',look==='cat'?'orange':'brown'))
-     for(const d of [-13,-7,8,14]){const k=(d%2?1:-1)*leg*7;line(d,-13,d+k,-2,ink,7);line(d,-13,d+k,-2,deep,3.6)}
-     line(-18,-20,-31,-31+leg*3,ink,8);line(-18,-20,-31,-31+leg*3,fur,4)
-     oval(-1,-18,21,12,ink);oval(-1,-19,18.4,9.4,fur);oval(-4,-23,12,4,hi)
-     makeSceneInk(look,'brown',sceneCoat(look,m.body||'',look==='cat'?'orange':'brown'))?.prop(17,-31,33)
-    }
-   }else{
-    const coat={waiter:['#fffaf0','#d9c9d6'],chef:['#fffaf0','#dccfda'],guard:['#4866b0','#2c3d78'],person:['#7a8f6a','#4d6350']}[look]
-    const pants={waiter:'#2f2a4a',chef:'#5a6484',guard:'#263058',person:'#55486b'}[look]
-    for(const d of [-1,1]){
-     const kx=d*5+leg*d*7,fy=-3-max(0,leg*d)*5
-     line(d*5,-17,kx,fy,ink,10);line(d*5,-17,kx,fy,pants,5.4)
-     rect(kx-5,fy-1,13,6,ink,3);rect(kx-3,fy,9,3,'#6b3a3f',1)
-    }
-    c.translate(0,-hop*.7)
-    // Back arm, torso, then the front arm with whatever the costume carries.
-    line(-10,-33,-20,-26+leg*5,ink,9);line(-10,-33,-20,-26+leg*5,coat[1],5)
-    rect(-14,-40,28,27,ink,8);rect(-11,-38,22,23,coat[0],6);rect(-11,-38,6,23,coat[1],5)
-    if(look==='waiter'){
-     poly('#342b52',-11,-37,-2,-37,1,-24,-2,-14,-11,-14);poly('#342b52',11,-37,4,-37,1,-24,4,-14,11,-14)
-     poly(rose,-6,-38,0,-35,-6,-31);poly(rose,8,-38,2,-35,8,-31);rect(-9,-17,20,7,ink,2);rect(-8,-17,18,6,ivory,2)
-    }else if(look==='chef'){
-     for(const v of [-33,-26,-19]){dot(-2,v,1.6,ink);dot(5,v,1.6,ink)}
-     poly(rose,-7,-39,9,-39,1,-31)
-    }else if(look==='guard'){rect(-11,-22,22,4,ink);rect(-1,-22,5,4,gold);star(5,-31,4,gold)}
-    else{rect(-1,-38,3,23,coat[1]);dot(0,-29,1.7,ink);dot(0,-21,1.7,ink)}
-    const wave=rest?0:sin(T*.5)*3,hx=22,hy=rest?-24:-46+wave
-    line(10,-33,hx,hy,ink,9);line(10,-33,hx,hy,coat[0],5);dot(hx,hy,5.6,ink);dot(hx,hy,3.6,'#f3b48c')
-    if(!rest&&(look==='waiter'||look==='person'&&fun===false)){
-     // An unpaid bill reads instantly for a waiter. Other people just reach out.
-     if(look==='waiter'){
-      c.save();c.translate(hx+3,hy-11);c.rotate(.14*sin(T*.5));rect(-8,-13,17,24,ink,2);rect(-6,-11,13,20,ivory)
-      for(const v of [-8,-4,0])rect(-4,v,9,1.6,'#a58a9c');rect(0,4,5,2.4,rose);c.restore()
-     }
-    }
-    if(look==='chef'&&!rest){line(hx,hy,hx+6,hy-17,ink,5);line(hx,hy,hx+6,hy-17,'#d79b64',2.4);oval(hx+7,hy-20,6,7,ink);oval(hx+7,hy-20,3.8,5,'#e9b782')}
-    // Large head, matching the pilots, with a readable mood.
-    dot(0,-54,17.5,ink);dot(0,-54,15,'#f3b48c');oval(-5,-51,8,10,'#dd8f70');oval(2,-55,12,12,'#f7c19b')
-    if(look==='chef'){rect(-14,-78,28,14,ink,7);dot(-9,-78,9,ink);dot(9,-78,9,ink);dot(0,-82,10,ink);rect(-11,-76,22,11,ivory,4);dot(-9,-78,6.5,ivory);dot(9,-78,6.5,ivory);dot(0,-82,7.5,ivory);rect(-13,-68,26,5,ink);rect(-11,-67,22,3,'#e2d6df')}
-    else if(look==='guard'){rect(-17,-72,34,11,ink,5);rect(-14,-70,28,7,'#4866b0',3);rect(2,-63,19,5,ink,2);star(1,-67,4,gold)}
-    else{
-     const hair=look==='waiter'?'#3a2540':'#8a4a36'
-     poly(ink,-19,-50,-19,-64,-11,-74,6,-75,17,-67,18,-57,9,-63,-7,-61,-13,-50)
-     poly(hair,-16,-52,-16,-63,-9,-71,5,-72,14,-66,15,-61,8,-66,-9,-63,-13,-55)
-    }
-    for(const d of [-1,1]){
-     dot(5+d*6,-53,2.5,ink);dot(4.4+d*6,-54,.9,ivory)
-     if(cross)line(5+d*3,-57.5,5+d*10,-61,ink,2.8)
-    }
-    if(look==='waiter'){line(1,-46.5,5,-48.5,ink,3);line(5,-48.5,10,-46.5,ink,3)}
-    if(cross&&look!=='waiter')line(1,-44,9,-45,ink,2.4)
-    else if(!cross){line(1,-46,5,-43,ink,2);line(5,-43,10,-46,ink,2)}
-    oval(-4,-47,3,1.8,'#ff8d80');oval(13,-47,2.4,1.8,'#ff8d80')
-   }
-   c.restore()
-   if(!rest&&cross&&!instant){
-    // Two puffs of steam. They grow when the gap closes.
-    for(const d of [-1,1]){const q=wrap(t*1.6+(d>0?.5:0),1);dot(x+d*(17+q*9)*s,y-(74+q*9)*s,(2+3*q)*(1-q*.6)*s*(1+near*.6),'#fff6eccc')}
-   }
-   if(near>.6)for(const d of [-1,0,1])line(x+(25+abs(d)*-3)*s,y-(66+d*9)*s,x+(33-abs(d)*3)*s,y-(69+d*13)*s,gold,3)
-  }
+  const chaser=(x,y,t,k=1,near=0,rest=false)=>runner&&figure(runner,x,y,t,k,near,rest)
   function ticket(x,y,s,o,edge=ivory){
    dot(x,y+2,s+2,ink);dot(x,y,s,edge);dot(x,y,s-3,ink);dot(x,y,s-5,ivory)
    o.draw(x,y,s*1.48)
@@ -5291,7 +5381,7 @@ function illustratedBeat(t,finish){
    }
   }
   function trip(api,auto=false){
-   let gap=.3,close=gap,trail=1
+   let gap=friend?.02:.3,close=gap,trail=1,offer=friend&&giftArt?0:-1,given=0
    let turn=0,lane=1,pos=lane,elapsed=0,street=0,wait=0,error=0,misses=0,success=false,done=false
    const leg=()=>min(2,floor(turn/3))
    const pace=({relaxed:1.2,steady:1,brisk:.88})[p.challenge?.pace]||1
@@ -5313,11 +5403,28 @@ function illustratedBeat(t,finish){
     lane=cap(row,0,2)
     if(instant)resolve()
    }
+   // The first tap hands it over. Everything after that is their fault.
+   function handOver(){if(offer===0){offer=1;api.fx(300,226,gold);api.say(tip)}}
    function tap(x,y){
+    if(offer>=0){handOver();return}
     if(y>=126)choose(round((y-168)/76))
+   }
+   function giving(t,dt){
+    panorama(.4,0);road(.4,-1)
+    if(offer===1){given=min(1,given+(instant?1:dt/1.25));if(given>=1)offer=-1}
+    const u=smooth(given),bob=instant?0:2*sin(t*3)
+    travelers(196,262,0,2.05,given>.5)
+    figure({...runner,mood:'playful'},mix(438,392,u)+(given>.55&&!instant?5*sin(t*22):0),318,t,1.72,0,given<.6)
+    const x=mix(290,372,u),y=mix(252,268,u)-54*sin(PI*u)
+    if(given<.86){glow(x,y,44,'#ffd064');giftArt(x,y+bob,52,0,t)}
+    else for(let j=0;j<3;j++)heart(392+(j-1)*24,205-9*abs(j-1)-(instant?0:6*sin(t*4+j)),8,rose)
+    rect(120,10,360,46,ink,13);fitInk(zhRun?'点一下，把'+gift.name+'给它':'Tap to give it the '+gift.name.toLowerCase(),300,34,336,21,ivory)
+    if(offer===0&&!instant){const r=(t*.8)%1;c.save();c.globalAlpha=1-r;dot(290,252,18+26*r,'#fff3cf66');c.restore()}
+    if(auto&&offer===0&&t>.4&&dt)handOver()
    }
    function key(k){
     if(!['ArrowUp','ArrowDown','1','2','3',' ','Enter'].includes(k))return false
+    if(offer>=0){handOver();return true}
     if(!done&&!wait){
      if(k==='ArrowUp'||k==='ArrowDown')lane=cap(lane+(k==='ArrowUp'?-1:1),0,2)
      else if(k===' '||k==='Enter')choose(lane)
@@ -5329,14 +5436,14 @@ function illustratedBeat(t,finish){
     success=lane===target()
     // The runner drops back after each good turn and gains on a wrong one.
     // It never catches them, because the story already happened.
-    gap=success?max(0,gap-.22):min(1,gap+.42)
+    gap=friend?(success?min(1,gap+.16):max(0,gap-.12)):success?max(0,gap-.22):min(1,gap+.42)
     if(success){
      wait=instant?.22:turn%3===2?.88:.43
      api.fx(215,Y(lane),gold)
      if(turn===8){done=true;api.win()}
     }else{
      misses=min(3,misses+1);error=.8
-     api.say((runner?trimLabel(runner.who,16)+' is right behind! ':'')+'Try lane '+(target()+1)+'.'+(runner?'':' You kept your progress.'))
+     api.say((friend?trimLabel(runner.who,16)+' stops to wait for you. ':runner?trimLabel(runner.who,16)+' is right behind! ':'')+'Try lane '+(target()+1)+'.'+(runner?'':' You kept your progress.'))
      if(!instant)wait=.88
     }
    }
@@ -5346,6 +5453,7 @@ function illustratedBeat(t,finish){
    }
    function draw(t,dt){
     if(instant&&auto)dt=0
+    if(offer>=0){giving(t,dt);return}
     if(!instant&&!done)street+=dt
     if(!done&&dt>0){
      error=max(0,error-dt)
@@ -5391,7 +5499,8 @@ function illustratedBeat(t,finish){
     pos=instant?lane:mix(pos,lane,min(1,dt*17))
     if(runner){
      trail=instant?lane:mix(trail,lane,min(1,dt*4.6));close=instant?gap:mix(close,gap,min(1,dt*3))
-     chaser(mix(47,92,close),Y(trail)+25,street,.92,close,done)
+     chaser(mix(friend?34:47,friend?104:92,close),Y(trail)+25,street,.92,friend?0:close,done)
+     if(friend&&close>.35)for(let j=0;j<floor(close*4);j++){const k=instant?.4:(street*.7+j*.31)%1;heart(mix(40,108,close)+j*9,Y(trail)-28-20*k,5*(1-k*.6),rose)}
      for(let j=0;j<3;j++){
       const y=Y(j),selected=lane===j
       rect(3,y-15,25,30,ink,7);rect(5,y-13,21,26,selected?gold:'#594368',5);fitInk(j+1,15.5,y+1,18,19,selected?ink:ivory)
