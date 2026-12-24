@@ -441,7 +441,12 @@ const {challenge,illustration}=storySchema(true).properties
 const stageNotes={type:'object',additionalProperties:false,required:['place','targetColor','objective'],
  properties:{place:{type:'string',minLength:1,maxLength:22},targetColor:storySchema().properties.color,objective:{type:'string',maxLength:64}}}
 const extras=storySchema(true).properties
-const reviewProperties={challenge,illustration,stageNotes,sharing:extras.sharing,
+// The art director checks the planner's candidate drawings against the
+// original text and classifies the venue separately. Candidates are hints.
+const terrainProps={scene:{type:'string',enum:['river','beach','mountain','garden','park','city','home','cafe','kitchen','court','market','studio','school','library','arcade']},source:{type:'string',minLength:1,maxLength:42}}
+const terrain={anyOf:[{type:'object',properties:terrainProps,additionalProperties:false,required:Object.keys(terrainProps)},{type:'null'}]}
+const reviewProperties={challenge,illustration,stageNotes,sharing:extras.sharing,terrain,
+ keep:{type:'array',minItems:0,maxItems:6,items:{type:'integer',minimum:0,maximum:5}},
  care:extras.recovery.anyOf[0].properties.care,decoration:extras.kitchen.anyOf[0].properties.decoration,gestures:{type:'array',minItems:0,maxItems:3,items:{type:'string',enum:['collect','guide','time','mend','share']}}}
 const reviewFormat={type:'json_schema',name:'playtest',strict:true,schema:{
  type:'object',properties:reviewProperties,additionalProperties:false,required:Object.keys(reviewProperties)
@@ -451,6 +456,7 @@ const critic=`You are a second game designer and pixel artist. Review a proposed
 Inspect every phrase of the original memory, especially overlooked concrete details, what happened first, who did what, colors of specific objects, mood, weather, time, punchline and what the player could actually do. Aim for a warm 15-30 second game a novice can finish. Think through what a finger does first, whether the target is visible, whether a mistake is recoverable, and whether the next beat adds something new. Never describe controls the engine cannot deliver. Do not invent facts about what happened.
 Verify the draft against the original as the only evidence. No invented place names, foods or props, even familiar ones for a venue. A barbecue is not a burger and does not imply a garden. The grill is drawn by the game so never include the grill or barbecue in icon or details. Draw the SECOND object e.g. lemonade, as well as the starring object. Prefer the lemonade item for a glass of lemonade. An explicit orange kite beats a symbolic ticket. If no location is named, use the occasion, not the art location, for stageNotes.place.
 For guard only, fill illustration.culprit with the thief's exact short name or empty string, the coat color only if explicitly stated or natural, and the real outcome. stole if they got the food, missed if an attempt failed, unknown otherwise. No assumptions from the gameplay. For share only, fill sharing. If a piece was put aside choose save, if one received a larger piece choose larger, otherwise equal. 'who' is the receiver of the bigger or saved piece, i.e. 'for me' is sender and 'for you' is recipient. Equal = both. Set these fields null for other games.
+Your draft can include numbered suggestedDetails. Independently audit each suggested drawing. In keep return an array of zero-based indexes of accurate suggestions only, or [] if none are accurate. For each one ask if the quoted text is literally that object. Reject a shell for lake, burger for barbecue, ticket for railway, and any object used only as a symbol or inferred from the setting. Check if that object was present rather than hypothetical. Use illustration.details for correct or missing drawings. If a place or event is the only source for an object, reject it. Do not invent a package (bottle for lemonade). If the action is outdoors and an explicit venue is named, set terrain with a SHORT EXACT location excerpt and a background category: river for a lake, pond, river or canal, beach for the seaside, etc. A named place belongs to the stage, not a prop. Keep terrain null when unknown. Never add objects, weather or decorations just to fill space.
 For a barbecue game only, if a particular dish explicitly burned or was scorched, mark illustration.scorch with a short exact quote and the named item from the menu. If the first one burned, use the primary item. Do not use for a spicy dish, burnt fingers, or a hypothetical mishap. Set to null elsewhere. For games by a body of water, use scene river for a lake or river, beach for a coast or beach. Use the actual place on the sign.
 For recover only, if the helper explicitly wiped, dried or brushed something off the fallen item (wipe), wrapped that item or made it into a parcel (wrap), or fixed a broken object (mend), set care to that action and a short EXACT continuous phrase proving it. The extra gesture becomes playable between pickup and return. This is optional. Picking up, catching, returning, or handing back alone is not care. Do not assume washing dropped food. Set care null unless the extra action really occurred.
 For kitchen only, when the actual food or drink has distinctive appearance, a named shape, nickname like 'little moon', texture or explicitly mentioned toppings, supply decoration. Include one short exact phrase (source) showing the appearance, e.g. 'wonky first one a little moon' gives motif moon, texture wonky. Include only named toppings that are in the recipe and the memory, up to three. A shape must describe the dish, not a star in the sky, people laughing, or someone saying they loved it. Initial must be a single explicitly written letter on the dish. Use decoration null when irrelevant.
@@ -550,7 +556,7 @@ function refine(plan,review,memory,brief){
  // Validate the model's evidence for supporting sprites. A quoted venue or
  // activity alone cannot justify a food, ticket, toy or other specific item.
  const collective=/^(?:(?:a|our|the|chicken|family|my|your|that)\s+)*(?:barbe[qc]ue|bbq|barbie|grilling|grill|cookout|cinema|movie(?: theater)?|theater|arcade|picnic|train station|restaurant|kitchen|cafe|烧烤|烤架|野餐|电影院|火车站)$/iu
- const mealProof={burger:/burger|汉堡/iu,skewer:/skewer|kebab|k[ae]bob|yakitori|satay|串/iu,
+ const mealProof={shell:/shell|贝壳|貝殼/iu,burger:/burger|汉堡/iu,skewer:/skewer|kebab|k[ae]bob|yakitori|satay|串/iu,
   chicken:/chicken|poultry|drumstick|wings?|鸡|雞/iu,steak:/steak|beef|牛排/iu,
   corn:/corn|cob|玉米/iu,shrimp:/shrimp|prawn|虾|蝦/iu,hotdog:/hot[ -]?dog|frankfurter|热狗/iu,
   popcorn:/pop[ -]?corn|爆米花/iu,lemonade:/lemonade|柠檬水|檸檬水/iu}
@@ -560,12 +566,29 @@ function refine(plan,review,memory,brief){
   return true
  }
  const lang=narrativeLanguage(memory)
+ const site=review.terrain
+ const scenery=src=>typeof src==='string'&&(
+  /^(?:(?:a|an|the|this|our|my|your|last|little|quiet|dark)\s+)*(?:lake(?:side)?|river(?:side)?|canal|ocean|water|shore|beach|park|garden|forest|city|station|school|court|shops?|home|market|street|office|kitchen|backyard|studio|bedroom|restaurant|barbecue|bbq|cookout|morning|weekend|night|sunset|rain|snow|sky|lakefront|waterfront|pond|coast|harbo[u]?r|seaside|mountain|湖边|湖|河边|河|海边|沙滩|院子|公园|花园|城市|车站|下雨|下雪|早晨|傍晚|晚上)$/iu.test(norm(src))||
+  norm(src).replace(/^(?:a|an|the|our) /,'')===norm(copy.place)&&norm(copy.place)!==norm(copy.name)||
+  site&&found(site.source)&&norm(src)===norm(site.source))
+ if(!projection(copy)&&!['claw','kitchen','sequence'].includes(copy.mode)&&
+    ['catalog','guard','share','journey','recover','find'].includes(copy.mode)){
+  if(site&&found(site.source)&&terrainProps.scene.enum.includes(site.scene)&&
+    (copy.mode!=='catalog'||isGrill(copy)))copy.scene=site.scene
+  // Do not put a city behind a named shoreline. Check the human-readable
+  // sign against the same evidence, even when a later caption changed it.
+  if((isGrill(copy)||copy.mode!=='catalog')&&found(copy.place)){
+   if(/\b(?:lake(?:side)?|river(?:side)?|pond|canal)\b|湖(?:边|畔)?|河边/iu.test(copy.place))copy.scene='river'
+   else if(/\b(?:beach|coast|seaside|ocean)\b|海边|沙滩/iu.test(copy.place))copy.scene='beach'
+  }
+ }
  const used=new Set([copy.item,...(plan.sequence?.steps||[]).map(x=>x.item)])
  if(copy.mode==='guard')used.add(copy.actor)
- const anchors=brief?.pictures||[]
+ const permitted=new Set(Array.isArray(review.keep)?review.keep:[])
+ const anchors=(brief?.pictures||[]).filter((pic,k)=>permitted.has(k))
  illustration.details=[...anchors,...illustration.details].filter(x=>{
   const key=x?.item
-  if(!pictured(x?.source,key)||used.has(key)||key==='memento')return false
+  if(!pictured(x?.source,key)||scenery(x.source)||used.has(key)||key==='memento')return false
   if(key==='camera'&&/娃娃机|claw machine/iu.test(x.source))return false
   used.add(key)
   return true
@@ -577,7 +600,7 @@ function refine(plan,review,memory,brief){
  if(icon){
   const grid=Array.isArray(icon.rows)?icon.rows.map(r=>String(r).trim().toUpperCase()):[]
   const ink=grid.join('').replace(/[.0]/g,'')
-  if(!found(icon.source)||collective.test(norm(icon.source))&&plan.item!=='memento'||grid.length!==12||!grid.every(r=>/^[.0-9A-F]{12}$/.test(r))||
+  if(!found(icon.source)||(scenery(icon.source)||collective.test(norm(icon.source)))&&plan.item!=='memento'||grid.length!==12||!grid.every(r=>/^[.0-9A-F]{12}$/.test(r))||
      ink.length<18||ink.length>126||new Set(ink).size<3)illustration.icon=null
   else{
    icon.rows=grid
@@ -980,9 +1003,11 @@ export async function design(request,env,origin,readBody){
     chosen=playableDraft(alternative?.replacement,memory,planInput.brief)||chosen
    }
    const {plan,evidence}=chosen
+   const pictures=planInput.brief?.pictures||[]
+   const reviewDraft=pictures.length?{...plan,suggestedDetails:pictures.map((picture,index)=>({index,...picture}))}:plan
    const controls='\nActual engine rules: '+controlNotes[projection(plan)?'reels':isGrill(plan)?'grill':plan.mode]
    for(let pass=0;pass<2;pass++){
-    const review=await run(critic+controls+'\n'+storyRule+(pass?(plan.item==='memento'?' Draw the main object in the mandatory icon in exactly twelve rows, twelve pixels each.':' Use only brief captions. Omit the optional icon and keep details simple.'):''),{...source,draft:plan},reviewFormat,'low',3200)
+    const review=await run(critic+controls+'\n'+storyRule+(pass?(plan.item==='memento'?' Draw the main object in the mandatory icon in exactly twelve rows, twelve pixels each.':' Use only brief captions. Omit the optional icon and keep details simple.'):''),{...source,draft:reviewDraft},reviewFormat,'low',3200)
     if(review instanceof Response)return review
     const final=refine(plan,review,memory,planInput.brief)
     if(!final)continue
