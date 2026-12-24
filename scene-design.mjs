@@ -1169,7 +1169,11 @@ export async function visitor(env,request,purpose){
 async function allowance(env,request){
  const now=Math.floor(Date.now()/1000),slot=Math.floor(now/600)
  const digest=await visitor(env,request,'scene')
- if(!(await reserve(env.DB,'scene:'+digest,(slot+1)*600,12)))return false
+ // Three memories with a second try and some writing help is more than a dozen
+ // requests, and phones on one carrier often share an address. The daily limit
+ // still caps the total. PYS_VISITOR_LIMIT in the Worker settings overrides this.
+ const asked=Number(env.PYS_VISITOR_LIMIT),limit=Number.isSafeInteger(asked)&&asked>0?asked:30
+ if(!(await reserve(env.DB,'scene:'+digest,(slot+1)*600,limit)))return false
  await env.DB.prepare('DELETE FROM gift_rate WHERE bucket LIKE ? AND until_at < ?').bind('scene:%',now).run()
  return true
 }
@@ -1673,7 +1677,11 @@ const moods={
  lively:'The writer would like this to feel exciting. Among the interactions that fit the heart of the memory, prefer movement and close calls such as a journey, a chase, guard or catch.',
  quiet:'The writer would like this to feel quiet. Among the interactions that fit the heart of the memory, prefer vigil whenever someone stayed, waited, listened, comforted or said goodbye. Use a relaxed pace and no jokes in the captions.'
 }
-const failed=(reason='unavailable',status=503)=>response(status,{reason})
+// The reason and status are logged, never the memory.
+const failed=(reason='unavailable',status=503)=>{
+ if(status>=500||status===429)console.log('scene failed '+reason+' '+status)
+ return response(status,{reason})
+}
 // Best first. PYS_MODEL in the Worker settings can put another one in front.
 const models=['gpt-6.2-sol','gpt-6.1-terra','gpt-5.4-mini']
 const retired=new Map()

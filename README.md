@@ -79,3 +79,11 @@ The Worker lets a browser keep a script or stylesheet for a year only when its `
     SELECT day,stage,n FROM pys_funnel WHERE stage LIKE 'src_%' OR stage LIKE 'buy_%' ORDER BY day DESC,n DESC
 
 `node test-site.mjs` checks all of this after a build.
+
+## When a design fails
+
+`scene_fallback` counts a session where a design request ended without a game. The `fall_` stages beside it say why: `fall_visitor` (too many requests from one network), `fall_daily` (the daily limit), `fall_busy` (the service was busy), `fall_timeout`, `fall_provider`, `fall_error`, `fall_invalid` (a design that could not be staged) and `fall_network` (the request never came back).
+
+    SELECT day,stage,n FROM pys_funnel WHERE stage LIKE 'fall_%' OR stage LIKE 'scene_%' ORDER BY day DESC,n DESC
+
+One network may make 30 design and writing requests in ten minutes. Set `PYS_VISITOR_LIMIT` on the Worker to change that. Worker logs are on (`observability` in `wrangler.jsonc`), and a failed design logs its reason and status, never the memory.
