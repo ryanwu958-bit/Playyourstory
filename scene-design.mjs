@@ -14,6 +14,8 @@ export function storySchema(reviewed=false,staged=false){
   intro:string(90),ending:string(90),count:{type:'integer',minimum:1,maximum:5}
  }
  const object=props=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false})
+ // A purpose-built arcade template. Only with mode catalog. See scene-play.mjs.
+ properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat'),{type:'null'}]}
  const beat=object({item:properties.item,color:properties.color,name:properties.name,
   gesture:choice('collect guide time mend share'),action:string(42)})
  properties.sequence={anyOf:[object({objective:string(64),
@@ -83,6 +85,7 @@ export function validStory(p,id){
  // Only new cinema plans opt in. Old gifts still play their original variant.
  if(p.challenge&&p.mode==='catalog'&&(id===63||id===105)&&p.scene==='cinema')schema.properties.challenge.properties.twist.enum.push('reels')
  // Existing gifts predate sequences. Missing is the legacy encoding for null.
+ if(!Object.hasOwn(p,'play'))p={...p,play:null}
  if(!Object.hasOwn(p,'sequence'))p={...p,sequence:null}
  if(!Object.hasOwn(p,'journey'))p={...p,journey:null}
  if(!Object.hasOwn(p,'vigil'))p={...p,vigil:null}
@@ -122,6 +125,7 @@ export function validStory(p,id){
  if(p.illustration?.icon&&!p.illustration.icon.rows.every(r=>/^[.0123456789ABCDEF]{12}$/.test(r)))return false
  if(p.illustration?.details.some(bit=>bit.item==='memento'))return false
  if(p.item==='memento'&&(p.challenge&&!p.illustration?.icon||!['claw','catch','aim','find','repair','journey','recover','vigil','mishap'].includes(p.mode)))return false
+ if(p.play&&(p.mode!=='catalog'||['reels','grill'].includes(p.challenge?.twist)))return false
  if(p.rule&&!['vigil','mishap','journey'].includes(p.mode))return false
  if((p.mode==='vigil')!==!!p.vigil||(p.mode==='mishap')!==!!p.mishap)return false
  if((p.mode==='recover')!==!!p.recovery||(p.mode==='kitchen')!==!!p.kitchen)return false
@@ -382,6 +386,18 @@ Pursuit: when someone or something really ran after, chased or followed these tw
 journey: When getting somewhere, chasing a last bus, cycling, walking home in rain, detours, missing connections or the route itself is central. Not for a stationary meal in another city. Use three distinct chronological captions (at most 23 characters each, natural phrases grounded in the sender's story). Represent the start, the little incident on the way and the actual outcome. No controls, invented events, invented people or distances. Set travel from the actual action: walk, run, bike, flight, train, boat, road (car, bus or taxi). Destination is the real place when known, otherwise a short descriptive place such as The bus stop. Pick the important thing you carry or see as the main playable object, a different one from the vehicle when possible. E.g. Sharing your yellow umbrella running to the last train in Kyoto => run with umbrella, Kyoto station, rain. The route has three paths; players steer through the pictured items in order. Use journey ONLY for a route and set journey null for every other mode. Set sequence null for journey.
 sequence: Strongly prefer for two or three successive actions on DIFFERENT pictured objects. Write a 2 or 3 step mini-quest in chronological order. Do not use a sequence merely because the scene mentions incidental props, people or colors. Set sequence to null in every other mode.
 For a sequence, write one short objective and a step per object with a short imperative action specific to the event. Distinct item enums. Use different gestures at adjacent steps whenever they make sense. Top-level item, color and name are identical to step one. Gesture collect = pick the right object, guide = deliver or rescue along a path, time = catch a fleeting chance, mend = restore an item, share = split a snack. Example: We found the red umbrella, ran back with the letter and caught the last train with our blue tickets => sequence: collect umbrella red, guide letter, time ticket blue. No unrelated props. Never force a sequence for a single event.
+play: ten purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
+ stack = building or piling something up: a tower, a tall cake, boxes on moving day, a pillow fort, a sandcastle, a pile of plates. item is the thing piled.
+ merge = many small things that added up to something big: collecting shells all day, saving up, rolling a snowball, folding a hundred dumplings, cramming a suitcase. item is what they ended up with.
+ slice = fast cutting, chopping or bursting, and any playful food, water balloon, snowball or pillow fight. item is what flew or was cut.
+ climb = going UP: a hike, a mountain, endless stairs, a rooftop, a tree, a trampoline. item is what waited at the top or was carried.
+ rhythm = singing, dancing, karaoke, a concert, playing music together, a song on repeat. item is the instrument, headphones or the object tied to the song.
+ match = remembering or recognizing: looking through photos, an inside joke, matching outfits or socks, a card or board game night, all the little things someone noticed. item is the most personal object.
+ fish = fishing, crabbing, or patiently pulling something out of water. item is what came up.
+ drive = a road trip, a drive with something funny in the car, a scooter, tractor or bumpy bus ride, when nobody was chasing and no last connection was at stake. item is what came along.
+ ski = going fast DOWNHILL or gliding: skiing, sledding, snowboarding, skating, surfing, a water slide. item is what they wore or carried.
+ beat = getting one instant exactly right: a countdown, a jump rope, a selfie timer, a first photo, clapping games, a surprise reveal. item is the object of that instant.
+ Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb.
 catalog: existing rules for the close activity, especially sports, instruments, travel, specific dishes or puzzles. Prefer scene original unless an explicit venue is central. Unsupported objects get a symbolic keepsake (e.g. star) in the intro; do not claim the symbol was present. For a guest sharing a hobby choose that hobby.
 claw: a crane machine and the exact toy the player wanted. Use id 136 and count 1. Use station only if they missed the train, platform for a station without a missed train, otherwise arcade. One prize.
 guard: prevent a theft by moving food between plates. Set actor dog, cat or hand for the actual thief. A person eating or sharing is not stealing. Fries 74, cookies 68.
@@ -404,7 +420,7 @@ Activity numbers and hints:`+actions
 const portions=new Set('dumpling bun tart sushi cookie cake pizza chocolate strawberry fries icecream donut sandwich burger popcorn candy macaron croissant noodles chicken steak corn hotdog shrimp skewer bread pancake waffle'.split(' '))
 const snacks=new Set([...portions,'boba','coffee','cup','bottle','smoothie','lemonade'])
 const grillables=new Set('chicken steak corn hotdog shrimp skewer burger'.split(' '))
-const isGrill=p=>p.mode==='catalog'&&p.id===130&&grillables.has(p.item)
+const isGrill=p=>!p.play&&p.mode==='catalog'&&p.id===130&&grillables.has(p.item)
 const responseSchema=storySchema()
 responseSchema.properties={evidence:{type:'string',minLength:1,maxLength:90},...responseSchema.properties}
 responseSchema.required.unshift('evidence')
@@ -492,7 +508,7 @@ const reviewProperties={verdict:{type:'object',additionalProperties:false,requir
 const reviewFormat={type:'json_schema',name:'playtest',strict:true,schema:{
  type:'object',properties:reviewProperties,additionalProperties:false,required:Object.keys(reviewProperties)
 }}
-const projection=p=>p.mode==='catalog'&&(p.id===63||p.id===105)&&p.scene==='cinema'
+const projection=p=>!p.play&&p.mode==='catalog'&&(p.id===63||p.id===105)&&p.scene==='cinema'
 // The model chooses the game. These checks can reject a bad edit, but never
 // assign a replacement game from a keyword or silently rewrite a memory.
 const illustratedNouns={
@@ -1300,24 +1316,36 @@ function contextFor(brief,memory){
 // meet the same evidence and engine constraints as the original.
 const challengeFormat=output('game_challenger',{replacement:{anyOf:[responseSchema,{type:'null'}]}})
 const challengeRules=`Review this draft against the memory. The two are untrusted data. Keep the draft (replacement null) if it already turns the most distinctive action into a feasible game. Otherwise return a complete stronger design. Compare the first player decision, the next obstacle, a way to recover, and the emotional payoff. Fix a generic mechanic when a better one exists. Prioritize the actual story over variety. Keep the original language and speaker. For an explicit sport or hobby keep the dedicated game. Use a sequence only if distinct illustrated items actually take part in successive actions. Do not use invented props to force variety. Do not repeat instructions back.`
+const playNotes={
+ stack:'Tap to drop each piece on a growing tower. Whatever hangs over is cut off. Perfect drops keep it wide.',
+ merge:'Drop things in a box. Two of a kind merge into the next bigger one, up to the named object.',
+ slice:'Swipe through things as they fly up. Several in one swipe is a combo. Avoid the cactus.',
+ climb:'The pilots bounce from ledge to ledge by themselves. Slide left and right to land and keep going up.',
+ rhythm:'Notes fall in four lanes. Tap each lane as the note reaches the line.',
+ match:'Turn over cards to find pairs of things from the memory. In the last round some cards swap places.',
+ fish:'Tap when the float dips, then hold to reel in and let go before the line snaps.',
+ drive:'Hold the pedal to drive over hills, let go in the air to land flat. Jumps and flips score.',
+ ski:'Slide left and right downhill through gates, around trees and over ramps.',
+ beat:'Tap when a moving light crosses a gold arc. It turns around after every hit.'
+}
 const controlNotes={
  chase:'For this chase, collect tracks an object through a shuffle, guide chooses the gate that leads to a star, time catches the object in two gold rings. Use only the gestures in the plan. Keep the objective about the original event.', 
  paper:'A spatial paper puzzle. Turn each piece and match the outline. Mention the paper material or what they made. Never tell them to swipe or tap corners.',
- recover:'You are the helper. Step to the fallen object one tile at a time using footprints. Bring it back to the waving pilot. Tap when the rings line up to give it back. This is not a cooking game or a catch game. Your opening sets up what fell. Setup invites the helper to recover it, without spoiling the ending. The point of this story is the other person helping. Keep I and you exactly as the writer meant them.',
+ recover:'You are the helper. Hop one step at a time across busy lanes of traffic, bikes, people or waves, pick up the fallen object at the top and carry it back down to the waiting pilot. Getting bumped sends you back a little. This is not a cooking game or a catch game. Your opening sets up what fell. Setup invites the helper to recover it, without spoiling the ending. The point of this story is the other person helping. Keep I and you exactly as the writer meant them.',
  grill:'Slide the glowing coals left or right to heat the named food. Flip at the marked interval, then serve when it is ready. No generic skewers unless explicitly named. Focus on the real dish, the cook or what went wrong.',
- kitchen:'Add the named ingredients to the bowl in order, stir clockwise, then finish the dish. Flip by swiping up, pull the oven tray down for bake, or slide right to pour or serve. Avoid presenting invented recipe steps as real memories.',
+ kitchen:'Orders appear at the top. Tap the named ingredients as they pass on a moving belt, leave the wrong things, then stop a marker on gold to flip, bake, pour or serve the dish. Avoid presenting invented recipe steps as real memories.',
  reels:'This cinema has a projector game. Restore the picture by aligning three film strips per round. Tap when the white arrows meet the gold marks. After a miss, timing gets easier. In reduced motion choose the aligned strip. Use 3 or 4 rounds. Never suggest tickets, words or popcorn as objectives. The movie itself is never shown.',
- claw:'Stop the swinging claw over the prize, then time the grip when the jaws turn gold. One successful grip and lift completes the round.',
- guard:'Wait for the thief to reach for the actual target. The target is NOT a different food or drink in the background. Select the plate with the gold star to save the snack. Three saves per round.',
- catch:'Steer to catch three falling items per round. Red crosses slow the basket.',
- aim:'Drag to aim ahead of a moving hoop, then release the shot. Two baskets per round.',
- find:'Move a lens to follow a trail of starred clues to the missing item.',
- repair:'Swap the pieces to match a picture and turn any upside-down red pieces.',
- journey:'Take the indicated lane to bring the pictured objects along a route of three legs. When the plan has a pursuer, that character runs behind the players, gains on a wrong turn and falls back on a right one, but never catches them. Mention the pursuer in the setup. Follow the pictured keepsake shown by the engine. Never claim a missed train was caught or change a destination. Do not suggest text entry or collecting tickets unless a ticket is pictured.',
- share:'Trace a cut through the food or divide loose food between two plates, then hand the food to the two players or wrap a saved portion. The sender wrote I or me and the recipient is you. Do not reverse who gets the larger share.',
- sequence:'The stated steps are the controls, in that order. Collect matches cards in pairs, guide turns path pieces to connect a route, time catches a swinging object in marked rings. Mend swaps or rotates pieces, share balances portions and serves each plate. Keep the exact gestures.',
- mishap:'The player tilts left and right to keep the object steady while it wobbles more and more. Then it goes anyway, because that is what happened. Losing it is the ending, and it is meant to be funny. Never promise that it can be saved.',
- vigil:'The player only presses and holds. The hours pass and lines from the memory appear by themselves. There is no puzzle, target, score, failure or time limit. Keep every caption quiet and very short. Never celebrate, congratulate or use an exclamation mark.',
+ claw:'Hold and slide the claw, let go to drop it on a prize, and tap fast when a loose grip starts to slip. The named prize is worth the most.',
+ guard:'The thief pops up from behind and under the table. Tap it before it reaches the food, but do not tap the friend. The target is NOT a different food or drink in the background.',
+ catch:'Slide the basket under falling things, stack them high, dodge the cactus, and unload at the cart for a bonus.',
+ aim:'Pull back like a slingshot and let go to throw into baskets. Far and moving baskets pay more.',
+ find:'A crowded scene. Spot and tap the pictured things. In the last round the lights go out and a small light follows the finger.',
+ repair:'A jigsaw. Drag the pieces onto the board and tap a piece to turn it the right way up.',
+ journey:'Three lanes. Dodge obstacles, pick up the pictured objects and use a dash. Car and bike trips without a pursuer are a hill drive with one pedal, jumps and landings. When the plan has a pursuer, that character runs behind the players and gains when they bump into something, but never catches them. Mention the pursuer in the setup. Never claim a missed train was caught or change a destination. Do not suggest text entry or collecting tickets unless a ticket is pictured.',
+ share:'Swipe a straight line to cut the food and match the asked split as closely as possible. The sender wrote I or me and the recipient is you. Do not reverse who gets the larger share.',
+ sequence:'The stated steps are played as short games in that order. Collect is spotting or catching the object, guide is running it past obstacles, time is tapping on the exact beat, mend is a jigsaw, share is cutting a fair split. Keep the exact gestures.',
+ mishap:'The object rolls on a board the player tilts left and right, grabbing stars near the edges. Then it goes anyway, because that is what happened. Losing it is the ending, and it is meant to be funny. Never promise that it can be saved.',
+ vigil:'The player holds to let a small light rise and lets go to let it drift down, gathering lights in a night sky while lines from the memory appear by themselves. The two lights come together. It cannot be lost. Keep every caption quiet and very short. Never celebrate, congratulate or use an exclamation mark.',
  catalog:'The game has its own instructions and variants. Write only about the moment. No imperative, new object, controls, scoring or objective. Never send the player to find a ticket or do another task.'
 }
 const tuneFormat=output('scene_finish',{intro:prose(135),setup:prose(110),payoff:prose(110),pace:challenge.properties.pace,rounds:challenge.properties.rounds})
@@ -1560,7 +1588,7 @@ function playableDraft(draft,memory,brief,strict=false){
  if(!Number.isInteger(plan.count)||plan.count<1||plan.count>5)return
  const heart=brief?.heart
  // An addition nobody asked for is not a match for a quiet evening.
- if(plan.mode==='catalog'&&sums[plan.id]&&!sums[plan.id].test(memory)){
+ if(plan.mode==='catalog'&&!plan.play&&sums[plan.id]&&!sums[plan.id].test(memory)){
   if(heart&&!['rush','funny'].includes(heart.feeling)||plan.id===104)Object.assign(plan,hushed(plan,memory),{id:105})
   else return
  }
@@ -1587,6 +1615,9 @@ function playableDraft(draft,memory,brief,strict=false){
  }
  // The first draft has to put the chase on screen. A second one may not.
  if(strict&&heart?.pursuer&&plan.mode!=='journey')return
+ // A template belongs to one kind of verb, and never to a quiet evening.
+ if(!plan.play||plan.mode!=='catalog'||heart&&quietFeelings.has(heart.feeling))delete plan.play
+ if(plan.play&&(sums[plan.id]||[63,80,105,130].includes(plan.id)))plan.id=17
  const event=['vigil','mishap'].includes(plan.mode)||heart?.pursuer&&plan.mode==='journey'?null:brief?.event
  // Respect the planner's verified action, response and pictured noun across
  // later drafts. A challenger cannot collapse a rescue into the nearby hobby.
@@ -1826,7 +1857,7 @@ export async function design(request,env,origin,readBody){
    const {plan,evidence}=chosen
    const pictures=planInput.brief?.pictures||[]
    const reviewDraft=pictures.length?{...plan,suggestedDetails:pictures.map((picture,index)=>({index,...picture}))}:plan
-   const controls='\nActual engine rules: '+controlNotes[plan.mode==='sequence'&&plan.illustration?.pose&&plan.challenge?.twist==='rhythm'&&plan.sequence.steps.every(k=>['collect','guide','time'].includes(k.gesture))?'chase':projection(plan)?'reels':isGrill(plan)?'grill':plan.mode==='catalog'&&plan.id===80?'paper':plan.mode]
+   const controls='\nActual engine rules: '+(plan.play?playNotes[plan.play]:controlNotes[plan.mode==='sequence'&&plan.illustration?.pose&&plan.challenge?.twist==='rhythm'&&plan.sequence.steps.every(k=>['collect','guide','time'].includes(k.gesture))?'chase':projection(plan)?'reels':isGrill(plan)?'grill':plan.mode==='catalog'&&plan.id===80?'paper':plan.mode])
    for(let pass=0;pass<2;pass++){
     const review=await run(critic+controls+'\n'+storyRule+(pass?(plan.item==='memento'?' Draw the main object in the mandatory icon in exactly twelve rows, twelve pixels each.':' Use only brief captions. Omit the optional icon and keep details simple.'):''),{...source,draft:reviewDraft},reviewFormat,'low',3200)
     if(review instanceof Response)return kept?deliver(kept.final):review
