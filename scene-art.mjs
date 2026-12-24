@@ -565,6 +565,201 @@ function pinForLetter(g,skip){
 function letterStamps(){
  return (route.letterPins||[]).filter(Boolean).map(pin=>'<span class="pin-tag">'+token(pin,true)+'<bdi>'+esc(pin.name)+'</bdi></span>').join('')
 }
+// A food drawing is identified by finite palette choices, never the recipe,
+// memory, or a generated caption. Lettering accepts a single A–Z stencil.
+function plateFinish(recipe){
+ const d=recipe?.decoration
+ if(!d)return ''
+ const letter=d.motif==='initial'?(d.source.match(/(?:^|[^a-zA-Z])([A-Z])(?=[^a-zA-Z]|$)/g)||[]).pop()?.slice(-1)||'':''
+ const shape=['moon','heart','star','flower','smile'].includes(d.motif)?d.motif:letter?'initial':'none'
+ const crust=['both','burnt','wonky'].includes(d.texture)?d.texture:'plain'
+ const trim=['chocolate','honey','matcha','strawberry','fruit','butter','lemon','pearl'].filter(key=>
+  d.toppings.includes(key)&&recipe.ingredients.some(k=>k.item===key)).slice(0,3)
+ return shape==='none'&&crust==='plain'&&!trim.length?'':'.dish.'+[shape,crust,letter,...trim].join('.')
+}
+function sugarStamp(original,item,color,pattern){
+ const [shape,texture,letter,...toppings]=pattern.slice(6).split('.')
+ const uneven=texture==='wonky'||texture==='both',charred=texture==='burnt'||texture==='both'
+ const moon=shape==='moon',smiling=shape==='smile',flat=['cookie','pancake','waffle','donut'].includes(item)
+ const grid=item==='waffle',cookie=item==='cookie',hole=item==='donut'&&shape==='none'
+ const ink='#381b39',sugar='#fff9da',sun='#ffcf50',jam='#fa4852',dark='#50253b',cocoa='#823637'
+ const has=k=>toppings.includes(k)
+ const warm=color==='pink'?'#ffacc1':color==='green'?'#b4d769':color==='purple'?'#cdb5e8':'#ffc46f'
+ const syrup=has('chocolate')?cocoa:has('honey')?'#f08021':null
+ const chips=toppings.filter(k=>!['chocolate','honey','matcha'].includes(k))
+ const key='iced/'+item+'/'+color+pattern
+ // Signed silhouettes are rasterized only on first use. The outside is left
+ // transparent so a crescent can actually reveal the pan and plate beneath.
+ function bake(b,o,l,f){
+  const w=84,cells=new Uint8Array(w*w)
+  const starPoints=[]
+  for(let j=0;j<10;j++){
+   const a=(j*.2-.5)*PI,r=j%2?18:35
+   starPoints.push([r*cos(a),r*sin(a)])
+  }
+  function inside(u,v){
+   let x=u,y=v+1
+   if(uneven){x+=1.7*sin(.18*v)+1.2*cos(.39*u);y+=1.7*cos(.17*u)+sin(.37*(v+u))}
+   const r=Math.hypot(x,y)
+   if(moon)return r<32&&Math.hypot(x-15,y+12)>26
+   if(shape==='heart')return y>=-9?abs(x)<32-(y+9)*.78:Math.hypot(abs(x)-16,y+9)<16.1
+   if(shape==='star'){
+    let on=false
+    for(let i=0,j=9;i<10;j=i++){
+     const [a,b]=starPoints[i],[c,d]=starPoints[j]
+     if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)on=!on
+    }
+    return on
+   }
+   if(shape==='flower'){
+    if(r<16)return true
+    for(let j=0;j<5;j++){
+     const a=(j*.4-.5)*PI
+     if(Math.hypot(x-19*cos(a),y-19*sin(a))<13.5)return true
+    }
+    return false
+   }
+   if(grid)return Math.hypot(max(0,abs(x)-19),max(0,abs(y)-19))<9
+   return r<31&&(!hole||r>=9)
+  }
+  // Erode the same silhouette to get a toasted border even around cutouts.
+  for(let y=-37;y<=37;y++)for(let x=-37;x<=37;x++)if(inside(x,y))cells[(42+y)*w+42+x]=1
+  for(let k=1;k<=5;k++)for(let i=w+1;i<cells.length-w-1;i++){
+   if(cells[i]===k&&min(cells[i-1],cells[i+1],cells[i-w],cells[i+w])>=k)cells[i]++
+  }
+  const dist=(x,y)=>cells[(42+y)*w+42+x]||0
+  const toast=charred?'#6f3839':'#dc7133',edge=charred?'#4c2b39':'#a84434'
+  const face=charred?'#b06741':has('matcha')?'#a4cd60':moon?'#ffda6b':cookie?'#f7af62':warm
+  const lit=charred?'#f69d51':has('matcha')?'#e7fa94':'#ffec9f'
+  for(let y=-39;y<=40;y++)for(let x=-39;x<=39;x++){
+   const d=dist(x,y),bottom=dist(x,y-4),salt=(x*13+y*37+x*x+8*y*y+10240)%71
+   if(!d&&!bottom)continue
+   const up=dist(x-1,y-1)<d
+   let k=!d?bottom===1?ink:edge:d===1?ink:d===2?edge:d===3?toast:d===4?up?sugar:toast:d===5?lit:face
+   if(d>5){
+    const patch=sin(x*.26)+cos(y*.29)+sin(.33*(x+y))
+    if(charred&&patch>-.1)k=patch>1.4?'#3e2536':'#6d3432'
+    else if(grid){
+     const i=(x+55)%10,j=(y+55)%10
+     if(i<8&&j<8)k=i<2||j<2?edge:toast
+     else if(j===9||i===9)k=lit
+    }else if(salt<4||patch>2.42)k=salt<2?lit:toast
+    if(has('matcha')&&salt%5===0)k='#6c983b'
+    if(syrup){
+     const u=y+x*.43+1.9*cos(x*.18),drizzle=(u+79)%14
+     if(drizzle<5.5&&(!moon||y>3)&&!smiling&&!letter)k=drizzle<1?dark:drizzle<2?has('chocolate')?'#ce7963':'#fff992':syrup
+    }
+   }
+   b(x,y,1,1,k)
+  }
+  if(moon)for(const [x,y,r] of [[-18,-14,4],[-23,-5,2],[-12,-19,2]]){
+   o(x,y+1,r,r,lit);o(x,y,r,r,toast);o(x,y,r-1,r-1,charred?edge:'#ffac46')
+  }
+  if(shape==='flower'){o(0,0,10,10,edge);o(0,-1,9,9,sun);o(-3,-4,4,3,lit)}
+  if(smiling){
+   for(const d of [-1,1]){
+    o(11*d,-6,4,5,ink);o(11*d-1,-8,1,2,sugar);o(16*d,3,4,2,'#f06765')
+   }
+   l(ink,4,-9,5,-5,10,0,11,5,10,9,5)
+  }
+  if(cookie&&!smiling&&!letter)for(const [x,y] of [[-18,-5],[-9,8],[15,4],[-7,-14],[2,16],[3,-4],[17,-10]]){
+   if(dist(x,y)<5)continue
+   o(x,y,2,2,has('chocolate')?dark:toast);b(x-1,y-1,2,1,has('chocolate')?'#c57a60':lit)
+  }
+ }
+ function topping(kind,x,y,s,rot){
+  if(s<.05)return
+  paperCuts('garnish/'+kind,x,y,s,32,32,16,16,(b,o,l,f)=>{
+   if(kind==='strawberry'){
+    f(ink,-13,-6,-7,-11,6,-11,13,-6,11,4,3,14,-3,14,-11,4)
+    f('#bc2044',-11,-5,-6,-9,6,-9,11,-5,9,4,2,12,-2,12,-9,4)
+    o(-2,-2,8,7,jam);o(-2,3,6,6,jam)
+    l('#ff9180',3,-8,-2,-6,-5,-2,-6)
+    for(const [a,v] of [[-5,2],[0,-2],[6,-1],[3,5],[-2,7]])b(a,v,2,2,'#ffe384')
+    f(ink,-11,-13,-3,-11,0,-16,4,-11,11,-13,7,-6,1,-5,-5,-7)
+    f('#54b351',-8,-11,-2,-9,0,-14,3,-9,8,-11,5,-7,1,-6,-4,-7)
+    l('#bce967',2,-4,-9,0,-8,3,-10)
+   }else if(kind==='butter'){
+    f(ink,-13,-4,0,-11,13,-4,13,4,0,11,-13,4)
+    f(sun,-11,-3,0,-9,11,-3,11,3,0,9,-11,3);f(sugar,-11,-3,0,-9,11,-3,0,3)
+   }else if(kind==='lemon'){
+    o(0,0,13,13,ink);o(0,0,11,11,sun);o(0,0,9,9,'#ffed60')
+    for(let j=0;j<6;j++)l(sugar,2,0,0,10*cos(j*PI/3),10*sin(j*PI/3))
+   }else if(kind==='pearl'){
+    for(const [a,v] of [[-6,-4],[5,-6],[2,5]]){o(a,v,7,7,ink);o(a,v,5,5,cocoa);o(a-1,v-2,2,2,sugar)}
+   }else if(kind==='fruit'){
+    o(0,1,12,11,ink);o(0,1,10,9,jam);o(-5,-2,2,3,sugar);l(ink,3,0,-6,1,-13)
+    f('#62b449',1,-9,5,-14,12,-14,7,-9)
+   }else{
+    b(-11,-11,23,23,ink);b(-9,-9,19,19,cocoa)
+    for(const a of [-8,1])for(const v of [-8,1]){
+     b(a,v,8,8,dark);b(a,v,7,6,'#aa543b');b(a+1,v,5,2,'#ef9767')
+    }
+   }
+  },rot)
+ }
+ function paint(x,y,size,angle=0,growth=1){
+  at(x,y,size/80,()=>{
+   if(flat)paperCuts(key,0,0,1,84,84,42,42,bake)
+   else{
+    original(0,0,80,uneven?-.15:0)
+    if(charred)paperCuts('toast/'+item,0,0,1,80,80,40,40,(b,o,l,f)=>{
+     const loaf=item==='bread'
+     for(const [u,v,r] of (loaf?[[-16,-13,13],[-4,3,8],[17,-16,8],[-18,13,8]]:[[9,-12,9],[-8,-11,10],[-6,5,7],[12,5,8]])){
+      o(u,v,r,r*.67,'#bc6336');o(u,v,r*.86,r*.58,'#6c3437');o(u-1,v+1,r*.66,r*.39,'#412333')
+      for(let j=0;j<5;j++)o(u+cos(j)*r,v+sin(j)*r*.68,1,1,'#7d3832')
+     }
+    })
+    if(shape!=='none'&&!letter){
+     const cx=item==='bread'?-11:0,cy=item==='cake'?-1:2
+     paperCuts('pipings/'+shape,cx,cy,1,42,42,21,21,(b,o,l,f)=>{
+      for(const [k,w] of [[dark,5],[sugar,2]]){
+       if(shape==='heart')l(k,w,0,11,-13,-1,-13,-7,-9,-11,-4,-11,0,-6,4,-11,9,-11,13,-7,13,-1,0,11)
+       if(smiling){o(-7,-6,w*.7,w,k);o(7,-6,w*.7,w,k);l(k,w,-10,3,-5,8,0,10,5,8,10,3)}
+       if(shape==='star'){
+        const a=[]
+        for(let j=0;j<=10;j++){const t=(j*.2-.5)*PI,r=j%2?7:15;a.push(r*cos(t),r*sin(t))}
+        l(k,w,...a)
+       }
+       if(shape==='flower'){
+        for(let j=0;j<5;j++)o(9*cos(j*PI*.4),9*sin(j*PI*.4),w+2,w+2,k)
+        o(0,0,5,5,sun)
+       }
+       if(moon)l(k,w,-1,-14,-9,-10,-13,-2,-10,8,-4,12,5,13,13,6,3,6,-4,0,-4,-8,-1,-14)
+      }
+     })
+    }
+    if(has('matcha')){
+     for(let j=0;j<12;j++)dot(12*sin(2*j),-11+2*cos(j),1.9,j%2?'#83a744':'#b4df68')
+    }
+   }
+   if(letter){
+    const col=charred?sugar:dark
+    const cx=item==='bread'?-12:0
+    if(!flat){dot(cx,1,14,dark);dot(cx,1,12,sugar)}
+    fitInk(letter,cx,1,29,flat?35:21,sun);fitInk(letter,cx,-1,29,flat?35:21,flat?col:ink)
+   }
+   if(moon&&flat){
+    star(15,-11,9,ink);star(15,-11,7,sun);star(15,-11,4,sugar)
+    star(28,-22,3,sugar)
+   }
+   const pieces=chips.slice(0)
+   if(has('chocolate')&&(!cookie||smiling||letter))pieces.push('chocolate')
+   if(has('honey')&&(!flat||letter||smiling||has('chocolate'))){
+    for(const [u,v] of [[-10,17],[-5,21],[0,17]])oval(u,v,3,4,'#fba229')
+   }
+   const positions=!flat?[[14,-17],[-15,-12],[11,16]]:moon?[[4,23],[-18,11],[-22,-7]]:smiling||letter?[[18,-20],[-16,-21],[0,24]]:[[12,-13],[-14,8],[13,15]]
+   for(let j=pieces.length-1;j>=0;j--){
+    const k=pieces[j],[u,v]=positions[j],z=cap(growth*1.36-.17*j)
+    const r=(k==='chocolate'?.65:.88)*(z+.22*sin(PI*z))
+    if(r<.02)continue
+    oval(u+1,v+3,12*r,9*r,'#6c193864')
+    topping(k,u,v-36*(1-z),r,(j%2?-.35:.25)+.8*(1-z))
+   }
+  },angle)
+ }
+ return paint
+}
 function directGame(g,m){
  const p=m?.plan,i=directScene(p)
  if(!g||i==null||p.id!=null&&p.id!==g.id)return g
@@ -577,11 +772,13 @@ function directGame(g,m){
  const grid=item==='memento'?p.illustration?.icon?.rows:null
  // The compact palette index is safe to carry in a charm token. Keep only
  // the pixels in the drawing cache, never the phrase or the surrounding story.
- const sceneInk=grid?'!pixel.'+grid.join(''):'!'+item+'.'+p.color+(biscuit?'.heart':'')
+ const garnish=mode==='kitchen'?plateFinish(p.kitchen):''
+ const sceneInk=grid?'!pixel.'+grid.join(''):'!'+item+'.'+p.color+(biscuit?'.heart':'')+garnish
  let stamp=sceneStamps.get(sceneInk)
  if(!stamp){
   stamp=makeSceneInk(grid?'gift':item,p.color,biscuit)
   if(grid&&stamp)stamp.prop=drawMemento(grid)
+  if(garnish&&stamp)stamp.prop=sugarStamp(stamp.prop,item,p.color,garnish)
   if(!stamp)return g
   sceneStamps.set(sceneInk,stamp)
  }
@@ -1276,13 +1473,13 @@ function sceneShort(t,finish=false){
     dot(0,40,8,ink);dot(0,39,6,sun);dot(-1,38,2,white)
    })
   }
-  function backdrop(t){
+  function backdrop(t,sipping=false){
    if(instant)t=0
    if(bbq)pit(209,152,.75,t)
    pilot(391,198,1.88,'idle',-1,false)
    if(side){
     const z=.5+.5*cos(3*t)
-    side(389,171-z*5,45,.07*sin(t*3))
+    if(!sipping)side(432,150-z*4,63,.07*sin(t*3))
    }
    if(!bbq&&extra[0])extra[0].draw(210,143,62)
    table(184)
@@ -1307,6 +1504,11 @@ function sceneShort(t,finish=false){
    tag(x,72,1)
    if(strike>.45&&!grin&&z===0)for(const j of [-1,1]){
     line(x+j*52,107,x+j*61,94,ink,8);line(x+j*52,107,x+j*61,94,sun,4)
+   }
+   if(side&&z>0&&!instant&&reach>0&&z<1){
+    const sip=sin(PI*z)
+    side(432-20*sip,150-13*sip,63,-.39*sip)
+    for(const d of [-1,1])star(430+d*34,119-12*sip,8*sip,sun)
    }
    const move=instant?+(z>.5):smooth(z)
    const u=mix(target,to,move),v=220-(instant?0:48*sin(z*PI))
@@ -1387,7 +1589,7 @@ function sceneShort(t,finish=false){
  }
  if(mode==='kitchen'&&p.kitchen?.ingredients?.length>=2&&p.kitchen.ingredients.length<=4){
   const {method,ingredients:list,finish}=p.kitchen,n=list.length
-  const wonky=item==='pancake'&&/wonky|lumpy|crooked|uneven|lopsided|不圆|歪|奇形|不规则/i.test(name+' '+m.body)
+  const wonky=garnish?['wonky','both'].includes(p.kitchen.decoration.texture):item==='pancake'&&/wonky|lumpy|crooked|uneven|lopsided|不圆|歪|奇形|不规则/i.test(name+' '+m.body)
   const bake=method==='bake',flip=method==='flip',brew=method==='brew'
   const zh=/[\u3400-\u9fff]/.test(name+list[0].name),tr=(a,b)=>zh?b:a
   const hot='#ffaf69',tea='#9d4f3d',jade='#117c77',mint='#92f6d5',cream='#fff2bd',foam='#fffdec'
@@ -1499,8 +1701,8 @@ function sceneShort(t,finish=false){
      else note(add(added))
     }else if(step===1){hand={x,y};whisk(x,y)}
     else if(step===2){
-     if(armed&&near(x,y,B,67)){next();return}
-     if(near(x,y,A,72)){hand={x,y};armed=true;idle=0;note(tr('Follow the arrow to the star','跟着箭头到星星'))}
+     if(armed&&(near(x,y,B,67)||garnish&&flip&&near(x,y,[412,95],67))){next();return}
+     if(near(x,y,A,72)||garnish&&flip&&near(x,y,[412,251],66)){hand={x,y};armed=true;idle=0;note(tr('Follow the arrow to the star','跟着箭头到星星'))}
      else note(action)
     }
    }
@@ -1674,7 +1876,10 @@ function sceneShort(t,finish=false){
      oval(300,266,132,23,'#5e274858')
      line(371,221,484,186,base,30);line(371,221,484,186,tea,20);line(402,207,467,187,hot,6)
      for(const [y,r,h,k] of [[219,120,55,base],[214,116,53,'#756282'],[205,119,51,base],[205,111,44,'#a8a4bb'],[205,105,39,'#453857']])oval(300,y,r,h,k)
-     if(item==='pancake'){
+     if(garnish){
+      const q=instant?0:z
+      at(300,193-66*q,1,()=>prop(0,0,184,wonky?-.18:0,0),-.08+.16*q,max(.15,abs(cos(q*PI))*(.62+.28*q)))
+     }else if(item==='pancake'){
       at(300,197-z*58,1,()=>{
        oval(0,0,77,34,tea);oval(0,-4,76,33,hot);oval(-3,-6,68,29,cream)
        if(wonky)for(let j=0;j<7;j++){const x=61*cos(3.7*j),y=26*sin(3.7*j);oval(x,y,23,15,hot);oval(x,y-3,20,14,cream)}
@@ -1693,7 +1898,8 @@ function sceneShort(t,finish=false){
      const h=z*77
      rect(178,163+h,244,42,base,11);rect(182,167+h,236,34,'#9a7990',9)
      rect(187,170+h,226,17,'#ffe5b4',6)
-     for(let j=-1;j<=1;j++)if(item==='cookie'||!j)prop(300+72*j,155+h,item==='cookie'?67:96,j*.17)
+     if(garnish)prop(300,155+h,113,wonky?-.13:0,.62+.38*z)
+     else for(let j=-1;j<=1;j++)if(item==='cookie'||!j)prop(300+72*j,155+h,item==='cookie'?67:96,j*.17)
      rect(206,192+h,188,17,base,7);rect(211,196+h,178,7,cream,4)
     }else if(brew){
      dish(430,267,.79)
@@ -1719,7 +1925,7 @@ function sceneShort(t,finish=false){
      dish(430,242);dish(170,242,.83)
      prop(170+260*z,185-30*sin(z*PI),124,-.13*sin(z*PI))
     }
-    const [x,y]=A,[u,v]=B,z0=armed?z:0
+    const [x,y]=garnish&&flip?[412,251]:garnish&&bake?[300,202]:A,[u,v]=garnish&&flip?[412,95]:B,z0=armed?z:0
     const p=mix(x,u,z0),q=mix(y,v,z0)
     for(let j=1;j<=8;j++){
      const a=mix(p,u,j/9),b=mix(q,v,j/9)
@@ -1733,6 +1939,28 @@ function sceneShort(t,finish=false){
     label(finish||name,300,330,414)
    }
    function plated(){
+    if(garnish){
+     const land=instant?1:smooth(age/.56),drop=instant?1:smooth((age-.38)/.48)
+     const pop=sin(land*PI),height=sin(drop*PI)
+     glow(300,177,174,'#ffce62')
+     at(300,185+13*pop,1,()=>{
+      oval(0,13,129,98,'#5414395e')
+      for(const [a,b,k] of [[128,105,base],[124,101,jade],[122,97,mint],[118,93,foam],[103,84,'#e7c495'],[100,81,cream]])oval(0,0,a,b,k)
+      for(let j=0;j<26;j++){
+       const q=j*PI/13
+       oval(110*cos(q),88*sin(q),3,2,j%2?pool:hot)
+      }
+     },-.07,1-.35*pop)
+     oval(300,218,79-16*pop,28-13*pop,'#68333835')
+     const rot=flip?2*PI*land:0
+     at(300,176-43*pop+5*height,1,()=>prop(0,0,211+17*pop+8*height,wonky?-.16:0,drop),-.06*pop,flip?max(.12,abs(cos(rot/2))):1)
+     for(let j=0;j<9;j++){
+      const a=j*2*PI/9+.17,r=117+14*height+5*sin(t*4+j)
+      star(300+1.19*r*cos(a),178+.89*r*sin(a),7+height*5+2*cos(t*4+j),j%2?sun:foam)
+     }
+     label(name,300,329,420,sun)
+     return
+    }
     const z=instant?1:smooth(age/.62)
     glow(300,174,167,'#ffce62');dish(300,257,1.42)
     prop(300,172-36*sin(z*PI),164+14*sin(z*PI),flip?2*PI*z+(wonky?-.13:0):0)
@@ -2114,8 +2342,271 @@ function sceneShort(t,finish=false){
   const coal='#331e3a',cream='#fff5d0',mint='#96edd3',fire='#ff8c43'
   const recoverTip=tr('Tap a footprint to reach '+name+'.','点脚印，去捡'+name+'。')
   const returnTip=tr('Bring it to the waving hand.','送到挥手的人身边。')
-  const directions=tr('Move one tile at a time. Tap footprints, use arrows, or press Enter for a guided step. Tap the object when you are beside it. Cross at the bright gaps. Pick up '+name+' and bring it back. Tap or press Enter to hand it over when the rings meet.',
-    '点脚印、用方向键或按回车走一步。到旁边点物品。从亮起的缺口穿过，捡起'+name+'并带回去。两圈重叠时点按或按回车交给对方。')
+  // A care step exists only when explicitly directed by the verified recovery.
+  const care=p.recovery.care,careAct=care?.act,wipe=careAct==='wipe',wrap=careAct==='wrap'
+  const snow=wipe&&/snow|frost|slush|雪|霜/i.test(care.source)
+  const dust=wipe&&/dirt|dust|sand|mud|soil|grit|gravel|沙|泥|尘|土/i.test(care.source)
+  const wet=wipe&&/water|rain|wet|dry|puddle|drops|水|雨|湿/i.test(care.source)
+  const careTip=wipe?(snow?tr('Wipe off the snow.','擦掉积雪。'):dust?tr('Brush off the dirt.','掸掉泥沙。'):wet?tr('Wipe away the drops.','擦掉水珠。'):tr('Wipe it clean.','擦干净。')):
+   wrap?tr('Wrap it up.','包好它。'):tr('Fit the two pieces together.','把两半拼好。')
+  const careKeys=tr(' Drag or tap, or use arrows and Enter.','拖动或轻点，也可用方向键和回车键。')
+  function parcel(a,b,w,r=0){
+   at(a,b,w/100,()=>{
+    rect(-49,-35,98,77,coal,8);rect(-45,-31,90,68,'#c05f57',6)
+    rect(-49,-35,98,65,coal,8);rect(-45,-31,90,57,'#ffbc78',5)
+    rect(-46,-28,90,5,cream)
+    rect(-44,-9,88,12,ruby);rect(-6,-31,12,68,ruby)
+    for(let j of [-1,1]){
+     oval(j*13,-3,14,11,coal);oval(j*13,-3,11,8,ruby);oval(j*13,-3,6,3,cream)
+    }
+    heart(0,-3,2.9,cream)
+    // A tiny illustration on the tag identifies the object inside.
+    at(25,13,.95,()=>{
+     rect(-16,-15,32,34,coal,4);rect(-14,-13,28,30,cream,3)
+     prop(0,3,24)
+    },.2)
+   },r)
+  }
+  const returned=wrap?parcel:prop
+  function careScene(api,auto,say){
+   const blue='#395577',teal='#276568',gold='#ffd569',paper='#ffbe80'
+   const near=(x,y,a,b)=>Math.hypot(x-a,y-b)
+   const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
+   const tabs=[[154,177],[446,177],[300,278],[300,76]],keys=[1,0,2,3]
+   const spots=[],joins=[false,false]
+   let chosen=0,count=0,miss=0,quiet=0,finish=0,held=null,pull=0,focus=0,snap=null,cloth=null
+   const assisted=()=>api.easy||miss>=2||quiet>5
+   // Pick sites on ink, even when the object is a custom 12 x 12 drawing.
+   if(wipe){
+    let pixels
+    try{
+     const tile=document.createElement('canvas')
+     tile.width=tile.height=80
+     const ctx=tile.getContext('2d')
+     if(paintSceneInk(ctx,sceneInk,40,40,68))pixels=ctx.getImageData(0,0,80,80).data
+    }catch{}
+    for(const [dx,dy] of [[0,-65],[-58,-34],[56,-32],[-12,0],[-54,42],[56,36],[7,69]]){
+     let x=300+dx,y=177+dy
+     if(pixels){
+      let best=Infinity,a=x,b=y
+      for(let n=0;n<6400;n++)if(pixels[n*4+3]>120){
+       const u=300+(n%80-39.5)*3,v=177+(floor(n/80)-39.5)*3
+       const dist=(u-x)**2+(v-y)**2
+       if(dist<best&&!spots.some(o=>near(o.x,o.y,u,v)<32)){a=u;b=v;best=dist}
+      }
+      if(!Number.isFinite(best)&&spots.length>=3)continue
+      x=a;y=b
+     }
+     spots.push({x,y,gone:false})
+    }
+   }
+   const total=wipe?spots.length:wrap?5:2
+   const cue=()=>finish?tr('Ready to return!','可以送回去了！'):wipe?tr('Swipe or tap the marks','滑动或轻点污点'):
+    wrap?count===4?tr('Tap the parcel to tie it','轻点纸包，系上丝带'):tr('Fold the gold flap in','把金色纸边向里折'):
+    held?tr('Move it into the outline','把它移到轮廓中'):tr('Drag a piece or tap it, then tap the outline','拖动碎片，或选中后点轮廓')
+   function score(a,b){
+    count++;quiet=miss=0;held=null;pull=0
+    if(!auto&&!instant)api.fx(a,b,gold)
+    if(count===total){finish=instant?.24:.81;snap=null;cloth=null}
+   }
+   function clearSpot(j){
+    const o=spots[j]
+    if(o.gone)return
+    o.gone=true;score(o.x,o.y)
+    if(count<total)chosen=spots.findIndex(q=>!q.gone)
+   }
+   function stroke(x,y){
+    const a=cloth?.x??x,b=cloth?.y??y,dx=x-a,dy=y-b
+    const w=assisted()?44:27
+    for(let j=0;j<spots.length;j++){
+     const o=spots[j],z=cap(((o.x-a)*dx+(o.y-b)*dy)/max(1,dx*dx+dy*dy))
+     if(near(o.x,o.y,a+z*dx,b+z*dy)<w)clearSpot(j)
+    }
+    if(!finish)cloth={x,y}
+   }
+   const home=j=>[300+(j?43:-43),177]
+   const loose=j=>[300+(j?170:-170),177+(j?21:-21)]
+   function attach(){
+    joins[focus]=true
+    score(...home(focus));focus=1-focus;snap=null
+   }
+   function tap(x,y){
+    if(finish)return
+    if(wipe){
+     cloth=null
+     const before=count
+     stroke(x,y)
+     if(before===count)miss++
+    }else if(wrap){
+     if(count===4){if(near(x,y,300,177)<109)score(300,177);else miss++;return}
+     const [a,b]=tabs[count]
+     if(near(x,y,a,b)<(assisted()?92:63))held={x,y}
+     else miss++
+    }else{
+     if(snap&&near(x,y,...home(focus))<(assisted()?105:74)){attach();return}
+     const j=x<300?0:1
+     if(!joins[j]&&near(x,y,...loose(j))<100){
+      focus=j;snap=true;held={x,y};quiet=0
+     }else if(assisted()&&!joins[j]&&near(x,y,...home(j))<85){focus=j;attach()}
+     else miss++
+    }
+   }
+   function move(x,y){
+    if(finish)return
+    if(wipe){if(cloth)stroke(x,y);return}
+    if(!held)return
+    if(wrap){
+     const [a,b]=tabs[count]
+     pull=cap(((x-held.x)*Math.sign(300-a)+(y-held.y)*Math.sign(177-b))/79)
+    }else{
+     const [a,b]=loose(focus)
+     held.pos=[cap(a+x-held.x,65,535),cap(b+y-held.y,112,244)]
+    }
+   }
+   function cancel(){held=cloth=null;pull=0}
+   function up(x,y){
+    if(finish)return
+    if(Number.isFinite(x)&&Number.isFinite(y))move(x,y)
+    if(held){
+     if(wrap){
+      if(pull>.36||!Number.isFinite(x)||near(x,y,held.x,held.y)<15)score(300,177)
+      else miss++
+     }else if(held.pos&&near(...held.pos,...home(focus))<(assisted()?84:51))attach()
+     else if(held.pos&&near(...held.pos,...loose(focus))>18)miss++
+    }
+    cancel()
+   }
+   function keypress(k){
+    const i=arrows.indexOf(k),enter=k==='Enter'||k===' '
+    if(i<0&&!enter)return false
+    if(finish)return true
+    cancel()
+    if(wipe){
+     if(enter)clearSpot(chosen)
+     else do{chosen=(chosen+spots.length+(i===0||i===2?-1:1))%spots.length}while(spots[chosen].gone)
+    }else if(wrap){
+     if(enter||i===keys[count])score(300,177)
+     else miss++
+    }else if(enter)attach()
+    else{
+     const j=i===0||i===2?0:1
+     if(!joins[j]){focus=j;snap=true}
+    }
+    return true
+   }
+   function frost(x,y,j){
+    const white='#fffeec',edge=snow?'#6aabd2':dust?'#693441':'#246987'
+    if(wet&&!snow&&!dust){
+     for(const [r,col] of [[16,coal],[13,'#58daf4']]){
+      poly(col,x,y-r*1.5,x-r,y+3,x+r,y+3);dot(x,y+4,r,col)
+     }
+     oval(x-5,y+4,3,7,white);dot(x+5,y+11,2,cream)
+    }else if(dust&&!snow){
+     at(x,y,1,()=>{
+      for(const [pad,col] of [[3,edge],[0,'#995538']]){
+       for(const [a,b,r] of [[-8,-7,8],[4,1,12],[1,12,5],[13,-6,5],[-14,8,3],[16,11,2]])dot(a,b,r+pad,col)
+      }
+      rect(-9,-10,6,3,'#e6ab68');rect(6,-1,5,4,'#673433')
+     },j*2)
+    }else{
+     const fill=snow?white:'#85c6cd'
+     at(x,y,j%2?.89:1,()=>{
+      for(const [pad,color] of [[3,edge],[0,fill]])for(const [a,b,r] of [[-11,2,9],[10,3,10],[1,-4,12],[0,4,10]])dot(a,b,r+pad,color)
+      rect(-12,7,27,4,snow?'#c5e6ff':edge);star(3,-3,7,snow?'#89cdf2':white)
+     },.13*(j%3-1))
+    }
+   }
+   function parcelArt(){
+    if(finish)return parcel(300,177,208)
+    const folded=k=>count>k?1:k===count?pull:0
+    rect(184,91,232,172,coal,10);rect(188,95,224,164,'#f5d49f',7)
+    if(count<4)prop(300,177,143)
+    for(let j=0;j<4;j++){
+     const [x,y]=tabs[j],u=folded(j),side=j<2?j?1:-1:j===2?1:-1
+     const dx=j<2?side:0,dy=j<2?0:side
+     const col=count===j?gold:u>=1?j%2?'#ed9466':paper:'#d7a16b'
+     const a=300+dx*109,b=177+dy*80,r=j<2?77:109
+     const end=mix(j<2?61:25,j<2?-120:-102,u)
+     poly(coal,a+dy*r,b-dx*r,a-dy*r,b+dx*r,a+dx*end,b+dy*end)
+     poly(col,a+dy*(r-5),b-dx*(r-5),a-dy*(r-5),b+dx*(r-5),a+dx*end*.93,b+dy*end*.93)
+     if(count===j){
+      const fx=mix(x,300,u),fy=mix(y,177,u)
+      dot(fx,fy,23,coal);dot(fx,fy,19,gold)
+      for(const h of [-1,1])line(fx+dx*5+dy*h*8,fy+dy*5-dx*h*8,fx-dx*5,fy-dy*5,coal,5)
+     }
+    }
+    if(count===4){dot(300,177,30,coal);dot(300,177,25,cream);heart(300,177,4.5,ruby)}
+   }
+   function joinArt(){
+    if(finish)return prop(300,177,188)
+    c.save();c.globalAlpha=.24;prop(300,177,188);c.restore()
+    for(let j=0;j<2;j++){
+     const side=j?1:-1,joined=joins[j]
+     const [u,v]=joined?home(j):j===focus&&held?.pos?held.pos:loose(j)
+     if(!joined){
+      const [a,b]=home(j)
+      for(let k=0;k<12;k++)dot(a+38*cos(k*PI/6),b+73*sin(k*PI/6),3,focus===j?gold:cream)
+      if(j===focus){glow(u,v,75,'#ffcc58');star(u,v-78,8,gold)}
+     }
+     at(u-side*43,v,1,()=>{
+      c.beginPath();c.moveTo(0,-118)
+      for(const [x,y] of [[0,-55],[-14,-30],[9,-10],[-8,7],[10,28],[0,54],[0,118]])c.lineTo(x,y)
+      c.lineTo(125*side,118);c.lineTo(125*side,-118);c.closePath();c.clip()
+      prop(0,0,188)
+     })
+    }
+   }
+   function draw(t,dt){
+    quiet+=dt
+    if(auto&&!finish){
+     const phase=cap(quiet/(wipe?.56:wrap?.81:1.19))
+     const ease=.5-.5*cos(PI*cap(phase*1.32-.16))
+     if(wipe){
+      const last=spots[chosen-1]||{x:455,y:225},mark=spots[chosen]
+      cloth={x:mix(last.x,mark.x,ease),y:mix(last.y,mark.y,ease)}
+     }else if(wrap)pull=ease
+     else held={pos:home(focus).map((v,i)=>mix(loose(focus)[i],v,ease))}
+     if(phase===1)keypress('Enter')
+    }
+    rect(0,0,600,360,'#26133799')
+    rect(14,8,572,345,coal,22);rect(19,13,562,335,'#fcba76',18)
+    rect(23,17,554,327,coal,17)
+    rect(30,50,540,252,wrap?teal:blue,12)
+    for(let j=0;j<18;j++)for(let k=0;k<8;k++)dot(45+j*30,70+k*30,2,'#fff8d429')
+    fitInk(name+'  ·  '+careTip,249,31,416,20,cream)
+    fitInk(count+' / '+total,515,31,82,20,mint)
+    const text=cue()
+    fitInk(text,300,325,517,21,finish?mint:cream)
+    say(text)
+    if(wipe){
+     prop(300,177,204)
+     for(const [j,o] of spots.entries())if(!o.gone){
+      if(j===chosen||assisted())glow(o.x,o.y,39,'#ffe168')
+      frost(o.x,o.y,j)
+      if(j===chosen)for(let h=0;h<10;h++)dot(o.x+25*cos(h*PI/5),o.y+24*sin(h*PI/5),2.7,gold)
+     }
+     if(!finish){
+      const x=cloth?cap(cloth.x,70,530):455,y=cloth?cap(cloth.y,80,272):225
+      at(x,y,1,()=>{
+       rect(-28,-19,56,44,coal,8);rect(-24,-15,48,36,mint,6)
+       rect(-19,-9,38,3,cream);rect(-19,9,38,3,cream)
+       rect(-15,-14,3,34,'#389988');rect(11,-14,3,34,'#389988')
+      },-.33)
+     }
+    }else if(wrap)parcelArt()
+    else joinArt()
+    if(finish){
+     stardust(300,177,t,24,136,111)
+     finish=max(0,finish-dt)
+     if(!finish)return true
+    }
+    return false
+   }
+   return {tap,move,up,cancel,key:keypress,draw}
+  }
+
+  const directions=tr('Move one tile at a time. Tap footprints, use arrows, or press Enter for a guided step. Tap the object when you are beside it. Cross at the bright gaps. Pick up '+name+(p.recovery.care?'. '+careTip+careKeys+' Bring':' and bring')+' it back. Tap or press Enter to hand it over when the rings meet.',
+    '点脚印、用方向键或按回车走一步。到旁边点物品。从亮起的缺口穿过，捡起'+name+(p.recovery.care?'。'+careTip+careKeys+'再':'并')+'带回去。两圈重叠时点按或按回车交给对方。')
   const heat=({relaxed:1.85,steady:1.52,brisk:1.28})[p.challenge?.pace]||1.52
   const grillFood=key=>['chicken','corn','burger','skewer','steak','hotdog','shrimp'].includes(key)
   const cookout=grillFood(item)?prop:bits.find(part=>grillFood(part.item))?.draw
@@ -2180,7 +2671,7 @@ function sceneShort(t,finish=false){
     oval(x,313,68*v,12*v,'#a4593366')
     for(let j=-4;j<=4;j++)oval(x+j*19*v,312-(j%2?39:55)*sin(PI*v),4,6,'#ffdf91')
    }
-   oval(x,318,29,6,'#30193879');glow(x,y,44,'#ffe775');prop(x,y,70,finish?.2*sin(PI*reach):lost?-.2:spilled?u*1.55:u*4.9)
+   oval(x,318,29,6,'#30193879');glow(x,y,44,'#ffe775');(finish?returned:prop)(x,y,70,finish?.2*sin(PI*reach):lost?-.2:spilled?u*1.55:u*4.9)
    if((guide||partner)&&!route?.solo&&!route?.own&&(!finish||reach>.90)){
     for(const side of [-1,1]){
      const label=side>0?guide:partner
@@ -2198,6 +2689,7 @@ function sceneShort(t,finish=false){
    let x=6,y=1,ox=x,oy=y,step=0,age=0,wait=0,holding=false,over=false,misses=0,still=0,arrow=0
    let cleared=false,handoff=false,handAge=0,angle=0,approach=false,flashes=0,flashX=0,flashY=0,last='',choices=0,guess=0
    const say=s=>{if(!auto&&s!==last){last=s;api.say(s)}}
+   let tending=null
    const doors=[1,5],blocks=[0,1,2,3,2,1]
    const exit=j=>instant||api.easy?((j===1?key+1:key)%3+1):blocks[(floor(age/heat)+(j===1?key:key+3))%6]
    const allowed=(a,b)=>a>=0&&b>=0&&a<=6&&b<=3&&(!doors.includes(a)||a===1&&cleared||exit(a)===b||a===x&&b===y)
@@ -2223,7 +2715,11 @@ function sceneShort(t,finish=false){
      return
     }
     celebrate(X(x),Y(y));wait=instant?0:.52
-    if(!holding){holding=true;say(returnTip)}
+    if(!holding){
+     holding=true
+     if(careAct){tending=careScene(api,auto,say);wait=0;flashes=0;say(careTip)}
+     else say(returnTip)
+    }
     else{handoff=true;handAge=0;misses=0;say(tr('Tap when the rings meet.','两圈重叠时点按。'))}
    }
    function stepTo(a,b){
@@ -2245,6 +2741,7 @@ function sceneShort(t,finish=false){
     over=true;celebrate(300,180);if(!auto)api.win()
    }
    function tap(a,b){
+    if(tending){tending.tap(a,b);return}
     if(handoff){pass();return}
     if(over||wait||step)return
     const col=round((a-X(0))/81),row=round((b-Y(0))/63)
@@ -2252,6 +2749,7 @@ function sceneShort(t,finish=false){
     stepTo(col,row)
    }
    function keypress(k){
+    if(tending)return tending.key(k)
     if(k===' '||k==='Enter'){if(handoff)pass();else stepTo(...next());return true}
     const ix=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(k)
     if(ix<0)return false
@@ -2287,7 +2785,7 @@ function sceneShort(t,finish=false){
    function draw(t,dt){
     if(instant&&auto)dt=0
     if(instant)t=0
-    if(!over){
+    if(!over&&!tending){
      if(wait>0)wait=max(0,wait-dt)
      else if(handoff){handAge+=dt;angle+=dt*(2.24-.28*misses);if(auto&&handAge>.4&&giveNow())pass()}
      else if(step>0){step=max(0,step-dt);if(!step)arrive()}
@@ -2297,6 +2795,10 @@ function sceneShort(t,finish=false){
       if(auto&&still>.61)stepTo(...next())
      }
      guess=max(0,guess-dt)
+    }
+    if(tending){
+     if(tending.draw(t,dt)){tending=null;still=0;wait=0;say(returnTip)}
+     return
     }
     rect(0,0,600,360,'#2613376b')
     if(bbq)pit(300,34,.63,t)
@@ -2344,7 +2846,7 @@ function sceneShort(t,finish=false){
      }
     }
     oval(u,v+20,25,7,'#351e4077');pilot(u,v+24,1.22,step?'run':'idle',-1,sender)
-    if(holding)prop(u+18,v+3,40,.14)
+    if(holding)returned(u+18,v+3,40,.14)
     if(guess&&!instant)rect(8,340,584*guess/.4,4,ruby)
     if(handoff){
      rect(9,65,582,272,'#301433d9',15)
@@ -2356,7 +2858,7 @@ function sceneShort(t,finish=false){
       dot(300+region*cos(an),182+region*sin(an),3.6,col)
      }
      for(const z of [-1,1])dockPilot(300+z*129,253,2.28,-z,z>0?sender:!sender,0,0,.8,over?1:0)
-     prop(300,182,61,.1*sin(t*3))
+     returned(300,182,61,.1*sin(t*3))
      fitInk(over?tr('Returned!','交还成功！'):match?tr('Tap to give it back','点按交还'):tr('Wait for the rings','等待圆圈重叠'),300,289,465,24,col)
     }
     if(flashes>0){
@@ -2365,6 +2867,8 @@ function sceneShort(t,finish=false){
      flashes=max(0,flashes-dt)
     }
    }
+   if(careAct)return {draw,tap,key:keypress,solvedView:draw,finished:()=>over,
+    move:(a,b)=>tending?.move(a,b),up:(a,b)=>tending?.up(a,b),cancel:()=>tending?.cancel()}
    return {draw,tap,key:keypress,solvedView:draw,finished:()=>over}
   }
   function preview(){
@@ -2399,16 +2903,44 @@ function sceneShort(t,finish=false){
    ' Left and right or number keys move the tray. Enter or Space flips and serves.'
   const light=paperArt?.light,sky=paperArt?.sky
   const dusk=light==='dusk'||light==='dawn',dark=light==='night'||sky==='stars'
-  function yard(t,cheer=false){
-   rect(0,0,600,360,grad(0,101,...(dark?['#161834','#513473','#ba5464']:dusk?['#65447a','#f07166','#ffbd70']:['#4576a1','#74bccb','#ffe9b9'])))
-   for(let j=0;j<30;j++){
-    const x=j*21-12,y=55+round(10*sin(j*2.7))
-    rect(x,y,26,69,'#344252');rect(x+4,y-6,14,9,'#344252')
-    rect(x,78+j%4*2,22,24,'#68424e')
-    if(dark)rect((j*179)%600,6+j*53%62,2,2,ivory)
-    if(sky==='rain')line(x+16,((j*39+t*119)%100)-10,x+11,((j*39+t*119)%100)+4,'#b8e7fa96',2)
-    if(sky==='snow')dot(x+10,(j*39+t*27)%97,2,ivory)
+  // Use the illustrated venue through the whole cookout. The table stays
+  // still for touch aiming while the lights and shoreline move behind it.
+  const shore=p.scene==='beach'||p.scene==='river'
+  function horizon(t){
+   stage(g.id,t,i)
+   if(dark||dusk)rect(0,0,600,270,dark?'#16183477':'#f0716633')
+   if(shore){
+    const day=!dusk&&!dark
+    rect(0,0,600,237,grad(0,111,...(dark?['#202044','#63588e','#df9c9b']:dusk?['#755274','#fa9276','#ffe499']:['#589ad1','#ffd49f','#fffaad'])))
+    const x=day?508:103
+    glow(x,30,56,day?'#fff8c2':'#ffae7a')
+    dot(x,30,16,dark?'#f4f1df':'#fff5b1')
+    for(let j=0;j<151;j++){
+     const sy=round(39+6*sin(j*.083)+5*sin(j*.16)+2*sin(j*.67))
+     rect(j*4,sy,4,45,dark?'#263648':'#457c82')
+     if(j%5===0&&p.scene==='river')poly('#285057',j*4-7,sy+11,j*4,sy-7-j%7,j*4+7,sy+11)
+    }
+    rect(0,51,600,192,grad(51,144,...(dark?['#564779','#172844']:['#77c6c2','#4897bd','#275670'])))
+    for(let j=0;j<100;j++){
+     const a=(j*83)%600,y=52+(j*7)%48
+     const light=abs(a-x)<15+(y-52)*.5
+     rect(a+4*cos(j+t*1.7),y,3+(j*7)%19,2,light?'#ffe2a6':j%3?'#ffeab88f':'#38447566')
+    }
+    for(let j of [0,1,2]){
+     const a=round(24+j*27)
+     poly('#154d49',a-8,79,a-3,46+j*4,a+10,79)
+     poly('#366f63',600-a-5,79,600-a+11,29+j*3,600-a+6,79)
+    }
    }
+   if(sky==='rain'||sky==='snow'||dark)for(let j=0;j<39;j++){
+    const x=(j*179)%600,y=((j*39+t*(sky==='rain'?119:27))%109)-10
+    if(sky==='rain')line(x,y,x-5,y+14,'#b8e7fa96',2)
+    else if(sky==='snow')dot(x,y,2,ivory)
+    else if(dark)rect(x,(j*53)%46,2,2,ivory)
+   }
+  }
+  function yard(t,cheer=false){
+   horizon(t)
    for(const side of [-1,1]){
     for(let j=0;j<9;j++){
      const x=300+side*(138+j*21),h=round(19*sin(PI*j/8))
@@ -2443,6 +2975,49 @@ function sceneShort(t,finish=false){
     const a=n===1?0:(j-(n-1)/2)*(n===2?.55:.43)
     list[j].draw(x+a*size,y+(n===1?0:j%2?11:-8),size*(n===1?1:n===2?.72:.57),angle+a*.29)
    }
+  }
+  function opening(t,finish=false){
+   if(finish)return paperArt?.echo?cameo(t,true):party(instant?0:t)
+   t=instant?2.25:floor(t*24)/24
+   horizon(t)
+   const scorched=paperArt?.scorch
+   const s=scorched?score(t):0
+   function score(t){return smooth((t-.5)/1.36)}
+   for(const z of [-1,1]){
+    const x=300+z*195,y=274-(z>0?3:9)*sin(s*PI)
+    oval(x,280,58,13,'#29132c7d')
+    dockPilot(x,y,2.48,-z,z===-1,0,s*(z>0?1:.25),.7,0)
+    if(s>.18)for(const w of [-1,1])line(x+w*16,124,x+w*30,100-s*4,gold,5)
+   }
+   rect(0,301,600,59,'#884453');rect(0,305,600,51,'#e28b55')
+   rect(0,309,600,5,'#ffcd80')
+   for(let j=0;j<10;j++)rect(j*60,336+8*sin(3*j),39,3,'#bd6549')
+   for(const d of [-1,1]){
+    line(300+d*88,232,300+d*105,323,ink,14)
+    line(300+d*88,232,300+d*105,323,'#d27e60',6)
+   }
+   oval(300,220,147,60,ink);oval(300,217,141,54,'#c83247')
+   oval(300,199,146,53,ink);oval(300,200,140,46,'#511c37')
+   for(let j=-5;j<=5;j++){
+    const r=12+5*sin(t*5+j)
+    oval(300+j*22,207,13,r+5,ember)
+    oval(300+j*22,212,10,r,gold)
+   }
+   for(let j=-2;j<=2;j++)line(300-136+6*j*j,200+14*j,436-6*j*j,200+14*j,'#81626a',6)
+   const show=menu.slice(0,3)
+   for(let j=0;j<show.length;j++){
+    const x=300+(j-(show.length-1)*.5)*96
+    const hot=scorched?.item===show[j].item
+    at(x,175+sin(5*t+j)*3,1,()=>{
+     show[j].draw(0,0,show.length===1?124:95,.1*cos(3*t+j))
+     if(hot)for(let k=-1;k<=1;k++)line(-23+k*10,-19-k*5,4+k*10,12-k*5,'#521d2d',6)
+    })
+    for(let n=0;n<4;n++){
+     const u=(t*.65+n*.25)%1
+     dot(x+16*sin(u*PI*2+n),145-91*u,4+8*u,hot?'#402b4cb3':'#fffae272')
+    }
+   }
+   plaque(place,menu.map(x=>x.label).slice(0,2).join(' + '))
   }
   function party(t){
    yard(t,true)
@@ -2672,7 +3247,7 @@ function sceneShort(t,finish=false){
    }
   }
   return {...card,tip,goal,directed:true,timed:!instant,worldInk:null,preview,build:api=>cook(api),
-   cameo:(t,finish=false)=>finish&&!paperArt?.echo?party(instant?0:t):cameo(t,finish)}
+   cameo:opening}
  }
 
  // A side-scrolling trip in three legs. All geometry and input stay local.
@@ -3172,7 +3747,7 @@ function sceneShort(t,finish=false){
   const seed=Array.from(place+name).reduce((n,s)=>n+s.codePointAt(0),0)
   function projector(api,auto=false){
    const night='#211834',gold='#ffcc4c',white='#fffdf0'
-   let lap=0,locks=0,elapsed=0,phase=0,miss=0,wait=0,error=0,complete=false
+   let lap=0,locks=0,elapsed=0,phase=0,miss=0,wait=0,error=0,complete=false,retries=0
    const active=()=>[0,2,1,0][lap]+locks
    const correct=()=>[0,2,1,2,0,1,0,1,2,1,0,2][(seed+lap*3+locks)%12]
    const gap=()=>min(46,23-lap*2+miss*7+(api.easy?8:0))
@@ -3183,7 +3758,8 @@ function sceneShort(t,finish=false){
     const j=instant?cap(floor((x-75)/150),0,2):active()%3
     if(instant?j!==correct():!ready()){
      miss=min(miss+1,4);error=.33
-     api.say(instant?'Look for arrows level with both gold marks.':'Try again. Watch for the gold flash.')
+     retries++
+     api.say(instant?'Look for arrows level with both gold marks.':retries>=2?'The arrows will wait on gold.':'Try again. Watch for the gold flash.')
      return
     }
     api.fx(150+150*j,174,gold)
@@ -3259,7 +3835,7 @@ function sceneShort(t,finish=false){
      }
     }else if(!complete){
      error=max(0,error-dt)
-     if(!instant)phase+=dt*({relaxed:.79,steady:.9,brisk:1.08}[pace]||1)*(1+.09*lap+.055*locks)/(1+.16*miss)
+     if(!instant&&!(retries>=2&&ready()))phase+=dt*({relaxed:.79,steady:.9,brisk:1.08}[pace]||1)*(1+.09*lap+.055*locks)/(1+.16*miss)
      if(auto&&ready()&&abs(shift())<8)tap(300)
     }
     const film=instant?0:floor(elapsed*16)/16,show=locks===3
@@ -4342,7 +4918,7 @@ function sceneShort(t,finish=false){
     const open=beat>=openAt&&!flight&&!done
     const swing=cap((beat-openAt+.3)/(1.46+assist*.15))
     const z=cap(flight/.4)
-    supper.backdrop(age)
+    supper.backdrop(age,!!flight&&!instant)
     for(let j=0;j<3;j++){
      const a=lane(j),lit=j===next&&open
      oval(a,258,86,37,'#63264366');oval(a,248,82,39,base);oval(a,245,79,36,milk)
