@@ -87,7 +87,7 @@ replace('function emblem(g){return ',"function emblem(g){return g.sceneInk?'@'+g
 replace("(g.look?.code||'')+'\" data-token=", "(g.sceneInk||g.look?.code||'')+'\" data-token=")
 replace('function paintCharm(ctx,symbol,x,y,size,t){',"function paintCharm(ctx,symbol,x,y,size,t){\n if(typeof symbol==='string'&&symbol.startsWith('@!'))return paintSceneInk(ctx,symbol.slice(1),x,y,size)")
 
-replace('stage(g.id,0);rect','stage(g.id,0,directScene(g.plan)??-1);rect')
+replace('stage(g.id,0);rect','stage(g.id,0,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(0);rect')
 replace('if(venues[+el.dataset.cover]===i)','if((directScene(d.stops?.[+el.dataset.stop]?.plan)??venues[+el.dataset.cover])===i)')
 replace('!plate(venues[id])','!plate(d.stops?.[+el.dataset.stop]?.plan?directScene(d.stops[+el.dataset.stop].plan):venues[id])')
 // The same activity can represent two different memories. Prior game types
@@ -158,7 +158,7 @@ function storyGame(m){
  return validStory(m.plan,m.id)?directGame(g,m):g
 }
 function baseStoryGame(m){`)
-replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1);rect(0,0,600,360,'#41113a22');")
+replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1,0,d.stops[+el.dataset.stop]?.plan?.illustration?.sky);rect(0,0,600,360,'#41113a0a');")
 replace('function coach(g,solo=false){','function coach(g,solo=false){if(g.directed)return g.preview();')
 replace('let words=instructions(g,true)',`let words=(g.plan?'<p dir="auto" class="writing">'+esc(g.story)+'</p>':'')+instructions(g,!g.plan)`)
 replace('if(solo&&route.own){','if(solo&&route.own&&!g.plan){')
@@ -251,8 +251,8 @@ replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p
 replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
 replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")
 replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
-replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1);g.worldInk?.(instant?0:time);")
-replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1);g.worldInk?.(instant?0:T);")
+replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(instant?0:time);")
+replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(instant?0:T);")
 replace("g.title,route.solo?groups[g.group]", "g.title,route.solo?(g.plan?'Your game':groups[g.group])")
 
 // Existing games keep their instructions, controls and hit boxes. Score
