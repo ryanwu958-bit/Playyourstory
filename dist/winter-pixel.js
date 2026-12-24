@@ -19,12 +19,6 @@ function winterScene(){
   chapters.forEach((el,i)=>el.setAttribute('aria-pressed',i===n))
  }
  chapters.forEach((el,i)=>el.onclick=()=>{selected=i;select(i)})
- const lights=document.querySelector('.glints')
- for(let j=0;j<43;j++){
-  const l=document.createElement('i')
-  l.style.cssText='top:'+((j*19.92)%89)+'%;left:'+((j*27.11)%99)+'%;animation-delay:-'+(j*.77)+'s'
-  lights.append(l)
- }
  let ctx=document.querySelector('.pilotLetter canvas').getContext('2d')
  studio.cameo(ctx.canvas,null,true)
  function draw(){

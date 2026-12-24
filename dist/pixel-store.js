@@ -14,7 +14,7 @@ const host={
     root.dataset.mode=mode
     document.body.classList.toggle('flying',mode==='flight')
     document.body.classList.toggle('in-studio',mode!=='flight')
-    document.title=({flight:'The Lantern Flight',library:'Preview games',choose:'Choose a stop'}[mode]||'Create your gift')+' · PlayYourStory'
+    document.title=({flight:'A game made for you',library:'Preview games',choose:'Choose a memory'}[mode]||'Create your gift')+' · PlayYourStory'
   },
   editing(step){
     const hash=step?'#create/'+step:'#create'
@@ -69,6 +69,7 @@ function showPrints(){
 function example(n) {
   const [,title,world,pet,ids,stories,note]=albums[n]
   return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,suit:[0,2,1,3,0][n],tone:n,
+    crew:[[0,1,2,0,0,4,0,1,0,0,0,2,0],[1,4,3,0,4,1,2,0,6,1,2,0,4],[3,2,1,0,2,2,1,1,0,0,3,1,0],[1,3,0,1,0,0,3,0,0,1,0,5,3],[0,5,4,0,1,3,2,1,6,2,0,2,5]][n],
     item:[6,1,3,0,1][n],joke:'',note,stops:ids.map((id,i)=>({place:'',body:stories[i],id,fixed:true,feel:-1}))}
 }
 function showcase(){
