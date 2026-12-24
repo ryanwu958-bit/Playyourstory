@@ -1,3 +1,18 @@
+// The same moment, played another way. Only the hands change: the words,
+// the people, the place and every prop stay as they were designed. Games
+// built around one event (a chase, a recipe, a rescue, a quiet night) have
+// no other way to be played, so they offer none.
+export function playAs(plan,kind){
+ const arcade='rhythm match stack climb slice merge fish ski drive beat'.split(' '),plain='catch aim find repair claw'.split(' ')
+ const titles={catch:'Catch and carry',aim:'Slingshot toss',find:'Seek and find',repair:'Jigsaw',claw:'Claw machine',rhythm:'Rhythm lanes',match:'Memory cards',
+  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat'}
+ const now=plan?.mode==='catalog'?plan.play:plan?.mode
+ if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
+ const open=k=>plan.item!=='memento'||plain.includes(k)
+ if(!kind)return [...plain,...arcade].filter(open).map(k=>[k,titles[k],k===now])
+ if(!Object.hasOwn(titles,kind)||!open(kind))return null
+ return arcade.includes(kind)?{...plan,mode:'catalog',play:kind}:{...plan,mode:kind,play:null}
+}
 // Storefront-only adapter. No processor calls or associated UI in a gift.
 export function createDesigner(){
  const endpoint='/api/scene'
@@ -235,6 +250,28 @@ export function createDesigner(){
     const path=add('ol',editor,'','scene-journey')
     for(const step of plan.sequence.steps)add('li',path,step.action).dir='auto'
    }
+   // Their own sentences, in the order the player will meet them.
+   const told=card.tale?[...card.tale.lines,card.tale.last].filter(Boolean):[]
+   if(told.length){
+    add('small',editor,told.length>1?'Your words appear as they play:':'Your words open the game:','scene-told')
+    const path=add('ol',editor,'','scene-journey')
+    for(const line of told)add('li',path,line).dir='auto'
+   }
+   // Another way to play the same moment, without a new design.
+   const ways=playAs(plan)
+   if(ways.length>1){
+    const way=add('select',add('label',editor,'Way to play','scene-way'))
+    for(const [kind,title,mine] of ways){
+     const opt=add('option',way,mine?title+' (designed for you)':title)
+     opt.value=kind;opt.selected=mine
+    }
+    way.onchange=()=>{
+     const next=playAs(copy,way.value),card=next&&show(next)
+     if(!card){way.value=copy.mode==='catalog'?copy.play:copy.mode;status.textContent='That one doesn’t suit this memory. Try another.';return}
+     copy.mode=next.mode;copy.play=next.play
+     goal.textContent=card.goal;peek(copy);status.textContent='';event('way_changed')
+    }
+   }
    const details=add('details',editor)
    add('summary',details,'Edit the details')
    const labels={title:'Title',place:'Place name',name:'Object name',intro:'Before they play',ending:'Highlighted after they win'}
@@ -261,7 +298,8 @@ export function createDesigner(){
     opt.value=value;opt.selected=value===plan.color
    }
    color.onchange=()=>{copy.color=color.value;peek(copy)}
-   const timing=plan.challenge&&(['journey','claw','guard','catch','aim','find','repair','share','recover'].includes(plan.mode)||['reels','grill'].includes(plan.challenge.twist))
+   const legacy=plan.challenge&&plan.mode==='catalog'&&!plan.play
+   const timing=plan.challenge&&plan.mode!=='vigil'&&plan.mode!=='sequence'&&(!legacy||['reels','grill'].includes(plan.challenge.twist))
    if(timing){
     const change=(key,caption,pairs)=>{
      const el=add('select',add('label',details,caption))
@@ -276,7 +314,7 @@ export function createDesigner(){
      }
     }
     change('pace','Pace',[['relaxed','Gentle'],['steady','Steady'],['brisk','Lively']])
-    if(!['journey','recover'].includes(plan.mode))change('rounds','Rounds',[[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']])
+    if(legacy)change('rounds','Rounds',[[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']])
    }
    const row=add('div',editor,'','scene-actions')
    const use=add('button',row,'Use this game','green')
@@ -567,6 +605,12 @@ export function createDesigner(){
 }
 
 export const designCSS=`
+@media(orientation:portrait) and (max-width:560px) and (pointer:coarse){
+ body #lantern p.turn-hint{display:flex!important;align-items:center;gap:8px;margin:10px 0 0;color:#725161;font:600 13px/1.35 DM,system-ui,sans-serif}
+ body #lantern p.turn-hint:before{content:"";flex:none;width:15px;height:24px;border:2px solid #9a6a7d;border-radius:4px;transform:rotate(-28deg)}
+}
+.scene-studio .scene-way{display:grid;gap:5px}
+.scene-studio .scene-told{display:block;color:#725161;margin:2px 0 -4px}
 .scene-studio .scene-fit{display:grid;gap:8px;padding:11px 13px;border-radius:12px;background:#fffaf0;border:1px solid #e3c7a4}
 .scene-studio .scene-fit strong{font:700 17px/1.3 Story,Georgia,serif}
 body :is(#lantern,#try-one) .scene-studio .scene-fit button{min-height:42px;padding:7px 14px;border:1px solid #cba58f;border-radius:18px;background:#fffcf6;color:#683148;font:700 14px/1.3 DM,system-ui,sans-serif;box-shadow:none;cursor:pointer}

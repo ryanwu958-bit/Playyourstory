@@ -6,7 +6,7 @@
 // Each game is a short run of three waves that get busier. There is always
 // more than one thing to look at, a safe choice and a greedy one, and a score
 // worth beating. Nobody gets locked out of a gift: a run that ends below one
-// star restarts a little easier.
+// star restarts shorter and easier, and the third try only asks for a score.
 export function arcadeGames(){
 
 const playInk={base:'#381b39',milk:'#fff6dc',sun:'#ffd064',ruby:'#e74e65',pool:'#43cfc7',plum:'#713556',peach:'#ffb58c',leaf:'#5fae7a',deep:'#2b1533'}
@@ -143,6 +143,48 @@ function dressing(k){
  return {kind,garland,sky,crowd,front,ground}
 }
 
+// ---------------------------------------------------------------- the tale
+// The sender's own words, told a line at a time: one before each wave, and
+// the last one when the run is won. Nothing is written for them. A sentence
+// only breaks where it turns (a comma, "and", "until"), and a memory that
+// has no turn in it stays whole. The player still gets the full memory, with
+// its highlight, after the game.
+function taleOf(memory,waves=3){
+ if(typeof memoryLines!=='function')return null
+ const text=String(memory||'').replace(/\s+/g,' ').trim()
+ if(Array.from(text).length<8)return null
+ const size=l=>Array.from(l).length,wordy=(l,n)=>/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(l)?size(l)>=n+2:l.trim().split(' ').length>=n
+ const joint=/[,;:，；：、]\s*|\s+(?=(?:and|but|because|so|until|while|when|then|before|after)\b)|(?=(?:然后|但是|可是|因为|所以|直到|后来|结果))/giu
+ let parts=[]
+ for(const line of memoryLines(text,84)){
+  let from=0
+  for(const hit of line.matchAll(joint)){
+   const at=hit.index+hit[0].length,head=line.slice(from,hit.index),rest=line.slice(at),list=/^\s*and\b/i.test(line.slice(hit.index))
+   if(!wordy(head,list?4:3)||!wordy(rest,3))continue
+   parts.push(head);from=/[,;:，；：、]/u.test(hit[0])?at:hit.index
+  }
+  parts.push(line.slice(from))
+ }
+ parts=parts.map(l=>l.trim().replace(/[,;:，；：、]+$/u,'').trim()).filter(l=>size(l)>1)
+ if(!parts.length)return null
+ // More turns than waves: neighbours share a card while they fit on it.
+ const room=74
+ while(parts.length>waves+1){
+  let best=-1
+  for(let j=0;j<parts.length-1;j++){const n=size(parts[j])+size(parts[j+1]);if(n<=room&&(best<0||n<size(parts[best])+size(parts[best+1])))best=j}
+  if(best<0)break
+  const a=parts[best],b=parts[best+1],cjk=/[\u3400-\u9fff\u3040-\u30ff]/.test(a.slice(-2)+b[0]),stop=/[.!?。！？…]$/u.test(a)
+  parts.splice(best,2,a+(cjk?stop?'':'，':stop||/^(?:and|but|because|so|until|while|when|then|before|after)\b/i.test(b)?' ':', ')+b)
+ }
+ // Still too many: the opening, the middle and the way it ended.
+ if(parts.length>waves+1){const n=parts.length,keep=new Set([n-1]);for(let j=0;j<waves;j++)keep.add(round(j*(n-2)/max(1,waves-1)));parts=parts.filter((_,j)=>keep.has(j))}
+ const open=l=>/^[\p{Ll}]/u.test(l)?'…'+l:l,held=l=>/[.!?。！？…"”’」』]$/u.test(l)?l:l+'…'
+ const told=parts.map((l,j)=>(j?open(l):l)).map((l,j)=>j<parts.length-1?held(l):/[.!?。！？…"”’」』]$/u.test(l)?l:l+'.')
+ const lines=Array(waves).fill(null),last=told.length>1?told.pop():null
+ told.forEach((l,j)=>{lines[told.length<2?0:round(j*(waves-1)/(told.length-1))]=l})
+ return {lines,last}
+}
+
 // ------------------------------------------------------------- shared run
 let playCount=0
 function arcadeRun(api,k,spec,auto=false){
@@ -163,6 +205,7 @@ function arcadeRun(api,k,spec,auto=false){
    s.combo++;s.top=max(s.top,s.combo);s.hits++
    const got=round(points*s.mult);s.score+=got;s.joy=min(1,s.joy+.34)
    if(!spec.quiet)float({x,y,t:0,label:(label?label+' ':'')+'+'+got,col:label?sun:milk,big:!!label||s.mult>2})
+   buzz(s.mult>was?[9,30,14]:7)
    api.fx(x,y,s.mult>2?'#ff9b6a':sun);api.tone(60+[0,2,4,7,9,12,14,16,19,21,24][min(10,s.combo-1)],.22)
    if(s.mult>was&&!spec.quiet)shout(tr('Combo ×','连击 ×')+s.mult)
    if(!auto)api.say(cue())
@@ -171,7 +214,7 @@ function arcadeRun(api,k,spec,auto=false){
   bonus(points,x,y,label){if(phase!=='play')return;s.score+=round(points);s.joy=1;float({x,y,t:0,label:label+' +'+round(points),col:sun,big:true});api.fx(x,y,sun);api.tone(76,.3);api.tone(83,.4,.09)},
   slip(x,y,label=''){
    if(phase!=='play')return
-   s.misses++;s.joy=0
+   s.misses++;s.joy=0;buzz(34)
    if(s.combo>3)shout(tr('Combo lost','连击断了'))
    s.combo=spec.soft?floor(s.combo/2):0;shake=.3;float({x,y,t:0,label:label||tr('Missed','哎呀'),col:'#ffb1a6',big:false});api.tone(45,.3)
   },
@@ -181,25 +224,43 @@ function arcadeRun(api,k,spec,auto=false){
   finishWave(){if(phase==='play'&&s.left>.01){if(s.left>1)s.bonus(ceilTen(s.left*4),300,150,tr('Time bonus','时间奖励'));s.left=0}}
  }
  const ceilTen=n=>Math.ceil(n/5)*5
- const goals=()=>spec.goals.map((g,j)=>round(g*(j?1:max(.3,1-.3*s.assist))/5)*5)
+ // A retry is shorter as well as easier.
+ const span=j=>round(spec.waves[j]*(s.assist>1?.65:s.assist?.8:1))
+ // Nobody replays a gift four times. The second try needs about half, and
+ // from the third any real score opens the next page.
+ const goals=()=>spec.goals.map((g,j)=>j?g:s.assist>1?5:round(g*(s.assist?.55:1)/5)*5)
  let phase='ready',clock=0,shake=0,banner='',bannerAge=9,shown=0,finished=false,after=0
  let floats=[],world=null
+ // A line of the memory before each wave. The demo stays wordless.
+ const tale=auto||spec.quiet?null:k.tale||null
+ const reading=m=>m?cap(.95+Array.from(m).length*(zh?.085:.04),1.7,3.3):0
+ const page=j=>s.assist?null:tale?.lines[j]||null
+ const lead=()=>reading(page(0)),pause=()=>reading(page(s.wave+1))||1.05
+ const closing=()=>tale?.last&&s.stars()?min(1.7,.5+reading(tale.last)*.45):0
+ let buzzed=0
+ const buzz=n=>{if(auto||instant||clock===buzzed&&typeof n==='number')return;buzzed=clock;try{if(typeof navigator!=='undefined')navigator.vibrate?.(n)}catch{}}
  // Messages step aside for each other instead of piling up.
  const float=f=>{if(f.big||f.label.length>7)floats=floats.filter(o=>abs(o.x-f.x)>120||abs(o.y-f.y)>26||o.t>.5);while(floats.some(o=>abs(o.x-f.x)<70&&abs(o.y-f.y)<17&&o.t<.25)&&f.y>84)f.y-=19;floats.push(f);if(floats.length>7)floats.shift()}
  const shout=m=>{banner=m;bannerAge=0}
  const cue=()=>trimLabel(spec.tip,90)
  function fresh(){
-  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.joy=0;s.left=spec.waves[0];floats=[];shown=0
+  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.joy=0;s.left=span(0);floats=[];shown=0
   s.speed=pace*(1-.08*min(3,s.assist));world=spec.make(s);world.wave?.(0)
  }
  fresh()
  function begin(){if(phase==='ready'){phase='count';clock=0;api.tone(64,.2)}}
  const live=()=>phase==='play'
- function tap(x,y){if(phase==='ready'){begin();world.aim?.(x,y);return}if(live())world.tap?.(x,y)}
+ function tap(x,y){
+  if(phase==='ready'){begin();world.aim?.(x,y);return}
+  // A second tap turns the page for someone who has read it.
+  if(tale&&clock>.5){if(phase==='count'&&clock<lead())clock=lead();else if(phase==='between'&&page(s.wave+1))clock=max(clock,pause()-.08)}
+  if(live())world.tap?.(x,y)
+ }
  function move(x,y){if(live()||phase==='count')world.move?.(x,y)}
  function up(x,y){if(live())world.up?.(x,y);else world.cancel?.()}
  function key(q){
   if(phase==='ready'&&/^(Arrow|Enter| |[1-9]$)/.test(q)){begin();return true}
+  if(tale&&clock>.5&&/^(Enter| )/.test(q)){if(phase==='count'&&clock<lead())clock=lead();else if(phase==='between'&&page(s.wave+1))clock=max(clock,pause()-.08)}
   if(!live())return /^(Arrow|Enter| )/.test(q)
   return !!world.key?.(q)
  }
@@ -208,22 +269,22 @@ function arcadeRun(api,k,spec,auto=false){
   floats=floats.filter(f=>(f.t+=dt)<.95)
   shown=s.score-shown<1?s.score:mix(shown,s.score,min(1,dt*9))
   if(phase==='ready'){if(auto&&clock>.5)begin()}
-  else if(phase==='count'){if(clock>(instant?.5:1.35)){phase='play';clock=0;shout(spec.names[0]);api.tone(76,.3)}}
+  else if(phase==='count'){if(clock>lead()+(instant?.5:1.35)){phase='play';clock=0;shout(spec.names[0]);api.tone(76,.3);buzz(12)}}
   else if(phase==='play'){
    s.age+=dt;s.left-=dt
    if(auto)world.bot?.(dt)
    if(s.left<=0){
     s.left=0;clock=0;world.cancel?.()
-    if(s.wave<waves-1){phase='between';if(spec.quiet)clock=1.06;else shout(tr('Wave ','第 ')+(s.wave+2)+tr('',' 关')+' · '+spec.names[s.wave+1]);if(!spec.quiet){api.tone(72,.25);api.tone(79,.35,.12)}}
+    if(s.wave<waves-1){phase='between';if(spec.quiet)clock=1.06;else if(!page(s.wave+1))shout(tr('Wave ','第 ')+(s.wave+2)+tr('',' 关')+' · '+spec.names[s.wave+1]);if(!spec.quiet){api.tone(72,.25);api.tone(79,.35,.12);buzz(16)}}
     else{phase=world.finale&&!(instant&&auto)?'finale':'tally';if(!auto)settle()}
    }
   }else if(phase==='between'){
-   if(clock>1.05){s.wave++;s.left=spec.waves[s.wave];s.speed=pace*(1+.16*s.wave)*(1-.08*min(3,s.assist));world.wave?.(s.wave);phase='play';clock=0}
+   if(clock>pause()){if(page(s.wave+1))shout(spec.names[s.wave+1]);s.wave++;s.left=span(s.wave);s.speed=pace*(1+.16*s.wave)*(1-.08*min(3,s.assist));world.wave?.(s.wave);phase='play';clock=0}
   }else if(phase==='finale'){if(clock>world.finale){phase='tally';clock=0}
   }else if(phase==='tally'){
-   for(let j=0;j<3;j++){const at=.45+.36*j;if(clock-dt<at&&clock>=at&&s.stars()>j){api.fx(214+86*j,150,sun);api.tone(67+5*j,.4)}}
+   for(let j=0;j<3;j++){const at=.45+.36*j;if(clock-dt<at&&clock>=at&&s.stars()>j){api.fx(214+86*j,150,sun);api.tone(67+5*j,.4);buzz(18)}}
    if(s.stars()<1){if(clock>2.3){s.assist++;fresh();phase=auto?'ready':'count';clock=0}}
-   else if(clock>2.35&&!finished){finished=true;api.win()}
+   else if(clock>2.35+closing()&&!finished){finished=true;api.win()}
    else if(finished)after+=dt
   }
  }
@@ -242,7 +303,7 @@ function arcadeRun(api,k,spec,auto=false){
   const f=cap(shown/g[2]);if(f>.02)rect(x,22,w*f,12,f>=1?sun:pool,6);if(f>.05)rect(x+3,23,w*f-6,3,'#ffffff66',2)
   g.forEach((v,j)=>{const a=x+w*min(1,v/g[2]),on=s.score>=v;dot(a,28,on?12:10.5,base);star(a,28,on?9.5:7,on?sun:'#a9788f')})
   // Time as a shrinking ring of light, so there is no number to watch.
-  const u=cap(s.left/spec.waves[s.wave]),low=live()&&s.left<5
+  const u=cap(s.left/span(s.wave)),low=live()&&s.left<5
   for(let j=0;j<waves;j++){const a=463+j*22;dot(a,28,8,base);dot(a,28,5.6,j<s.wave||phase==='tally'?pool:j===s.wave?sun:'#8a5a76')}
   const tx=562;dot(tx,28,18,base);dot(tx,28,15,'#4d2241')
   c.beginPath();c.moveTo(tx,28);c.arc(tx,28,14,-PI/2,-PI/2+2*PI*u);c.closePath();c.fillStyle=low&&sin(clock*12)>0?ruby:low?'#ff9a7c':sun;c.fill()
@@ -255,9 +316,11 @@ function arcadeRun(api,k,spec,auto=false){
    const u=instant?1:smooth(bannerAge/.16),out=cap((1.05-bannerAge)*5);c.save();c.globalAlpha=out
    const wide=min(470,70+Array.from(banner).length*(zh?22:13.5));rect(300-wide/2*u,112,wide*u,44,base,14);rect(300-wide/2*u+4,116,max(0,wide*u-8),36,'#c9425a',11);if(u>.8)fitInk(banner,300,135,wide-26,23,milk);c.restore()
   }
-  if(phase==='ready'||phase==='count'&&clock<1.35){
+  const told=phase==='count'&&clock<lead()?0:phase==='between'&&page(s.wave+1)?s.wave+1:-1
+  if(told>=0)chapter(told,told?pause():lead())
+  else if(phase==='ready'||phase==='count'&&clock-lead()<1.35){
    rect(0,52,600,308,'#2415363d')
-   const go=phase==='count'&&clock>.72
+   const go=phase==='count'&&clock-lead()>.72
    const lines=wrapInk(spec.tip,zh?19:37).slice(0,3),tall=lines.length>2?22:0
    rect(96,140-tall/2,408,98+tall,base,18);rect(100,144-tall/2,400,90+tall,'#fff3dc',15);rect(105,149-tall/2,390,3,'#ffffffb0')
    if(phase==='count'){fitInk(spec.quiet?tr('Stay a while','陪一会儿'):go?tr('Go!','开始！'):tr('Ready…','准备……'),300,193,340,38,go?'#c9425a':base)}
@@ -278,9 +341,26 @@ function arcadeRun(api,k,spec,auto=false){
    }
    fitInk(round(shown),300,226,240,33,base)
    const beat=record&&s.score>record
-   fitInk(spec.quiet?tr('lights gathered','收集到的光'):n?beat?tr('New best!','新纪录！'):record?tr('Best ','最高 ')+record:tr('Best combo ','最高连击 ')+s.top:tr('Once more, a little easier…','再来一次，会简单一点……'),300,262,300,18,beat?'#c9425a':'#81506a')
+   if(closing()&&clock>1.25){
+    const m=wrapInk(tale.last,zh?20:40).slice(0,2),a=instant?1:smooth((clock-1.25)/.3),h=20+m.length*20
+    c.save();c.globalAlpha*=a;rect(96,302+(1-a)*10,408,h+6,base,14);rect(100,306+(1-a)*10,400,h-2,'#fff3dc',11)
+    m.forEach((l,j)=>fitInk(l,300,305+(1-a)*10+h/2+(j-(m.length-1)/2)*20,384,17,'#a22b49'));c.restore()
+   }
+   fitInk(spec.quiet?tr('lights gathered','收集到的光'):n?beat?tr('New best!','新纪录！'):record?tr('Best ','最高 ')+record:tr('Best combo ','最高连击 ')+s.top:s.assist?tr('One more. Any score wins now.','再来一次，得分就算过关。'):tr('Once more, shorter and easier…','再来一次，更短也更简单……'),300,262,300,18,beat?'#c9425a':'#81506a')
    c.restore()
   }
+ }
+ // One line of the memory on a page of its own, while the game holds still.
+ function chapter(wave,length){
+  const m=wrapInk(tale.lines[wave],zh?17:31).slice(0,3),h=50+m.length*26,y=round(196-h/2)
+  const a=instant?1:min(smooth(clock/.22),smooth((length-clock)/.2)),rise=instant?0:(1-smooth(clock/.22))*12
+  rect(0,52,600,308,'#24153650')
+  c.save();c.globalAlpha*=cap(a);c.translate(0,rise)
+  rect(76,y,448,h,base,20);rect(80,y+4,440,h-8,'#fff3dc',17);rect(86,y+9,428,3,'#ffffffb0',2)
+  rect(246,y-14,108,28,base,11);rect(249,y-11,102,22,'#c9425a',9);fitInk(tr('Wave ','第 ')+(wave+1)+tr('',' 关'),300,y+1,92,15,milk)
+  m.forEach((l,j)=>fitInk(l,300,y+41+j*26,412,21,base))
+  for(let j=0;j<waves;j++)dot(300+(j-(waves-1)/2)*15,y+h-13,j===wave?4.4:3,j<=wave?'#c9425a':'#dcbfae')
+  c.restore()
  }
  function label(m,x,y,size,col){
   const n=Array.from(m).length*size*(zh?.8:.56)+18;rect(x-n/2,y-size*.72,n,size*1.44,'#381b39e0',9);fitInk(m,x,y+1,n-10,size,col)
@@ -1741,13 +1821,15 @@ function remaster(card,kit){
  const to=trimLabel(String(d.to||'').trim()||tr('you','你'),9),from=trimLabel(String(d.from||'').trim()||tr('me','我'),9)
  const k={...kit,item:p.item,zh,tr,friend:from,friendOf:[to,from],who:kit.petName||tr(kit.thief==='cat'?'the cat':kit.thief==='dog'?'the dog':'the hand',kit.thief==='cat'?'小猫':kit.thief==='dog'?'小狗':'小手')}
  k.helperAlt=p.recovery?.helper==='sender';k.waiting=k.helperAlt?to:from
+ // Trips and quiet nights already speak in the sender's words.
+ k.tale=['sequence','journey','vigil','drive'].includes(mode)&&(mode!=='drive'||k.road?.beats)?null:taleOf(kit.memory)
  let spec
  if(mode==='sequence'){
   const game={collect:p.challenge.twist==='rhythm'?'catch':'find',guide:'journey',time:'beat',share:'share',mend:'repair'}
   const steps=p.sequence?.version===2?p.sequence.steps:null
   if(!steps||steps.some(q=>!game[q.gesture]))return card
   const parts=steps.map((step,j)=>{
-   const prop=j?makeSceneInk(step.item,step.color,false)?.prop:kit.prop,own={...k,prop,name:trimLabel(step.name,18),item:step.item,action:step.action,arrangement:kit.arrangement+j*31,bits:[...kit.bits,...steps.filter(q=>q!==step).map(q=>({...q,source:q.name,draw:makeSceneInk(q.item,q.color,false)?.prop}))]}
+   const prop=j?makeSceneInk(step.item,step.color,false)?.prop:kit.prop,own={...k,tale:null,prop,name:trimLabel(step.name,18),item:step.item,action:step.action,arrangement:kit.arrangement+j*31,bits:[...kit.bits,...steps.filter(q=>q!==step).map(q=>({...q,source:q.name,draw:makeSceneInk(q.item,q.color,false)?.prop}))]}
    const kind=step.gesture==='collect'&&/^(?:find|look|spot|search)|找/iu.test(step.action)?'find':game[step.gesture];if(kind==='journey')own.road=kit.roadFor(step)
    if(!prop||kind==='journey'&&!own.road)return null
    const full=arcadeBook[kind](own),short=steps.length>2
@@ -1758,8 +1840,12 @@ function remaster(card,kit){
  }
  if(!Object.hasOwn(arcadeBook,mode)||mode==='share'&&['noodles_','popcorn','icecream','noodles'].includes(p.item)||mode==='journey'&&!k.road||mode==='kitchen'&&!k.food||mode==='vigil'&&!k.night)return card
  spec=arcadeBook[mode](k)
- if(!zh&&!/^(?:the|a|an|my|our|your|his|her|their|some)\b/i.test(name)){const own='the '+name[0].toLowerCase()+name.slice(1);spec={...spec,tip:spec.tip.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The '),goal:spec.goal.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The ')}}
- return {...card,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
+ if(!zh&&!/^(?:the|a|an|my|our|your|his|her|their|some)\b/i.test(name)&&!/^\S+['’]s\s/u.test(name)){
+  // "Catch the crooked note", but "under the Eiffel Tower": a word keeps its
+  // capital only when the sender wrote it that way in the middle of a sentence.
+  const said=String(kit.memory||''),named=w=>{for(let at=said.indexOf(w);at>=0;at=said.indexOf(w,at+1)){const lead=said.slice(0,at).trimEnd();if(lead&&!/[.!?…:"“‘(\n]$/u.test(lead)&&!/[\p{L}\p{N}]/u.test(said[at-1]||'')&&!/[\p{L}\p{N}]/u.test(said[at+w.length]||''))return true}return false}
+  const own='the '+name.split(' ').map(w=>/^\p{Lu}\p{Ll}/u.test(w)&&!named(w)&&![d.to,d.from].some(n=>n&&String(n).trim().toLowerCase()===w.toLowerCase())?w[0].toLowerCase()+w.slice(1):w).join(' ');spec={...spec,tip:spec.tip.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The '),goal:spec.goal.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The ')}}
+ return {...card,tale:k.tale,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
  function demo(make){
   return ()=>{
    let run,age=0

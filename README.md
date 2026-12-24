@@ -44,7 +44,17 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 
 ## Playable templates
 
-`scene-play.mjs` holds every game a memory can become: 24 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The ten newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat) are chosen with `play` on a catalog plan. A run below one star restarts a little easier. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing never wins, and that every frame draws.
+`scene-play.mjs` holds every game a memory can become: 24 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The ten newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat) are chosen with `play` on a catalog plan. A run below one star restarts shorter and easier: the second try needs about half the score, and from the third any real score wins, so nobody replays a gift more than three times. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing never wins, and that every frame draws.
+
+## The memory in play
+
+`taleOf` in scene-play.mjs breaks the sender's own memory into lines, and the shared run shows one before each wave and the last one on the score card. It only breaks a sentence at a comma or a word like "and" or "until", it never writes anything, and a memory with no turn in it is shown whole at the start. A tap turns the page. Trips, quiet nights and multi-step games already use the sender's words and are left alone. The demo stays wordless. The player still gets the whole memory, with its highlight, after the game. The editor lists the same lines under the goal so the sender can see them before saving.
+
+The shared run also taps the phone on a score, a miss, a new wave and each star where the device supports it. Reduced motion turns this off.
+
+`playAs` in scene-editor.mjs lets the sender switch a designed game to another way of playing it (Way to play). Only the template changes. The title, lines, place and props stay, so no new design request is made. Games built around one event (a chase, a recipe, a rescue, a quiet night, a mishap) offer no switch. `node test-ways.mjs` checks every pair. Pace now applies to every template. Rounds is only shown for the older catalog games that still use it.
+
+The sky can be `fog`, and only when the memory says fog, mist or haze. `groundLines` sets or clears it. A word joined by a hyphen ("off-key", "phone-free") is never drawn as an object.
 
 ## Designing a game from a memory
 

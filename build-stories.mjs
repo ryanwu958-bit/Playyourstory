@@ -15,7 +15,7 @@ function body(fn){
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
 import {storySchema,validStory,memoryLines,quietPlan} from './scene-design.mjs'
-import {createDesigner,designCSS} from './scene-editor.mjs'
+import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
@@ -63,7 +63,7 @@ start('dist/flight.css')
 code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
-code=createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
+code=playAs.toString()+'\n'+createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
 replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
 replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
@@ -141,7 +141,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:plan.sequence?g.tip:g.goal,limits:storySchema().properties,accept(){
+   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,limits:storySchema().properties,accept(){
     if(!canDesign())return
     ranking=null;untouched=false;offer=false
     pick={id:plan.id,title:g.title,plan}
@@ -177,7 +177,7 @@ replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`func
 
 const examples=file('example-stories.json')
 JSON.parse(examples).forEach(([,p])=>{if(!validStory(p,p.id))throw Error('Invalid example story '+p.title)})
-replace('function storyGame(m){','const exampleStories='+examples.trim()+'\n'+schema+'\n'+director+`
+replace('function storyGame(m){','const exampleStories='+examples.trim()+'\n'+schema+'\n'+memoryLines.toString()+'\n'+director+`
 function storyGame(m){
  const g=baseStoryGame(m)
  return validStory(m.plan,m.id)?directGame(g,m):g
@@ -302,6 +302,9 @@ replace("const pins=giftPin()+starStrip(true)", "const pins=giftPin()+letterStam
 replace("esc(sender)+'</span></div>'+illustrated(m,n-1", "esc(sender)+'</span></div>'+pinForLetter(g,skip)+illustrated(m,n-1")
 replace("function status(s){let el=$('hud');", "function status(s){let el=$('catalog-cue')||$('hud');")
 replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "aria-live=\"polite\">'+(g.pins?token(route.letterPins?.[route.n]||g.pins[0],true).replace('<canvas ','<canvas style=\"display:inline-block;width:27px;height:27px;vertical-align:middle;margin-right:7px\" ')+'<span id=\"lf-catalog-cue\">'+esc(cue)+'</span>':esc(cue))+'</div>'+closeup(instructions(g),")
+// A phone held upright shows the playfield small. Say that turning it helps.
+// The line is hidden unless the stylesheet finds a narrow touch screen.
+replace(`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'`,`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details><p class="turn-hint" style="display:none">Turn your phone sideways for a bigger game.</p>'`)
 finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
@@ -378,6 +381,8 @@ function feedbackServer(){
 // D1-only analytics. Never trust the browser for sales or expose a public stats API.
 const stages = new Set(['visit','trial','trial_win','editor','first_stop','three_stops',
   'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no','paint_ready','paint_kept',
+  // The sender switched the designed game to another way of playing it.
+  'way_changed',
   // Why a design ended without a game.
   'fall_daily','fall_visitor','fall_busy','fall_timeout','fall_provider','fall_error','fall_invalid','fall_network',
   // Which kind of link brought a visit (src_) and a checkout click (buy_). Never an address.
@@ -658,7 +663,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['scene_request','way_changed','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')

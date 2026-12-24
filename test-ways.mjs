@@ -1,0 +1,51 @@
+// Run node build-stories.mjs first. Another way to play keeps the words and
+// the props, always gives a real game, and never offers one that cannot be
+// built. The sender's own sentences are told in order and nothing is added.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {playAs} from './scene-editor.mjs'
+const src=readFileSync('.wrangler/story/dist/pixel-flight.js','utf8')
+const noop=()=>{},gradient=()=>({addColorStop:noop});let depth=0
+const ctx=new Proxy({canvas:{width:600,height:360},createLinearGradient:gradient,createRadialGradient:gradient,measureText:t=>({width:10*String(t).length}),save(){depth++},restore(){assert(--depth>=0)}},{get(o,k){return k in o?o[k]:(...args)=>{for(const x of args)if(typeof x==='number')assert(Number.isFinite(x),'Bad coordinate in '+String(k))}}})
+const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop})}
+const inject='c=ctx;d.to="Mia";d.from="Leo";route={n:0};return {storyGame,validStory,gameAPI,taleOf,frame(t){now=t},motion(v){instant=v}};'
+const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(payload){\n d=payload;',()=>inject+'if(payload){\n d=payload;')+'\nreturn lantern(null,{})')(ctx,dom,noop)
+const base={id:17,mode:'catch',play:null,count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'fog',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
+const memory='We got lost hiking in the fog and you sang off-key until we found the trail.'
+const ways=playAs(base)
+assert.equal(ways.length,15);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
+let made=0
+for(const [from] of ways)for(const [to] of ways){
+ const start=playAs(base,from),plan=playAs(start,to)
+ assert(app.validStory(plan,plan.id),from+' to '+to+' is a valid plan')
+ for(const key of ['title','intro','ending','item','name','place','scene','color'])assert.equal(plan[key],base[key])
+ assert.deepEqual(plan.illustration,base.illustration);assert.deepEqual(plan.challenge,base.challenge)
+ if(from!=='catch'&&to!==from)continue
+ const g=app.storyGame({id:plan.id,fixed:true,body:memory,plan}),h=g.build(app.gameAPI({}))
+ assert(h.state&&g.directed,to+' is a real game');assert.deepEqual(g.tale?.lines.filter(Boolean).length,2,to+' tells the memory')
+ h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
+ made++
+}
+assert(made>=15)
+// A keepsake drawn for one memory stays with the games that can show it.
+const keepsake={...base,item:'memento',illustration:{...base.illustration,icon:{source:'the cup',rows:Array(12).fill('............')}}}
+assert.deepEqual(playAs(keepsake).map(w=>w[0]),['catch','aim','find','repair','claw']);assert.equal(playAs(keepsake,'ski'),null)
+// One event games have one way to be played.
+for(const mode of ['journey','vigil','mishap','kitchen','recover','share','guard','sequence'])assert.deepEqual(playAs({...base,mode}),[])
+assert.deepEqual(playAs({...base,mode:'catalog',challenge:{...base.challenge,twist:'reels'}}),[]);assert.equal(playAs(base,'chess'),null)
+
+// The tale is the sender's words in order, and only at natural turns.
+const tale=m=>app.taleOf(m)
+assert.deepEqual(tale(memory),{lines:['We got lost hiking in the fog…',null,'…and you sang off-key…'],last:'…until we found the trail.'})
+assert.deepEqual(tale('Our dog stole the last heart-shaped cookie.'),{lines:['Our dog stole the last heart-shaped cookie.',null,null],last:null})
+assert.deepEqual(tale('You brought salt and pepper to the picnic.').lines.filter(Boolean).length,1,'A list is not a turn in the story')
+assert.deepEqual(tale('我们在雾里迷了路，你一路跑调地唱歌，直到我们找到小路。'),{lines:['我们在雾里迷了路…',null,'你一路跑调地唱歌…'],last:'直到我们找到小路。'})
+assert.equal(tale('Hi'),null);assert.equal(tale(''),null)
+const long='On our first date I spilled tea on your dad’s slippers. I was so nervous my hands shook, and you laughed so hard you had to sit down. Then your dad laughed too, and I knew I wanted to stay. We still have the slippers. They live by the door.'
+const told=tale(long),plain=s=>s.replace(/[…,.]/g,'').replace(/\s+/g,' ').trim()
+assert.equal(told.lines.length,3);assert(told.last.endsWith('They live by the door.'))
+let at=0;for(const line of [...told.lines,told.last]){const next=plain(long).indexOf(plain(line).split(' ').slice(0,4).join(' '),at);assert(next>=at,'Lines stay in order: '+line);at=next;assert(Array.from(line).length<=80)}
+// Trips and quiet nights already speak in the sender's words.
+const road={...base,id:8,mode:'journey',journey:{travel:'run',destination:'The corner',beats:['Out the door','Through puddles','Around the corner'],pursuer:null}}
+assert.equal(app.storyGame({id:8,fixed:true,body:memory,plan:road}).tale??null,null)
+console.log('Fifteen ways to play keep the words and props, and the tale stays in the sender’s own order.')
