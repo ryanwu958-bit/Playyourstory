@@ -4,6 +4,8 @@ const MAX_BOX = 906704
 const AMOUNT = 1399
 const CURRENCY = 'usd'
 const ORIGIN = 'https://playyourstory.org'
+// Filled in by build-stories.mjs with the ?v= values of this build's bundles.
+const BUILDS = []
 const utf8 = new TextEncoder()
 const now = () => Math.floor(Date.now()/1000)
 const validID = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value)
@@ -255,6 +257,19 @@ async function api(req,env,path) {
   if(path==='/api/gift')return order.paid_at?paid(env.DB,order,data.secret):error('Gift not found',404)
   return status(env,order,config,false,data.secret)
 }
+// A file requested with this build's ?v= never changes at that address, so a
+// browser may keep it. Another build's value is served without that promise,
+// which keeps a deploy in progress from pinning the wrong copy. Paintings and
+// fonts are checked once a day. Pages always revalidate.
+function cached(request,url,response) {
+  if(request.method!=='GET'||response.status!==200)return response
+  const lasting=BUILDS.includes(url.searchParams.get('v'))&&/\.(?:js|css)$/.test(url.pathname)
+  const art=/^\/(?:(?:pixel|pages|fonts)\/)?[^/]+\.(?:webp|ttf)$|^\/(?:share|share-gift)\.jpg$|^\/(?:favicon\.ico|icon-\d+\.png|apple-touch-icon\.png)$/.test(url.pathname)
+  if(!lasting&&!art)return response
+  const copy=new Response(response.body,response)
+  copy.headers.set('Cache-Control',lasting?'public, max-age=31536000, immutable':'public, max-age=86400, stale-while-revalidate=604800')
+  return copy
+}
 export default {
   async fetch(request,env) {
     const url=new URL(request.url)
@@ -264,7 +279,7 @@ export default {
     }
     try {
       if(path.startsWith('/api/'))return await api(request,env,path)
-      return await env.ASSETS.fetch(request)
+      return cached(request,url,await env.ASSETS.fetch(request))
     } catch {
       return unavailable()
     }
