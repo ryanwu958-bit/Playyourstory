@@ -85,6 +85,7 @@ replace('if(venues[+el.dataset.cover]===i)','if((directScene(d.stops?.[+el.datas
 replace('!plate(venues[id])','!plate(d.stops?.[+el.dataset.stop]?.plan?directScene(d.stops[+el.dataset.stop].plan):venues[id])')
 replace('function sameScene(p,id,looks){',`function sameScene(p,id,looks,candidate){
  if((p.plan?.mode||'catalog')!==(candidate?.mode||'catalog'))return false
+ if(candidate?.mode==='sequence')return JSON.stringify(p.plan.sequence)===JSON.stringify(candidate.sequence)
  if(candidate&&candidate.mode!=='catalog')return p.id===id&&p.plan.item===candidate.item&&p.plan.color===candidate.color&&p.plan.actor===candidate.actor`)
 replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel'),area=$('body'),place=$('loc')
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
@@ -104,6 +105,14 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
   }})
  if(resetDesign)place.addEventListener('input',resetDesign)`)
 replace('const locked=active||drawing','const locked=active||drawing\n  if(locked)resetDesign?.()')
+// Persist an explicitly approved design before the decorative reel.
+// Navigating to another stop can cancel the presentation, never the approval.
+replace('active=false;drawing=true;tick=-1;thumbs=[]',`if(pick?.plan&&winner.plan){
+   Object.assign(m,{id:winner.id,plan:winner.plan,fixed:true,manual:true,feel:-1})
+   delete m.pick
+   save()
+  }
+  active=false;drawing=true;tick=-1;thumbs=[]`)
 replace('scrollPanel();plate(venues[winner.id])','scrollPanel();plate(directScene(winner.plan)??venues[winner.id])')
 replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),
   tryMemory(body,back,custom=null){
