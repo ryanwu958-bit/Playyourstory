@@ -662,7 +662,23 @@ function play(id,easy,fps=30){
  }else if(id===79){
   for(let [n,[a,b]] of [[0,1],[0,2],[1,2]].entries()){click(154+a*149,277,.4);drag(154+b*149,277,154+n*149,119);wait(.2)}
  }else if(id===80){
+  // Repeating the former four swipes cannot assemble the new flower.
   for(let i=0;i<4;i++){drag(304+144*cos(PI/2*i),177+144*sin(PI/2*i),304,177);wait(.55)}
+  assert.equal(s.wins,0);assert.equal(stage(),0)
+  click(195,93);assert.match(s.hud,/Right shape/)
+  click(439,254);click(195,93);assert.equal(stage(),1)
+  click(439,316);assert.match(s.hud,/lifted/)
+  // Undo and fit the same petal in a different space. Drive the default
+  // board independently of the tutorial and its next-move hints.
+  assert(s.handler.key('ArrowDown'))
+  for(let [n,x,y] of [[0,124,132],[0,191,255],[0,264,135],[1,195,93],[1,122,213],[1,262,216],[0,193,174]]){
+   if(n)click(439,254)
+   if(n)drag(489,116,x,y)
+   else click(x,y)
+   wait(.35)
+  }
+  assert.equal(stage(),8)
+  wait(1.8)
  }else if(id===81){
   for(let i of [2,0,1,2]){drag(144+164*i,269,302,92);wait(1.1)}
  }else if(id===82){

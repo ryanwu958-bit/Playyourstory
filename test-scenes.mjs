@@ -18,7 +18,7 @@ const good={...example,evidence:'the green frog'}
 const ask={consent:true,memory}
 const challenge={pace:'steady',rounds:3,twist:'drift',setup:'One last chance?',payoff:'Frog delivered!'}
 const illustration={light:'dusk',sky:'stars',details:[],icon:null}
-let firstPass,help,revision,patch,event,pictures,sharing,care,decoration
+let firstPass,help,revision,patch,reviewOverride,briefError,event,pictures,sharing,care,decoration
 const jsonAnswer=object=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(object)}]}]})
 let ip=1,bytes=0,requests=0,fixture=[good],seen
 async function send(body=ask,options={}){
@@ -45,6 +45,7 @@ globalThis.fetch=async (url,opts)=>{
   return jsonAnswer(patch||{})
  }
  if(kind==='game_brief'){
+  if(briefError)throw Error('brief temporarily offline')
   const {memory}=JSON.parse(seen.body.input)
   assert.deepEqual(Object.keys(JSON.parse(seen.body.input)).filter(k=>k!=='focus'),['memory'])
   return jsonAnswer({event,pictures,anchors:[memory.slice(0,12),'not in source'],mission:'One prize',play:'Get ready to reach',payoff:'Try it',alternate:'A second chance'})
@@ -54,6 +55,7 @@ globalThis.fetch=async (url,opts)=>{
   assert.deepEqual(Object.keys(data).filter(k=>k!=='focus'),['memory','draft'])
   assert(!data.draft.evidence)
   assert.equal(seen.body.store,false)
+  if(reviewOverride)return jsonAnswer(reviewOverride)
   const stageNotes={place:data.draft.place,targetColor:data.draft.color,objective:data.draft.sequence?.objective||''}
   const keep=(data.draft.suggestedDetails||[]).filter(x=>x.source!=='lemonade with ice').map(x=>x.index)
   const terrain=data.memory.includes('by the lake')?{source:'the lake',scene:'river'}:null
@@ -348,6 +350,45 @@ for(const item of [{...ask,action:'secret'}, {...polish,letter:'x'}, {...suggest
 assert.equal(count,requests)
 assert.equal((await send({...ask,avoid:[{mode:'catalog',id:63}]}))[0],200)
 assert(firstPass.body.instructions.includes('Already used game types'))
+// A valid quote alone is insufficient. A challenger must preserve the real
+// event, and its final wording must be consistent with the action and result.
+fixture=[good]
+revision={...good,mode:'catalog',id:63,item:'ticket',color:'pink',name:'Pink ticket',scene:'cinema',title:'Pink ticket'}
+assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+revision=null
+for(const bad of [{...finish,payoff:'We caught the train!'},{...finish,setup:'Grab the last slice of pizza.'},{...finish,intro:'Back in Paris in the rain?'}]){
+ patch=bad
+ assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+}
+patch=null
+const detailed={...illustration,pose:'make',sky:'rain',light:'night'}
+assert(validStory({...example,scene:'rainstreet',challenge,illustration:detailed},136))
+for(const pose of [null,'','swim','../unknown','<script>']){
+ assert(!validStory({...example,challenge,illustration:{...detailed,pose}},136))
+}
+const swan='We folded a pink parking ticket into a swan during the rain.'
+const paperDraft={...good,id:80,mode:'catalog',item:'ticket',scene:'rainstreet',place:'In the rain',color:'yellow',name:'Yellow ticket',title:'Pink Ticket Swan',intro:'That pink ticket, huh.',ending:'a swan during the rain.',evidence:'a pink parking ticket'}
+fixture=[paperDraft]
+reviewOverride={stageNotes:{place:'In the rain',targetColor:'yellow',objective:''},challenge:{...challenge,setup:'Rotation keeps the fold honest.',twist:'rotation',payoff:'A swan from a ticket!'},illustration:detailed,gestures:[]}
+const folded=(await send({consent:true,memory:swan}))[1].plan
+assert(validStory(folded,80))
+assert.equal(folded.color,'pink')
+assert.equal(folded.name,'Pink ticket')
+assert.equal(folded.illustration.pose,'make')
+assert(!/huh/i.test(folded.intro))
+assert.match(folded.challenge.setup,/Turn a piece/)
+fixture=[good]
+const details=[{source:'the green frog',item:'bear',color:'pink',motion:'perch'}]
+reviewOverride={stageNotes:{place:'Kyoto',targetColor:'pink',objective:''},challenge,illustration:{...detailed,details,pose:'near'},gestures:[]}
+const mixed='We wore pink shirts and tried to win the green frog in Kyoto but we missed the train.'
+const corrected=(await send({consent:true,memory:mixed}))[1].plan
+assert.equal(corrected.color,'green')
+assert.equal(corrected.illustration.pose,'auto')
+assert.deepEqual(corrected.illustration.details,[])
+reviewOverride=null
+briefError=true
+assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+briefError=false
 const limited={ip:'throttled'}
 for(const delta of [{pace:'hyper'},{rounds:7},{payoff:'<script>'},{twist:'unknown'}]){
  assert.equal(validStory({...example,challenge:{...challenge,...delta},illustration},example.id),false)
