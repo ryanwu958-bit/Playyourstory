@@ -115,7 +115,9 @@ for(const id of [63,105]){
 fixture=[good]
 for(const [bad,expected] of [['incomplete',503],['failure',503],['busy',429],['decline',422],[{...good,id:-1},422],[{...good,id:206},422],[{...good,count:99},422],[{...good,title:'<script>'},422],[{...good,intro:'Only 7727 attempts!'},422],[{...good,scene:'arbitrary'},422],[{...good,extra:1},422],[{...good,evidence:'red balloon'},422]]){
  fixture=[bad]
- assert.equal((await send())[0],expected)
+ const [code,body]=await send()
+ assert.equal(code,expected)
+ if(bad==='busy')assert.equal(body.reason,'provider_busy')
 }
 const wrong={...good,title:'La última papa frita en el café',intro:'Una mano en la mesa.',ending:'La papa frita se acabó.'}
 fixture=[wrong,good]
@@ -423,8 +425,19 @@ for(const delta of [{pace:'hyper'},{rounds:7},{payoff:'<script>'},{twist:'unknow
 }
 assert.equal(validStory({...example,challenge,illustration:{...illustration,icon:{source:'frog',rows:['invalid']}}},example.id),false)
 for(let j=0;j<12;j++)assert.equal((await send(ask,limited))[0],200)
+const beforeConserve=requests
+const usedToday=db.prepare("SELECT hits FROM gift_rate WHERE bucket LIKE 'scene:day:%'").get().hits
+assert.equal((await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:String(usedToday+10)}}))[0],200)
+assert.equal(requests,beforeConserve+3)
 const prior=requests
-assert.equal((await send(ask,limited))[0],429)
+const [visitorCode,visitorInfo]=await send(ask,limited)
+assert.equal(visitorCode,429)
+assert.equal(visitorInfo.reason,'visitor')
+assert.equal(visitorInfo.resetAt%600000,0)
+const [dayCode,dayInfo]=await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:'1'}})
+assert.equal(dayCode,429)
+assert.equal(dayInfo.reason,'daily')
+assert.equal(dayInfo.resetAt%86400000,0)
 assert.equal((await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:'1'}}))[0],429)
 assert.equal((await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:undefined}}))[0],429)
 assert.equal(requests,prior)
