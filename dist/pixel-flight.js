@@ -154,7 +154,7 @@ const sports=[
 "We have the whole field until dinner.","Three lucky goals, and the jackets are dry.","Hold to line up a shot, then release into the gold ring when the keeper moves away. Lead the last target. Score three goals."],
 ["After-school rally","🎾","tennis racket badminton doubles",
 "We had ten minutes of court time left when you suggested counting all the shots we kept alive together. I forgot what the score had been before that. I remember we got to thirty-seven.",
-"One more rally before the bell.","That last return deserved a high five.","Hold and slide to meet each return. Follow the landing marker. Build a rally of five."],
+"One more rally before the bell.","That last return deserved a high five.","Tap to serve. Tap the landing marker or slide to it. Make five returns in a row."],
 ["Friday spares","🎳","bowling pins strike alley spare arcade",
 "At the bowling alley near your old apartment, our shoes arrived in exactly the same size. You wrote LEFT and OTHER LEFT on our hands in pink marker. We laughed every time we looked down.",
 "The alley saved one lane for us.","Even the stubborn corner pin went down.","Start a drag below the white line. Slide up the lane to aim, then release. Hit pins at an angle to scatter them and clear two racks."],
@@ -940,7 +940,7 @@ const lift=()=>(E?[1.76,1.09,2.72]:[2.47,1.55,3.54])[n]
 const high=()=>Yc-119*cos((t-press)*lift())
 tap=()=>{
  if(press>=0||flight>=0||rest>0)return
- press=t;x=across();y=high();h(58);s('Release when both lines cross the rings')
+ press=t;x=across();y=high();h(58);s('Release when the dot is on the target.')
 }
 cancel=()=>{if(press>=0){press=-1;s('Aim again • hold to draw')}}
 up=()=>{
@@ -3188,6 +3188,14 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    return i%4===q%4?'Same column.':i>>2===q>>2?'Same row.':'Same diagonal.'
   }
   if(level===9)return !next(s).length?'Stuck. Tap Undo.':+s[i]?'No jump here. Tap a mint ring.':'Pick a pearl first.'
+  if(level===12)return +s[0]===i?'Already that color.':'Pick a color touching the patch.'
+  if(level===14)return lockerSeen(s)?'Already checked. Turn a dial.':'Use three different digits.'
+  if(level===15){
+   if(s.startsWith('....:'))return 'All tickets used. Tap Undo.'
+   if(i<4&&s[i]==='.')return 'Ticket already used.'
+   return i<4?'Pick +, − or × first.':'Tap a ticket first.'
+  }
+  if(level===16)return s.split(',')[i]?'No space. Move another button.':'Pick a button first.'
   return errors[level]||goals[level]
  }
  function ping(){h=hint();sel=-1;if(!h.length){h=[-3];note(level===12?'Too few pours left. Tap Undo.':'That path is blocked. Tap Undo.')}else note('Follow the gold ring.')}
@@ -3311,7 +3319,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    if(u>0)glint(32+j*47,55+(j*191)%240,1+3*u,'#fff9df8c')
   }
   journal(t,bg);
-  board({tile,glint,s,sel,t,r,d,l,w,pad,orb,hit,motion,age:instant?1:age,prev:before,backward});
+  board({tile,glint,s,sel,t,r,d,l,w,pad,orb,hit,motion,age:instant?1:age,prev:level===15&&backward?(undo.at(-1)||s):before,backward,moves:undo.length});
   if(!instant&&pulse<.4){
    let q=pulse/.4;
    for(let j=0;j<15;j++){
@@ -3321,7 +3329,9 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   }
   g.pilot(521+(!instant&&bad&&pulse<.4?6*Math.sin(56*pulse):0),instant?101:101+2*Math.sin(t*4)-12*Math.sin(9*Math.min(.349,age)),1.23,done?'cheer':age<.34?(instant?'cheer':'jump'):sel>=0?'throw':'idle',-1);
   if(sel>=0)pixelCharm('♥',562,64+5*Math.sin(4*t),20,t);
-  w(undo.length+' move'+(undo.length===1?'':'s'),516,130,21,edge);
+  if(level===12)w((8-undo.length)+(undo.length===7?' pour':' pours')+' left',516,130,20,edge)
+  else if(level===16)w(fullJars(s)+' / 3 full',516,130,21,edge)
+  else w(undo.length+' move'+(undo.length===1?'':'s'),516,130,21,edge);
   if(done){
    // Replace the inactive controls with a ribbon and the game's own enamel pin.
    for(const side of [-1,1])for(let j=0;j<14;j++){
@@ -3352,8 +3362,8 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
  'Carry all three rings to post III','Tap a bottom corner. Use each line once.','Swap badges. Uncross the ribbons.',
  'Leave 4 L in the left pail.','Tap a passenger to cross.','Place 4 queens on mint dots.',
  'Tap a mint-ringed pearl.','Match each number with a blue streak.','Swap numbers. Aim for 15.',
- 'Cover the island in eight pours','Guide the beam to the star','Set three different digits, then check',
- 'Use all four tickets to reach 29','Sort three full jars by color'
+ 'Tap a color beside the star.','Tap a lit mirror. Aim for the star.','Tap the dials. Use 3 different digits.',
+ 'Tap a ticket. Aim for 29.','Tap a jar to lift its top button.'
  ]
  const errors=[
  '', 'Choose a tile next to the gap','Tap a pipe joint',
@@ -3374,9 +3384,18 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
    sel=-1;h=[];if(!undo.length){note(goals[level]);return}
    backward=true;before=s;last=at;at={};age=0;s=undo.pop();note('One move back.');g.tone(52);if(g.easy)ping();return
   }
-  if(level===12&&undo.length>=8){h=[-3];note('Eight pours used. Undo a pour to try another route.');g.tone(48);return}
+  // Tapping the glass itself and tapping its matching key are the same pour.
+  if(level===12){
+   if(undo.length>=8){bad=true;h=[-3];note('No pours left. Tap Undo.');g.tone(48);return}
+   if(i>=4)i=+s[i-4]
+  }
   let choices=next(s),legal=choices.find(([a])=>Array.isArray(a)?a[0]===sel&&a[1]===i:a===i);
   if(!legal){
+   if(level===16&&sel>=0&&i!==sel){
+    // A full jar may be a valid source. A rejected move must keep the lifted button.
+    bad=true;note(s.split(',')[i].length===3?'Jar full. Tap a lit rim.':'Different button. Tap a lit rim.')
+    g.tone(45,.18);return
+   }
    if(level===3&&sel>=0&&i!==sel){
     bad=true;note('Too big. Try another post.');g.tone(45,.2);return
    }
@@ -3388,7 +3407,7 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
     h=(level===5||level===11)&&i===h[1]?[i,h[0]]:[]
    }
    bad=!good;sel=good?i:-1;
-   note(sel>=0?(level===5?'Tap another badge.':level===11?'Tap another number.':level===9?'Tap a lit hole.':'Tap the destination.'):level===3?'Tap a post with a ring first.':blocked(i));
+   note(sel>=0?(level===5?'Tap another badge.':level===11?'Tap another number.':level===9?'Tap a lit hole.':level===16?'Tap a lit rim.':'Tap the destination.'):level===3?'Tap a post with a ring first.':blocked(i));
    g.tone(good?62:45);return
   }
   backward=false;before=s;last=at;at={};age=0;undo.push(s);s=legal[1];sel=-1;h=[];
@@ -3418,9 +3437,25 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   }else if(level===11){
    g.tone(56+2*s[i],.18);g.tone(56+2*before[i],.21,.09)
    if(linesAt15(s)>linesAt15(before))g.tone(81,.24,.17)
-  }else g.tone(60+[0,4,7,12,9][undo.length%5]);
+  }else if(level===12){
+   const chime=[67,72,76,79][i]
+   g.tone(chime,.2);g.tone(chime-7,.26,.09)
+  }else if(level===13){
+   g.tone(55,.105)
+   if(onBeam(s,i))g.tone(79,.25,.095)
+  }else if(level===14){
+   if(i===3){g.tone(52,.14);g.tone(64+3*lockerScore(s.slice(0,3))[0],.28,.11)}
+   else g.tone([0,60,64,67,72][s[i]],.15)
+  }else if(level===15){
+   g.tone([60,64,67,72,76,57,79][i],.16)
+  }else if(level===16){
+   const pitch=[60,65,69][s.split(',')[i].at(-1)]
+   g.tone(pitch+7,.15);g.tone(pitch,.21,.24)
+   if(fullJars(s)>fullJars(before))g.tone(pitch+12,.3,.33)
+  }
   if(ok(s)){done=true;g.win();return}
-  if(!next(s).length){h=[-3];note('Stuck. Tap Undo.')}
+  if(level===12&&undo.length===8){h=[-3];note('No pours left. Tap Undo.')}
+  else if(!next(s).length){h=[-3];note(level===15?s.split(':')[1]+' instead of 29. Tap Undo.':'Stuck. Tap Undo.')}
   else if(g.easy)ping()
   else if(level===4&&before[0]==='x')note('Tap a connected star.')
   else if(level===5){const n=ribbonCount();note(n+' crossing'+(n===1?'':'s')+' left.')}
@@ -3432,7 +3467,15 @@ function puzzle(title,icon,tags,example,story,ending,goal,initial,next,ok,board,
   else if(level===8&&!next(s).some(([j])=>!+s[j]))note('No room. Tap a queen to remove it.')
   else if(level===10)note(stampCount(s)+' of 8 clues matched')
   else if(level===11)note(linesAt15(s)+' of 8 lines total 15')
-  else note(level===14&&i===3?'First count = right place. Second = wrong place.':level===15?'Do the calculation from left to right.':level===2?connectedPipes(s).length+' of 9 pipes carrying water':level===0?sum([...s])+' of 9 windows lit':level===4?sum([...s.slice(1)])+' of 8 lines drawn':level===8?sum([...s])+' of 4 queens placed':level===9?sum([...s])+' pearls left':level===12?(8-undo.length)+' pours left · '+flood(s).length+' of 25 tiles':goals[level])
+  else if(level===12)note(flood(s).length+' of 25 tiles · Grow the gold patch.')
+  else if(level===13)note(onBeam(s,i)?'Beam turned. Aim for the star.':'The beam misses that mirror.')
+  else if(level===14){
+   const [right,near]=lockerScore(s.slice(0,3))
+   note(i===3?right+' in place · '+near+' misplaced':lockerSeen(s)?'Already checked. Turn a dial.':lockerReady(s)?'Tap Check.':goals[level])
+  }
+  else if(level===15)note(i<4?'Pick +, − or ×.':'Tap the next ticket.')
+  else if(level===16)note(fullJars(s)>fullJars(before)?'Set complete!':'Match the top buttons.')
+  else note(level===2?connectedPipes(s).length+' of 9 pipes carrying water':level===0?sum([...s])+' of 9 windows lit':level===4?sum([...s.slice(1)])+' of 8 lines drawn':level===8?sum([...s])+' of 4 queens placed':level===9?sum([...s])+' pearls left':goals[level])
  }
  return {draw,tap,solvedView:draw,key(name){
   if(done||!hits.length)return false
@@ -3896,13 +3939,17 @@ const flood=s=>{
 puzzle('Sea glass','🟦','sea glass beach colors museum beachcombing rainbow',
 'We spent an entire low tide looking for a piece of red sea glass for your collection. I finally found one tucked under a mussel shell. At the car you quietly slipped it back into my jacket pocket.',
 'Four colors of saltwater are washing over the same little beach.','At high tide the whole cove shines in a single color.',
-'Grow the patch at the star. Tap a color to repaint it and join matching neighbors. Cover the whole board in 8 pours. Undo a pour to change your route.',
+'Tap a tile or paint key to recolor the star patch. Join matching neighbors and cover all 25 tiles in 8 pours.',
 '3212120012320313021303221',s=>{
  let a=flood(s);
  return A(4,k=>[k,[...s].map((v,i)=>a.includes(i)?k:v).join('')]).filter(([k,v])=>flood(v).length>a.length)
 },s=>[...s].every(v=>v===s[0]),
-({tile,glint,s,t,w,pad,d,r})=>{
- let a=flood(s);
+({tile,glint,s,t,w,pad,d,r,hit,prev,age,moves})=>{
+ const patch=flood(s),rim=new Set()
+ if(moves<8)for(const i of patch)for(const j of [i-1,i+1,i-5,i+5]){
+  if(j>=0&&j<25&&near(i,j,5)&&!patch.includes(j))rim.add(+s[j])
+ }
+ const entered=age<.46?flood(prev):null
  // Each piece and its paint key use the same inset, even without a symbol font.
  const cuts=[[2,3,4,4,4,4,4,3,2],[0,1,2,3,4,3,2,1,0],[0,0,1,1,2,2,3,3,4],[1,1,1,4,4,4,1,1,1]];
  function inset(k,x,y,size){
@@ -3918,11 +3965,30 @@ puzzle('Sea glass','🟦','sea glass beach colors museum beachcombing rainbow',
  }
  A(25,i=>{
   let x=95+61*(i%5),y=47+47*(i/5|0);
-  if(a.includes(i))r(x-30,y-23,60,46,lemon,10);
-  tile(x,y,55,41,paint[s[i]]);
-  if(i)inset(s[i],x,y-1,2);else w('★',x,y,24,ink)
+  const owned=patch.includes(i)
+  if(owned)r(x-31,y-24,62,48,lemon,8)
+  hit(i+4,x,y,61,47)
+  tile(x,y,54,40,paint[s[i]])
+  if(i)inset(s[i],x,y-2,2);else w('★',x,y-1,24,ink)
+  if(owned){
+   r(x-22,y+10,42,3,ink);r(x-21,y+10,40,2,lemon)
+   if(entered&&!entered.includes(i)){
+    const lift=Math.sin(age/.46*Math.PI)
+    glint(x+14,y-8-5*lift,8*lift)
+   }
+  }
  });
- A(4,i=>{let x=76+94*i;pad(i,x,293,'',paint[i],86,66,28);inset(i,x,291,3)})
+ A(4,i=>{
+  const x=76+94*i
+  if(rim.has(i)){
+   r(x-46,257,92,73,lemon,13)
+   for(const sign of [-1,1])glint(x+sign*38,261,4+Math.sin(t*4))
+  }
+  pad(i,x,293,'',paint[i],84,64,28);inset(i,x,291,3)
+  if(rim.has(i))for(const sign of [-1,1]){
+   r(x+sign*31-4,287,8,8,ink,3);r(x+sign*31-2,288,4,4,lemon)
+  }
+ })
 })
 const plates=[13,9,11,7,4,0,14,8],shine=s=>{
  let x=-1,y=3,u=1,v=0,p=[[-1,3]];
@@ -3933,42 +3999,95 @@ const plates=[13,9,11,7,4,0,14,8],shine=s=>{
  }
  return p
 }
+const onBeam=(s,i)=>shine(s).some(([x,y])=>x>=0&&x<4&&y>=0&&y<4&&x+4*y===plates[i])
 puzzle('A signal at dusk','🔦','lighthouse mirrors signal flashlight science lamp camping',
 'That summer our rooms faced each other across the courtyard. Two flashes meant come downstairs and three flashes meant bring snacks. Once when the batteries died you held up a drawing of a giant bag of chips.',
 'The lighthouse keeper left a lamp and eight crooked mirrors.','A golden signal crosses the water and another light answers.',
-'Tap mirrors to turn the lamp beam. Route it from the left lantern into the star on the top right.',
+'Tap a mirror to turn it. Guide the lighthouse beam to the star.',
 '00011010',s=>A(8,i=>[i,bits(s,i)]),s=>shine(s).at(-1).join()==='4,0',
 ({tile,glint,s,t,d,r,l,w,hit,age,prev})=>{
- let loc=([x,y])=>[109+x*72,72+y*72],p=shine(s).map(loc);
- A(16,i=>{let [x,y]=loc([i%4,i>>2]);tile(x,y,66,66,pool)});
- p.slice(1).forEach((z,i)=>{
-  l(...p[i],...z,'#ffd86755',16);l(...p[i],...z,lemon,6);
-  d(...z.map((v,j)=>v+(p[i][j]-v)*(1-t*1.8%1)),4,foam)
- });
+ const loc=([x,y])=>[109+x*72,72+y*72]
+ const path=shine(s),lit=new Set(path.slice(1,-1).map(([x,y])=>x+y*4))
+ const changed=plates.findIndex((_,i)=>prev[i]!==s[i])
+ const pivot=changed<0?-1:path.findIndex(([x,y])=>x>=0&&x<4&&y>=0&&y<4&&x+4*y===plates[changed])
+ A(16,i=>{
+  const [x,y]=loc([i%4,i>>2])
+  tile(x,y,66,66,lit.has(i)?'#5c4866':pool)
+  if(plates.includes(i)&&lit.has(i)){
+   for(const sign of [-1,1])r(x-23,y+sign*27-2,46,3,lemon)
+  }
+ })
+ // Leave the incoming beam in place while its mirror pivots, then light the new route.
+ for(let j=1;j<path.length;j++){
+  const [x,y]=loc(path[j-1]),[u,v]=loc(path[j])
+  const f=pivot<0||j<=pivot?1:Math.max(0,Math.min(1,(path.length-1-pivot)*smooth((age-.12)/.32)-(j-pivot-1)))
+  if(!f)continue
+  const X=Math.max(26,Math.min(409,x+(u-x)*f)),Y=Math.max(24,Math.min(331,y+(v-y)*f))
+  l(x,y,X,Y,'#ffd86755',15);l(x,y,X,Y,lemon,6)
+  const h=t*1.8%1
+  d(x+(X-x)*h,y+(Y-y)*h,4,foam)
+  if(j===path.length-1&&(u!==397||v!==72))glint(X,Y,7,lemon)
+ }
  plates.forEach((m,i)=>{
-  let [x,y]=loc([m%4,m>>2]),z=(+s[i]?23:-23)*(prev[i]!==s[i]?Math.min(1,-1+age*9):1);
-  l(x-23,y+z,x+23,y-z,ink,15);l(x-23,y+z,x+23,y-z,foam,9);d(x,y,7,sky);hit(i,x,y,70)
- });
- w('🏮',39,287,35);w('★',394,72,36+3*Math.sin(3*t),lemon)
+  const [x,y]=loc([m%4,m>>2]),active=lit.has(m)
+  const angle=(+s[i]?-1:1)*Math.PI/4*(i===changed?2*smooth(age/.19)-1:1)
+  const dx=Math.cos(angle)*30,dy=Math.sin(angle)*30
+  l(x-dx,y-dy,x+dx,y+dy,ink,15);l(x-dx,y-dy,x+dx,y+dy,active?foam:sky,9)
+  d(x,y,9,ink);d(x,y,7,active?lemon:'#5085ad');glint(x-1,y-1,4);hit(i,x,y,72)
+ })
+ // A striped beacon keeps the light source legible on phones without an emoji font.
+ d(39,288,21,'#ffc55536');r(23,278,32,24,ink,3);r(27,281,24,18,brass)
+ for(let i=0;i<4;i++)r(22+i*4,277-i*3,34-8*i,3,wax)
+ r(37,263,4,6,lemon);r(29,284,20,12,lemon);r(33,285,12,10,foam);glint(37,288,9)
+ for(let i=0;i<4;i++)r(29-i*2,302+i*7,20+4*i,7,i%2?wax:foam)
+ r(21,330,36,4,ink);r(35,321,8,9,ink)
+ w('★',394,72,36+3*Math.sin(3*t),lemon)
 })
-const seal='314',score=v=>{
- let a=[...v].filter((n,i)=>n===seal[i]).length;
- return a+'  /  '+([...new Set(v)].filter(n=>seal.includes(n)).length-a)
+const seal='314',lockerScore=v=>{
+ const a=[...v].filter((n,i)=>n===seal[i]).length
+ return [a,[...new Set(v)].filter(n=>seal.includes(n)).length-a]
 }
+const lockerReady=s=>new Set(s.slice(0,3)).size===3
+const lockerHistory=s=>s.slice(3).match(/.../g)||[]
+const lockerSeen=s=>lockerHistory(s).includes(s.slice(0,3))
 puzzle('Left luggage','🧳','suitcase lock travel suitcase station clues code holiday',
 'The locker at the station swallowed our bags and we forgot the combination. You remembered hearing the ice cream truck when I chose the numbers. We tried the prices of our three favorite flavors, and the door clicked open.',
 'The station locker is holding a small parcel under your name.','The latch clicks and the parcel slides into your hands.',
-'Tap each dial to cycle 1–4, then check. Clues count exact digits first, then right digits in wrong places. No repeats.',
-'111',s=>[...A(3,i=>[i,change(s,i,+s[i]%4+1)]),...(new Set(s.slice(0,3)).size===3?[[3,s.slice(0,3)+s.slice(0,12)]]:[])],s=>s.slice(3,6)===seal,
-({tile,glint,s,t,r,w,pad,d,age,prev})=>{
- tile(217,99,384,144,'#994f53');tile(217,99,360,122,brass);
- for(let x of [48,386])for(let y of [57,139]){d(x,y,6,ink);d(x,y,4,lemon);glint(x-1,y-2,2)}
- A(3,i=>{pad(i,107+i*110,100+(prev[i]===s[i]?0:12*Math.max(0,1-5*age)),s[i],foam,85,80,40);w('▾',107+i*110,53+2*Math.sin(3*t),22,ink)});
- let can=new Set(s.slice(0,3)).size===3;
- pad(3,326,223,can?'Check':'Repeats',can?lemon:pool,152,67,22);
- w('Exact / Near',128,187,21,foam);
- A(4,i=>{let z=s.slice(3+3*i,6+3*i);if(z)w(z+'   ·   '+score(z),124,219+32*i,23,i?foam:jade)});
- w(can?'Ready':'Use three',327,288,23,foam);w(can?'to try':'different digits',327,315,21,foam)
+'Tap the dials to pick 3 different digits from 1 to 4. Right means in place. Near means wrong spot.',
+'111',s=>[...A(3,i=>[i,change(s,i,+s[i]%4+1)]),...(lockerReady(s)&&!lockerSeen(s)?[[3,s.slice(0,3)+s.slice(0,12)]]:[])],s=>s.slice(3,6)===seal,
+({tile,glint,s,t,r,w,pad,d,age,prev,hit})=>{
+ tile(217,92,384,133,'#994f53');tile(217,92,360,112,brass)
+ for(const x of [48,386])for(const y of [54,132]){d(x,y,6,ink);d(x,y,4,lemon);glint(x-1,y-2,2)}
+ A(3,i=>{
+  const x=107+i*110,y=98,spin=prev[i]===s[i]?0:6*Math.sin(Math.PI*Math.min(1,age/.19))
+  hit(i,x,100,108,106)
+  tile(x,y,89,80,foam)
+  for(const side of [-1,1])for(let j=-2;j<=2;j++)r(x+side*34-3,y+j*11-2,6,3,brass)
+  w(s[i],x,y-2+spin,40,ink);w('▾',x,51+Math.sin(3*t),22,ink)
+ })
+ const seen=lockerSeen(s),ready=lockerReady(s)&&!seen,history=lockerHistory(s)
+ // The same guess never displaces a clue. Every dial stays tappable during its turn.
+ r(26,164,224,166,ink,11);r(29,167,218,160,pool,10)
+ w('Code',68,186,19,foam);w('Right',139,186,19,jade);w('Near',209,186,19,lemon)
+ r(36,200,204,2,brass)
+ A(4,i=>{
+  const guess=history[i],y=219+i*30
+  if(i===0&&guess)r(35,y-14,206,27,ink,7)
+  if(guess){
+   const [right,near]=lockerScore(guess)
+   w(guess,68,y,23,foam);w(''+right,139,y,23,jade);w(''+near,209,y,23,lemon)
+  }else for(let x of [68,139,209])r(x-10,y-1,20,2,'#b599bb')
+ })
+ if(history[0]===seal){
+  tile(329,247,144,154,ink)
+  d(305,224,23,lemon);d(305,224,11,ink);r(320,219,60,11,lemon)
+  r(367,226,12,13,lemon);r(349,226,10,10,lemon);r(329,221,48,2,foam)
+  glint(288,210,8);glint(378,197,4);w('Unlocked!',329,282,23,jade)
+  return
+ }
+ pad(3,329,215,seen?'Checked':'Check',ready?lemon:pool,142,75,23)
+ w(seen?'Turn a':ready?'3 different':'No repeats',329,279,21,foam)
+ w(seen?'dial':ready?'digits':'1 to 4',329,306,21,foam)
 },s=>s.slice(0,3)===seal?[3]:fix(seal)(s))
 puzzle('Platform 29','🎟️','tickets train calculator mathematics quiz puzzle numbers 29',
 'You drew a little equation on the back of my ticket while we waited for the last train. It took me four stops to realize that the answer was the date of our very first dinner.',
@@ -3983,20 +4102,44 @@ puzzle('Platform 29','🎟️','tickets train calculator mathematics quiz puzzle
   return [i,change(a,i,'.')+':'+z]
  }).filter(Boolean)
 },s=>s==='....:29',
-({tile,glint,s,t,pad,w,d,r,prev,age})=>{
- let [a,b,c]=s.split(':');
- tile(217,72,382,90,pool);for(let j=0;j<8;j++)r(204,39+8*j,2,4,brass);w('Goal   29',109,72,27,lemon);w((b||'?')+' '+(c?'+−×'[c]:''),302,71,34,foam);
+({tile,glint,s,t,pad,w,d,r,prev,age,hit,backward})=>{
+ const [a,b,c]=s.split(':'),[old,total,op]=prev.split(':')
+ const last=[...old].findIndex((n,i)=>n!=='.'&&a[i]==='.')
+ const waiting=b&&!c&&a!=='....',symbols='+−×'
+ const equation=c?b+' '+symbols[c]+' ?':last>=0&&op?total+' '+symbols[op]+' '+old[last]+' = '+b:b||'?'
+ tile(217,72,382,90,pool)
+ for(let j=0;j<8;j++)r(155,39+8*j,3,4,brass)
+ w('Goal',90,52,21,foam);w('29',90,86,34,lemon)
+ w(equation,280,71,equation.length>6?25:34,foam)
  A(4,i=>{
-  let x=76+i*94;
-  if(a[i]!=='.'){pad(i,x,186,a[i],paint[i],82,100,34);for(let k of [-1,1])d(x+41*k,185,6,ink)}
-  else if(prev[i]!=='.'&&age<.42){
-   let f=age/.42;
-   w(prev[i],x+(302-x)*f,185-110*f-43*Math.sin(f*Math.PI),32,foam)
-  }else w('✓',x,185,29,jade)
- });
- A(3,i=>pad(4+i,101+i*116,286,'+−×'[i],b&&!c?lemon:pool,103,66,33))
+  const x=76+i*94
+  if(a[i]!=='.'){
+   pad(i,x,186,a[i],paint[i],82,100,34)
+   for(let k of [-1,1])d(x+41*k,185,6,ink)
+  }else{
+   hit(i,x,186,88,106)
+   r(x-36,141,72,91,ink+'b0',8)
+   for(let j=-3;j<=3;j++)for(let k of [-1,1])r(x+9*j-2,186+39*k,4,2,brass)
+   w('✓',x,185,29,jade)
+   if(i===last&&!backward&&age<.32){
+    const f=smooth(age/.32)
+    // The stub lifts just short of the register so it never conceals the sum.
+    const u=x+(280-x)*f,y=185-64*f-9*Math.sin(f*Math.PI)
+    r(u-15,y-16,30,32,ink,5);r(u-13,y-14,26,28,paint[i],4);w(old[i],u,y,21,ink)
+   }
+  }
+ })
+ A(3,i=>pad(4+i,101+i*116,286,symbols[i],waiting?lemon:pool,103,66,33))
 })
-const neat=v=>!v||v.length===3&&new Set(v).size===1;
+// Half-widths for a heart, diamond and four-point star, one row at a time.
+const buttonStitch=[
+ [4,5,5,5,5,5,4,3,2,1,0],
+ [0,1,2,3,4,5,4,3,2,1,0],
+ [0,0,1,1,3,5,3,1,1,0,0]
+]
+const neat=v=>!v||v.length===3&&new Set(v).size===1
+const fullJars=s=>s.split(',').filter(v=>v&&neat(v)).length
+const fitsJar=(u,v)=>u&&v.length<3&&(!v||u.at(-1)===v.at(-1))
 puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grandmother mend',
 'After the blue button came off my coat, you brought out that old biscuit tin full of spares. We sorted them by color on the carpet. You sewed on a yellow one because it looked like a little sun.',
 'The tailor needs all the buttons sorted before the shutters come down.','The last yellow button finds a home on a blue coat.',
@@ -4004,7 +4147,7 @@ puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grand
 '012,102,210,,',s=>{
  let a=s.split(',');
  return A(5,i=>A(5,j=>{
-  let u=a[i],v=a[j];if(i===j||!u||v.length===3||v&&u.at(-1)!==v.at(-1))return;
+  let u=a[i],v=a[j];if(i===j||!fitsJar(u,v))return;
   let b=a.slice();b[i]=u.slice(0,-1);b[j]+=u.at(-1);return [[i,j],b.join(',')]
  })).flat().filter(Boolean)
 },s=>s.split(',').every(neat),
@@ -4014,8 +4157,21 @@ puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grand
  const pieces=[];
  jars.forEach((v,i)=>{
  let x=61+78*i;
- hit(i,x,177,75,280);r(x-33,81,66,222,neat(v)&&v?'#548d84':pool,24);
- r(x-30,87,4,192,'#acecfa7f');r(x+25,87,4,192,'#acecfa7f');r(x-35,75,70,14,ink,4);r(x-33,77,66,9,brass,4);r(x-31,77,62,3,lemon);w(String(i+1),x,323,22,foam);
+ const target=sel>=0&&i!==sel&&fitsJar(jars[sel],v)
+ hit(i,x,183,78,314)
+ r(x-34,80,68,225,ink,24);r(x-31,82,62,220,neat(v)&&v?'#548d84':pool,20)
+ for(let j=0;j<3;j++)if(!v[j]){
+  const y=266-j*70
+  d(x,y,21,'#32204075');d(x,y,18,pool)
+  if(target&&j===v.length)glint(x,y,9,lemon)
+ }
+ r(x-30,87,4,192,'#acecfa7f');r(x+25,87,4,192,'#acecfa7f');r(x-35,75,70,14,ink,4);r(x-33,77,66,9,target?lemon:brass,4);r(x-31,77,62,3,target?foam:lemon)
+ if(target){
+  const y=53+3*Math.sin(5*t)
+  d(x,y,16,ink);w('▾',x,y,24,lemon);glint(x+26,78,6)
+ }
+ if(v&&neat(v)){d(x,322,15,ink);w('✓',x,322,19,jade)}
+ else w(String(i+1),x,323,22,foam);
  [...v].forEach((n,j)=>{
   const slot=i*3+j,moved=from>=0&&j===old[i].length;
   const [u,y]=motion(slot,x,266-j*70-(sel===i&&j===v.length-1?48+5*Math.sin(t*4):0),moved?from*3+old[from].length-1:slot);
@@ -4023,7 +4179,20 @@ puzzle('Buttons by the jar','🧵','buttons sewing craft sort needle color grand
  })
  })
  pieces.sort((a,b)=>a.moved-b.moved).forEach(({u,y,n})=>{
-  d(u,y+4,29,ink);d(u,y,29,paint[n]);d(u,y,24,'#6f345977');d(u,y,22,paint[n]);d(u,y,21,'#ffffff55');glint(u-18,y-19,5);w(['♥','◆','✦'][n],u,y+1,27,ink)
+  d(u,y+4,29,ink);d(u,y,29,ink);d(u,y,27,paint[n]);d(u,y,23,'#6f345977');d(u,y+1,21,paint[n]);d(u,y,20,'#ffffff55')
+  // Sewn motifs use the same silhouettes on every device, even at half scale.
+  const rows=buttonStitch[n]
+  for(let j=0;j<rows.length;j++){
+   const width=2*rows[j]+1
+   if(n==='0'&&j<2){
+    const gap=j===0?3:1
+    r(u-width,y+2*j-10,width-gap,2,ink);r(u+gap,y+2*j-10,width-gap,2,ink)
+   }else r(u-width,y+2*j-10,2*width,2,ink)
+  }
+  for(const side of [-1,1]){
+   d(u+side*15,y+1,3,ink);r(u+side*16-2,y-1,4,2,foam)
+  }
+  glint(u-17,y-18,5)
  })
 })
 })();
@@ -4061,7 +4230,7 @@ function scene(title,icon,tags,example,story,ending,goal,init){
 scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practice',
 'The piano in the station was missing a key. You leaned over my left shoulder and sang that one note every time I got to it. We missed our train by exactly one chorus.',
 'The station piano needs a second pair of hands.','That last chord follows us all the way to the platform.',
-'Tap to start. Tap the matching key as each tile crosses the gold line. Hit six of eight notes in each phrase. A missed phrase repeats.',
+'Tap to start. Play the matching key as the note crosses gold. Hit 6 of 8 notes twice. Only a missed phrase repeats.',
 ({look,detail,c,r,d,l,w,n,s,hit,win,box,label,easy})=>{
  const voiced=look&&look.key!=='piano'
  const song=studioSong(look),x=i=>144+104*i
@@ -4120,7 +4289,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   })
  })
  if(voiced&&playing){
-  d(560,110,33,dark);d(560,110,30,t<glow?gold:milk);studioPaint(c,look,560,110,58,t<glow?.09:0)
+  d(560,110,33,dark);d(560,110,30,t<glow?gold:milk);studioPaint(c,look,560,110,58,!instant&&t<glow?.09:0)
  }
  // Art deco progress strip, every four notes divided by pearl studs.
  notch(77,4,446,23,dark);px(83,6,434,2,privateGold);px(83,23,434,2,privateGold)
@@ -4129,6 +4298,9 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   px(X,10,21,11,results[k]===-1?'#b62b51':results[k]===1?tones[+song[k]]:'#584068')
   px(X+2,11,17,7,results[k]===-1?'#ec5373':results[k]===1?col:'#372d50')
   if(results[k]===1)px(X+3,11,8,2,milk)
+  if(results[k]===-1)for(let j=-2;j<=2;j++){
+   px(X+9+j*2,14+j*2,3,3,milk);px(X+9+j*2,14-j*2,3,3,milk)
+  }
   if(k===i&&playing)px(X+1,19,19,3,gold)
   if(k%4===0)px(X-6,13,4,4,gilt)
   if(k%8===needed-1){px(X+20,8,2,14,gilt);star(X+21,14,3,milk)}
@@ -4152,7 +4324,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
  px(77,335,446,4,privateGold);px(77,336,446,1,gilt)
  px(80,230,440,100,dark);px(85,223,430,12,'#9f2b4e')
  each(4,j=>{
-  let X=x(j),on=flash===j&&t<glow,top=on?242:235,end=on?326:318
+  let X=x(j),on=flash===j&&t<glow,top=on&&!instant?242:235,end=on&&!instant?326:318
   let waiting=on&&t<glow
   if(voiced){
    const color=tones[j]
@@ -4174,7 +4346,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   px(X-20,top+11,40,7,tones[j]);px(X-18,top+11,36,5,pal[j])
   w('ASDF'[j],X,top+50,31,ink)
   if(waiting){
-   let dy=round(sin(t*8)*3)
+   let dy=instant?0:round(sin(t*8)*3)
    px(X-40,305,80,6,tones[j]);px(X-38,305,76,4,pal[j])
    for(let a of [-1,1])star(X+31*a,top+48+dy,7,tones[j])
   }
@@ -4200,7 +4372,20 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   px(X-5,y-5,10,10,dark);px(X-3,y-3,6,6,privateGold);px(X-3,y-3,4,3,gilt)
  }
  px(82,217,436,9,dark);px(82,219,436,6,'#e38845');px(82,219,436,3,gilt)
- for(let j=0;j<4;j++)star(x(j),221,4+round(3*sin(t*5+j)**2),milk)
+ for(let j=0;j<4;j++)star(x(j),221,instant?4:4+round(3*sin(t*5+j)**2),milk)
+ // Mark the strike line on both sides of the tile. The key stays playable throughout.
+ if(playing&&i<8*(phrase+1)){
+  const lane=+song[i],X=x(lane),delta=(clock-when(i))*beat
+  if(delta>=-beat*.95){
+   const strike=abs(delta)<=tolerance()
+   for(const side of [-1,1]){
+    const u=X+46*side
+    px(u-4,205,9,32,dark);px(u-2,208,5,26,strike?milk:privateGold)
+    if(strike)star(u,221,8,gold)
+   }
+   if(strike){px(X-29,231,58,6,dark);px(X-26,232,52,3,gilt)}
+  }
+ }
 
  if(t<litUntil){
   const X=x(played),ok=feedback==='On beat'||feedback==='Perfect'
@@ -4217,7 +4402,7 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
    // Keep the correct lane legible when a missed tile passes the keys.
    for(let a of [-1,1])star(X+a*37,290,7,red)
   }
-  if(ok)for(let j=0;j<7;j++){
+  if(ok&&!instant)for(let j=0;j<7;j++){
    const phase=1-(litUntil-t)/.21
    star(X+(j-3)*(9+4*phase),215-(24+15*(j%3))*phase,5-2*phase,pal[played])
   }
@@ -4245,7 +4430,11 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   return
  }
  for(let k=8*phrase;k<8*(phrase+1);k++){
-  const j=+song[k],y=round(222-(when(k)-clock)*89),miss=results[k]===-1
+  const j=+song[k],offset=clock-when(k),miss=results[k]===-1
+  let y=round(222+offset*89)
+  // A sparse frame can jump from above the wire to below it. Show the crossing
+  // once without moving the clock, widening the input window or stopping a miss.
+  if(k===i&&offset>=0&&offset<dt/beat)y=min(y,232)
   if(y<30||y>308||results[k]===1)continue
   let X=x(j),tone=miss?'#fa7e8a':pal[j]
   c.save()
@@ -4271,7 +4460,8 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
   const X=nextTile===undefined?300:+song[nextTile]<2?402:198
   box(X-99,31,198,37,ink);w(feedback+(good&&combo>1?'   × '+combo:''),X,49,22,good?mint:'#ffacb1')
  }
- s('Phrase '+(phrase+1)+' of 2   •   '+hits+' of 8 notes'+(hits>=needed?'   •   Beautiful!':''))
+ const left=8*(phrase+1)-i
+ s('Phrase '+(phrase+1)+' of 2 · '+(hits>=needed?hits+' hits':hits+' of '+needed+' hits')+' · '+left+' left')
  },tap(X,Y){
   if(!playing){startPhrase();return}
   const j=floor((X-92)/104)
@@ -4295,19 +4485,20 @@ scene('Moonlight Duet','🎹','piano music duet song keys concert lesson practic
 scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
 'The rain was so loud on the bus shelter that you had to point to the puddle creeping up my shoes. Then you found a beat on the metal bench and I joined in with my umbrella.',
 'A little drumline is waiting under the bus shelter.','Even the rain is keeping time now.',
-'Tap to begin. Strike the center or the outer rim when the ring meets gold. Play three of four beats in each bar.',
+'Tap to start. When the rings meet, tap the center or rim. Hit 3 of 4 beats in each bar. C and R work too.',
 ({c,r,d,l,w,n,s,hit,win,label,easy})=>{
  const beats=[[0,1,0,0],[1,0,1,1],[1,1,0,1]]
  const needed=easy?2:3
  let section=0,marks=[],pulse=0,playing=false,message='',until=-1,time=0,period=0,rebound=.0,retry=false,impactX=0,impactY=0
- const start=()=>{
+ const windowSize=easy?.21:.155
+ const start=(offset=0)=>{
   playing=true;marks=[];pulse=0;message='';retry=false;until=-1
-  period=(easy?1.55:1.22)-section*(easy?.12:.125)
+  period=(easy?1.55:1.22)-section*(easy?.12:.125);pulse=offset/period
   s('Bar '+(section+1)+' of 3 • '+needed+' of 4 beats')
  }
  const strikes=()=>marks.filter(Boolean).length
- function record(result,msg){
-  const i=floor(pulse),which=beats[section][i]
+ function record(result,msg,i=floor(pulse)){
+  const which=beats[section][i]
   if(i>3||marks[i]!=null)return
   marks[i]=!!result;message=msg;until=time+.30
   if(result){hit(impactX,impactY,which?65:41);n(which?77:53,.11,.036);rebound=1}
@@ -4317,15 +4508,18 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
   if(section>=3)return
   time=t;rebound=max(0,rebound-4*dt)
   if(playing){
+   const previous=floor(pulse)
    pulse+=dt/period
+   // Settle the outgoing beat even when a frame straddles the boundary.
+   for(let j=previous;j<min(4,floor(pulse));j++)if(marks[j]==null)record(false,'Late',j)
    if(pulse>=4){
     playing=false
-    if(strikes()>=needed){if(++section===3){win();return}start()}
+    if(strikes()>=needed){if(++section===3){win();return}start((pulse-4)*period)}
     else{retry=true;s(strikes()+' of 4 • tap to repeat this bar')}
    }
   }
   const i=floor(pulse),target=beats[section][i],beat=pulse-i
-  if(playing&&beat>.71+(easy?.21:.155))record(false,'Late')
+  if(playing&&beat>.71+windowSize)record(false,'Late')
   const Y=193+(instant?0:4*rebound)
   if(!instant)for(let j=0;j<14;j++){
    const X=100+(j*37+round(17*cos(t+j)))%430,A=(j*197+t*135)%368
@@ -4346,6 +4540,7 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
    if(k%2===0)star(300+96*cos(a),Y+96*sin(a),6,'#ffe5be')
   }
   const aim=target?103:64,ready=playing&&marks[i]==null
+  const together=ready&&abs(beat-.71)<=windowSize
   if(ready){
    for(let j=0;j<32;j++){
     const a=j*PI/16
@@ -4354,9 +4549,14 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
    const rad=aim+( .71-beat)*100
    c.beginPath();c.arc(300,Y,rad,0,PI*2);c.strokeStyle=ink;c.lineWidth=9;c.stroke()
    c.strokeStyle=mint;c.lineWidth=5;c.stroke()
+   if(together)for(let j=0;j<8;j++){
+    const a=j*PI/4
+    star(300+aim*cos(a),Y+aim*sin(a),8,milk)
+   }
   }
+  // The two tips land on the requested skin, including on center beats.
   for(let side of [-1,1]){
-   const X=300+side*(target?94:48),tip=Y+81-(instant?0:59*rebound)
+   const X=300+side*(target?92:39),tip=Y+(target?49:42)-(instant?0:21*rebound)
    l(300+side*204,335,X,tip,ink,16);l(300+side*204,335,X,tip,gold,10)
    d(X,tip,11,ink);d(X,tip,8,milk)
   }
@@ -4370,7 +4570,7 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
    for(let side of [-1,1]){
     const X=300+side*aim
     poly(ink,X+side*3,Y,X+side*15,Y-10,X+side*15,Y+10)
-    poly(gold,X+side*6,Y,X+side*13,Y-6,X+side*13,Y+6)
+    poly(together?milk:gold,X+side*6,Y,X+side*13,Y-6,X+side*13,Y+6)
    }
   }
   w(!playing?retry?'Replay':'Start':time<until?message:target?'Rim':'Center',300,Y,23,ink)
@@ -4378,14 +4578,21 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
    const X=228+j*49
    d(X,29,15,ink);d(X,29,10,marks[j]==null?(j===i?gold:fog):marks[j]?mint:red)
    if(marks[j]==null){if(beats[section][j])d(X,29,6,ink);else d(X,29,3,milk)}
+   else if(marks[j]){l(X-5,29,X-1,33,ink,3);l(X-1,33,X+6,25,ink,3)}
+   else for(const a of [-1,1])l(X-5,29+5*a,X+5,29-5*a,ink,3)
   }
-  if(!playing)s((retry?'Replay bar ':'Tap to start bar ')+(section+1)+' of 3 • '+needed+' hits needed')
-  else s('Bar '+(section+1)+' of 3   •   '+strikes()+' of 4 beats'+(strikes()>=needed?'   •   Nice!':''))
+  if(!playing)s((retry?'Replay bar ':'Tap to start bar ')+(section+1)+' of 3 · '+needed+' hits needed')
+  else s('Bar '+(section+1)+' of 3 · '+strikes()+(strikes()<needed?' of '+needed:'')+' hits · '+(ready?(target?'Rim':'Center'):message))
+ },key(k){
+  if(!/^[cr]$/i.test(k))return false
+  this.tap(k.toLowerCase()==='r'?403:300,193);return true
  },tap(X,Y){
   if(!playing){start();return}
   const i=floor(pulse),r=hypot(X-300,Y-193)
   if(i>3||marks[i]!=null)return
-  if(abs(pulse-i-.71)>(easy?.21:.155)){record(false,'Early');return}
+  // One slow, late tap should not also consume the start of the next beat.
+  if(i>0&&!marks[i-1]&&pulse-i<.14)return
+  if(abs(pulse-i-.71)>windowSize){record(false,'Early');return}
   if(r>142){record(false,'Outside');return}
   if(Number(r>78)!==beats[section][i]){record(false,beats[section][i]?'Hit rim':'Center!');return}
   impactX=X;impactY=Y
@@ -4396,7 +4603,7 @@ scene('Tin Roof Samba','🥁','drums rain beat rhythm parade drum band',
 scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
 'We got up early to hear the old clock strike six. The birds were louder than the bells, so you hummed the whole tune on the walk home, with a very convincing pigeon at the end.',
 'The bell keeper has left three phrases for us.','The tower answers one last time, just for us.',
-'Watch and listen, then tap the bells in the same order. Echo three phrases. Tap Replay to hear it again. Keys 1–4 also play the bells.',
+'Watch the bell numbers, then tap them in order. Echo 3 phrases. Replay shows the same pattern. Keys 1–4 work too.',
 ({r,d,l,w,n,s,hit,win,key,label,easy})=>{
  const score=[[0,2,1],[1,3,2,0],[2,1,1,0,3]]
  // Later phrases vary between gifts while their replay stays faithful.
@@ -4415,13 +4622,14 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
   let b=floor(cursor),melody=score[phrase]
   if(b>=0&&b<melody.length&&shown!==b){shown=b;playBell(melody[b])}
   const listening=b<melody.length
-  label(t<wrong?'Listen again':listening?'Listen…':'Your turn   '+entered+' / '+melody.length,300,36,282)
+  const sounding=listening&&b>=0&&t-ring<.56
+  label(t<wrong?'Watch again':listening?'Watch the bells':'Your turn   '+entered+' / '+melody.length,300,36,282)
   r(74,72,450,12,ink,4);r(77,73,444,5,gold,4)
   each(4,i=>{
    const X=120+120*i,on=i===lit&&t-ring<.56,swing=on&&!instant?sin((t-ring)*24)*.19*(1-(t-ring)/.56):0
    at(X,77,1,()=>{
     l(0,2,0,41,ink,6);l(-1,4,-1,43,gold,3)
-    if(on)for(let j of [-1,1])star(49*j,70,7+3*sin(17*t),milk)
+    if(on)for(let j of [-1,1])star(49*j,70,instant?7:7+3*sin(17*t),milk)
     d(0,125,15,ink);d(-5,125,9,gold)
     r(-16,30,32,25,ink,6);r(-10,34,20,17,gold,5)
     d(0,75,40,ink);r(-40,74,80,43,ink)
@@ -4438,19 +4646,23 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
    },swing)
   })
   for(let k=0;k<melody.length;k++){
-   const X=300+37*(k-(melody.length-1)*.5)
-   d(X,235,12,ink);d(X,235,8,listening&&b===k?gold:k<entered?mint:fog)
+   // One number at a time. Adjacent repeats get separate attacks and a quiet gap.
+   const X=300+46*(k-(melody.length-1)*.5),active=sounding&&b===k,played=k<entered
+   d(X,237,19,ink);d(X,237,15,active?gold:played?mint:fog)
+   if(active||played)w(melody[k]+1,X,237,24,ink)
+   else if(k===(listening?b:entered))d(X,237,6,milk)
+   else d(X,237,3,'#b5a3ce')
   }
-  key('Replay',300,302,171,59)
-  s('Phrase '+(phrase+1)+' of 3 • '+(listening?'listen for '+melody.length+' bells':'repeat the phrase'))
+  key('Replay',300,302,183,68)
+  s('Phrase '+(phrase+1)+' of 3 · '+(t<wrong?'Try again':listening?'Watch '+melody.length+' bells':'Your turn · '+entered+' of '+melody.length))
  },key(k){
   if(!/^[1-4]$/.test(k))return false
   this.tap(120+120*(Number(k)-1),151);return true
  },tap(x,y){
-  if(y>262&&abs(x-300)<100){rewind();return}
+  if(y>260&&y<346&&abs(x-300)<105){wrong=-1;rewind();return}
   let i=floor((x-60)/120)
   if(cursor<score[phrase].length||i<0||i>3||y<76||y>228)return
-  if(i!==score[phrase][entered]){wrong=time+.77;n(46,.17);rewind();return}
+  if(i!==score[phrase][entered]){wrong=time+.48;n(46,.17);rewind();return}
   lit=i;ring=time;hit(120+i*120,148,notes[i])
   if(++entered===score[phrase].length){
    if(phrase===2){win();return}
@@ -4462,42 +4674,60 @@ scene('Bell Tower Echo','🔔','bells chimes clock song memory church echo',
 scene('Radio for Two','📻','radio drive distance highway road trip car station long distance',
 'Outside town the only radio station was playing a gardening show. You turned the volume all the way up for the bit on tomatoes, and now every summer I plant two on our balcony.',
 'Three small stations are still broadcasting along this road.','The signal comes through clear as a summer morning.',
-'Hold the brass dial and slide until the two waves line up. Stay tuned as the frequency drifts. Find three stations.',
+'Hold and slide the dial. Keep the gold pointer in the white bracket until the bar fills. Find 3 stations.',
 ({r,d,l,w,n,s,hit,win,box,label,easy})=>{
- let a=.5,i=0,h=0,down=false,age=0,lock=false
+ let a=.5,i=0,h=0,down=false,age=0,lock=false,slip=0
  const set=x=>{a=max(0,min(1,(x-108)/384))}
  const total=()=>[1.15,1.50,1.86][i]
  return {
   tap(x,y){if(y<155)return;down=true;set(x)},
   move(x,y){if(down)set(x)},
-  up(){down=false},
+  up(){down=false;lock=false},
+  cancel(){down=false;lock=false},
   draw(t,dt){
    if(i>=3)return
    age+=dt
    const b=[.24,.80+.068*sin(age*1.34),.39+.136*sin(age*1.24)][i]
-   const e=abs(b-a),tuned=e<(easy?.065:.039)
+   const e=abs(b-a),width=easy?.065:.039,tuned=e<width
+   const motion=instant?0:t
    if(tuned&&!lock&&down)n(58+i*3,.16)
    lock=tuned&&down
-   h=lock?h+dt:max(0,h-1.35*dt)
+   // A momentary slip stops the fill. Only sustained detuning drains the signal.
+   const decay=max(0,slip+dt-.13)-max(0,slip-.13)
+   slip=lock?0:slip+dt
+   h=lock?h+dt:max(0,h-1.35*decay)
    r(202,9,196,51,ink,11);r(217,22,166,32,gold,8)
    box(73,45,454,239,'#a95153')
    for(let j=0;j<4;j++)r(96,55+5*j,121,2,'#693449')
    for(let j=0;j<17;j++){
-    const H=3+floor((lock?15:5)*(.5+.5*sin(t*13-j*1.25)))
+    const H=3+floor((lock?15:5)*(.5+.5*sin(motion*13-j*1.25)))
     r(255+j*8,73-H,5,H,lock?mint:'#f6ad82')
    }
    for(let j=0;j<3;j++){d(442+j*27,61,9,ink);d(442+j*27,61,6,j<i?mint:j===i?gold:fog)}
    box(92,77,416,111)
    for(let k=0;k<10;k++)r(113+41*k,86,1,89,'#d9edff3d')
    for(let k=0;k<4;k++)r(102,96+22*k,395,1,'#d9edff3d')
-   for(let [v,col] of [[b,milk],[a,mint]])for(let k=0;k<130;k++){
-    let f=j=>130+34*sin(j*(.08+.171*v)+t*2.7)
-    l(105+k*3,f(k),108+k*3,f(k+1),col,v===b?5:3)
+   for(const [v,col,weight] of [[b,milk,5],[a,mint,3]])for(let k=0;k<130;k++){
+    let f=j=>142+28*sin(j*(.08+.171*v)+motion*2.7)
+    l(105+k*3,f(k),108+k*3,f(k+1),col,weight)
    }
    l(108,230,492,230,ink,11)
    each(21,k=>l(108+k*19.2,199,108+k*19.2,k%5?207:216,milk,3))
    const X=108+384*a
    const target=108+384*b
+   // Duplicate the dial position above the waves, clear of a thumb on the knob.
+   const span=384*width
+   r(104,84,392,23,'#201c40',5);r(108,96,384,2,'#96718e')
+   r(target-span,86,span*2,19,lock?'#37776c':'#665875')
+   for(const side of [-1,1]){
+    const edge=target+side*span
+    r(edge-2,85,4,21,milk);r(edge-(side>0?7:0),85,7,3,milk);r(edge-(side>0?7:0),103,7,3,milk)
+   }
+   poly(gold,X-10,87,X+10,87,X,103)
+   if(lock){
+    l(X-6,95,X,101,ink,5);l(X,101,X+8,90,ink,5)
+    l(X-6,95,X,101,mint,3);l(X,101,X+8,90,mint,3)
+   }
    r(target-3,192,6,22,ink,2)
    r(target-1,193,2,20,milk)
    poly(tuned?mint:milk,target-6,191,target+6,191,target,200)
@@ -4505,11 +4735,15 @@ scene('Radio for Two','📻','radio drive distance highway road trip car station
    each(12,k=>{const r=a*PI*2+k*PI/6;d(X+18*cos(r),230+18*sin(r),1.6,ink)})
    l(X,230,X+15*sin(a*PI*2),230-15*cos(a*PI*2),milk,4)
    r(107,261,386,12,ink,4)
-   if(h)r(110,264,min(1,h/total())*380,6,mint,4)
-   label(!down?'Hold the dial':tuned?'In tune':a<b?'Slide right':'Slide left',300,320,244)
+   if(h){
+    const fill=min(1,h/total())*380
+    r(110,264,fill,6,mint,4)
+    if(lock)star(110+fill,267,instant?6:6+2*sin(7*t),milk)
+   }
+   label(!down?'Hold and slide':tuned?'In tune':a<b?'Slide right':'Slide left',300,320,244)
    s('Station '+(i+1)+' of 3   •   '+floor(min(1,h/total())*10)*10+'% locked')
    if(h>=total()){
-    hit(300,120,64+i*3);h=0;age=0;lock=false
+    hit(300,120,64+i*3);n(71+i*3,.28,.12);h=0;age=0;lock=false;slip=0
     if(++i===3)win()
    }
   }
@@ -4519,16 +4753,16 @@ scene('Radio for Two','📻','radio drive distance highway road trip car station
 scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string concert',
 'The first week I owned that blue guitar, you came by after work with a packet of glittery star stickers. You put them on the frets so I could find the notes to your favorite song.',
 'Tie three chords into the loose strings of a little harp.','The last ribbon is humming with the wind.',
-'Tap a string to move its bead down one step. Match all five stars, then sweep left to right in one stroke. Play three chords.',
+'Tap a string to move its bead down. Match all 5 stars, then swipe across from the left. Play 3 chords. Keys 1–5 work too.',
 ({w,l,d,r,n,s,hit,win,label,easy})=>{
- let j=0,h=[],z=[],a=0,drag=false,pluck=[],time=0,last=-1
+ let j=0,h=[],z=[],a=0,drag=false,pluck=[],time=0,last=-1,shift=[],chord=-2,keys=false
  const pitch=i=>[60,62,64,67,72][i]+[0,-3,-5][j]
  const X=i=>130+85*i,Y=i=>118+76*i,ready=()=>z.every((v,i)=>h[i]===v)
  const setup=()=>{
   h=['01210','20112','12020'][j].split('').map(Number)
   z=h.map((v,i)=>(v+(i+j)%3)%3)
-  pluck=Array(5).fill(-2);a=0;drag=false;last=-1
-  s('Chord '+(j+1)+' of 3 • move the beads to the stars')
+  pluck=Array(5).fill(-2);shift=pluck.slice();a=0;drag=false;last=-1;keys=false
+  s('Chord '+(j+1)+' of 3 · Tap a loose bead.')
  }
  setup()
  function sweep(i){
@@ -4537,32 +4771,57 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
   if(++a===5){
    drag=false
    if(j===2)win()
-   else{j++;setup()}
+   else{chord=time;j++;setup()}
   }
  }
+ function stopSweep(){
+  drag=false;keys=false;a=0;last=-1
+  s('Start on the left. Swipe across.')
+ }
  return {
+  key(k){
+   if(!/^[1-5]$/.test(k))return false
+   const i=Number(k)-1
+   if(!ready())this.tap(X(i),194)
+   else if(!drag||keys){
+    if(i===0){a=0;drag=true;keys=true}
+    if(i===a){last=X(i);sweep(i)}
+    else{s('Play 1 to 5 in order.');n(45,.11)}
+   }
+   return true
+  },
+  cancel(){if(drag)stopSweep()},
   tap(x,y){
+   if(keys)stopSweep()
    const i=round((x-130)/85)
-   if(i<0||i>4||y<76||y>314)return
+   if(i<0||i>4||y<58||y>324)return
    if(ready()){
     if(i!==0){s('Begin on the left string');return}
     a=0;drag=true;last=x;sweep(0);return
    }
-   z[i]=(z[i]+1)%3;pluck[i]=time
+   pluck[i]=time
+   // A tuned string can still be played without knocking its bead out of place.
+   if(z[i]===h[i]){n(pitch(i),.31);s('Tuned. Try a loose bead.');return}
+   z[i]=(z[i]+1)%3;shift[i]=time
    if(z[i]===h[i])hit(X(i),Y(h[i]),pitch(i))
    else n(pitch(i)+(z[i]-h[i])*2,.29)
-   if(ready())s('Start on the left • sweep across all five')
+   if(ready())s('Swipe across from the left.')
+   else s('Chord '+(j+1)+' of 3 · '+z.filter((v,i)=>v===h[i]).length+' of 5 tuned')
   },
   move(x,y){
-   if(!drag)return
-   if(y<58||y>331||x<last-68){drag=false;a=0;s('Keep your sweep on the strings');return}
+   if(!drag||keys)return
+   if(y<58||y>331||x<last-68){stopSweep();n(45,.11);return}
    last=max(last,x)
    for(let k=a;drag&&k<=min(4,floor((x-106)/85));k++)sweep(k)
   },
-  up(x,y){if(drag&&Number.isFinite(x)&&Number.isFinite(y))this.move(x,y);if(drag&&a<5){drag=false;a=0;s('Sweep across all five in one stroke')}},
+  up(x,y){
+   if(!drag||keys)return
+   if(Number.isFinite(x)&&Number.isFinite(y))this.move(x,y)
+   if(drag&&a<5)stopSweep()
+  },
   draw(t){
    time=t
-   label(ready()?'Sweep left to right':'Chord '+(j+1)+' / 3',300,35,287)
+   label(ready()?keys?'Play 1 to 5':'Swipe left to right':'Chord '+(j+1)+' / 3',300,35,287)
    r(83,81,434,228,'#171530cf',18)
    for(let k of [83,504]){
     r(k,79,16,228,ink,5);r(k+3,81,10,224,'#ad6145',3)
@@ -4570,10 +4829,14 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
     each(5,j=>{d(k+8,109+42*j,7,ink);d(k+8,109+42*j,4,gold)})
    }
    if(ready()){
-    let end=drag?min(472,last):instant?469:130+(t*.58%1)*343
-    l(128,200,472,200,'#fff5b43f',3)
-    l(130,200,end,200,drag?mint:gold,4)
-    poly(drag?mint:gold,end-7,191,end+7,200,end-7,209)
+    // Show the sweep between the rows so a raised bead never covers its direction.
+    const end=drag?min(472,last):instant?469:130+(t*.58%1)*343
+    l(130,232,470,232,'#fff5b43f',3)
+    l(130,232,end,232,drag?mint:gold,4)
+    for(let k=0;k<4;k++){
+     const x=X(k)+37,col=x<end?mint:gold
+     l(x,225,x+10,232,col,4);l(x+10,232,x,239,col,4)
+    }
    }
    for(let y of [78,306]){
     r(82,y-9,436,21,ink,7);r(87,y-5,426,12,'#c7774e',6)
@@ -4581,30 +4844,38 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
     for(let k=0;k<5;k++){d(X(k),y,9,ink);d(X(k),y,5,gold)}
    }
    each(5,i=>{
-    let x=X(i),y=Y(z[i]),jitter=t-pluck[i]
+    const x=X(i),jitter=t-pluck[i],phase=instant?1:smooth((t-shift[i])/.18)
+    // Drop one stop or wrap past the pegs. Never carry a bead back through the stars.
+    const y=Y(z[i])-(z[i]?76:24)*(1-phase)
     const dx=!instant&&jitter<.40?sin(jitter*62)*8*(1-jitter/.40):0
-    const matched=z[i]===h[i]
-    l(x,84,x+dx,y,milk,3);l(x+dx,y,x,299,milk,3)
+    const matched=z[i]===h[i],lit=drag&&i<a
+    l(x,84,x+dx,y,lit?mint:milk,lit?6:3);l(x+dx,y,x,299,lit?mint:milk,lit?6:3)
     for(let j=0;j<3;j++)d(x,Y(j),5,'#fff7')
     d(x+dx,y,28,ink);d(x+dx,y,24,matched?mint:fog)
+    d(x+dx,y,21,'#21133666');d(x+dx,y-2,20,matched?mint:fog)
     d(x+dx-9,y-10,6,'#ffffffab')
     const targetY=Y(h[i])
     if(!matched){d(x,targetY,22,ink);d(x,targetY,19,'#743e59')}
     const corners=[]
     for(let j=0;j<10;j++){
      const a=j*PI/5,r=(j%2?7:16)+(matched||instant?0:1.4*sin(t*5+i))
-     corners.push(x+(matched?dx:0)+r*sin(a),targetY-r*cos(a))
+     corners.push(x+(matched?dx:0)+r*sin(a),(matched?y:targetY)-r*cos(a))
     }
     poly(matched?ink:gold,...corners)
     if(!matched)r(x-3,targetY-6,4,5,milk)
+    if(!instant&&t-chord>=i*.055&&t-chord<i*.055+.39){
+     const f=(t-chord-i*.055)/.39
+     for(const side of [-1,1])star(x+side*(14+15*f),289-38*f,7*(1-f),gold)
+    }
+    if(keys){d(x,306,13,ink);w(i+1,x,306,18,i<a?mint:milk)}
     if(ready()&&i===a){
-     const Yc=65+(instant?0:3*sin(t*6))
+     const Yc=74+(instant?0:3*sin(t*6))
      poly(ink,x-14,Yc-9,x+14,Yc-9,x,Yc+10)
      poly(mint,x-9,Yc-7,x+9,Yc-7,x,Yc+6)
     }
    })
    r(187,320,226,34,'#231429df',8)
-   w(ready()?drag?a+' / 5 played':'Sweep all five':z.filter((v,i)=>v===h[i]).length+' / 5 tuned',300,337,21,milk)
+   w(drag?a+' / 5 played':z.filter((v,i)=>v===h[i]).length+' / 5 tuned',300,337,21,milk)
   }
  }
 })
@@ -4612,28 +4883,37 @@ scene('Ribbon Harp','🪕','harp guitar strings violin lesson pluck string conce
 scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea market',
 'We spent the last of our change on a scratched record from the folding table outside the library. The same three seconds played forever. You kept dancing until I lifted the needle and ruined it.',
 'The old turntable needs a gentle hand to get spinning again.','A hidden track begins just as we lift the needle.',
-'Drag along the gold groove in the arrow direction. Follow it around three tracks, lifting your finger whenever you need to.',
+'Drag around the gold groove. Follow the arrows on all 3 tracks. Lift anytime. Left and right arrow keys work too.',
 ({c,d,w,l,r,n,s,hit,win,label,easy})=>{
- let previous=null,angle=0,j=0,inside=false,x=0,y=0,feedback='',flash=0
+ let previous=null,angle=0,j=0,inside=false,x=0,y=0,feedback='',flash=0,held=false,accent=0
  const radius=()=>[119,79,104][j]||104,direction=()=>j===1?-1:1
  const required=()=>PI*(easy?1.13:1.95)
  function move(X,Y){
-  const dist=hypot(X-300,Y-182)
-  if(abs(dist-radius())>(easy?38:27)){
+  if(!held)return
+  const dist=hypot(X-300,Y-182),band=easy?38:27
+  if(abs(dist-radius())>band){
    previous=null;inside=false;flash=.35;feedback='Trace the gold groove'
    return
   }
   const a=atan2(Y-182,X-300)
   if(previous!==null&&j<3){
    const diff=atan2(sin(a-previous),cos(a-previous))*direction(),p=angle
-   if(abs(diff)>1.15){
-    flash=.39;feedback='Try a smoother turn';previous=null;return
+   // Accept a sparse arc only when the segment stays inside the actual groove.
+   // A cut through the label still breaks the stroke, at any frame rate.
+   const dx=X-x,dy=Y-y,len=dx*dx+dy*dy
+   const near=len?max(0,min(1,((300-x)*dx+(182-y)*dy)/len)):0
+   if(hypot(x+dx*near-300,y+dy*near-182)<radius()-band){
+    flash=.46;feedback='Stay on the ring';previous=null;inside=false;return
    }
    angle=max(0,angle+diff)
-   if(diff<-.055){feedback='Follow the arrow';flash=.36}
-   if(floor(p*1.55)<floor(angle*1.55))n([55,59,62,67,66,62,69,67,59,62,67][floor(angle*1.55)%11]+2*j,.27)
+   if(diff<-.055){feedback='Other way';flash=.42}
+   if(floor(p*1.55)<floor(angle*1.55)){
+    n([55,59,62,67,66,62,69,67,59,62,67][floor(angle*1.55)%11]+2*j,.27)
+    accent=.22
+   }
    if(angle>=required()){
-    j++;angle=0;previous=null;inside=false;flash=0;hit(X,Y)
+    j++;angle=0;previous=null;inside=false;flash=0;accent=.22;hit(X,Y)
+    n(65+2*j,.26,.11)
     if(j===3)win()
     return
    }
@@ -4641,12 +4921,23 @@ scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea mark
   previous=a;inside=true;x=X;y=Y
  }
  return {
-  tap(x,y){previous=null;move(x,y)},move,
-  up(){previous=null;inside=false},
+  tap(x,y){held=true;previous=null;move(x,y)},move,
+  key(k){
+   if(held||!['ArrowLeft','ArrowRight'].includes(k))return false
+   const start=angle*direction(),end=start+(k==='ArrowRight'?1:-1)*PI/6
+   const point=a=>[300+radius()*sin(a),182-radius()*cos(a)]
+   this.tap(...point(start));this.up(...point(end));return true
+  },
+  cancel(){held=false;previous=null;inside=false},
+  up(X,Y){
+   // Some touch screens deliver the last arc only on pointer-up.
+   if(inside&&Number.isFinite(X)&&Number.isFinite(Y)&&(X!==x||Y!==y))move(X,Y)
+   this.cancel()
+  },
   draw(t,dt){
    if(j>=3)return
    if(instant)t=0
-   flash=max(0,flash-dt)
+   flash=max(0,flash-dt);accent=max(0,accent-dt)
    const groove=radius(),dir=direction()
    r(94,13,467,337,'#361e37',19);r(99,18,457,324,'#a45d45',14)
    for(let k=0;k<12;k++)r(110,26+26*k,436,4,'#ffda924a')
@@ -4659,6 +4950,7 @@ scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea mark
     c.beginPath();c.arc(300,182,98,a,a+.16);c.strokeStyle='#d7f8ff20';c.lineWidth=82;c.stroke()
    }
    d(300,182,51,pal[j]||mint);d(300,182,44,ink)
+   if(accent)for(const side of [-1,1])star(300+side*45,182,instant?6:4+22*accent,milk)
    // Pixel-cut arrow stays legible even in offline gifts without a symbol font.
    at(300,182,1,()=>{
     for(let k=0;k<18;k++){
@@ -4667,7 +4959,8 @@ scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea mark
     }
     poly(milk,dir*11,-24,dir*(-10),-13,dir*(-10),-35)
    },dir*.09*sin(3*t))
-   c.beginPath();c.arc(300,182,groove,0,2*PI);c.strokeStyle='#ffe19469';c.lineWidth=26;c.stroke()
+   c.beginPath();c.arc(300,182,groove,0,2*PI);c.strokeStyle='#ffe1944a';c.lineWidth=easy?76:54;c.stroke()
+   c.strokeStyle='#ffe19458';c.lineWidth=26;c.stroke()
    c.strokeStyle=gold;c.lineWidth=4;c.stroke()
    for(let k=0;k<6;k++){
     const a=dir*(k*PI/3+t*.56)
@@ -4696,6 +4989,8 @@ scene('Side B','💿','vinyl record spin turntable album dance DJ shop flea mark
    l(484,222,449,260,ink,14);l(484,222,449,260,milk,8)
    d(449,260,10,ink);d(449,260,6,gold);d(510,63,21,ink);d(510,63,15,gold)
    label((j+1)+' / 3',94,53,114)
+   // Progress stays clear of the finger, including on a silent turntable.
+   r(477,234,76,29,ink,6);w(floor(progress*10)*10+'%',515,249,21,milk)
    if(flash)label(feedback,300,31,305)
    s(flash?feedback:(j===1?'Counterclockwise':'Clockwise')+' • '+floor(10*angle/required())*10+'%')
   }
@@ -4987,7 +5282,7 @@ scene('Left on the Train','🧳','travel train luggage suitcase lost trip airpor
 scene('Double Exposure','📷','photo picture photography festival camera portrait sunset night star moon',
 'We balanced the camera on a stone wall to get a picture of the moon between the two chimneys. The timer went off while you were still climbing down. My favorite part is your sneaker in the corner.',
 'The moon has just enough time to pose for three photographs.','Three silver prints slide out of the camera.',
-'Drag the viewfinder over the wandering moon and keep it centered until the photo develops.',
+'Drag the frame to keep the moon centered. Fill the bar three times.',
 ({c,r,l,w,d,s,hit,win,label,easy})=>{
  let x=300,y=180,j=0,h=0,glint=0,active=false,shift=0,focused=false,set=(X,Y)=>{x=cap(X,64,536);y=cap(Y,64,296);active=true}
  return {tap:set,move:set,up(){active=false;focused=false},cancel(){active=focused=false;h=0;s('Focus stopped. Hold over the moon.')},draw(t,dt){
@@ -5432,6 +5727,35 @@ make('☕','The window seat','coffee barista mocha latte cafe cappuccino tea',
 ({look,detail,r,l,o,w,E,a,s,ping})=>{
 const palette=flavorBook[look?.flavor]
 let n=0,u=0,v=0,h=0,b=0,before=0,interrupted=false
+// Keep the cocoa drawing below the lowest target. Smiling mirrors the release cue.
+function portrait(pet,t,smile){
+ const dark='#652d35',caramel='#cf7542',vanilla='#fff5d8',rose='#f98778'
+ const mark=(x,y,a,b,c)=>chip(300+3*x,209+3*y,3*a,3*b,c)
+ const pair=(x,y,w,h,c)=>{mark(x,y,w,h,c);mark(-x-w,y,w,h,c)}
+ const shape=(y,rows,c)=>rows.forEach((w,i)=>mark(-w,y+i,w*2,1,c))
+ const bunny=pet==='bunny',cat=pet==='cat',fur=bunny?vanilla:cat?'#ffb550':'#d98a4b'
+ const blink=!instant&&(t+.7*n)%3.6>3.47
+ if(bunny){
+  pair(3,0,4,1,dark);pair(2,1,6,8,dark);pair(3,1,4,7,vanilla);pair(4,2,2,5,rose)
+ }else if(cat){
+  for(let j=0;j<6;j++)pair(8-j,3+j,2+j,1,dark)
+  for(let j=0;j<4;j++)pair(8-j,5+j,1+j,1,j>1?rose:fur)
+ }else{
+  pair(6,4,4,1,dark);pair(5,5,6,5,dark);pair(6,5,4,4,fur);pair(7,6,2,3,rose)
+ }
+ shape(6,[5,8,9,10,11,11,11,11,11,11,10,9,8,6,4],dark)
+ shape(7,[5,8,9,10,10,10,10,10,10,9,8,6,4],fur)
+ if(cat){mark(-1,7,2,3,caramel);pair(3,8,1,2,caramel);pair(9,14,4,1,dark);pair(10,16,2,1,dark)}
+ if(!bunny)shape(13,[3,4,5,5,5,5,4],vanilla)
+ if(smile){pair(4,11,2,1,dark);pair(3,12,1,1,dark);pair(6,12,1,1,dark)}
+ else{pair(4,11,2,blink?1:3,dark);if(!blink)pair(5,11,1,1,'#fff')}
+ pair(6,14,3,1,rose);mark(-1,14,2,1,dark)
+ if(smile){mark(-2,15,4,2,dark);mark(-1,16,2,1,rose)}
+ else{pair(1,15,2,1,dark);pair(3,14,1,1,dark)}
+ // Two little paws rest on the cup rim.
+ pair(5,17,4,1,dark);pair(4,18,6,3,dark);pair(5,21,4,1,dark)
+ pair(5,18,4,3,vanilla);pair(7,20,1,1,caramel)
+}
 return [(t,d)=>{
 let goal=[120,170,87][n]||87,y=276-goal
 // Integrate the acceleration and coast separately so the pointer predicts the final level.
@@ -5452,7 +5776,7 @@ if(detail?.cupName||detail?.foam){
  if(detail.cupName){
   r(228,221,146,42,I,6);r(231,224,140,36,W,4)
   fitInk(detail.cupName,301,242,129,23,I)
- }else{
+ }else if(detail.sketch){portrait(detail.sketch,t,h&&abs(goal-u-v*v/710)<=19)}else{
   disc(302,241,34,26,'#69314c');disc(302,239,31,25,'#ffd589')
   heart(302,238,5,'#b1543d');heart(302,237,3,W)
  }
@@ -5468,7 +5792,7 @@ if(detail?.foam&&u>36){
  }
  heart(302,top,2.8,'#ac443a');heart(302,top-1,1.8,W)
 }
-each(8,i=>{let k=(i*.117+.4*t)%1;o(223+i*22+3*sin(8*k),274-u-k*58,5+4*k,'rgba(255,255,255,'+(.72-k*.7)+')')})
+if(!instant)each(8,i=>{let k=(i*.117+.4*t)%1;o(223+i*22+3*sin(8*k),274-u-k*58,5+4*k,'rgba(255,255,255,'+(.72-k*.7)+')')})
 }
 each(3,i=>o(251+i*43,22,8,n>i?M:O))
 r(210,y-19,182,38,'#56ffbd69')
@@ -5922,7 +6246,7 @@ make('🎨','Paintbox window','painting paint mix colors stained glass window ra
 'In that tiny attic with the low ceiling we picked three different blues for one wall. You pressed your painty palm against mine to make the fourth. We left our handprints behind the door when we moved out.',
 'The pilot needs three new colors to finish the window.',
 'Colored light spills across the floorboards.',
-'Tap a color, then drag a second color onto the window marked with a star. Mix its shade to fill the pane.',
+'Tap two colors, then the star. You can drag the second there instead.',
 ({r,o,w,l,s,a,ping})=>{
 const col=[R,'#467ae5','#ffdf65'],go=['#a14aa8','#ff8b38','#55ba82'],name=['Red','Blue','Yellow']
 let k=-1,n=0,wrong=-1,brush=null,second=-1
@@ -6022,7 +6346,7 @@ make('⚙️','Clock doctor','clockwork workshop gears watch repair tools toys c
 'You took apart my alarm clock on the kitchen table with the smallest screwdriver I had ever seen. At the end we had one extra screw and a clock that ran three minutes fast. You said it knew me well.',
 'The old station clock has stopped two minutes before departure.',
 'The minute hand finally ticks forward and the whistle blows.',
-'Drag a spare gear into the gap and release. Its teeth should touch both neighbors. Repair four clocks.',
+'Tap a gear, then the gap, or drag it in. The teeth must touch both sides.',
 ({o,l,w,r,s,a,ping})=>{
 const b=[2,0,1,2],z=[22,44,66],inside=(x,y)=>near(x,y,302,93,68)
 let px=0,py=0,held=-1,n=0,h=0,p=-1,chosen=-1,start=null,ready=false
@@ -6440,11 +6764,143 @@ u=>{
  }
  c.restore()
  }} })
+// The two picks and three sprigs share Window box's demo coordinates and scoring.
+function pressedSprigs(u){
+ const {r,l,d,tone,say,joy,score,p}=u,stages=[0,0,0]
+ const ink='#482137',wine='#8c2843',gold='#e39647',cream='#fff6d0',sage='#366148'
+ const page=u.g.detail.pageWord,flower=u.g.look?.kind==='flower'?u.g.look:null
+ const bouquet=['daisy','rose','lavender'].map(key=>flower||{kind:'flower',key,flavor:''})
+ const leaf='..........kkk/.......kkkgak/.....kklllgak/....kllilgkak/...kllilgkaak/..kililgkaak/..klllgkaakk/.killgkaak/.kllgkaak/.klgkaak/.kgkaakk/.kakk/.kk'
+ const petal='.....kkkkk/....kpiwprk/.kkkkpipprkkk/kpwwrppprpwipk/kpippkhkkppppk/krppkyiyhkpprk/.krpkyyyhkrrk/..krpkkkpppk/.kpppwprpiprk/.kippprkpwppk/.krpprk.krprk/..krrk...krk/...kk.....k'
+ let tool=-1,wrong=-1,presses=[]
+ function pick(x,y,kind,m=1){
+  cel(x,y,m*3.94,kind?leaf:petal,kind?{k:'#143e38',a:'#2c8760',l:'#a8ee70',g:'#51bc71'}:{k:'#641e37',r:'#db214b',p:'#ff7992'})
+ }
+ function book(){
+  // Stepped page edges, inset gold tooling, hand-set lines of faded type.
+  r(9,113,582,228,'#452039',13);r(13,116,574,219,wine,10)
+  r(17,120,566,211,gold,8);r(19,123,562,206,'#6c2141',8)
+  for(let dir of [-1,1]){
+   at(300,0,dir,()=>{
+    for(const [y,z] of [[15,'#844335'],[11,'#bf7b47'],[9,cream],[6,'#e2a765'],[2,'#9f573a'],[0,'#fff0c4']]){
+     poly(z,0,118+y,36,106+y,90,99+y,163,98+y,218,101+y,270,110+y,270,309+y,220,303+y,148,300+y,82,303+y,38,310+y,0,321+y)
+    }
+    poly('#fff9de',0,118,40,105,92,98,165,97,218,100,270,109,267,114,197,106,120,105,60,108)
+    // Deeper shadows where the paper bends under the bookmark.
+    poly('#cd824531',0,118,92,99,80,304,0,321)
+    poly('#9f503635',0,118,77,101,69,305,0,321)
+    poly('#a9603228',0,118,65,102,60,307,0,321)
+    poly('#d4955045',240,104,270,110,270,309,240,305)
+    poly('#ac552524',258,108,270,110,270,309,258,307)
+    poly('#be6f3f',270,109,270,136,241,107)
+    poly('#ffe39e',270,109,246,131,243,107)
+    poly('#b15c3738',270,113,246,134,241,107)
+    poly('#fff8d5',270,109,247,128,243,107)
+    for(let row=0;row<14;row++){
+     const y=125+row*12
+     for(let i=0;i<7;i++){
+      const w=(i*11+row*7)%20+8
+      if(row%4!==3||i<4)r(50+i*30,y+(i-3)**2*.55,w,2,'#bc75342e')
+     }
+    }
+    l(57,117,236,117,'#bf7649',1.5)
+    for(let x of [55,237])poly('#af5634',x,113,x+4,117,x,121,x-4,117)
+    for(let j=0;j<9;j++)r(262,130+j*18,2,9,'#cc86446b')
+   },0,1)
+  }
+  // A long bookmark holds the middle sprig over the gutter.
+  poly('#60233c',273,111,327,111,327,356,300,341,273,356)
+  poly('#c24356',276,113,324,113,324,350,300,336,276,350)
+  for(let x of [281,319])r(x,116,2,228,gold)
+  r(242,108,116,199,'#99583b',5);r(244,110,112,195,'#ffdc91',4)
+  r(248,112,104,191,'#bb7346',3);r(250,114,100,187,cream,3)
+  if(page){
+   r(231,295,138,36,ink,7);r(233,297,134,31,gold,5);r(235,299,130,27,wine,5)
+   fitInk(page,300,312,116,24,cream)
+  }
+ }
+ function sprig(i,t){
+  const x=100+200*i,v=stages[i],target=(i+v)%2
+  // Tuck a new flower or leaf under the last seal. Every successful press stays.
+  if(v<4)l(x,260,x,137,'#d9bc74',3)
+  if(v)l(x,260,x,v===4?214:227-32*(v-1),sage,5)
+  for(let j=0;j<v&&v<4;j++){
+   const side=j%2?1:-1,y=226-j*32
+   l(x,y+12,x+19*side,y,sage,3)
+   at(x+side*19,y,.66,()=>pick(0,0,(i+j)%2),side*.27)
+  }
+  at(x,253,1,()=>{
+   r(-25,-5,50,12,'#be6d3090');r(-24,-6,48,10,'#f8ce75c9')
+   for(let j=-20;j<22;j+=7)l(j,2,j+4,-4,'#fff9c8b5',2)
+  },.12*(i-1))
+  if(v===4){
+   const tilt=(i-1)*.13
+   if(!studioPaint(u.g.c,bouquet[i],x,180,124,tilt)){
+    l(x,226,x,165,sage,5);u.bloom(x,150,[W,P,C][i],1.5)
+   }
+   for(let a of [-1,1])star(x+49*a,150+18*a,instant?7:7+2*s(t*4+i+a),'#de7828')
+  }else{
+   const y=225-32*v,selected=target===tool,missed=wrong===i
+   d(x,y+4,36,'#9b57378c');d(x,y,36,ink);d(x,y,33,missed?'#dc344e':selected?'#308558':gold)
+   d(x,y,28,selected?'#deffd2':W)
+   pick(x,y,target)
+   if(missed||selected){
+    const bx=x+29,by=y+21
+    d(bx,by,14,ink);d(bx,by,12,missed?'#cf2e43':'#278251')
+    if(missed){l(bx-5,by-5,bx+5,by+5,W,3);l(bx+5,by-5,bx-5,by+5,W,3)}
+    else {l(bx-6,by,bx-2,by+4,W,3);l(bx-2,by+4,bx+6,by-5,W,3)}
+   }
+  }
+  for(let j=0;j<4;j++){
+   const px=x-30+j*20
+   d(px,278,8,ink);d(px,278,6,j<v?wine:'#ffe7ab')
+   if(j<v)star(px,278,5,'#fff598')
+  }
+ }
+ return {own:true,reveal:true,tap(x,y){
+  if(y<98){
+   const next=+(x>300)
+   if(a(x-225-150*next)>72||y<6)return
+   tool=next;wrong=-1;tone(tool?62:69,.18)
+   say(tool?'Tap a leaf below.':'Tap a flower below.');return
+  }
+  const i=cl(Math.floor(x/200),0,2),X=100+200*i,Y=225-32*stages[i]
+  if(a(x-X)>75||y<max(98,Y-36)||y>323)return
+  if(stages[i]===4)return say('Already pressed.')
+  if(tool<0)return say('Pick a flower or leaf above.')
+  if(tool!==(i+stages[i])%2){
+   if(wrong!==i)tone(52,.15)
+   wrong=i;return say(tool?'Pick the flower above.':'Pick the leaf above.')
+  }
+  wrong=-1
+  if(!instant)presses.push({x:X,y:Y,t:0})
+  if(++stages[i]===4){score(X,138,'Pressed');tone(78,.24,.12)}
+  else {joy(X,Y);say('Sprig '+(i+1)+' · '+stages[i]+' of 4')}
+ },
+ draw(t,dt){
+  book()
+  for(let i=0;i<3;i++)sprig(i,t)
+  for(let i=0;i<2;i++){
+   const x=225+i*150,on=tool===i
+   r(x-67,6,134,86,ink,18);r(x-63,10,126,78,on?'#ffdf52':gold,14)
+   r(x-59,14,118,70,on?sage:wine,11);r(x-54,19,108,60,on?'#ddffce':cream,7)
+   pick(x,49,i,1.12)
+   if(on)for(let j of [-1,1])star(x+j*40,49,9,'#218358')
+  }
+  presses=presses.filter(v=>(v.t+=dt)<.38)
+  for(const v of presses)for(let j=0;j<6;j++){
+   const rad=28+48*v.t,phase=PI*j/3+v.t
+   star(v.x+rad*k(phase),v.y+rad*s(phase),8-20*v.t,j%2?'#fff7be':'#ef9a32')
+  }
+  p(36,346,1,presses.length||u.n===3?'cheer':'idle')
+ }}
+}
 wild('Window box','🌷','flowers plants balcony gardening seeds rose tulips',
 'We planted three bulbs in a chipped blue pot on the kitchen sill. You turned the pot a quarter turn every Sunday. When a flower finally opened, I woke up to a picture of it next to your giant grin.',
 'The window boxes need a gardener before the spring parade.','Three flower heads lean over to see us off.',
 'Pick sun or rain, then tap every pot asking for it. Grow three flowers from seed to full bloom.',3,
 u=>{
+ if(u.g.detail?.pressedPage)return pressedSprigs(u)
  const {r,l,joy,score,say,d,tone,p}=u,m=[0,0,0],height=[0,0,0]
  let tool=-1,clouds=[],wrong=-1,pulse=0
  function weather(x,y,i){
@@ -7928,10 +8384,94 @@ function uniformFor(gift,other){
   hat:row[i],cut:row[i+1],dye:row[i+2],specs:row[i+3],scarf:row[i+4]}
 }
 let draft=blank(),d=draft,saved=false,storeKey='lantern.flight.3',giftOnly=!!payload;
-function save(){if(!payload)try{localStorage.setItem(storeKey,JSON.stringify(draft));saved=true}catch{saved=false}
- if(site&&$('saved'))$('saved').textContent=saved?'Draft saved in this browser':'Draft in this tab'
+// Track the exact bytes this tab loaded or last saved. A stale writer may
+// keep working locally, but never silently restores a photo another tab removed.
+let savedCopy=null,writeProblem='',dirtyHere=false,retaining=false
+const notePads=new WeakMap()
+const guardLeave=e=>{e.preventDefault();e.returnValue=''}
+function unsavedNotes(){return draft.stops.some(m=>notePads.has(m))}
+function warnOnLeave(){
+ if(typeof window==='undefined'||!window.addEventListener||payload)return
+ const retain=!!((writeProblem&&dirtyHere)||unsavedNotes())
+ if(retain===retaining)return
+ if(retain)window.addEventListener('beforeunload',guardLeave)
+ else window.removeEventListener?.('beforeunload',guardLeave)
+ retaining=retain
 }
+function sameDraft(){
+ const actual=localStorage.getItem(storeKey)
+ if(actual===savedCopy&&!['newer','cleared'].includes(writeProblem))return true
+ writeProblem=actual===null?'cleared':'newer';saved=false
+ return false
+}
+function draftLabel(){
+ return saved?'Saved':writeProblem?'Not saved':'In this tab'
+}
+function draftNotice(){
+ warnOnLeave()
+ if(payload||typeof document==='undefined')return
+ const bar=$('local-only')
+ if(!bar)return
+ const failed=!!writeProblem,stale=writeProblem==='cleared'||writeProblem==='newer'
+ bar.hidden=!failed
+ if($('saved'))$('saved').textContent=saved?'Draft saved in this browser':failed?'Not saved':'Draft in this tab'
+ if(!failed){bar.textContent='';return}
+ const label=writeProblem==='cleared'?'This draft was cleared elsewhere.':stale?'Another tab changed this gift.':'This browser couldn’t save your changes.'
+ if(bar.dataset?.reason===writeProblem&&bar.firstElementChild)return
+ if(bar.dataset)bar.dataset.reason=writeProblem
+ const recovery=stale?'Reload saved draft':'Retry save'
+ const tip=stale?'Copy your words before reloading. This tab won’t overwrite the other one.':'Keep this tab open. Free up storage or copy your words.'
+ bar.innerHTML='<p role="alert"><b>'+label+'</b> '+tip+'</p><div class="row"><button type="button" id="lf-recover">'+recovery+'</button><button class="bare" id="lf-show-copy" type="button">Show my words</button></div><textarea id="lf-words" readonly hidden rows="5" aria-label="Copy your words from this tab"></textarea>'
+ if(!$('recover'))return
+ $('recover').onclick=()=>{
+  if(stale){
+   if(!confirm('Reload from this browser? Unsaved changes in this tab will be lost.'))return
+   window.removeEventListener('beforeunload',guardLeave)
+   window.location.reload();return
+  }
+  save()
+  if(saved){
+   if($('count'))$('count').textContent='Saved'
+   if($('meter')){
+    const pageIndex=Number(root.querySelector?.('[data-step][aria-current="step"]')?.dataset?.step)
+    $('meter').textContent=notePads.has(draft.stops[pageIndex-1])?'Notes not added':'Saved'
+   }
+   if($('print-message')?.textContent==='This photo change is only in this tab.')$('print-message').textContent=''
+  }
+ }
+ $('show-copy').onclick=()=>{
+  const el=$('words')
+  const gather=m=>[m.place,m.body,...(notePads.get(m)||[])]
+  el.value=[draft.to,...draft.stops.flatMap(gather),draft.note,draft.from].filter(x=>x?.trim()).join('\n\n')
+  el.hidden=false;el.focus();el.select()
+ }
+}
+function save(){
+ if(payload)return
+ dirtyHere=true
+ try{
+  if(sameDraft()){
+   const next=JSON.stringify(draft)
+   localStorage.setItem(storeKey,next)
+   savedCopy=next;saved=true;dirtyHere=false;writeProblem=''
+  }
+ }catch{saved=false;if(!writeProblem)writeProblem='storage'}
+ draftNotice()
+}
+if(!payload&&typeof window!=='undefined')window.addEventListener?.('storage',e=>{
+ if(e.key!==null&&e.key!==storeKey)return
+ try{if(sameDraft())return}catch{return}
+ if($('meter'))$('meter').textContent='Not saved'
+ if($('count'))$('count').textContent='Not saved'
+ draftNotice()
+})
+
 let page='',index=0,showAt=0,now=0,frame=0,c,cv,painting,update=null,track=[],audio=null,master=null,muted=false,volume=.063;
+// Only carry the sound switch within this tab. Storage can be unavailable
+// when someone opens a downloaded gift, so keep the in-memory switch too.
+const muteSlot='lantern.sound-off.1'
+try{muted=sessionStorage.getItem(muteSlot)==='1'}catch{}
+let savedMute=muted,awaitGesture=false
 // "Window Seats" — an original 32-bar winter miniature, in a gentle
 // three. Leave space between phrases for the sounds of the journey.
 function winterScore(ctx){
@@ -8073,7 +8613,11 @@ function stopScore(){
  scoreLive=false;playingTrack=''
 }
 function syncScore(){
- const available=audio&&route&&page==='flight'&&!muted&&!musicPaused&&!document.hidden
+ if(savedMute!==muted){
+  savedMute=muted
+  try{if(muted)sessionStorage.setItem(muteSlot,'1');else sessionStorage.removeItem(muteSlot)}catch{}
+ }
+ const available=audio&&route&&page==='flight'&&!muted&&!musicPaused&&!document.hidden&&!awaitGesture
  const scene=available&&!route.solo&&(inTransit||['voyage','arrival','letterview'].includes(cine))
  const game=available&&!scene&&cine==='playing'?current():null
  const next=scene?'winter':game&&!performsMusic(game.id)?'game'+game.id:''
@@ -8103,11 +8647,21 @@ function hushNotes(){
   const at=audio.currentTime
   bus.gain.setValueAtTime(1,at)
   bus.gain.linearRampToValueAtTime(0,at+.015)
+  if(typeof setTimeout==='function')setTimeout(()=>bus.disconnect(),50)
  }catch{bus.disconnect()}
 }
-function wake(){if(muted)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});syncScore()}catch{}}
+function wake(){
+ if(document.hidden)return
+ awaitGesture=false
+ if(muted)return
+ try{
+  if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)()
+  if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{})
+  syncScore()
+ }catch{}
+}
 function tone(n=66,dur=.4,delay=0,voice=''){
- if(!audio||muted||!Number.isFinite(n))return;try{
+ if(!audio||muted||awaitGesture||document.hidden||!Number.isFinite(n))return;try{
  const start=audio.currentTime+delay,f=440*2**((n-69)/12);
  for(let k of (voice==='clarinet'?[1,3,5,7]:voice==='flute'?[1,2]:voice?[1,2,3,4,5]:[1,2.001,3.004])){let osc=audio.createOscillator(),amp=audio.createGain();osc.frequency.value=f*k;osc.type='sine';osc.connect(amp);if(!master){master=audio.createGain();master.connect(audio.destination)}amp.connect(master);let vol=volume/(voice?Math.pow(k,voice==='clarinet'?1.1:1.6):k*k);amp.gain.setValueAtTime(.0001,start);amp.gain.linearRampToValueAtTime(vol,start+.009);amp.gain.exponentialRampToValueAtTime(.00005,start+dur);osc.start(start);osc.stop(start+dur+.03)}}catch{}}
 function tune(ns,pace=.14){if(scoreLive)return;ns.forEach((n,i)=>tone(n,.69,pace*i))}
@@ -9399,8 +9953,7 @@ function plate(i){
   if(plateCache.size>=22&&!packed)plateCache.delete(plateCache.keys().next().value)
   const im=new Image();plateCache.set(i,im);
   im.onload=()=>{if(instant&&root.querySelectorAll)for(const el of root.querySelectorAll('canvas[data-cover]'))if(venues[+el.dataset.cover]===i){
-   const id=+el.dataset.cover,v=studioLooks.get(el.dataset.ink)
-   thumbnail(el,id,0,v?styledGame(games[id],v).build(gameAPI()):null)
+   thumbnail(el,+el.dataset.cover,0)
   }};
   im.src=pathFor(i)
  }
@@ -9424,6 +9977,18 @@ function camera(){
   if(narrow){w=ar<.75?478:558;h=round(w/ar);x=round((600-w)/2);y=round(180-h*(book?.305:.425))}
   else {h=ar>2.2?360:405;w=round(ar*h);x=round(300-w*(book?.263:.5));y=round(180-h*(book?.51:.444))}
   if((cine==='voyage'||page==='gift')&&w<570){w=499;h=round(w/ar);x=51;y=round(180-h*.448)}
+  if(narrow&&(cine==='letterview'||cine==='arrival')&&cv.clientWidth<=600){
+   // A two-line name and the sound control both need to clear the stars.
+   // Offset against the header's natural height, independent of scrolling.
+   const bar=cv.closest?.('.playbox')?.querySelector?.('.row.cap')
+   const safe=max(bar?.firstElementChild?.offsetHeight||0,bar?.lastElementChild?.offsetHeight||0)+38
+   y=min(y,floor(28-safe*w/cv.clientWidth))
+  }
+  if(!narrow&&cine==='letterview'&&cv.clientHeight<=375)y-=12
+  if(!narrow&&cine==='arrival'&&cv.clientHeight<=500){
+   // Keep the pilot, envelope and constellation together above the buttons.
+   h=434;w=round(ar*h);x=round(300-w/2);y=round(180-h*.49)
+  }
  }else inset=narrow=false;
  // Keep the 600 x 360 playfield and all touch coordinates stable. The actual
  // drawing buffer follows physical display pixels, including portrait scenes.
@@ -11847,7 +12412,7 @@ game({
  clues:'frisbee golf|disc golf|frolf|frisbee|disc park|disc course|throwing a disc|playing frisbee|flying disc',
  example:'On our first round of disc golf I got my red frisbee caught in a pine tree. You shook the trunk once and a different red frisbee fell out.',
  story:'Three baskets are hiding behind the park’s tallest pines.',ending:'Our little red disc rattles the last chain.',
- goal:'Drag to preview a throw inside the dotted circle. Release to throw. Go around the pines to reach three baskets.',
+ goal:'Tap a spot or drag and release to throw. Throw again from where you land. Aim around the pines to reach three baskets.',
  demo:[[.25,75,251,193,119,.4],[1.58,378,140],[2.48,515,243]],
  art:'....ssmmm...../..swwttmmMM.../.wwt.....mMM../wwt...rr..mMM./ssm..hhRR.mmM./sjmm....mmtmM./.sjMMMMMMMmM../..jjBBBBBBB.../....CCCCC.....'
 },3,q=>{
@@ -12692,7 +13257,7 @@ registerNew({
  example:'At the ramen bar you tried to teach me to slurp one noodle at a time. I made an impressive noise and splattered your white shirt with broth.',
  story:'The chef has tied supper in a knot.',
  ending:'We save the longest noodle to share.',
- goal:'Tap the end of a noodle that has nothing lying across it. Lift all the noodles in three bowls.',
+ goal:'Find a noodle with nothing crossing over it. Tap either end at the rim. Clear all three bowls.',
  demo:[[.6,94,217],[1.51,95,85],[2.39,94,151],[3.39,90,282]],
  build(api){
   const k=studioKit(api)
@@ -13113,7 +13678,7 @@ registerNew({
  example:'At afternoon tea you let me try jam first on one scone and cream first on the other. I still think the best one was the half of yours you handed me under the table.',
  story:'Three cups need a gentle ride across the long table.',
  ending:'The last cup arrives with both sugar cubes aboard.',
- goal:'Drag the trolley gently to the mint star. Keep the cord short and let the cup catch up. Serve three cups.',
+ goal:'Drag the cup to the star. Keep the cord short to avoid spills. Lift to rest, then drag again. Serve three cups.',
  demo:[[.5,85,218,494,132,2.71]],
  build(api){
   const k=studioKit(api),routes=[[85,218,494,132],[493,252,91,106],[80,111,509,248]]
@@ -14961,7 +15526,7 @@ ticket({timed:false,title:'A lift for the bay',venue:45,icon:'🌉',
  clues:'drawbridge|canal boat|river cruise|amsterdam|lift bridge|canal cruise|houseboat|barge|venice|boat tour|waiting at the bridge',
  example:'In Amsterdam the drawbridge went up just as we reached it. We stayed for the next two boats, waving so hard that somebody on the last barge waved a tea towel back.',
  story:'The bridge keeper has left us six tickets and the controls.',ending:'Even the grumpiest captain waved from the wheelhouse.',
- goal:'Lift for boats and lower for cars (B). Tap the vehicle on the ticket or use ← left car, → right car, ↑ boat. Send six across.',
+ goal:'Raise for boats, lower for cars (B). Tap the requested vehicle. ← left car, → right car, ↑ boat. Send six across.',
  demo:[[.4,296,313],[1.45,300,248],[3.09,302,313],[4.03,106,157]],
  build(api){
   const j=journal(api),queue=[2,0,1,2,1,2],names=['Left car','Right car','Boat']
@@ -17157,7 +17722,7 @@ wild({
  example:'We stopped our bikes for a line of ducklings. We counted six and started off, then one very late duck came tearing out of the grass.',
  story:'The smallest duckling insists on walking at the end of the line.',
  ending:'Six little tails make ripples all the way home.',
- goal:'Tap adjacent squares to gather six ducklings. Avoid rocks and your tail, then reach the nest. Arrow keys move. Backspace undoes.',
+ goal:'Tap or drag along rows and columns. Avoid rocks and your tail. Gather six ducklings, then reach the nest. Arrows move. Backspace undoes.',
  demo:[[.5,160,180],[1.06,230,180],[1.52,230,113],[2.1,300,113],[2.8,368,113]]
 },u=>{
  let train=[14],babies=[16,4,12,25,22,7],history=[],bad=-1,shake=0
@@ -17284,7 +17849,7 @@ wild({
    if(rest>0||!touch)return
    const moved=dist(...touch,x,y);touch=null
    if(moved>72)return u.no(x,y,'A short tap switches tracks. No dragging needed.')
-   if(!start){start=true;u.sound(68);u.say('Tap to switch tracks before each berry.');return}
+   if(!start){start=true;u.sound(68);u.say('Tap only if the next berry is on the other track.');return}
    outer=1-outer;u.sound(outer?69:63)
   },
   draw(t,dt,beat){
@@ -17470,7 +18035,7 @@ wild({
  example:'You made me pull over to watch the geese flying south. We sat on the hood while they rearranged themselves into one long wobbly line.',
  story:'Five young geese are making their first trip south.',
  ending:'Five wings brush the clouds and five beaks smell the sea.',
- goal:'Drag around the lead goose to match the gap. Keep the flock lined up for five passes.',
+ goal:'Tap either star or drag to turn the flock. Stay lined up until you pass. Clear five gaps.',
  demo:[[.5,409,174,383,102,.88],[3.12,409,162,386,216,.31]]
 },u=>{
  const turns=[-.72,.42,-1.21,.94,-.34]
@@ -17988,7 +18553,7 @@ wild({
  example:'We waited an hour for the meteor shower. You saw the first shooting star while I was pouring cocoa, so you drew its whole flight on the back of my hand.',
  story:'Some wishes are falling too fast to hear.',
  ending:'Two wishes streak off together, leaving one long golden tail.',
- goal:'Use quick swipes to catch 12 stars. Get two double catches and avoid smoky rocks.',
+ goal:'Catch 12 stars and two doubles. Swipe quickly through pairs. Rocks cost a star.',
  demo:[[.6,44,79,206,145,.39],[2.89,317,111,470,152,.36]]
 },u=>{
  const wave=[[109,93,14],[413,123,-18],[274,93,13],[432,113,-13],[149,113,15]]
@@ -20939,7 +21504,7 @@ let freq={};for(let m of idx)for(let k of new Set([...m.tags,...m.keys]))freq[k]
 // Resolve from the two fields already carried in every link. No mutable shared game definitions.
 // Read browser drafts after every game has registered. A valid later stop
 // (including games 102–205) must survive a page reload.
-if(!payload)try{let x=JSON.parse(localStorage.getItem(storeKey));
+if(!payload)try{savedCopy=localStorage.getItem(storeKey);let x=JSON.parse(savedCopy);
  if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x}
  if(!validCrew(draft.crew))delete draft.crew
  for(const owner of [...draft.stops,draft]){
@@ -20966,6 +21531,44 @@ function nearbyColor(body,object,local){
  const adj=body.match(new RegExp('(?:^| )('+Object.keys(keepsakeColors).join('|')+'|golden|navy|lavender|lilac|rainbow|clear|transparent) (?:striped |polka dot |little |tiny |old |small |big |favorite |paper |origami |plastic |broken |bright |new |silk |knitted ){0,3}(?:'+object+')(?:s|es)?(?: |$)'))?.[1]
  return ({golden:'yellow',navy:'blue',lavender:'purple',lilac:'purple',transparent:'clear'})[adj]||adj||
   (local?cnColors[body.match(new RegExp('([红粉蓝黄绿紫橙黑白])色?(?:的)?(?:小|大|纸|雨|折叠){0,2}(?:'+local+')'))?.[1]]:'')||''
+}
+// Keep occurrence boundaries in the sender's text. An unrelated meal in
+// another clause need not disqualify the sport (or vice versa).
+function squashContext(left,right){
+ if(/^(?:match|game|courts?|rackets?|racquets?|practice|club|team|lessons?|tournament|players?)\b/.test(right))return 'court'
+ if(/^(?:soup|pie|stew|curry|curries|risotto|salad|casserole|seeds?|puree|recipe|pasta|ravioli)\b/.test(right)||
+    /\b(?:butternut|acorn|spaghetti|kabocha|delicata|summer|winter|roasted|roasting|mashed|baked|pumpkin|zucchini|yellow)$/.test(left))return 'food'
+ if(/\b(?:played|playing|play|practiced|practising|learned)(?: some)?$/.test(left))return 'court'
+ if(/^(?:juice|drink|cordial)\b/.test(right)||
+    /\b(?:orange|lemon|lime|mango|apple|pineapple|berry|strawberry|raspberry|black ?currant|fruit|drank|drinking|diluted|sipped|poured|(?:glass(?:es)?|bottles?|cups?|pitcher|jug) of)(?: (?:the|some|a|cold|your|our))?$/.test(left))return 'drink'
+ if(/\b(?:cut|sliced|roast|roasted|peeled|chopped|grilled|cooked|baked|harvested)(?: (?:a|the|our|some))?$/.test(left))return 'food'
+ return 'court'
+}
+function matchingHan(src){
+  const chars={
+   殼:'壳',著:'着',薑:'姜',帥:'帅',響:'响',絃:'弦',層:'层',窮:'穷',鬆:'松',穀:'谷',斷:'断',漿:'浆',潑:'泼',鋪:'铺',較:'较',餛:'馄',飩:'饨',漁:'渔',筍:'笋',
+   籃:'篮',壘:'垒',輪:'轮',運:'运',動:'动',場:'场',館:'馆',網:'网',賽:'赛',擊:'击',練:'练',繩:'绳',蕩:'荡',騎:'骑',腳:'脚',車:'车',單:'单',學:'学',會:'会',體:'体',
+   風:'风',機:'机',雙:'双',蟲:'虫',劍:'剑',鐵:'铁',飛:'飞',鏢:'镖',傘:'伞',裏:'里',張:'张',牆:'墙',書:'书',畢:'毕',業:'业',禮:'礼',領:'领',證:'证',課:'课',聯:'联',
+   寫:'写',畫:'画',讀:'读',樂:'乐',鋼:'钢',營:'营',說:'说',詩:'诗',線:'线',燈:'灯',聲:'声',碼:'码',組:'组',視:'视',頻:'频',電:'电',話:'话',訊:'讯',時:'时',區:'区',
+   門:'门',獨:'独',邊:'边',愛:'爱',護:'护',醫:'医',過:'过',鐘:'钟',織:'织',縫:'缝',針:'针',帶:'带',陽:'阳',見:'见',藝:'艺',紙:'纸',鶴:'鹤',貓:'猫',鳥:'鸟',寵:'宠',
+   魚:'鱼',烏:'乌',龜:'龟',雞:'鸡',鴨:'鸭',鵝:'鹅',燭:'烛',節:'节',聖:'圣',誕:'诞',龍:'龙',獅:'狮',臺:'台',灣:'湾',給:'给',團:'团',圓:'圆',紅:'红',煙:'烟',歲:'岁',
+   樹:'树',間:'间',鍋:'锅',餅:'饼',乾:'干',燒:'烧',麵:'面',麥:'麦',醬:'酱',蝦:'虾',飯:'饭',餃:'饺',籠:'笼',湯:'汤',喫:'吃',開:'开',條:'条',漢:'汉',檸:'柠',雲:'云',
+   嚐:'尝',點:'点',買:'买',賣:'卖',苺:'莓',軌:'轨',園:'园',纜:'缆',滿:'满',覽:'览',東:'东',軟:'软',錶:'表',廣:'广',貨:'货',記:'记',島:'岛',號:'号',離:'离',聽:'听',
+   樓:'楼',髮:'发',發:'发',變:'变',長:'长',攝:'摄',雜:'杂',達:'达',陣:'阵',遠:'远',戲:'戏',筆:'笔',計:'计',劃:'划',應:'应',種:'种',還:'还',這:'这',養:'养',窩:'窝',
+   貝:'贝',壽:'寿',盪:'荡',隊:'队',繫:'系',鏡:'镜',鑰:'钥',蹺:'跷',經:'经',將:'将',來:'来',螢:'萤',寶:'宝',媽:'妈',連:'连',換:'换',對:'对',參:'参',遊:'游',橋:'桥',
+   環:'环',餵:'喂',訂:'订',賀:'贺',蠟:'蜡',鈴:'铃',貼:'贴',當:'当',飄:'飘',帳:'帐',趕:'赶',籤:'签',庫:'库',釣:'钓',繪:'绘',麗:'丽',歐:'欧',圖:'图',復:'复',弔:'吊',
+   擁:'拥',數:'数',鎖:'锁',輕:'轻',國:'国',擋:'挡',兩:'两',臥:'卧',隻:'只',嘗:'尝',從:'从',撐:'撑',塗:'涂',題:'题',詞:'词',後:'后',溫:'温',進:'进',劇:'剧',載:'载',
+   搖:'摇',訓:'训',沒:'没',熱:'热',檔:'档',彈:'弹',欖:'榄',紗:'纱',祕:'秘',補:'补',紀:'纪',許:'许',撿:'捡',術:'术',佈:'布',討:'讨',蘆:'芦',疊:'叠',慶:'庆',險:'险',
+   頭:'头',薩:'萨',頂:'顶',駕:'驾',鞦:'秋',韆:'千',觀:'观',掛:'挂',結:'结',嚮:'向',關:'关',櫃:'柜',蓋:'盖',語:'语',價:'价',釘:'钉',爾:'尔',燙:'烫',調:'调',繡:'绣',
+   願:'愿',盤:'盘',紮:'扎',銀:'银',濕:'湿',竪:'竖',豎:'竖',潛:'潜',馬:'马',華:'华',萬:'万',問:'问',裝:'装',曬:'晒',錯:'错',撲:'扑',懷:'怀',約:'约',廚:'厨'
+  }
+  return src.replace(/[\u3400-\u9fff]/g,ch=>chars[ch]||ch)
+}
+// Use the same cancellations for activity scores and both illustrated stamps.
+function skippedHan(left,right){
+ return /(?:没有|没能|没去|没|不是|不想|不敢|不再|不去|从没|别|放弃了?|取消了?)(?:真的|一起|去|再|打|去打|吃|看|学|买|做|玩|练|坐|参加|那场|这场|成|了|拉|弹|吹|演奏){0,3}$/.test(left)||
+   /^(?:球?[场馆])?(?:取消了?|没去成|没吃成|没打成|没开成|被取消|没开门|闭馆|关门了)/.test(right)||
+   /本来|原本|原定|打算|说好|计划/.test(left)&&/改成|改去|结果|临时改|最后却|没去成|改吃|只好|还是去/.test(right)
 }
 function episode(m){
  const text=String(m.body||'').trim(),place=String(m.place||'').trim(),memo=JSON.stringify([text,place])
@@ -21031,6 +21634,10 @@ function episode(m){
   push(id,Math.max(7,weight+(later?-28:change?17:/\b(?:we|us|you|i) $/.test(left)?8:0)),key)
  }
  if(shape)push(80,108,'paper '+shape)
+ // Distinguish the action from the setting, especially a lily pad or aquarium.
+ if(pressedLeaf(text))push(86,83,'flower press')
+ cue(97,/\b(?:seals?|sea lions?) (?:(?:we|you|that|who|watched|saw|kept|was|were|could|the|little) ){0,4}(?:bounc(?:e|es|ed|ing)|balanc(?:e|es|ed|ing)|bopp(?:ed|ing)|catch(?:es|ing)?|caught|toss(?:ed|ing)?) (?:[a-z]+ ){0,4}balls?\b|(?:海豹|海狮|海獅).{0,6}(?:顶|頂|抛|接|玩|拍).{0,4}球/,'seal and ball',79)
+ cue(98,/\b(?:frogs?|toads?) (?:[a-z]+ ){0,5}(?:catch(?:es|ing)?|caught|snap(?:ped|ping)|ate|eat(?:ing|s)?|gulp(?:ed|ing)|snatch(?:ed|ing)) (?:[a-z]+ ){0,3}(?:fly|flies|insects?|bugs?|mosquit(?:o|oes|os))\b|\b(?:frogs?|toads?) (?:[a-z]+ ){0,4}lily pads?\b|(?:青蛙|小蛙|蛤蟆).{0,6}(?:荷叶|荷葉|吃虫|捉虫|苍蝇|蒼蠅|蚊子)/,'frog',78)
  if(petName&&!/\b(?:washed|muddy|grooming|bath|shampoo|bathed)\b|洗澡/.test(src))push(89,62,'animal portrait')
  cue(86,/\b(?:pressed|picked|gave|bought|saved|planted|brought|sent|grew|plucked|dried) (?:[a-z]+ ){0,4}(?:flowers?|roses?|tulips?|bouquet|daisies|sunflowers?|lilies)\b|送花|花束/,'flowers',55)
  if(umbrella&& !/\b(?:no|without|forgot|lost) (?:an? |our |the |my |your )?(?:\w+ )?umbrella\b/.test(all))push(103,65,'umbrella')
@@ -21053,10 +21660,9 @@ function episode(m){
  cue(0,/\b(?:basketball|hoop)\b/,'basketball',9)
  cue(70,/\b(?:latte|lattes|cappuccino|café|cafe|coffee shop|coffee date)\b|咖啡/,'café',22)
  cue(68,/巧克力饼干|曲奇饼|烤饼干/,'cookies',68)
- cue(51,/单簧管|黑管|弹琴/,'music',68)
  cue(103,/\b(?:drench(?:ed)?|rain-soaked)\b/,'rain',8)
  for(const [name,id] of [['ping pong|pingpong|table tennis',108],['squash',114],['badminton|tennis|pickleball|padel',4]]){
-  if(id===114&&/squash (?:soup|pie|juice)|butternut squash/.test(src))continue
+  if(id===114&&![...src.matchAll(/\bsquash\b/g)].some(m=>squashContext(src.slice(0,m.index).trimEnd(),src.slice(m.index+6).trimStart())==='court'))continue
   cue(id,new RegExp('\\b(?:played|playing|learned|practiced|practising|tried) (?:some |a little |our first )?('+name+')\\b'),id===4?'rally':id===114?'squash':'table tennis',65)
  }
  // Compare actual verbs before using the first object mentioned. Including
@@ -21098,31 +21704,13 @@ function episode(m){
  // Chinese has no required spaces between words. Match phrases in the body
  // only, and keep an exact fragment of the sender's spelling as evidence.
  if(/\p{Script=Han}/u.test(src)){
-  const chars={
-   殼:'壳',著:'着',薑:'姜',帥:'帅',響:'响',絃:'弦',層:'层',窮:'穷',鬆:'松',穀:'谷',斷:'断',漿:'浆',潑:'泼',鋪:'铺',較:'较',餛:'馄',飩:'饨',漁:'渔',筍:'笋',
-   籃:'篮',壘:'垒',輪:'轮',運:'运',動:'动',場:'场',館:'馆',網:'网',賽:'赛',擊:'击',練:'练',繩:'绳',蕩:'荡',騎:'骑',腳:'脚',車:'车',單:'单',學:'学',會:'会',體:'体',
-   風:'风',機:'机',雙:'双',蟲:'虫',劍:'剑',鐵:'铁',飛:'飞',鏢:'镖',傘:'伞',裏:'里',張:'张',牆:'墙',書:'书',畢:'毕',業:'业',禮:'礼',領:'领',證:'证',課:'课',聯:'联',
-   寫:'写',畫:'画',讀:'读',樂:'乐',鋼:'钢',營:'营',說:'说',詩:'诗',線:'线',燈:'灯',聲:'声',碼:'码',組:'组',視:'视',頻:'频',電:'电',話:'话',訊:'讯',時:'时',區:'区',
-   門:'门',獨:'独',邊:'边',愛:'爱',護:'护',醫:'医',過:'过',鐘:'钟',織:'织',縫:'缝',針:'针',帶:'带',陽:'阳',見:'见',藝:'艺',紙:'纸',鶴:'鹤',貓:'猫',鳥:'鸟',寵:'宠',
-   魚:'鱼',烏:'乌',龜:'龟',雞:'鸡',鴨:'鸭',鵝:'鹅',燭:'烛',節:'节',聖:'圣',誕:'诞',龍:'龙',獅:'狮',臺:'台',灣:'湾',給:'给',團:'团',圓:'圆',紅:'红',煙:'烟',歲:'岁',
-   樹:'树',間:'间',鍋:'锅',餅:'饼',乾:'干',燒:'烧',麵:'面',麥:'麦',醬:'酱',蝦:'虾',飯:'饭',餃:'饺',籠:'笼',湯:'汤',喫:'吃',開:'开',條:'条',漢:'汉',檸:'柠',雲:'云',
-   嚐:'尝',點:'点',買:'买',賣:'卖',苺:'莓',軌:'轨',園:'园',纜:'缆',滿:'满',覽:'览',東:'东',軟:'软',錶:'表',廣:'广',貨:'货',記:'记',島:'岛',號:'号',離:'离',聽:'听',
-   樓:'楼',髮:'发',發:'发',變:'变',長:'长',攝:'摄',雜:'杂',達:'达',陣:'阵',遠:'远',戲:'戏',筆:'笔',計:'计',劃:'划',應:'应',種:'种',還:'还',這:'这',養:'养',窩:'窝',
-   貝:'贝',壽:'寿',盪:'荡',隊:'队',繫:'系',鏡:'镜',鑰:'钥',蹺:'跷',經:'经',將:'将',來:'来',螢:'萤',寶:'宝',媽:'妈',連:'连',換:'换',對:'对',參:'参',遊:'游',橋:'桥',
-   環:'环',餵:'喂',訂:'订',賀:'贺',蠟:'蜡',鈴:'铃',貼:'贴',當:'当',飄:'飘',帳:'帐',趕:'赶',籤:'签',庫:'库',釣:'钓',繪:'绘',麗:'丽',歐:'欧',圖:'图',復:'复',弔:'吊',
-   擁:'拥',數:'数',鎖:'锁',輕:'轻',國:'国',擋:'挡',兩:'两',臥:'卧',隻:'只',嘗:'尝',從:'从',撐:'撑',塗:'涂',題:'题',詞:'词',後:'后',溫:'温',進:'进',劇:'剧',載:'载',
-   搖:'摇',訓:'训',沒:'没',熱:'热',檔:'档',彈:'弹',欖:'榄',紗:'纱',祕:'秘',補:'补',紀:'纪',許:'许',撿:'捡',術:'术',佈:'布',討:'讨',蘆:'芦',疊:'叠',慶:'庆',險:'险',
-   頭:'头',薩:'萨',頂:'顶',駕:'驾',鞦:'秋',韆:'千',觀:'观',掛:'挂',結:'结',嚮:'向',關:'关',櫃:'柜',蓋:'盖',語:'语',價:'价',釘:'钉',爾:'尔',燙:'烫',調:'调',繡:'绣',
-   願:'愿',盤:'盘',紮:'扎',銀:'银',濕:'湿',竪:'竖',豎:'竖',潛:'潜',馬:'马',華:'华',萬:'万',問:'问',裝:'装',曬:'晒',錯:'错',撲:'扑',懷:'怀',約:'约',廚:'厨'
-  }
-  const han=src.replace(/[\u3400-\u9fff]/g,ch=>chars[ch]||ch)
+  const han=matchingHan(src)
   function zh(id,pattern,base=52){
    let peak=0,key=''
    for(const hit of han.matchAll(pattern)){
     const start=hit.index,end=start+hit[0].length
     const left=han.slice(Math.max(0,start-16),start).trimEnd(),right=han.slice(end,end+22).trimStart()
-    if(/(?:没有|没能|没去|没|不是|不想|不敢|不再|不去|从没|别|放弃了?|取消了?)(?:真的|一起|去|再|打|去打|吃|看|学|买|做|玩|练|坐|参加|那场|这场|成|了){0,3}$/.test(left)||/^(?:取消了?|没去成|没吃成|没打成|没开成|被取消)/.test(right))continue
-    if(/本来|原本|原定|打算|说好|计划/.test(left)&&/改成|改去|结果|临时改|最后却|没去成|改吃|只好|还是去/.test(right))continue
+    if(skippedHan(left,right))continue
     const doing=/(?:教我|第一次|学会|练习|一起|陪我|带我|比赛|打|踢|骑|弹|吹|玩|看|唱|坐|搭|追|赶|乘|包|烤|煮|吃|尝|喝|喝完|点|做|买|送|拍|租|学|练|堆|采|捡|喂)(?:着|了|过|一场|一碗|一盘|一杯|两杯|那场|一份|一只|一个|一趟|第一次|最爱的|那家|最好吃的){0,3}$/.test(left)
     const pivot=/(?:临时改|改去|改成|改吃|于是|结果|最后却|只好|反而|索性|干脆|倒是|但是|而是)[^ ]{0,7}$/.test(left)
     const setting=/^(?:场|馆|店|站|课)?(?:附近|旁边|旁的|门口|外面|边上|路过|对面|后面|楼下|隔壁|结束后|回来后|之后|以后|的时候顺便)/.test(right)||/(?:路过|经过|途经|回程经过)$/.test(left)
@@ -21231,6 +21819,9 @@ function episode(m){
   zh(38,/铅笔画|素描|画画|涂鸦|速写|画了.{0,4}肖像/g)
   zh(39,/装饰圣诞树|挂彩灯|缠彩带|系蝴蝶结/g,61)
   zh(50,/纽扣|扣子掉了|缝扣子|缝衣扣/g,58)
+  // A named performance has its own illustrated instrument. General memories
+  // about stickers, a guitar or its strings still belong to the harp scene.
+  zh(51,/(?:演奏|拉|弹|吹)(?:了|过|着|一首|那首|一段|一曲|你的|我的|那把|一把|一支){0,4}(?:电吉他|吉他|小提琴|中提琴|大提琴|竖琴|尤克里里|双簧管|单簧管|黑管|萨克斯|长笛|竖笛|小号|长号|贝斯)/g,82)
   zh(51,/钢琴|电子琴|风琴|手风琴|琴键|四手联弹|双手联弹|弹琴|练琴|单簧管|黑管|长笛|竖笛|萨克斯|小号独奏|吹小号|吹口琴|管乐团|乐器合奏/g,66)
   zh(52,/打鼓|架子鼓|爵士鼓|敲鼓|打击乐|鼓点/g,63)
   zh(53,/钟楼|钟声|风铃|敲钟/g,48)
@@ -21306,6 +21897,7 @@ function episode(m){
   // Animals. A grooming action is a better clue than a species alone.
   zh(87,/(?:小狗|狗狗|小猫|猫咪|猫猫|宠物|狗子|柴犬|金毛|柯基|狗|猫).{0,6}(?:洗澡|洗脚|洗了澡|泡泡浴|一身泥|满身泥|洗个澡|擦爪子)|给.{0,4}(?:猫|狗|宠物)洗/g,83)
   zh(88,/羊群|小绵羊|牧羊|小羊羔|放羊/g)
+  zh(89,/(?:拍下|拍到|拍摄|拍了|拍过)[^ ]{0,9}(?:橘猫|小猫|猫咪|奶牛猫|黑猫|小狗|狗狗|柯基|金毛)/g,66)
   zh(89,/遛狗|小狗|狗狗|狗子|小犬|狗崽|幼犬|柴犬|金毛犬|拉布拉多|哈士奇|柯基|泰迪犬|大熊猫|鹦鹉|给.{0,5}(?:猫|狗|鸟|宠物)拍照/g,48)
   zh(91,/养蜂|蜂巢|蜂蜜|蜜蜂/g,46)
   zh(92,/海龟|小乌龟|放生乌龟/g)
@@ -22555,18 +23147,47 @@ function outingGame(kind,key,api){
  }}
 }
 
+// Exclusion can precede the flavor, as in "instead of vanilla ice cream".
+const flavorSuffix=new RegExp('(?:^| )(?:'+Object.values(flavorBook).map(v=>v[3]).join('|')+')(?: chips?)?$')
 function studioRead(m){
- const body=normalize(m.body||''),place=normalize(m.place||''),memo=body+'|'+place
+ const tidy=value=>normalize(value||'').replace(/\b(?:playnig|playign|palying)\b/g,'playing').replace(/\b(?:icecream|icecreams|ice creem)\b/g,'ice cream').replace(/\bten+n+i+s+\b/g,'tennis')
+ const body=tidy(m.body),place=tidy(m.place),memo=body+'|'+place
  if(studioMemo.has(memo))return studioMemo.get(memo)
- let src=(body+' '+place).replace(/\b(?:playnig|playign|palying)\b/g,'playing').replace(/\b(?:icecream|icecreams|ice creem)\b/g,'ice cream').replace(/\bten+n+i+s+\b/g,'tennis')
- const pos=rx=>{
+ const src=body+' '+place,han=/\p{Script=Han}/u.test(src)?matchingHan(src):''
+ // Evaluate a rejected plan at its own occurrence, before this game chooses
+ // just one look. A separate stop name can still confirm a manual choice.
+ function allowed(i,term,kind){
+  const start=i>body.length?body.length+1:0,end=start?src.length:body.length
+  const left=src.slice(start,i).trimEnd(),right=src.slice(i+term.length,end).trimStart()
+  const excluded=/(?:^| )(?:no|not|never|skipped|hate|hated|without|instead of|didnt|dont|couldnt|wasnt|allergic to|never got to|didnt get to|unable to)(?: (?:play|playing|eat|eating|drink|drinking|like|have|a|the|any|want|some|try|our|my)){0,4}$/
+  if(excluded.test(left)||((kind==='treat'||kind==='drink')&&excluded.test(left.replace(flavorSuffix,''))))return false
+  if(kind==='court'||kind==='music'){
+   if(/\b(?:supposed to|planned to|going to|meant to|hoped to)(?: (?:play|try|watch|the|our|some)){0,3}$/.test(left)&&/\b(?:but|instead|so we|ended up|actually)\b/.test(right))return false
+   if(/^(?:(?:match|game|lesson|practice|class|court|recital|tournament) )?(?:(?:was|got|is|gets) )?(?:cancelled|canceled|closed|called off|rained out)\b/.test(right))return false
+   if(term==='tennis'&&(/\b(?:table|paddle)$/.test(left)||/^(?:shoes?|bracelet|sneakers?)\b/.test(right)))return false
+   if(term==='guitar'&&/\b(?:bass|electric)$/.test(left))return false
+  }
+  return term!=='squash'||squashContext(left,right)===kind
+ }
+ function pos(rx,kind=''){
   let out=-1
   for(const a of src.matchAll(new RegExp('(?:^| )('+rx.split('|').filter(v=>!/[一-龥]/.test(v)).join('|')+')(?= |$)','g'))){
    const i=a.index+(a[0].startsWith(' ')?1:0)
-   if(/(?:^| )(?:no|not|never|skipped|hate|hated|without|instead of|didnt|dont|couldnt|wasnt|allergic to)(?: (?:play|playing|eat|eating|like|have|a|the|any|want|some|try|our|my)){0,4} $/.test(src.slice(0,i)))continue
+   if(!allowed(i,a[1],kind))continue
    out=i;break
   }
-  for(const v of rx.split('|'))if(/[一-龥]/.test(v)&&src.includes(v))out=src.indexOf(v)
+  if(!han)return out
+  const text=kind==='music'||kind==='court'?han:src
+  for(const v of rx.split('|'))if(/[一-龥]/.test(v)){
+   for(let i=text.indexOf(v);i>=0;i=text.indexOf(v,i+v.length)){
+    const left=han.slice(max(i>body.length?body.length+1:0,i-16),i).trimEnd()
+    const end=i+v.length,right=han.slice(end,min(i<body.length?body.length:src.length,end+22)).trimStart()
+    if(skippedHan(left,right))continue
+    if(v==='网球'&&(/板式$|壁$/.test(left)||right.startsWith('鞋')))continue
+    if(v==='吉他'&&left.endsWith('电'))continue
+    out=i;break
+   }
+  }
   return out
  }
  const list=[]
@@ -22583,19 +23204,16 @@ function studioRead(m){
   studioLooks.set(code,look)
  }
  outingRead(src,pos,addLook)
- const court=(id,key,name,rx,title,story,ending)=>addLook(id,'court',key,name,pos(rx),31,'',title,story,ending)
+ const court=(id,key,name,rx,title,story,ending)=>addLook(id,'court',key,name,pos(rx,'court'),31,'',title,story,ending)
  court(108,'pong','Ping-pong','ping ?pong|table ?tennis|乒乓球','Ping-pong after hours','One white ball, two paddles and a table all to ourselves.','Five points later, we’re still laughing about that last bounce.')
- if(!/\b(?:butternut|acorn|spaghetti|summer|roasted|pumpkin|zucchini) squash\b|\bsquash (?:soup|juice|recipe|salad|pie)\b/.test(src))
  court(114,'squash','Squash','squash|sqaush|sqush|壁球','Squash · Nick the corner','The court is quiet enough to hear the double yellow dot hit the wall.','One last boast, then we sit against the glass to cool down.')
- court(4,'bird','Badminton','bad ?mint[oa]n|badmitton|badm[i]?ton|shuttlecocks?|羽毛球','Badminton at dusk','A feather catches the light above the net. Can you keep the shuttle up?','We leave with a frayed shuttle and a new record.')
+ court(4,'bird','Badminton','bad ?mint[oa]n|badmitton|badm[i]?ton|shuttlecocks?|羽毛球','Badminton rally','A feather catches the light above the net. Can you keep the shuttle up?','We leave with a frayed shuttle and a new record.')
  court(4,'pickle','Pickleball','pickle ?ball|匹克球','Pickleball doubles','Two paddles and a ball bright as a lemon.','One last paddle tap before we leave the court.')
  court(4,'padel','Padel','padel|paddle tennis|板式网球','Padel under glass','Our reflections are playing doubles on the glass.','The lights click off one court at a time.')
- if(!/\b(?:table|paddle) tennis\b|\btennis (?:shoes|bracelet|sneakers)\b/.test(src))
  court(4,'tennis','Tennis','tennis|tenis|网球','Tennis · One more rally','The new balls still smell like the inside of the can.','The last rally outlasted the sunset.')
  for(const [key,[name,rx]] of Object.entries(playersBook)){
-  const i=pos(rx)
+  const i=pos(rx,'music')
   if(i<0)continue
-  if(key==='guitar'&&/\b(?:bass|electric) guitar/.test(src))continue
   addLook(51,'music',key,name,i,30,'',name+' · Our duet','I’ll play the accompaniment. Take the melody on '+name.toLowerCase()+'.','The last note fades. I can still hear your part.','Tap to begin. Play the matching pad as each note crosses gold. Hit six of eight in both phrases.')
  }
  const tastes=Object.entries(flavorBook).map(([k,v])=>[k,pos(v[3])]).filter(([,i])=>i>=0)
@@ -22607,26 +23225,31 @@ function studioRead(m){
   addLook(174,'fruit',k,label,i,/\b(?:orchard|patch|picking|picked)\b/.test(src)?27:16,k,label+' garden','A little snail is helping us bring in the '+label.toLowerCase()+' harvest.','The last saucer is for the two of us.','Tap next to the snail to move. Push each '+label.toLowerCase()+' onto a saucer. Clear three gardens.')
  }
  const flavor=(i,def)=>tastes.filter(([,j])=>j>=i-31&&j<=i+22&&!/\b(?:then|after|before|while|also|with my|but)\b/.test(src.slice(Math.min(i,j),Math.max(i,j)))).sort((a,b)=>Math.abs(a[1]-i)-Math.abs(b[1]-i))[0]?.[0]||def
+ const squashDrink=pos('squash','drink')
+ if(squashDrink>=0){
+  const f=flavor(squashDrink,'')
+  addLook(70,'drink','juice','Fruit squash',squashDrink,35,f,'Fruit squash for two','A splash of fruit and a little cold water.','We share the last glass on the steps.',games[70].goal)
+ }
  const choc=pos(flavorBook.cocoa[3])
  if(choc>=0&&!/^chocolate lab(?:rador)?s?\b/.test(src.slice(choc))&&!/\b(?:hot chocolate|hot cocoa|chocolate (?:milk|latte|chip cookies?))\b|热巧克力/.test(src)){
-  const dipped=/\b(?:covered|dipped|dipping|fondue)\b/.test(src)&&fruit.length
+  const dipped=/\b(?:covered|dipped|dipping|fondue)\b|[蘸沾](?:了|上|着){0,2}(?:融化的|黑|白|热)?巧克力|巧克力火锅/.test(src)&&fruit.length
   addLook(68,'bake',dipped?'dip':'bonbon','Chocolate',choc,dipped?32:18,dipped?fruit[0][0]:'cocoa',dipped?'Chocolate & '+flavorBook[fruit[0][0]][0].toLowerCase():'The chocolate box','Six little treats need a glossy chocolate coat.','One for you, one for me. Somehow there’s only one left.','Tap to begin. Tap each treat when its rim turns gold. An early tap resets that piece.')
  }
  for(const [key,label,rx,def] of [
  ['cookie','cookie','cookies?|cookiess|biscuits?|曲奇|饼干','butter'],['brownie','brownie','brownies?|布朗尼','cocoa'],['donut','donut','doughnuts?|donuts?|甜甜圈','strawberry'],['macaron','macaron','macarons?|马卡龙','raspberry'],['cupcake','cupcake','cupcakes?|muffins?|纸杯蛋糕','vanilla'],['waffle','waffle','waffles?|华夫饼','caramel'],['croissant','croissant','croissants?|可颂','caramel'],['pretzel','pretzel','pretzels?|椒盐卷饼','caramel'],['ginger','gingerbread','gingerbread|姜饼','caramel']]){
-  const i=pos(rx);if(i<0||key==='cookie'&&/cookies (?:and )?cream|gingerbread cookies?/.test(src))continue
+  const i=pos(rx,'treat');if(i<0||key==='cookie'&&/cookies (?:and )?cream|gingerbread cookies?/.test(src))continue
   let f=flavor(i,def)
-  if(key==='cookie'&&/choc(?:olate)? chips?/.test(src))f='chip'
+  if(key==='cookie'&&(/\bchoc(?:olate)? chips? $/.test(src.slice(0,i))||/^cookies? (?:with|full of|loaded with) (?:mini )?choc(?:olate)? chips?\b/.test(src.slice(i))))f='chip'
   const name=(f==='chip'?'Chocolate chip ':f===def?'':flavorBook[f][0]+' ')+label
   addLook(68,'bake',key,label,i,30,f,name[0].toUpperCase()+name.slice(1)+' kitchen','Six '+label+(key==='ginger'?' figures':'s')+' on the tray. Save the best one for me.','We share the warmest one on the walk home.','Tap to begin. Tap each treat when its rim turns gold. An early tap cools it down.')
  }
  for(const [id,key,rx] of [[72,'scoop','ice creams?|icecream|gelato|sundaes?|sorbet|froyo|frozen yogurt|soft serve|冰淇淋|冰激凌'],[73,'cake','cakes?|cheesecakes?|蛋糕']]){
-  const i=pos(rx);if(i<0||key==='cake'&&/ice cream cake|cupcake|纸杯蛋糕/.test(src))continue
+  const i=pos(rx,'treat');if(i<0||key==='cake'&&/ice cream cake|cupcake|纸杯蛋糕/.test(src))continue
   const f=flavor(i,key==='cake'?'strawberry':'vanilla'),label=flavorBook[f][0]
   addLook(id,key,key,label,i,34,f,(!tastes.length?(id===72?'The ice cream counter':'One more slice'):label+(id===72?' ice cream':' cake')),id===72?'Your favorite scoop goes into every order. Watch the ticket from left to right.':'The cake is cool enough to decorate.',id===72?'Two spoons disappear into the last sundae.':'We cut a slice and share the frosting on the knife.',id===72?games[id].goal:'Trace the spiral, then tap the six circles to add the finishing touches.')
  }
  for(const [k,name,rx,f] of [['cocoa','Hot chocolate','hot chocolate|hot cocoa|chocolate milk|热巧克力','cocoa'],['matcha','Matcha','matcha|green tea|抹茶','matcha'],['latte','Latte','latte[s]?|cappuccinos?|拿铁','vanilla'],['coffee','Coffee','coffee[s]?|americano|espresso|咖啡','coffee'],['chai','Chai','chai|milk tea latte|masala tea','caramel'],['tea','Tea','tea|earl grey|茶','lemon'],['juice','Juice','juice|lemonade|果汁','orange']]){
-  let i=pos(rx);if(i<0||/boba|bubble tea|milk tea|奶茶/.test(src)||k==='tea'&&/bubble tea|milk tea|boba|抹茶|奶茶|green tea/.test(src))continue
+  let i=pos(rx,'drink');if(i<0||/boba|bubble tea|milk tea|奶茶/.test(src)||k==='tea'&&/bubble tea|milk tea|boba|抹茶|奶茶|green tea/.test(src))continue
   const v=flavor(i,k==='juice'&&/lemonade/.test(src)?'lemon':f)
   addLook(70,'drink',k,name,i,k==='cocoa'?33:k==='tea'?15:k==='latte'||k==='juice'?26:19,v,(v!==f?flavorBook[v][0]+' '+name.toLowerCase():name)+' for two','We’ve got the window seat. Can you pour three cups of '+name.toLowerCase()+'?','I drew a heart in the mist on the window.')
  }
@@ -22690,7 +23313,7 @@ function studioRead(m){
    addLook(103,'canopy',hue,label,0,23,'',label,'One umbrella. Just enough room if you walk close together.','Both of you made it through the rain.')
   }
  }
- const tea=pos('bubble tea|bobas?|milk teas?|pearl tea|tapioca tea|bubble milk tea|奶茶|珍珠奶茶')
+ const tea=pos('bubble tea|bobas?|milk teas?|pearl tea|tapioca tea|bubble milk tea|奶茶|珍珠奶茶','drink')
  if(tea>=0){
   const f=flavor(tea,/brown sugar|黑糖/.test(src)?'caramel':'classic')
   const label=f==='classic'?'Milk tea':/brown sugar|黑糖/.test(src)?'Brown sugar boba':flavorBook[f][0]+' boba'
@@ -22698,6 +23321,8 @@ function studioRead(m){
  }
  for(const [k,i] of fruit){
   if(!['watermelon','orange','lemon','kiwi','apple','pear','peach','mango'].includes(k))continue
+  // At a picnic, the fruit naming a drink need not be sliced.
+  if(i<squashDrink&&/^[a-z]+ $/.test(src.slice(i,squashDrink)))continue
   if(!/\b(?:slic(?:e|ing|ed|es)|cut(?:ting)?|chop(?:ped|ping)?|picnic)\b|切水果/.test(src))continue
   const label=flavorBook[k][0]
   addLook(76,'slice',k,label,i,32,k,label+' picnic','Three pieces of fruit for the picnic basket.','We split the last slice right down the middle.','Swipe along the dotted line through each fruit. Start beyond one edge and finish past the other.')
@@ -23115,6 +23740,35 @@ function nameSeedlings(x,t,index,key,thirsty){
  }
 }
 
+// A pet at a cafe is not automatically the picture in the cup.
+function foamSketch(words){
+ for(const part of words.toLowerCase().split(/[.!?;。！？；\n]/)){
+  if(!/(?:\b(?:foam|latte art|froth|cappuccino art)\b|拉花|奶泡|奶沫)/.test(part))continue
+  if(/(?:\b(?:no|not|without|instead|never|didn.t)\b|没|不|别)/.test(part))continue
+  const line=part.match(/\b(rabbit|bunny|cat|kitty|kitten|bear|teddy)\b|[兔猫熊]/)
+  if(!line)continue
+  const left=part.slice(0,line.index),right=part.slice(line.index+line[0].length)
+  if(!/(?:\b(?:drew|made|sketched|painted|poured|shaped|like|of|into)\b(?: [\w'-]+){0,3} |(?:拉花|奶泡|奶沫|画|做).{0,5})$/.test(left)&&
+     !/^(?:[- ](?:shaped )?(?:latte art|cappuccino art|foam|froth)|(?:子|咪|脸|的|形状){0,3}(?:奶泡|拉花))/.test(right))continue
+  return /rabbit|bunny|兔/.test(line[0])?'bunny':/bear|teddy|熊/.test(line[0])?'bear':'cat'
+ }
+}
+// A book alone can mean a bookshop, a reading date, or even a garden guide.
+// Keep this treatment local to authored flower memories already assigned to 86.
+function pressedLeaf(body){
+ if(!body)return false
+ const text=detailScript(body).toLowerCase().replace(/[’']/g,'').replace(/[‐‑–-]/g,' ').replace(/\s+/g,' ').replace(/夾/g,'夹').replace(/壓/g,'压').replace(/頁/g,'页').replace(/製/g,'制')
+ const bloom='(?:flowers?|wildflowers?|petals?|blossoms?|roses?|tulips?|dais(?:y|ies)|sunflowers?|lil(?:y|ies)|cherry blossoms?|peon(?:y|ies)|lotus(?:es)?|lavender|popp(?:y|ies)|pans(?:y|ies)|violets?|marigolds?|bouquet)'
+ const specimen='(?:(?:the|these|those|some|a|one|two|three|our|his|my|that|your|her|last|little|tiny|single|small|first|red|pink|blue|white|yellow|purple|dried|fresh|fallen|favorite|favourite|wedding|wild|of) ){0,6}'+bloom+'\\b'
+ const press=new RegExp('\\bpress(?:ed|ing)? '+specimen+'(?! (?:patterns?|motifs?|wallpaper|designs?|buttons?|keys?|stickers?|prints?|shirts?)\\b)(?! (?:to|against|onto|on) (?!(?:keep|preserve|save|dry|remember|(?:the |a )?(?:pages?|books?))\\b))')
+ const inside='(?:in|inside|into|between|within|among) (?:(?:the|a|an|your|my|our|his|her|their|old|vintage|favorite|favourite|school|thick|heavy|little|worn|middle|of|two|those|these|leather|bound|poetry|photo|address|sketch|yellowed|red|blue|green) ){0,6}(?:books?|pages?|diary|diaries|journals?|notebooks?|scrapbooks?|novels?|dictionar(?:y|ies)|bibles?|albums?)\\b'
+ const book=new RegExp('\\b(?:kept|tucked|slipped|saved|put|preserv(?:e|ed|ing)|dri(?:ed|es)|dry(?:ing)?|hid|left|laid|placed) '+specimen+' '+inside+'|\\b'+bloom+' (?:(?:we|you|i|was|were|are|had|have|been|gently|carefully) ){0,4}(?:pressed|tucked|saved|slipped|preserved|kept|hidden|dried) '+inside)
+ return text.split(/[,.!?;，。；！？]|\b(?:but|however)\b/).some(part=>{
+  if(/\b(?:never|didnt|dont|couldnt|wouldnt|wasnt|no|not|without|instead of)\b|从没|從沒|没(?:有)?(?:把|夹|压|做)|沒(?:有)?(?:把|夹|压|做)|不要|不曾/.test(part))return false
+  return press.test(part)||book.test(part)||/\bflower press(?:ing)?\b/.test(part)||
+   /(?:压|押)花(?!紋|纹|图案|圖案|面料)|压(?:制|了|过|過|成|干|乾|的|一朵|一片|一枝|红|粉|小|鲜|鮮){0,5}(?:玫瑰|百合|郁金香|向日葵|雏菊|雛菊|花(?!紋|纹|图案|圖案|面料))|(?:玫瑰|百合|郁金香|向日葵|雏菊|雛菊|花瓣?)(?:.{0,5}压(?:制|干|乾|平|成|(?:在|进|進).{0,6}(?:书|页|字典|词典|詞典|日记|日記))|.{0,5}(?:夹|藏|放|收|留|保存在)(?:在|进|進|入|到|于|於|好|了|我|你|一|这|這|那|本|的|旧|舊|老|厚|中|小|爱|日|最){0,9}(?:书|页|字典|词典|詞典|日记|日記|笔记本|筆記本))|(?:书|页|字典|词典|詞典|日记|日記).{0,4}夹.{0,7}(?:玫瑰|百合|花)/.test(part)
+ })
+}
 function personalize(base,m){
  if(!base||!m?.body?.trim())return base
  const h=episode(m),{petName:name,train,shape,stock,rainColor,platform,air,all,years,lightsOut,kitchen,tuneName}=h
@@ -23291,9 +23945,11 @@ function personalize(base,m){
    }
    break
   case 70:
-   live.foam=/\b(?:foam|latte art|drew a heart|little faces)\b/.test(all)
+   live.sketch=foamSketch(m.body)
+   live.foam=!!live.sketch||/\b(?:foam|latte art|drew a heart|little faces)\b/.test(all)
    live.cupName=m.body.match(/\b(?:wrote|put|scribbled)\s+[“"']?([\p{Lu}][\p{L}’-]{0,13})[”"']?\s+(?:on|instead of)\b/u)?.[1]
    if(live.cupName)use('A cup for '+live.cupName,'They wrote '+live.cupName+' on the cup. I kept it.','I’d know that cup anywhere.')
+   else if(live.sketch)use({bunny:'Bunny',bear:'Teddy',cat:'Kitten'}[live.sketch]+' in the foam','Pour three cups to the mint line.','Three little faces in the foam.')
    else if(live.foam)use('A little foam art','Leave a little room for the drawing on top.','A little heart in the last cup.')
    break
   case 71:
@@ -23339,7 +23995,12 @@ function personalize(base,m){
    if(years)use('Birthday '+years,'A wish for year '+years+'.','Happy birthday, '+(names||'you')+'!')
    break
   case 86:
-   if(/\b(?:pressed|pages?|books?)\b/.test(all))use('Between the pages','Grow a flower to keep between the pages.','The petals are safe inside the book.')
+   if(pressedLeaf(m.body)){
+    live.pressedPage=true
+    live.pageWord=m.body.match(/(?:\bpage for (?:the word )?|(?:翻到|翻開|翻开|翻至))\s*["“‘'「『]([\p{L}]{1,10})[.。?!]?["”’'」』]/iu)?.[1]||''
+    g.tip='Pick a flower or leaf. Tap its match.'
+    use('Between the pages','Keep three sprigs in the book.','The petals are safe inside the book.','Pick a flower or leaf above. Tap the same shape below. Fill all three sprigs.')
+   }
    break
   case 4:case 108:case 114:
    if(g.id===4&&g.look?.key==='tennis'){
@@ -24061,7 +24722,9 @@ function rank(m,slot=0,stops=draft.stops){
  if(n===8&&/\b(?:movie|film|tv|series|netflix|gaming|study|show) marathon\b/.test(context.src))score=0
  if(/\b(?:never got to|didnt get to|were supposed to|planned to|couldnt|cancelled|canceled) (?:play |go |try )?(?:the )?/.test(context.src)&&/\b(?:instead|so we|but we|ended up)\b/.test(context.src)){
    const unplayed=context.src.match(/\b(?:never got to|didnt get to|were supposed to|planned to|couldnt|cancelled|canceled) (?:play |go |try )?(?:the )?(tennis|badminton|squash|bowling|basketball|golf|swimming|skating|baseball|football|soccer|skiing)\b/)?.[1]
-   if(unplayed&&(keys.includes(unplayed)||tags.has(unplayed)||looks.get(n)?.label.toLowerCase()===unplayed))score=0
+   // A replacement sport can use the same controller under a different illustration.
+   const alternative=looks.get(n)
+   if(unplayed&&alternative?.kind!=='court'&&(keys.includes(unplayed)||tags.has(unplayed)))score=0
  }
  const cue=intent.get(n)
  if(cue){score+=cue.power;hits.push([cue.key,cue.power])}
@@ -24118,7 +24781,21 @@ function rank(m,slot=0,stops=draft.stops){
 
 let handlers={},count=0,turn=0,shown=false,thumbs=[],last=0,onKey=null,onBackground=null;
 function btn(label,fn,style='',extra=''){let key='i'+(++count);handlers[key]=fn;return '<button type="button" class="'+style+'" data-run="'+key+'" '+extra+'>'+label+'</button>'}
-function act(e){let b=e.target.closest('button[data-run]');if(!b||b.disabled)return;wake();handlers[b.dataset.run]?.()}
+let lastDoor=null
+root.addEventListener('input',()=>{lastDoor=null})
+function act(e){
+ const b=e.target.closest('button[data-run]')
+ if(!b||b.disabled)return
+ const touch=e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents
+ const before=turn,time=e.timeStamp
+ // Do not let a second tap land on the next scene's button. This applies
+ // only to an immediate repeat at the same spot after a screen change.
+ if(touch&&lastDoor&&lastDoor.turn===before&&time-lastDoor.time<390&&time>=lastDoor.time&&
+    Math.hypot(lastDoor.x-e.clientX,lastDoor.y-e.clientY)<28)return
+ lastDoor=null
+ wake();handlers[b.dataset.run]?.()
+ if(touch&&turn!==before)lastDoor={x:e.clientX,y:e.clientY,time,turn}
+}
 root.addEventListener('click',act);
 // The travel keepsakes are pixel rows, shared across the canvas and paper UI.
 // '.' is transparent. '*' is pearl-white enamel that catches a glint of light.
@@ -25264,11 +25941,36 @@ body #lantern .flight .round-notes summary{touch-action:manipulation}
  body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes) .round-notes{padding-top:2px}
  body #lantern .flight:is(.playing,.intro) .stack.cap .round-notes summary{min-height:36px;padding:7px 0}
 }
+body #lantern #lf-previewline .example-flag{
+ flex:none;display:inline-block;background:#6e2948;color:#fff6da;border-radius:5px;vertical-align:1px;
+ padding:3px 6px;letter-spacing:.035em;font:800 11px/1.1 DM,system-ui,sans-serif;text-transform:uppercase
+}
+body #lantern #lf-previewline{gap:7px}
+body #lantern .flight :is(#lf-skip-game,#lf-reset-game,#lf-pause):disabled{opacity:.62;cursor:default}
+body #lantern .flight:is(.playing,.intro) .stack.cap button{touch-action:manipulation}
+@media(pointer:coarse) and (min-height:480px){
+ body #lantern .flight:is(.playing,.intro) .stack.cap button{min-height:44px}
+ body #lantern .flight .row.cap>.mini button{min-height:39px}
+}
 
 body #lantern .match-ticket .match-story{color:#89283c;font:700 17px/1.4 DM,system-ui,sans-serif;overflow-wrap:anywhere}
 body #lantern .match-ticket .match-title :is(h3,div){min-width:0;overflow-wrap:anywhere}
 body #lantern .match-ticket .row{flex-wrap:wrap}
 
+body #lantern .delivery .copy,body #lantern .delivery .copy :is(h1,.label,em){min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:490px){
+ body #lantern .delivery .copy.long-name{margin-top:44svh;padding:16px 18px;gap:9px}
+ body #lantern .delivery .copy.long-name h1{font-size:clamp(24px,7.6vw,34px)}
+ body #lantern .delivery .copy.long-name .label{font-size:11px;letter-spacing:.08em}
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:540px){
+ body #lantern .delivery.hero{display:flex;align-items:center}
+ body #lantern .delivery .copy{width:min(49vw,455px);margin:16px 0 16px 5vw;padding:16px 20px;gap:10px}
+ body #lantern .delivery .copy h1{font-size:clamp(26px,4.7vw,34px)}
+ body #lantern .delivery .copy.long-name h1{font-size:22px}
+ body #lantern .delivery .copy .label{font-size:11px;letter-spacing:.07em}
+ body #lantern .delivery .copy p{font-size:17px}
+}
 body #lantern .flight h2[tabindex="-1"]:focus{outline:none}
 body #lantern .flight button:focus-visible{outline:3px solid #fff6d5;box-shadow:0 0 0 6px #306870}
 body #lantern .home-stars{font:700 15px/1.3 DM,system-ui,sans-serif;color:#804435}
@@ -25324,9 +26026,10 @@ body #lantern .flight .skyline-route i{font-style:normal}
 @media(prefers-reduced-motion:reduce){body #lantern .skyline-route.enroute li.lit:has(+.current):after{animation:none;display:none}}
 
 body #lantern .flight-score{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;line-height:1.3;color:#6a263c;font:700 14px/1.3 DM,system-ui,sans-serif}
-body #lantern .flight-score span{display:inline-flex;gap:2px;flex-wrap:nowrap}
-body #lantern .flight-score i{display:inline-block;font:normal 18px/1.15 Arial,sans-serif;color:#dcc9ae}
-body #lantern .flight-score i.lit{color:#ffc043;text-shadow:1px 1px #873e20,0 -1px #c46c20,-1px 0 #b05b14}
+body #lantern .flight-score span{display:inline-flex;gap:1px;flex-wrap:nowrap;align-items:center}
+body #lantern .flight-score i{display:grid;place-items:center;width:clamp(14px,4.4vw,20px);aspect-ratio:1;font:normal 14px/1 Arial,sans-serif;color:#ceac88}
+body #lantern .flight-score i:nth-child(6){margin-left:5px}
+body #lantern .flight-score i canvas{width:100%;height:100%;image-rendering:auto}
 body #lantern #lf-flyon{align-self:center}
 body #lantern .flight:is(.intro,.playing){
  --case:0 0 0 2px #ffe9b9,0 0 0 4px #ff9081,0 0 0 9px #fa4457,0 0 0 11px #ad183a,0 0 0 13px #501632,0 6px 0 13px #a71339,0 9px 0 13px #501632,0 22px 32px #3e112c77
@@ -25402,6 +26105,31 @@ body #lantern .flight.playing .stack.cap>.row>.mini:has(>button:only-child){grid
  body #lantern .flight:is(.playing,.intro) .skyline-route{width:100px}
  body #lantern .flight:is(.playing,.intro) .skyline-route i{width:22px;height:22px;font-size:12px}
 }
+/* Give short landscape demos and games a fixed board. The route and sound
+   share the space above it. Only the help text scrolls beneath the actions. */
+@media (orientation:landscape) and (min-width:540px) and (max-width:980px) and (max-height:400px){
+ body #lantern .flight:is(.playing,.intro) .playbox:has(.round-notes){
+  --board:min(62vw,calc(166svh - 180px),calc(100vw - 217px));
+  grid-template-rows:auto minmax(0,1fr) auto;height:100svh;width:calc(100vw - 28px);column-gap:20px
+ }
+ body #lantern .flight .playbox:has(.round-notes) .frame+.hud{padding-block:3px;line-height:1.18}
+ body #lantern .flight .playbox:has(.round-notes) .row.cap{display:contents}
+ body #lantern .flight .playbox:has(.round-notes) .row.cap>.stack{grid-area:1/2}
+ body #lantern .flight .playbox:has(.round-notes) .row.cap>.mini{
+  grid-area:1/1/3/2;align-self:end;justify-content:space-between;margin:0 0 calc(var(--board)*.6 + 11px)
+ }
+ body #lantern .flight .playbox:has(.round-notes) .row.cap h2{font-size:clamp(16px,3vw,19px)}
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes){
+  min-height:0;align-self:start;max-height:calc(100% - 12px);margin-top:12px;overflow:visible
+ }
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes)>.row:first-child{flex:none}
+ body #lantern .flight.intro .stack.cap:has(.round-notes)>.row:first-child{flex-wrap:nowrap}
+ body #lantern .flight:is(.playing,.intro) .stack.cap:has(.round-notes)>.row:first-child button{padding:6px 2px;min-height:38px;font-size:12px}
+ body #lantern .flight.intro .stack.cap:has(.round-notes)>.row:first-child button.bare{flex:none}
+ body #lantern .flight.intro .stack.cap:has(.round-notes) button.hot:after{display:none}
+ body #lantern .flight:is(.playing,.intro) .round-notes{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+
 `
 // The photo and letter travel inside the same gift. This code also ships in
 // offline games. Only previews staged by the storefront use sample artwork.
@@ -25542,7 +26270,7 @@ function photoEditor(owner,n,notify=()=>{}){
   if(src)owner.photo=src
   else delete owner.photo
   save();update();notify()
-  message.textContent=saved?(src?'':'Photo removed.'):'This draft is only in this tab. Free up browser storage to keep it after closing.'
+  message.textContent=saved?(src?'':'Photo removed.'):'This photo change is only in this tab.'
   actions.querySelector('button')?.focus({preventScroll:true})
  }
  async function receive(image){
@@ -25566,6 +26294,9 @@ function photoEditor(owner,n,notify=()=>{}){
 }
 
 function shell(html,mode,paint,ttl){
+ // Stop only the old screen's scheduled notes. A continuous flight score
+ // keeps its own bus, while a piano can begin in silence even on a fast tap.
+ hushNotes()
  const transition=keepScene(mode,html)
  if(site)site.appear(mode);
  const nav=giftOnly||site||mode==='flight'?'':'<div class="trim"></div><div class="nav">'+btn('<span style="color:#d5444a">♥</span> PlayYourStory',home,'bare brand')+'<div class="row">'+btn('Games',()=>shelf(),'bare')+btn('Make a gift',()=>edit(0),'hot')+'</div></div>';
@@ -25576,6 +26307,7 @@ function shell(html,mode,paint,ttl){
  inTransit=html.includes('id="lf-sky-score"');musicPaused=false;gameFrozen=false
  if(cine==='playing'&&!inTransit){stopScore();momentAt=0}
  syncScore()
+ if(!payload&&writeProblem)draftNotice()
  fillTokens();
  if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your pilot on the lantern route')}
  transition?.()
@@ -25622,11 +26354,30 @@ function thumbnail(el,id,t,game){
  }
  let C=c,prevView=view;view=normalBounds;c=el.getContext('2d');c.save();c.setTransform(el.width/600,0,0,el.height/360,0,0);
  stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');
- const obj=game||games[id].build(gameAPI());c.save();obj.draw(instant?0:t,instant?0:.04);c.restore();c.restore();c=C;view=prevView
+ // A late scenery load can repaint a reduced-motion cover. Build under its
+ // own context, including illustrated games that capture api.c on creation.
+ const m=d.stops[+el.dataset.stop]
+ const obj=game||(m&&m.id===id?storyGame(m):styledGame(games[id],studioLooks.get(el.dataset.ink))).build(gameAPI())
+ c.save();obj.draw(instant?0:t,instant?0:.04);c.restore();c.restore();c=C;view=prevView
+ return obj
 }
-function previews(container=root){thumbs=[];let C=c;for(let el of container.querySelectorAll('canvas[data-cover]')){let id=+el.dataset.cover;c=el.getContext('2d');const m=d.stops[+el.dataset.stop];let game=(m&&m.id===id?storyGame(m):styledGame(games[id],studioLooks.get(el.dataset.ink))).build(gameAPI());thumbnail(el,id,0,game);if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})}c=C}
+function previews(container=root){
+ thumbs=[]
+ for(const el of container.querySelectorAll('canvas[data-cover]')){
+  const id=+el.dataset.cover,game=thumbnail(el,id,0)
+  if(!instant||!plate(venues[id]))thumbs.push({el,id,game,start:now})
+ }
+}
 function cover(g,slot=-1){return '<canvas width="600" height="360" data-cover="'+g.id+'"'+(Number.isInteger(slot)&&slot>=0&&slot<3?' data-stop="'+slot+'"':'')+' data-ink="'+(g.look?.code||'')+'" aria-label="'+esc(g.title)+'" role="img"></canvas>'}
-function cards(ls,fn){return '<div class="tiles">'+ls.map(g=>btn(cover(g)+'<div>'+esc(g.title)+'<span>'+groups[g.group]+' · Play</span></div>',()=>fn(g),'tile','aria-label="Play '+esc(g.title)+'"')).join('')+'</div>'}
+function cards(ls,fn,shelf=false){
+ return '<div class="tiles">'+ls.map((g,i)=>{
+  const label=esc(shelf?shelfSubject(g):groups[g.group]+' · Play')
+  const ref='lf-subject-'+i
+  const subtitle='<span'+(shelf?' id="'+ref+'"':'')+'>'+label+'</span>'
+  const aria='aria-label="Play '+esc(g.title)+'"'+(shelf?' aria-describedby="'+ref+'"':'')
+  return btn(cover(g)+'<div>'+esc(g.title)+subtitle+'</div>',()=>fn(g,i),'tile',aria)
+ }).join('')+'</div>'
+}
 function home(){
  if(site)return site.go('home');
  d=draft;handlers={};let more=draft.to||draft.stops.some(s=>s.body);
@@ -25637,48 +26388,198 @@ function home(){
  })
  previews()
 }
-function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
- d=draft;
- const featured=[0,51,103,106,126,146,166,186,102,68,32,47,25,82,93,104,5].filter(id=>games[id]);
- const order=games.map((_,i)=>(i*37+3)%games.length);
- const pool=[...new Set([...featured,...order])].map(id=>games[id]);
- const back=()=>shelf(returnTo,choose,filter,q,offset,memory);
- const pageSize=9;
- let output=()=>{
-  const terms=words(q).filter(k=>!common.has(k)), full=norms(q);
-  const picks=studioRead({body:q}),best=picks.keys().next().value;let shown=pool.filter(g=>filter===groups.length?g.id>=106||(!choose&&g.id===best&&!!outings[picks.get(g.id)?.kind]):filter<0||g.group===filter).map(g=>{
-   const title=norms(g.title), keywords=norms([g.tags,groups[g.group],clues[g.id]].join(' '));
-   const context=norms([g.goal,g.example].join(' '));
-   const score=terms.reduce((a,k)=>a+(title.includes(k)?9:0)+(keywords.includes(k)?5:0)+(idx[g.id].keys.includes(k)?8:0)+(context.includes(k)?1:0),0);
-   if(memory)g=storyGame({...memory,id:g.id})
-   const v=picks.get(g.id)
-   const exact=!!full&&normalize(q)===normalize(g.title)
-   if(!exact&&g.id===best&&!choose&&v)g={...styledGame(g,v),example:studioExample(v,q)}
-   return {g,exact,n:score+(full&&title.includes(full)?30:0)+(g.id===best?80:0)}
-  }).filter(z=>!full||z.n).sort((a,b)=>b.exact-a.exact||b.n-a.n).map(z=>z.g);
-  // Keep the free shelf discoverable. In the editor, the memory supplies
-  // its own version and the player never has to choose between duplicates.
-  if(!choose&&!memory&&!full){
-   const extras=Object.values(outings).filter(o=>filter<0||filter===groups.length||games[o.id].group===filter)
-   // Lead the new collection with the latest releases. Mix other pages with
-   // the original games so both collections stay visible as the shelf grows.
-   const fresh=extras.reverse().map(o=>({...storyGame({id:o.id,body:o.examples,place:''}),example:o.examples}))
-   if(filter===groups.length)shown.unshift(...fresh)
-   else for(let i=0;i<fresh.length;i+=3)shown.splice(3+2*i,0,...fresh.slice(i,i+3))
+// A shelf label describes what is drawn, even when the game title is poetic.
+// The title and the ID in existing gifts are independent of these search words.
+const shelfSubjects=[
+ 'Basketball|Baseball|Mini golf|Football|Tennis|Bowling|Archery|Curling|Running|Slalom skiing',
+ 'Cycling|Fencing|Climbing|Billiards|Gymnastics|Volleyball|Tug of war|Air mail|Subway|Taxi',
+ 'Sailing|Kites|Bus ride|Ferry ride|Diving|Skiing|Elevator|Railway|Rope swing|Moon landing',
+ 'Train tracks|Skateboarding|Fireflies|Gondola|Lights|Postcards|Gardening|Planet rings|Drawing|Ribbons',
+ 'Water buckets|River crossing|Chess|Marbles|Stamps|Sliding tiles|Sea glass|Mirrors|Luggage lock|Train tickets',
+ 'Buttons|Piano|Drums|Bells|Radio|Harp|Vinyl records|Matching pairs|Fireflies|Magic cups',
+ 'Postcards|Lost luggage|Photography|Movie tickets|Poetry|Missing letters|Word chain|Crossword|Baking|Pizza',
+ 'Coffee|Pancakes|Ice cream|Birthday cake|Noodles|Soup|Fruit slicing|Group photo|Pottery|Painting',
+ 'Origami|Clockwork|Fireworks|Sewing|Bubble tea|Fishing|Flowers|Dog bath|Sheep|Wildlife photos',
+ 'Seashells|Bees|Sea turtles|Constellations|Acorns|Rabbits|Butterflies|Seals|Frogs|Spiderwebs',
+ 'Ice skating|Beavers|Kittens|Umbrella|Phone call|Blankets|Skipping stones|Darts|Ping-pong|Springboard',
+ 'Surfing|Boomerang|Cricket|Pickleball|Squash|Ice hockey|Rugby|Boxing|Halfpipe|Slackline',
+ 'Swimming|Disc golf|Jump rope|Roller skating|Relay race|Windsurfing|Dumplings|Coffee beans|Ramen|Sandwiches',
+ 'Barbecue|Bread|Afternoon tea|Candy|Sushi|Croissants|Bracelets|Stained glass|Candles|Woodwork',
+ 'Weaving|T-shirts|Quilting|Farmers market|Juice|Stir-fry|Train seats|Road trip|Drawbridge|Meeting up',
+ 'Museum|Passports|Parcels|Island ferry|Lighthouse|Dragon parade|Cable car|Packing|Scooter|Treasure hunt',
+ 'Café|Hiking|Telescope|Night market|Parking|Skyline|Fireflies|Rainwater|Ducklings|Hedgehog',
+ 'Fruit bat|Bird migration|Dragons|Snowflakes|Strawberries|Owls|Shooting stars|Ants|Leapfrog|Jellyfish',
+ 'Tulips|Snow fox|Dandelion|Sheep fence|Sandcastles|Planets|Dancing|Karaoke|Music box|Choir',
+ 'Morse code|Wedding|Cake slices|Books|Heart puzzle|Dominoes|Halloween|Groceries|Seesaw|Moving day',
+ 'Laundry|Graduation|Gift wrapping|Engagement|House keys|New Year'
+].join('|').split('|')
+const shelfGroups=['Sports','Journeys','Puzzles','Music & words','Food & crafts','Nature & pets','Together']
+function shelfSubject(g){
+ const v=g.look,o=outings[v?.kind]
+ if(o)return o.label+' · '+o.choices.find(row=>row[0]===v.key)[1]
+ if(!v||normalize(v.label)===normalize(g.title))return shelfSubjects[g.id]||groups[g.group]
+ return v.label[0].toUpperCase()+v.label.slice(1)
+}
+// A few illustrations need context to distinguish them from the ordinary noun.
+// Reuse the same literal cues when offering a visible stop name to the author.
+const shelfTopics={
+ animal_seal:'Baby seal',animal_bear:'Bear cub',road_jeep:'Off road',road_truck:'Pickup truck',
+ bus_coach:'Coach trip',sea_pearl:'Pearl diving',bowl_noodle:'Noodle soup',
+ playball_football:'Football juggling',playball_balloon:'Balloon volleyball',
+ pairs_bakery:'Pastry shop',pairs_zoo:'Zoo trip',pairs_orchestra:'Orchestra concert',
+ pairs_cafe:'Afternoon tea',sky_crown:'Crown constellation',music_recorder:'Recorder lesson'
+}
+const shelfShortcuts=new Map([
+ ['bear','animal_bear'],['seal','animal_seal'],['off roader','road_jeep'],['pickup','road_truck'],
+ ['coach','bus_coach'],['pastry case','pairs_bakery'],['zoo','pairs_zoo'],['zoo tickets','pairs_zoo'],
+ ['orchestra','pairs_orchestra'],['tea room','pairs_cafe'],['crown','sky_crown'],['recorder','music_recorder']
+].map(([word,key])=>[word,shelfTopics[key]]))
+shelfShortcuts.set('whale','Whale constellation')
+shelfShortcuts.set('bass','Bass guitar')
+shelfShortcuts.set('cold brew','Coffee')
+let shelfIndex
+function shelfPicks(query,filter=-1,memory=null){
+ // Index the catalog once, never a visitor's memories. Use complete words so
+ // "cat" doesn't mean "catch", "tea" doesn't mean "team" and "car" isn't "card".
+ if(!shelfIndex){
+  const featured=[0,51,103,106,126,146,166,186,102,68,32,47,25,82,93,104,5]
+  const order=games.map((_,i)=>(i*37+3)%games.length)
+  const list=[...new Set([...featured,...order,...games.map(g=>g.id)])]
+  const aliases={38:'art',51:'tiles pianist',79:'art',89:'bird birdwatching',103:'rain shelter',104:'long distance',174:'fruit'}
+  shelfIndex=list.filter(id=>games[id]).map(id=>{
+   const g=games[id],topic=shelfSubject(g)
+   const music=id>=51&&id<=56||id>=186&&id<=189
+   const group=music?'music':g.group===3?'stage':groups[g.group]
+   return {g,title:normalize(g.title),subject:norms(topic),tags:new Set(words([g.tags,topic,clues[id],group,aliases[id]].join(' ')))}
+  })
+ }
+ const src=normalize(query).replace(/\b(basket|base|volley) ball\b/g,'$1ball').replace(/\bicecreams?\b/g,'ice cream')
+ const full=norms(src),terms=[...new Set(words(src).filter(k=>k.length>1&&!common.has(k)&&!['played','playing','play','game'].includes(k)))]
+ const looks=src?studioRead({body:shelfShortcuts.get(src)||src}):new Map(),best=looks.keys().next().value
+ const inGroup=(g,extra=false)=>filter<0||(filter===groups.length?g.id>=106||extra:g.group===filter)
+ const preferred=looks.get(best),inView=preferred&&inGroup(games[best],!!outings[preferred.kind])
+ const rows=[],partial=[]
+ for(const {g,title,subject,tags} of shelfIndex){
+  const v=looks.get(g.id),exact=!!src&&title===src
+  if(!inGroup(g,!!outings[v?.kind]))continue
+  if(!full){rows.push({g});continue}
+  const phrase=(' '+title+' ').includes(' '+src+' ')
+  const matches=terms.filter(k=>tags.has(k)||(' '+title+' ').includes(' '+k+' ')).length
+  let score=0
+  if(exact)score=10000
+  else if(v&&g.id===best)score=900
+  else if(v&&!inView)score=750
+  else if(subject===full)score=550
+  else if(idx[g.id].keys.includes(full))score=450
+  if(!score&&phrase&&terms.length)score=300
+  if(!score&&matches)score=matches*40+(matches===terms.length?80:0)+(terms.includes(subject)?35:0)
+  if(g.id===89&&/\bbird ?watching\b/.test(src))score=550
+  if(!score){
+   if(full.length>=3&&(title.startsWith(src)||subject.startsWith(full)))partial.push({g})
+   continue
   }
-  const end=Math.min(shown.length,offset+pageSize);
-  const nav=()=>'<div class="mini">'+(offset?btn('Previous',()=>{offset-=pageSize;back()}):'')+(shown.length>end?btn('Next games',()=>{offset+=pageSize;back()},'green'):'')+'</div>';
-  $('hits').innerHTML='<div class="row spread"><b aria-live="polite">'+(shown.length?(offset+1)+'–'+end+' of '+shown.length+(shown.length===1?' game':' games'):'No matches')+'</b>'+nav()+'</div>'+(shown.length?cards(shown.slice(offset,end),g=>trial(g,back,choose?()=>choose(g):null,memory)):'<p>Try a different word or collection.</p>')+(shown.length>pageSize?'<div class="row spread"><span></span>'+nav()+'</div>':'');
-  if(root.querySelector)for(const key of Object.keys(handlers))if(!root.querySelector('[data-run="'+key+'"]'))delete handlers[key]
-  previews()
- };
- const header=choose?'<div class="row spread"><h2>Choose a game</h2>'+btn('Back to memory',returnTo)+'</div><p>Try a game or pick it for this stop. Your memory stays the same. Name the detail in your memory to customize the artwork.</p>':
- '<div class="room-title"><div class="label">The Lantern Flight</div><h1>Find your <em>game.</em></h1><p>Try one of '+(games.length+Object.keys(outings).length)+' games or '+btn('play the three-stop demo',()=>start(sample(),back),'bare inline')+'.</p></div>';
- shell('<div class="pad stack room">'+header+'<input type="search" placeholder="Search by game, activity or memory" aria-label="Search games" id="lf-q" value="'+esc(q)+'"><div class="mini filters-lf">'+['All',...groups,'New games'].map((s,i)=>btn(s,()=>shelf(returnTo,choose,i-1,q,0,memory),filter===i-1?'selected':'','aria-pressed="'+(filter===i-1)+'"')).join('')+'</div><div class="stack" id="lf-hits"></div></div>','library');
- $('q').oninput=e=>{q=e.target.value;offset=0;output()};output()
+  // Keep soup out of the squash court. The studio also separates racket words
+  // used for clothing or jewelry from an actual sports memory.
+  if(!v&&((g.id===114&&src.includes('squash'))||(g.id===4&&/\btennis (?:bracelet|shoe|shoes|sneakers)\b/.test(src))))continue
+  rows.push({g,score,look:exact?null:v})
+ }
+ if(full){
+  // A named activity or illustration is stronger than incidental words in a
+  // long query. Keep complete alternatives, such as both library games.
+  const strong=rows.some(r=>r.score>=450)
+  const limit=strong?120:Math.min(120,Math.max(0,...rows.map(r=>r.score)))
+  const found=rows.filter(r=>r.score>=limit).sort((a,b)=>b.score-a.score)
+  if(!found.length)found.push(...partial)
+  rows.splice(0,rows.length,...found)
+ }else{
+  const extras=Object.values(outings).filter(o=>inGroup(games[o.id],true)).reverse().map(o=>{
+   const look=studioRead({body:o.examples}).get(o.id)
+   return {g:games[o.id],look,example:o.examples}
+  })
+  if(filter===groups.length)rows.unshift(...extras)
+  else for(let i=0;i<extras.length;i+=3)rows.splice(3+2*i,0,...extras.slice(i,i+3))
+ }
+ const own=memory&&studioRead(memory),seen=new Set(),shown=[]
+ for(const {g,look,example} of rows){
+  const current=own?.get(g.id)
+  const variant=look||current
+  const key=g.id+'/'+(variant?.code||'')
+  if(seen.has(key))continue
+  seen.add(key)
+  if(look&&look.code!==current?.code){
+   const styled=styledGame(g,look)
+   shown.push({...styled,example:example||studioExample(look,draftPick(styled).topic)})
+  }else shown.push(memory?storyGame({...memory,id:g.id}):g)
+ }
+ return shown
+}
+const shelfStyle='<style>'+
+ 'body #lantern .room .finder{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;max-width:740px;margin:auto}'+
+ 'body #lantern .room .finder :is(input,select){min-width:0;width:100%;max-width:none;min-height:47px;margin:0;font-size:16px;padding:11px 15px;border-radius:16px}'+
+ 'body #lantern .room .finder select{appearance:none;width:auto;padding-right:38px;background:linear-gradient(45deg,transparent 50%,#185648 50%) right 21px center/6px 6px no-repeat,linear-gradient(135deg,#185648 50%,transparent 50%) right 15px center/6px 6px no-repeat,#f1fff7;color:#185648;font-weight:700;border-color:#afcfc2}'+
+ 'body #lantern .room .shelf-count{font:700 15px/1.3 DM,system-ui,sans-serif}'+
+ 'body #lantern .room .shelf-nav button{min-height:44px;padding:8px 14px}'+
+ 'body #lantern .room .tiles:has(.tile:only-child){grid-template-columns:minmax(0,1fr);width:100%;max-width:440px;justify-self:center;margin:auto}'+
+ 'body #lantern .room .tile:only-child div{font-size:22px;padding:13px}'+
+ 'body #lantern .room .tile{scroll-margin-top:80px}body #lantern .room .tile div{overflow-wrap:anywhere}'+
+ 'body #lantern .room .tile span{display:block;color:#285d50;letter-spacing:0;font-weight:600}'+
+ 'body #lantern .room .tile span:before{content:"";display:inline-block;border:5px solid transparent;border-left:7px solid currentColor;border-right:none;margin-right:6px}'+
+ 'body #lantern .room .tile:focus-visible{outline:3px solid #197263;outline-offset:3px}'+
+ '@media(max-width:580px){body #lantern .room .room-title{gap:3px}body #lantern .room .room-title h1{font-size:clamp(32px,10vw,39px)}body #lantern .room .room-title button.inline{min-height:44px;padding-block:6px}body #lantern .room .finder{grid-template-columns:minmax(0,1fr);gap:9px}body #lantern .room .finder select{width:100%}body #lantern .room .shelf-nav button{padding-inline:11px}}'+
+ '</style>'
+function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
+ d=draft
+ const pageSize=9,own=memory&&studioRead(memory)
+ const back=(index=-1)=>{
+  shelf(returnTo,choose,filter,q,offset,memory)
+  if(index<0)return
+  const tile=$('hits').querySelectorAll('.tile')[index]
+  if(tile){tile.focus({preventScroll:true});tile.scrollIntoView({block:'center',behavior:'instant'})}
+ }
+ const launch=(g,i)=>{
+  // The preview and Use action must refer to the same illustration. If the
+  // memory does not yet specify it, show the example and let the editor ask
+  // before adding a visible clue to the title. Never splice in sample words.
+  const source=g.look&&own?.get(g.id)?.code!==g.look.code?null:memory
+  trial(g,()=>back(i),()=>choose?choose(g):takeGame(g),source,choose?'Use game':'Use in my gift')
+ }
+ const page=delta=>{
+  offset+=delta
+  output()
+  const first=$('hits').querySelector('.tile')
+  if(first){first.focus({preventScroll:true});$('hits').scrollIntoView({block:'start',behavior:'instant'})}
+ }
+ const nav=more=>'<div class="mini shelf-nav">'+
+  (offset?btn('Previous',()=>page(-pageSize),'','aria-label="Previous"'):'')+
+  (more?btn('Next',()=>page(pageSize),'green','aria-label="Next games"'):'')+'</div>'
+ let signature=''
+ function output(){
+  const shown=shelfPicks(q,filter,memory)
+  if(offset>=shown.length)offset=0
+  const slice=shown.slice(offset,offset+pageSize),end=offset+slice.length
+  const key=[shown.length,offset,filter,...slice.map(g=>g.id+'/'+(g.look?.code||'')+'/'+g.title)].join('|')
+  if(signature===key)return
+  signature=key
+  const count=shown.length?(shown.length<=pageSize?shown.length+(shown.length===1?' game':' games'):(offset+1)+'–'+end+' of '+shown.length):'No matches'
+  const empty=slice.length?'':filter<0?'<p>Try a game name or an activity, like “badminton”.</p>':
+   btn('Search all games',()=>{$('collection').value='-1';filter=-1;output()},'green')
+  $('hits').innerHTML='<div class="row spread"><b class="shelf-count" role="status">'+count+'</b>'+nav(end<shown.length)+'</div>'+
+   (slice.length?cards(slice,launch,true):empty)+
+   (shown.length>pageSize?'<div class="row spread"><span></span>'+nav(end<shown.length)+'</div>':'')
+  for(const k in handlers)if(!root.querySelector('[data-run="'+k+'"]'))delete handlers[k]
+  previews($('hits'))
+ }
+ const header=choose?'<div class="row spread"><h2>Choose a game</h2>'+btn('Back to memory',returnTo)+'</div><p>Try a game. Your words stay the same.</p>':
+  '<div class="room-title"><h1>Find your <em>game.</em></h1>'+btn('Play a sample gift',()=>start(sample(),()=>back()),'bare inline')+'</div>'
+ const filters=['All games',...shelfGroups,'New games'].map((s,i)=>'<option value="'+(i-1)+'"'+(filter===i-1?' selected':'')+'>'+esc(s)+'</option>').join('')
+ shell(shelfStyle+'<div class="pad stack room">'+header+'<div class="finder"><input type="search" placeholder="Try “clarinet” or “ice cream”" aria-label="Search games" id="lf-q" maxlength="140" value="'+esc(q)+'"><select aria-label="Filter games" id="lf-collection">'+filters+'</select></div><div class="stack" id="lf-hits"></div></div>','library')
+ $('q').oninput=e=>{if(e.isComposing)return;q=e.target.value;offset=0;output()}
+ $('q').oncompositionend=e=>{q=e.target.value;offset=0;output()}
+ $('collection').onchange=e=>{filter=+e.target.value;offset=0;output()}
+ output()
 }
 function sample(){
- let ex=blank();Object.assign(ex,{from:'Leo',to:'Mia',pet:0,place:0,tone:1,joke:'the lucky mitten',note:'Mia,\n\nI kept the ticket from that train we missed. It’s in my coat pocket with the mitten you said I’d lose. Every time I put my hand in there I get that whole night back.\n\nIf you’re free on Saturday, let’s take the long way home again. I’ll bring the sheet music.'});
+ let ex=blank();Object.assign(ex,{from:'Leo',to:'Mia',pet:0,place:0,tone:1,joke:'our lucky star',note:'Mia,\n\nI kept the ticket from that train we missed. It’s in my coat pocket with the mitten you said I’d lose. Every time I put my hand in there I get that whole night back.\n\nIf you’re free on Saturday, let’s take the long way home again. I’ll bring the sheet music.'});
  ex.stops=[{place:'Behind the school',id:0,body:'We said just one last shot, then another and another. The light over the basketball court went out. You held up your phone for me to see the hoop, with my red mitten between your teeth.'},{place:'The station piano',id:51,body:games[51].example},{place:'The walk home',id:32,body:'We cut through the park with the streetlights behind us, looking for the other mitten. You kept pointing out fireflies with your phone until I realized the lights were moving exactly when you did.'}];return ex
 }
 const dressingCSS=`
@@ -25725,6 +26626,15 @@ const dressingCSS=`
 // The two portraits are the same sprites used in the games and on the pier.
 // All clothing inputs are optional. Repaint just the portraits and the live
 // scene on change so a tap never jumps a short screen back to the heading.
+function updateCharmProof(){
+ const el=$('kept')
+ if(!el)return
+ const i=d.item||0
+ if(!i&&!d.joke.trim()){el.textContent='';return}
+ el.innerHTML='<canvas width="92" height="92" aria-hidden="true"></canvas>'
+ const mark=el.querySelector?.('canvas')
+ if(mark?.getContext)charmCanvas(mark,charms[i])
+}
 function dressingRoom(){
  const roles=['Pilot','At home']
  const swatches={
@@ -25773,7 +26683,7 @@ function dressingRoom(){
   if(standardCrew(d).every((v,i)=>v===d.crew[i]))delete d.crew
   save()
  }
- const html='<div class="look-box" id="lf-looks"><div><b>Dress your characters</b><p class="muted">They fly the balloon. You meet them at the end.</p></div><div class="look-cards">'+roles.map(card).join('')+'</div>'+
+ const html='<div class="look-box" id="lf-looks"><div><b>Dress your characters</b><p class="muted">They fly. You’re waiting at home.</p></div><div class="look-cards">'+roles.map(card).join('')+'</div>'+
   '<div class="look-editor" id="lf-dressing" role="group" hidden><div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
   Object.entries(swatches).map(([k,v])=>palette(v,k)).join('')+'<div class="look-actions">'+btn('Reset look',resetLook,'bare')+btn('Done',()=>open(-1),'green')+'</div></div></div>'+
   travel+
@@ -25785,6 +26695,7 @@ function dressingRoom(){
    el.className=j===i?'selected':'';el.setAttribute('aria-pressed',String(j===i))
   }
   if(field==='pet')furOptions()
+  if(field==='item')updateCharmProof()
   if(field==='item')$('dest').textContent=places[d.place]+' · '+charms[i]+' '+(d.joke||charmLabels[i])
   save()
  }
@@ -25854,57 +26765,224 @@ function dressingRoom(){
 function field(name,title,value,limit,ph=''){return '<label>'+title+'<input maxlength="'+limit+'" id="lf-'+name+'" value="'+esc(value)+'" placeholder="'+esc(ph)+'"></label>'}
 function formError(s){$('err').textContent=s;if(s&&site)$('err').scrollIntoView({block:'nearest'})}
 const validMoment=m=>m.body.trim()&&games[m.id];
-function edit(step=0){
- if(site)site.editing(step);
- d=draft;let of=step-1,m=d.stops[of];
- let top='<div class="row station">'+['Pilot','1st stop','2nd stop','3rd stop','Letter','Review'].map((s,i)=>btn(s,()=>edit(i),step===i?'selected':'bare')).join('')+'</div><section class="pad stack">';
- let end='<div role="alert" id="lf-err" class="notice"></div></section>';
+function matchingGames(m,of,stops,r){
+ const looks=studioRead(m),free=id=>games[id]&&!stops.some((p,i)=>i!==of&&sameScene(p,id,looks))
+ // For an abstract memory, pick a gentle scene even without an activity keyword.
+ const words=norms(m.body+' '+m.place)
+ const gentle=/\b(laugh|funny|joke|silly|smile)\b/.test(words)?[77,59,102]:
+   /\b(miss|distance|apart|phone|call)\b/.test(words)?[104,47,54]:
+   /\b(kind|hug|love|thank|care|comfort|proud|grateful|thanks)\b/.test(words)?[105,194,103,188]:
+   /\b(date|met|stranger|crush|together)\b/.test(words)?[70,186,103,93]:
+   [[32,93,188],[77,194,59],[105,203,103]][of]
+ const relevant=r.options.filter(a=>a.evidence||a.why!=='A different way to play').map(a=>a.g.id)
+ return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>storyGame({...m,id:i}))
+ }
+// Small, static portraits on the stationery reflect the actual outfits.
+// Draw once per change, without a second animation loop or remote artwork.
+function letterStamp(){
+ return '<span class="ink-stamp" aria-hidden="true"><canvas id="lf-postage" width="294" height="180"></canvas></span>'
+}
+function signStamp(sealed=false){
+ const el=$('postage')
+ if(!el?.getContext)return
+ const prev=c,then=now
+ try{
+  c=el.getContext('2d')
+  if(!c?.ellipse)return
+  now=.45
+  c.clearRect(0,0,294,180)
+  const cube=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+  const palette=[
+   ['#3e3172','#9363ac','#fda9a1','#f9d5bf','#b75475'],
+   ['#284374','#597dc0','#ef87a8','#fbe0a3','#45779a'],
+   ['#873e68','#cb5981','#f6a281','#ffe2ac','#804264'],
+   ['#164763','#168992','#ed9b85','#ffe6a7','#146078'],
+   ['#6b4882','#c271b7','#ffadca','#ffd0b1','#924985'],
+   ['#284759','#478487','#e8b67a','#fbe2a0','#436459']
+  ][d.place]||['#402562','#9152aa','#ea95a1','#fad9b0','#78405b']
+  for(let i=0;i<4;i++){
+   cube(0,i*39,294,42,palette[i])
+   for(let j=0;j<30;j++)cube(j*10,i*39+34+Math.floor(4*sin(j*2+4*i)),10,8,palette[(i+1)%4])
+  }
+  for(const [x,y] of [[22,49],[271,24],[155,60],[130,32],[252,56],[41,16],[178,16]]){
+   cube(x-6,y,14,3,'#fff7bb');cube(x,y-6,3,14,'#fff7bb')
+  }
+  for(let i=0;i<11;i++){
+   const x=i*30,y=115+round(10*sin(i*3))
+   cube(x,y,24,43,palette[4]);cube(x+5,y-8,14,9,palette[4]);cube(x+5,y+4,5,9,'#ffcc72')
+  }
+  cube(0,148,294,32,'#ffe8c3')
+  cube(0,153,294,5,'#ffd6af')
+  for(let i=0;i<11;i++)cube(i*31,158,4,22,'#e4a48a')
+  oval(142,154,114,11,'#9338565c')
+  pilot(80,156,2.12,sealed?'cheer':'idle')
+  pilot(210,156,2.12,sealed?'cheer':'idle',-1,true)
+  if(d.pet!==3)pet(145,170,1.75,1,sealed?'home':'idle')
+  pixelCharm(charms[d.item||0],145,30,45,.8)
+  if(sealed||d.pet===3){
+   cube(110,124,74,48,'#682039');cube(114,128,66,40,'#ffe1a8')
+   for(let i=0;i<8;i++){
+    for(const side of [-1,1]){
+     cube(145+side*4*i,148-i*3,5,4,'#b25037')
+     cube(145+side*4*i,145+i*3,5,3,'#da8a55')
+    }
+   }
+   pixelCharm('♥',146,149,29,0)
+  }
+ }finally{c=prev;now=then}
+}
+// A literal signature on its own last line takes the place of the generated
+// one. Keep the author's text and the stored name intact, including spaces.
+function alreadySigned(g){
+ const lines=g.note.trim().split(/\r\n?|\n/)
+ return !!g.from.trim()&&lines.length>1&&lines[lines.length-1].trim()===g.from.trim()
+}
+
+function unfinished(value){
+ if(!value.to.trim()||!value.from.trim())return 0
+ const i=value.stops.findIndex(m=>!validMoment(m)||m.fixed===false)
+ return i>=0?i+1:value.note.trim()?5:4
+}
+function edit(step=0,fromReview=false,openFields=fromReview){
+ if(site)site.editing(step)
+ d=draft;let of=step-1,m=d.stops[of]
+ const complete=[!!(d.to.trim()&&d.from.trim()),...d.stops.map(s=>!!validMoment(s)&&s.fixed!==false),!!d.note.trim()]
+ const labels=['Pilot','1st stop','2nd stop','3rd stop','Letter','Review']
+ const progress=labels.map((label,i)=>btn(label,()=>edit(i),step===i?'selected':'bare',
+   'data-step="'+i+'"'+(i===step?' aria-current="step"':'')+' aria-label="'+label+(complete[i]?', complete':'')+'"'+(complete[i]?' data-ready="yes"':''))).join('')
+ const top='<div class="row station ticket-route" role="group" aria-label="Gift steps">'+progress+'</div><div id="lf-local-only" hidden></div><section class="pad stack edit-page">'
+ const end='<div role="alert" id="lf-err" class="notice"></div></section>'
  if(!step){
- const dressing=dressingRoom()
- shell(top+'<div class="studio"><section class="stack"><h2>Who’s flying?</h2>'+(site?'<p class="muted" data-price>Free previews · $13.99 USD per gift</p>':'')+'<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div><label>Destination<select id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'+dressing.html+field('joke','Collectible name (optional)',d.joke,38,'the lucky mitten')+'</section><div class="stack proof"><div class="polaroid">'+canvas()+'<h3 id="lf-names"></h3><span id="lf-dest" class="muted"></span></div><div class="row spread">'+btn('Back',home,'bare')+btn('Add a memory',()=>{if(!d.from.trim()||!d.to.trim())return formError('Add both names.');edit(1)},'hot')+'</div>'+(site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div></div>'+end,'style',t=>{
- stage(0,instant?0:t,d.place);let b=instant?0:sin(t*1.75);
- balloon(125,283+7*b,.94,false);lamp(222,148+b*4,.94)
- pilot(309,312,2.2,'idle');pilot(491,312,2.2,'idle',-1,true);pet(401,312,1.72,-1)
- stardust(401,151,instant?0:t,11,46,44);text(charms[d.item||0],401,151+5*b,38)
- });
- if(site)site.pricing(root);
- dressing.mount()
- function names(){dressing.names();$('names').textContent='For '+(d.to||'someone special')+' · From '+(d.from||'you');$('dest').textContent=places[d.place]+' · '+charms[d.item||0]+' '+(d.joke||charmLabels[d.item||0])}
- for(let k of ['to','from','joke','place'])$(k).oninput=e=>{d[k]=k==='place'?+e.target.value:e.target.value;names();save()};names();return
+  const dressing=dressingRoom()
+  const destination='<div class="destination">'+btn('‹',()=>cycle(-1),'turn-page','aria-label="Previous destination"')+
+   '<select aria-label="Destination" id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select>'+
+   btn('›',()=>cycle(1),'turn-page','aria-label="Next destination"')+'</div>'
+  const option='<details class="tailor"><summary><span>Characters &amp; keepsakes</span><span class="muted">Optional</span><span class="carry-print" id="lf-kept" aria-hidden="true"></span></summary><div class="stack">'+dressing.html+
+   field('joke','Give it a nickname',d.joke,38,'our lucky star')+'</div></details>'
+  const proof='<div class="preview-proof"><div class="viewfinder">'+canvas()+'</div>'+destination+'<div class="caption-line"><h3 id="lf-names" dir="auto"></h3><span id="lf-dest" class="muted" dir="auto"></span></div></div>'
+  const main='<div class="stack boarding-details"><div><h2>Who’s it for?</h2>'+(site?'<p class="muted" data-price>Free previews · $13.99 USD per gift</p>':'')+'</div>'+
+   '<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div></div>'
+  function onward(){
+   if(!d.to.trim()||!d.from.trim()){
+    const field=$(d.to.trim()?'from':'to')
+    field?.setAttribute?.('aria-invalid','true');field?.focus?.()
+    $('names-error').textContent='Add '+(!d.to.trim()&&!d.from.trim()?'both names':d.to.trim()?'your name':'their name')+'.'
+    return
+   }
+   save();edit(unfinished(d))
+  }
+  const ready=complete.slice(1,4).every(Boolean)
+  const label=ready&&complete[4]?'Review your gift':ready?'Write the letter':complete.slice(1,4).some(Boolean)?'Continue memories':'Add a memory'
+  const buttons='<div class="boarding-actions stack"><p id="lf-names-error" role="alert"></p><div class="row spread">'+btn('Back',home,'bare')+btn(label,onward,'hot','id="lf-go"')+'</div>'+
+   (site?'<div class="row spread"><span id="lf-saved" class="muted">'+(saved?'Draft saved in this browser':'Draft in this tab')+'</span>'+btn('Start over',()=>site.reset(),'bare')+'</div>':'')+'</div>'
+  let greet=0
+  shell(top+'<div class="boarding-studio">'+main+proof+option+buttons+'</div>'+end,'style',t=>{
+   const clock=instant?0:t,b=sin(clock*1.75)
+   const hop=instant||!greet?0:sin(PI*cap((performance.now()-greet)/540))
+   stage(0,clock,d.place)
+   balloon(127,280+7*b,.86,false)
+   lamp(224,144+b*4,.94)
+   oval(308,311,42,6,'#35153260')
+   oval(491,311,42,6,'#35153260')
+   pilot(308,312,2.2,hop>.08?'cheer':'idle')
+   pilot(491,312,2.2,hop>.45?'cheer':'idle',-1,true)
+   pet(401,312-14*hop,1.8,-1,hop>.1?'home':'idle')
+   stardust(400,140,clock,11,46,44)
+   pixelCharm(charms[d.item||0],400,139+5*b,45+5*hop,clock)
+  })
+  if(site)site.pricing(root)
+  dressing.mount()
+  function names(){
+   dressing.names()
+   updateCharmProof()
+   $('names').textContent='For '+(d.to.trim()||'someone special')+' · From '+(d.from.trim()||'you')
+   $('dest').textContent=places[d.place]+' · '+charms[d.item||0]+' '+(d.joke.trim()||charmLabels[d.item||0])
+  }
+  function cycle(delta){
+   d.place=(d.place+delta+places.length)%places.length
+   $('place').value=String(d.place)
+   greet=performance.now();names();save()
+  }
+  for(const k of ['to','from','joke','place']){
+   const input=$(k)
+   input.oninput=e=>{
+    d[k]=k==='place'?+e.target.value:e.target.value
+    if(k==='to'||k==='from'){
+     $('names-error').textContent=''
+     input.removeAttribute?.('aria-invalid')
+     if(d[k].length===1)greet=performance.now()
+    }else if(k==='place')greet=performance.now()
+    names();save()
+   }
+   if(k==='to'||k==='from')input.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing)return
+    e.preventDefault()
+    if(k==='to'&&!d.from.trim())$('from').focus()
+    else onward()
+   }
+  }
+  names();return
  }
  if(m){
  // A memory gets one game. Run the draw only when its writer locks it in.
  const asks=['What do you still picture?','What made you laugh?','What stayed with you?']
  const hints=['Add a detail only you two know.','What did they say or do?','Name a small kindness you remember.']
  const placeholders=['We were waiting for the last train when…','We were trying so hard not to laugh…','I still remember the way you…']
- const back=()=>edit(step)
+ const back=()=>edit(step,fromReview,openFields)
  let active=!!(m.fixed&&validMoment(m)), drawing=false
+ // Opening the fields (or only replacing a photo) must not remove a match.
+ let untouched=!!((openFields||notePads.has(m))&&active)
+ if(untouched)active=false
  let startTime=0, reel=[], winner=null, tick=-1
  const written=()=>m.body.trim().length>0
- const handpicked=()=>m.manual===true || (m.manual==null&&m.fixed&&games[m.id])
- const lead='<div class="stack moment-text"><div class="label">Memory '+step+' of 3</div><h2>'+asks[of]+'</h2><p class="muted">'+hints[of]+'</p>'
+ // Pending picks live only in the draft. Keep id unset until the writer
+ // locks the memory, so jumping to Review cannot skip the confirmation.
+ let pick=!active&&Number.isInteger(m.pick?.id)&&games[m.pick.id]?m.pick:null
+ if(untouched&&m.manual!==false)pick=draftPick(storyGame(m))
+ let offer=false,ranking=null
+ const handpicked=()=>!!(pick||(games[m.id]&&(m.manual===true||m.manual==null&&m.fixed)))
+ const lead='<div class="stack moment-text"><section class="stack entry-fields" id="lf-entry"><div class="label">Memory '+step+' of 3</div><h2>'+asks[of]+'</h2><p class="muted" id="lf-pick-hint">'+(pick?'Your pick · '+esc(pick.title):hints[of])+'</p>'
  const fields=field('loc','Name this stop (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+
-  '<label>Your memory<textarea id="lf-body" rows="5" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
- const tools='<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
+  '<label>Your memory<textarea id="lf-body" dir="auto" rows="4" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
+ const receipt='<section id="lf-receipt" tabindex="-1" hidden></section>'
+ const tools='</section>'+receipt+'<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
  const scene=()=>'<div class="postcard-scene">'+canvas()+'<div id="lf-draw-label" role="status">A game for '+esc(d.to||'your person')+'</div></div>'
  shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
  const box=$('panel'),area=$('body'),place=$('loc')
  function meter(){
-  const n=written()?m.body.trim().split(/\s+/).length:0
-  $('meter').textContent=(n===1?'1 word':n+' words')+' · '+(saved?'Saved':'In this tab')
+  const left=1100-m.body.length
+  $('meter').textContent=(notePads.has(m)?'Notes not added':written()||saved||writeProblem?draftLabel():'')+(left<=100&&!active?' · '+left+' characters left':'')
  }
  function scrollPanel(){
-  if(site&&root.clientWidth<=760)box.scrollIntoView({block:'start',behavior:instant?'instant':'smooth'})
+  if(site&&root.clientWidth<=760){
+   const panel=box.getBoundingClientRect()
+   // If both fit, let the writer see their sentence and the game together.
+   const printed=$('receipt')&&!$('receipt').hidden
+   const y=printed?$('receipt').getBoundingClientRect().top:panel.top
+   const target=printed&&panel.bottom-y<innerHeight-105?$('receipt'):box
+   target.scrollIntoView({block:'start',behavior:instant?'instant':'smooth'})
+  }
  }
  function nav(){
   const locked=active||drawing
   area.readOnly=place.readOnly=locked
-  $('tools').innerHTML=active?btn('Edit memory',unlock,'bare moment-link'):drawing?'':btn('Need an idea?',()=>{ideas();scrollPanel()},'bare moment-link','id="lf-openExample"')
-  $('next').innerHTML=btn('Back',()=>edit(step-1),'bare')+(locked?(drawing?'<span class="muted">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id="lf-lock"'))
+  const receipt=$('receipt')
+  $('entry').hidden=locked;receipt.hidden=!locked
+  if(locked){
+   receipt.hidden=false
+   const title=m.place.trim()||'Memory '+step
+   receipt.innerHTML='<div class="label">Stop '+step+' of 3</div><h2 dir="auto">'+esc(title)+'</h2>'+
+    illustrated(m,of,'<p class="writing" dir="auto">'+esc(m.body)+'</p>',true)
+  }
+  $('tools').innerHTML=active?btn('Edit memory',unlock,'bare moment-link'):drawing?'':btn(notePads.has(m)?'Resume notes':'Need an idea?',()=>{if(notePads.has(m))writing();else ideas();scrollPanel()},'bare moment-link','id="lf-openExample"')
+  if(untouched){
+   $('next').innerHTML=btn(fromReview?'Back to review':'Back to game',()=>edit(fromReview?5:step),'hot','id="lf-done"')
+   return
+  }
+  $('next').innerHTML=btn('Back',()=>edit(fromReview?5:step-1),'bare')+(locked?(drawing?'<span class="muted">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id="lf-lock"'))
  }
  function unlock(){
-  m.fixed=false;m.manual=false;m.feel=-1;m.id=-1;save()
-  back();$('body').focus()
+  edit(step,fromReview,true);$('body').focus()
  }
  function paintDraw(t){
   const a=instant?0:t
@@ -25940,28 +27018,38 @@ function edit(step=0){
   poly('#ffd765',287,55,313,55,300,73)
   if(progress>=.94)stardust(300,170,t,22,113,117)
  }
- function shortlist(){
-  const r=rank({...m,feel:-1},of)
-  const looks=studioRead(m),free=id=>games[id]&&!d.stops.some((p,i)=>i!==of&&sameScene(p,id,looks))
-  // For an abstract memory, pick a gentle scene even without an activity keyword.
-  const words=norms(m.body+' '+m.place)
-  const gentle=/\b(laugh|funny|joke|silly|smile)\b/.test(words)?[77,59,102]:
-    /\b(miss|distance|apart|phone|call)\b/.test(words)?[104,47,54]:
-    /\b(kind|hug|love|thank|care|comfort|proud|grateful|thanks)\b/.test(words)?[105,194,103,188]:
-    /\b(date|met|stranger|crush|together)\b/.test(words)?[70,186,103,93]:
-    [[32,93,188],[77,194,59],[105,203,103]][of]
-  const relevant=r.options.filter(a=>a.evidence||a.why!=='A different way to play').map(a=>a.g.id)
-  return [...new Set([r.choice,...relevant,...gentle,...r.options.map(a=>a.g.id),51,53,47,80,93,86,77,57,21])].filter(free).map(i=>storyGame({...m,id:i}))
+ function report(){return ranking??=rank({...m,feel:-1},of)}
+ function shortlist(){return matchingGames(m,of,d.stops,report())}
+ // An illustrated game is reconstructed from the words in every link.
+ // Only offer a title that reproduces the same art, and ask before editing it.
+ function confirmArt(){
+  if(!pick?.code||studioRead(m).get(pick.id)?.code===pick.code)return true
+  const name=[m.place,pick.topic].filter(Boolean).join(' · ')
+  const fits=name.length<=48&&studioRead({...m,place:name}).get(pick.id)?.code===pick.code
+  offer=true
+  const match=()=>{pick=null;delete m.pick;m.manual=false;save();$('pick-hint').textContent=hints[of];draw(false)}
+  const add=()=>{place.value=m.place=name;ranking=null;save();draw(false)}
+  formError('')
+  const note=fits?'Name this stop “'+name+'” to keep this game?':'Mention “'+pick.topic+'” in your memory or stop name to keep this game.'
+  const primary=fits?btn('Use this name',add,'hot'):btn('Edit words',()=>{offer=false;nav();area.focus()},'hot')
+  $('next').innerHTML='<div class="stack tight"><p id="lf-pick-note" tabindex="-1" role="status">'+esc(note)+'</p><div class="row">'+primary+btn('Match my words',match,'bare')+'</div></div>'
+  $('pick-note').focus()
+  return false
  }
  function draw(another){
   if(drawing)return
+  if(notePads.has(m)){formError('Add your notes first, or discard them.');writing();scrollPanel();return}
   if(!written()){formError('Write a memory first.');area.focus();return}
+  if(!handpicked()&&!/[\p{L}\p{N}]/u.test(m.body+' '+m.place)){
+   formError('Add a word so we can find a game.');area.focus();return
+  }
+  if(!another&&!confirmArt())return
   formError('')
   const choices=shortlist()
   if(another){
    let i=choices.findIndex(g=>g.id===m.id)
    winner=choices[(i+1)%choices.length]
-  }else winner=handpicked()&&games[m.id]?storyGame(m):choices[0]
+  }else winner=pick?storyGame({...m,id:pick.id}):choices[0]
   const manual=!!(another||handpicked())
   const others=choices.filter(g=>g.id!==winner.id)
   reel=[...others.slice(0,9).reverse(),winner,others[0]]
@@ -25973,6 +27061,7 @@ function edit(step=0){
   const finish=()=>{
    if(!box.isConnected||!drawing)return
    m.id=winner.id;m.fixed=true;m.manual=manual;m.feel=-1
+   delete m.pick;pick=null
    active=true;drawing=false;save();meter();nav();reveal(true)
    if(!instant)tune([69,73,76],.09)
   }
@@ -25982,15 +27071,39 @@ function edit(step=0){
  function set(g,copy=false){
   d=draft
   if(copy)m.body=g.example
-  m.id=g.id;m.fixed=written();m.manual=true;m.feel=-1;save();back()
+  delete m.pick
+  if(!written()||(g.look&&studioRead(m).get(g.id)?.code!==g.look.code))m.pick=draftPick(g)
+  m.id=m.pick?-1:g.id;m.fixed=!m.pick;m.manual=true;m.feel=-1;save();back()
+ }
+ function ticketLabel(){
+  if(handpicked())return 'Your pick'
+  const r=report(),hit=r.options.find(a=>a.g.id===m.id&&a.evidence)
+  if(!hit||r.choice!==m.id||hit.why.startsWith('A new game in '))return 'A suggestion'
+  if(hit.why==='Made from your words')return 'Made from your words'
+  // Only quote text the writer actually used. Ranking can return a normalized
+  // term, an inferred scene or a translation that isn't in the original.
+  for(const [,key] of hit.why.matchAll(/“([^”]+)”/gu)){
+   const wanted=norms(key),size=wanted.split(' ').length
+   for(const text of [m.body,m.place]){
+    if(/^\p{Script=Han}{1,12}$/u.test(key)&&text.includes(key))return 'From “'+key+'”'
+    const tokens=[...text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}’']*/gu)]
+    const joined=tokens.find(t=>t[0].length<=24&&norms(t[0])===wanted.replaceAll(' ',''))
+    if(joined)return 'From “'+joined[0]+'”'
+    for(let i=0;i+size<=tokens.length;i++){
+     const last=tokens[i+size-1],part=text.slice(tokens[i].index,last.index+last[0].length)
+     if(part.length<=24&&!/[\r\n]/.test(part)&&norms(part)===wanted)return 'From “'+part+'”'
+    }
+   }
+  }
+  return 'Best match'
  }
  function reveal(fresh=false){
   painting=null;cv=null;thumbs=[]
   const g=storyGame(m)
-  const play=()=>trial({...g,example:m.body},back,()=>set(g),m)
-  box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+(handpicked()?'Your pick':'Best match')+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
+  const play=()=>trial({...g,example:m.body},back,back,m,fromReview?'Back to editor':'Back to memory')
+  box.innerHTML='<article class="match-ticket'+(fresh?' just-drawn':'')+'"><div class="match-title" role="status">'+token(g,true)+'<div><div class="label">'+esc(ticketLabel())+'</div><h3>'+esc(g.title)+'</h3></div></div>'+
    btn(cover(g,of)+'<span>▶ &nbsp; Play game</span>',play,'try-match','aria-label="Play '+esc(g.title)+'"')+
-   (g.detail&&(g.story!==games[g.id].story||g.id===64)?'<p class="match-story">'+esc(g.story)+'</p>':'')+'<p class="muted">'+esc(quickCue(g))+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(step===3?'Write the letter':'Next memory',()=>edit(step+1),'hot','id="lf-continue"')+'</div></article>'
+   (g.detail&&(g.story!==games[g.id].story||g.id===64)?'<p class="match-story">'+esc(g.story)+'</p>':'')+'<p class="muted">'+esc(quickCue(g))+'</p><div class="row spread">'+btn('Change game',change,'bare moment-link')+btn(fromReview?'Back to review':step===3?'Write the letter':'Next memory',()=>edit(fromReview?5:step+1),'hot','id="lf-continue"')+'</div></article>'
   fillTokens();previews(box)
   if(fresh){$('continue').focus({preventScroll:true});scrollPanel()}
  }
@@ -26004,7 +27117,24 @@ function edit(step=0){
  }
  let pending=0,searchTerm='',offset=0
  function writing(){
- pending++;thumbs=[];let el=$('panel');el.innerHTML='<div class="paper stack"><div class="row spread"><h3>Build a memory</h3>'+btn('Close',back,'bare')+'</div><p class="muted">Try one sentence each.</p>'+['Where were you? What could you hear, smell or see?','What did they do or say? Keep the exact words if you remember them.','Why do you remember it now?'].map((v,i)=>'<label>'+v+'<textarea id="lf-bit'+i+'" rows="3" maxlength="330" placeholder="'+['We missed the bus outside the bakery. I could smell cinnamon through the vent.','You held up a paper bag and said, “Good. We have time for another one.”','I wish I could miss that bus with you again.'][i]+'"></textarea></label>').join('')+btn('Add to my memory',()=>{let words=[0,1,2].map(i=>$('bit'+i).value.trim()).filter(Boolean).join(' ');if(!words)return formError('Fill in one part to get started.');let val=[m.body.trim(),words].filter(Boolean).join(' ');if(val.length>1100)return formError('Shorten the scene by '+(val.length-1100)+' characters.');m.body=val;m.fixed=false;m.id=-1;m.manual=false;save();back()},'green')+'</div>';
+ pending++;thumbs=[];let el=$('panel');el.innerHTML='<div class="paper stack"><div class="row spread"><h3>Build a memory</h3>'+btn('Close',leave,'bare')+'</div><p class="muted">Notes stay in this tab until you add them.</p>'+['Where were you? What could you hear, smell or see?','What did they do or say? Keep the exact words if you remember them.','Why do you remember it now?'].map((v,i)=>'<label>'+v+'<textarea id="lf-bit'+i+'" rows="3" maxlength="330" placeholder="'+['We missed the bus outside the bakery. I could smell cinnamon through the vent.','You held up a paper bag and said, “Good. We have time for another one.”','I wish I could miss that bus with you again.'][i]+'"></textarea></label>').join('')+btn('Add to my memory',()=>{let words=[0,1,2].map(i=>$('bit'+i).value.trim()).filter(Boolean).join(' ');if(!words)return formError('Fill in one part to get started.');let val=[m.body.trim(),words].filter(Boolean).join(' ');if(val.length>1100)return formError('Shorten the scene by '+(val.length-1100)+' characters.');notePads.delete(m);m.body=val;m.fixed=false;m.id=-1;m.manual=!!pick
+ if(pick)m.pick=pick
+ save();back()},'green')+'</div>';
+ function leave(){
+  if(notePads.has(m)&&!confirm('Discard these notes? Your memory will stay as it is.'))return
+  notePads.delete(m);warnOnLeave();back()
+ }
+ function notes(){
+  const values=[0,1,2].map(i=>$('bit'+i).value)
+  if(values.some(v=>v.trim()))notePads.set(m,values);else notePads.delete(m)
+  meter();warnOnLeave()
+  if($('openExample'))$('openExample').textContent=notePads.has(m)?'Resume notes':'Need an idea?'
+ }
+ for(let i=0;i<3;i++){
+  const area=$('bit'+i)
+  area.value=notePads.get(m)?.[i]||''
+  area.oninput=notes
+ }
  $('bit0').focus()
  }
 
@@ -26027,24 +27157,107 @@ function edit(step=0){
 
  function changed(){
   if(active||drawing)return
-  formError('');m.body=area.value;m.place=place.value
+  formError('')
+  if(untouched&&area.value===m.body&&place.value===m.place)return
+  if(untouched){
+   untouched=false
+   if(pick)m.pick=pick
+   m.fixed=false;m.manual=!!pick;m.feel=-1;m.id=-1
+   nav()
+  }
+  m.body=area.value;m.place=place.value
   if(!handpicked())m.id=-1
+  ranking=null
+  if(offer){offer=false;nav()}
   save();meter()
  }
  area.oninput=place.oninput=changed
- meter();nav();photoEditor(m,of,meter)
- if(active)reveal()
+ meter();nav();if(!active)photoEditor(m,of,meter);if(notePads.has(m))writing()
+ if(active)reveal(true)
  return
  }
  if(step===4){
- shell(top+'<div class="studio wide"><div class="stack"><h2>A letter for '+esc(d.to||'them')+'</h2><label>Your message<textarea id="lf-letter" class="linepaper" maxlength="5000" rows="9" placeholder="There’s something I never told you about that day…">'+esc(d.note)+'</textarea></label>'+printField+'</div><details class="paper"><summary style="cursor:pointer">Need a first line?</summary><div class="stack"><p class="muted">Tap to add.</p>'+['I didn’t tell you at the time, but ','Of all the things we did together, I hope we never stop ','When you get here, the first thing I want to do is '].map(t=>btn(esc(t)+'…',()=>{let el=$('letter');el.value=(el.value+(el.value?'\n\n':'')+t).slice(0,5000);d.note=el.value;save();el.focus()},'bare')).join('')+'</div></details></div><div class="row spread">'+btn('Back',()=>edit(3)) +btn('Review the flight',()=>edit(5),'hot')+'</div>'+end,'letter');photoEditor(d,3);$('letter').oninput=e=>{d.note=e.target.value;save()};return
+  const signedBy='<h3 class="signature" dir="auto">'+esc(d.from.trim()||'Your name')+'</h3>'
+  const hint=d.stops.find(s=>s.place.trim())?.place.trim()
+  const starters=['I still think about '+(hint||'the day we')+'…','One thing I never told you…','Next time, let’s…']
+  function insert(t){
+   const field=$('letter'),start=field.selectionStart??field.value.length
+   const add=(start&&!/\s/.test(field.value[start-1])?'\n\n':'')+t.replace(/…$/,'')+' '
+   if(field.value.length+add.length>5000){formError('No room for that line. Shorten the letter first.');return}
+   field.setRangeText(add,start,start,'end');$('ideas').open=false
+   field.focus();write()
+  }
+  const seeds='<details class="starters" id="lf-ideas"><summary>Need a first line?</summary><div class="stack tight">'+starters.map(t=>btn(esc(t),()=>insert(t),'bare')).join('')+'</div></details>'
+  const letter='<div class="stack tight sheet"><div class="letterhead"><label for="lf-letter">Your letter</label>'+letterStamp()+'</div><textarea id="lf-letter" class="linepaper" dir="auto" maxlength="5000" rows="7" placeholder="I wish we could do that day all over again…">'+esc(d.note)+'</textarea>'+signedBy+
+   '<p id="lf-signoff" class="muted">Your name appears at the end.</p></div>'
+  const peek='<div class="letter-fold" id="lf-folded" hidden><article class="letter"><div id="lf-paper-photo"></div><p id="lf-written" class="writing" dir="auto"></p>'+signedBy+'</article></div>'
+  const footer='<div class="row spread">'+btn('Back',()=>edit(3),'bare')+btn('Review your gift',()=>{if(!d.note.trim()){$('letter').focus?.();formError('Write a few words for them.');return}edit(5)},'hot')+'</div>'
+  shell(top+'<div class="send-off"><div class="row spread"><h2>For '+esc(d.to.trim()||'them')+'</h2>'+
+   btn('Read it back',toggle,'letter-toggle','id="lf-readback" aria-controls="lf-folded" aria-expanded="false"')+'</div><div class="stack tight" id="lf-writing">'+letter+seeds+'</div>'+peek+printField+'<div id="lf-count" class="muted"></div>'+footer+'</div>'+end,'letter')
+  function signature(){
+   const signed=alreadySigned(d)
+   $('signoff').textContent=signed?'Already signed.':'Your name appears at the end.'
+   for(const sig of root.querySelectorAll('.send-off .signature'))sig.hidden=signed
+  }
+  function meter(){
+   const count=5000-d.note.length
+   $('count').textContent=draftLabel()+(count<=250?' · '+count+' characters left':'')
+  }
+  function write(){
+   d.note=$('letter').value;save();formError('');meter();signature()
+   $('readback').disabled=!d.note.trim()
+  }
+  function toggle(){
+   const read=$('folded').hidden
+   $('paper-photo').innerHTML=read?printPhoto(d,3):''
+   $('prints').hidden=read
+   $('written').textContent=d.note
+   $('folded').hidden=!read;$('writing').hidden=read
+   $('readback').textContent=read?'Keep writing':'Read it back'
+   $('readback').setAttribute('aria-expanded',String(read))
+   if(!read){$('letter').focus();signStamp(!!d.note.trim())}
+  }
+  photoEditor(d,3,meter)
+  $('letter').oninput=write;signStamp(!!d.note.trim());signature()
+  $('letter').onchange=()=>signStamp(!!d.note.trim())
+  $('readback').disabled=!d.note.trim();meter();return
  }
- const missing=!d.to.trim()||!d.from.trim()?0:d.stops.some(m=>!validMoment(m))?1+d.stops.findIndex(m=>!validMoment(m)):!d.note.trim()?4:-1;
- shell(top+'<h2>Review your gift</h2><p>'+esc(d.from||'You')+' to '+esc(d.to||'…')+' · '+places[d.place]+'</p>'+(site&&missing<0?'<section id="lf-sharing" class="paper stack"></section>':'')+d.stops.map((m,i)=>'<div class="paper stack tight"><div class="row spread"><h3>'+(i+1)+' · '+esc(m.place||(m.body.trim()?'Memory '+(i+1):'Add a memory'))+'</h3><div class="mini">'+(i>0?btn('Move up',()=>{[d.stops[i-1],d.stops[i]]=[d.stops[i],d.stops[i-1]];save();edit(5)}):'')+btn('Edit',()=>edit(i+1))+'</div></div>'+illustrated(m,i,'<p>'+esc(m.body)+'</p>',true)+'<b>'+esc(storyGame(m)?.title||'Choose a game')+'</b></div>').join('')+'<div class="paper stack tight"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4))+'</div>'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>',true)+'</div>'+(missing>=0?btn(['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter'][missing],()=>edit(missing),'hot'):site?'':'<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">Plays offline. Anyone with the file can see your memories, photos and letter.</p>')+'<p id="lf-export" role="status"></p>'+end,'review')
- if(site&&missing<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
+ const next=unfinished(d),missing=next<5?next:-1
+ const labelsMissing=['Add names','Finish memory one','Finish memory two','Finish memory three','Write a letter']
+ function swap(i,j){
+  const lock=d.stops[i]
+  d.stops[i]=d.stops[j];d.stops[j]=lock;save()
+  edit(5)
+  const target=$('review-'+j)
+  target?.focus?.({preventScroll:true})
+  target?.scrollIntoView?.({block:'nearest',behavior:'instant'})
+  if($('order'))$('order').textContent='Moved to stop '+(j+1)
+ }
+ const leg=(m,i)=>{
+  const game=complete[i+1]?storyGame(m):null
+  const title=m.place.trim()||('Memory '+(i+1))
+  const command=btn('Edit',()=>edit(i+1,true),'bare','aria-label="Edit stop '+(i+1)+'"')
+  const move=(label,j)=>btn(label,()=>swap(i,j),'bare','aria-label="'+label+' · Stop '+(i+1)+'"')
+  const used=s=>s.body.trim()||s.place.trim()||s.pick||s.photo
+  const order=!used(m)?'':(i?move('Move up',i-1):'')+(i<2?move('Move down',i+1):'')
+  const test=()=>trial(game,()=>edit(5),()=>edit(5),m,'Back to review')
+  const stamp=game?token(game,true):'<span class="unlit" aria-hidden="true">'+(i+1)+'</span>'
+  const gameLabel=game?'<b>'+esc(game.title)+'</b>':'<b class="absent">'+(m.body.trim()?'Choose a game':'Add a memory')+'</b>'
+  return '<article class="script-stop" tabindex="-1" id="lf-review-'+i+'"><div class="row spread"><div class="seal">'+stamp+'<div><div class="label">Stop '+(i+1)+'</div><h3 dir="auto">'+esc(title)+'</h3></div></div>'+command+'</div>'+
+   illustrated(m,i,'<p dir="auto" class="memory-line">'+esc(m.body)+'</p>',true)+
+   '<div class="stop-footer"><div class="test-leg">'+gameLabel+(game?btn('Play',test,'','aria-label="Play '+esc(game.title)+'"'):'')+'</div><div class="move-leg">'+order+'</div></div></article>'
+ }
+ const title='<div class="review-intro">'+letterStamp()+'<div><h2>Review your gift</h2><p class="muted" dir="auto">'+esc(d.from.trim()||'You')+' to '+esc(d.to.trim()||'…')+' · '+esc(places[d.place])+'</p></div>'+btn('Change names &amp; looks',()=>edit(0),'bare')+'</div>'
+ const pendingNotes=d.stops.findIndex(s=>notePads.has(s))
+ const needs=pendingNotes>=0?btn('Review notes for stop '+(pendingNotes+1),()=>{edit(pendingNotes+1,true,true)},'hot'):missing>=0?btn(labelsMissing[missing],()=>edit(missing),'hot'):''
+ const reviewLetter='<article class="script-stop last"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4),'bare','aria-label="Edit letter"')+'</div>'+
+  illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>',true)+(d.note.trim()?(alreadySigned(d)?'':'<h3 class="signature" dir="auto">'+esc(d.from)+'</h3>'):'<b class="absent">Write a letter</b>')+'</article>'
+ const share=missing>=0||pendingNotes>=0?'':site?'<section id="lf-sharing" class="paper stack"></section>':
+  '<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">Plays offline. Anyone with the file can see your memories, photos and letter.</p>'
+ shell(top+'<div class="itinerary-check">'+title+needs+'<span class="quiet-readout" role="status" id="lf-order"></span>'+d.stops.map(leg).join('')+reviewLetter+share+'<p id="lf-export" role="status"></p></div>'+end,'review')
+ signStamp(!!d.note.trim())
+ if(site&&missing<0&&pendingNotes<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
 }
-
-
 
 function bunting(t){
  const {x,y,w}=view;
@@ -26505,6 +27718,14 @@ function vignette(g,elapsed,finish=false){
  pet(122+q*46,Y-2-abs(sin(t*5))*4,1.52,1,run?'run':'sit')
  if(!instant&&t<.72)fogPass(t,.5+t/.72*.5,!!(route&&route.n!==1))
 }
+// A small enamel pin can turn from the sender's keepsake into an earned
+// star, or from the heart into their keepsake as the envelope opens.
+function turnPin(a,b,x,y,size,t,progress,tilt=0){
+ const flip=instant?1:smooth((progress-.26)/.48)
+ c.save();c.translate(x,y);c.scale(max(.1,abs(cos(PI*flip))),1)
+ keepsake(c,flip<.5?a:b,0,0,size,t,tilt)
+ c.restore()
+}
 function landing(elapsed,letter=false,carry=0){
  // Continue the reunion without skipping the last second of the sky when
  // the letter opens. Early opens start with all ten star slots settled.
@@ -26571,7 +27792,8 @@ function landing(elapsed,letter=false,carry=0){
     const a=i*PI/4+t*.24,r=24+10*reveal+sin(t*2+i)*2
     pin(304+r*cos(a),Y+r*.74*sin(a),1.9+sin(i+t*2),'#ffeda2')
    }
-   keepsake(c,'♥',304,Y,34*reveal,t,.035*sin(t*1.7))
+   if(letter&&d.item&&charms[d.item])turnPin('♥',charms[d.item],304,Y,34*reveal,t,reading,.035*sin(t*1.7))
+   else keepsake(c,'♥',304,Y,34*reveal,t,.035*sin(t*1.7))
    c.restore()
   }
   if(touch>0){
@@ -26603,7 +27825,10 @@ function starStrip(letter=false){
  if(letter)return '<span class="home-stars"><span aria-hidden="true">✦</span> '+(n===1?'One star':n+' stars')+' came home with you.</span>' 
  const label=n+' of 10 stars'
  return '<div class="flight-score" aria-label="'+label+'"><span aria-hidden="true">'+
-  Array.from({length:10},(_,i)=>'<i class="'+(i<n?'lit':'')+'">★</i>').join('')+
+  // Show the two actual flight records. Skipping the first flight should
+  // leave its five places empty, even with a perfect second flight.
+  Array.from({length:10},(_,i)=>i%5<route.haul[floor(i/5)]?
+   '<i class="lit"><canvas data-catch="0" width="64" height="64"></canvas></i>':'<i>✦</i>').join('')+
   '</span><b>'+label+'</b></div>'
 }
 function skylineStars(t,letter,reading){
@@ -26670,7 +27895,7 @@ function crossing(n,retry=false){
  let reachedAt=null,held=null,resumeY=null,seen=0,done=false,paused=false,shownTip=''
  const goal=item?'Fly through 5 rings':'Catch 5 stars'
  const steerHint='Tap or drag to begin · ↑ ↓'
- const approach=d.joke?charms[item]+' '+d.joke:goal
+ const approach=item?'Fly through the rings for stars':goal
  const controls=()=>btn('Pause',pause,'','id="lf-flightpause"')+btn('Reset',()=>crossing(n,true))
  // Optional throughout, including the map, a paused flight and the return.
  // Only the collected portion is retained when the player chooses to skip.
@@ -26699,8 +27924,8 @@ function crossing(n,retry=false){
  function scoreLine(){
   const best=route.haul?.[n-1]||0
   if(done&&best>f.score)return f.score+' this flight · Best '+best+' of 5 stars'
-  if(done&&!f.score)return 'Next memory ready'
-  return f.score+' of 5 stars'
+  if(done&&!f.score)return collected()?(collected()===1?'One star':collected()+' stars')+' saved':'Next memory ready'
+  return f.score+' of 5 stars'+(done&&n===2&&route.haul[0]?' · '+collected()+' total':'')
  }
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
@@ -26832,7 +28057,9 @@ function crossing(n,retry=false){
     const Y=mix(a.height,24,1-(1-u)**2)+sin(PI*u)*6
     if(j){pin(X,Y,(7-j)*.92,j%2?pale:gold);continue}
     glow(X,Y,25,'#ffae38')
-    pixelCharm('⭐',X,Y,32+14*sin(PI*u)-7*u,t)
+    const size=32+14*sin(PI*u)-7*u
+    if(item)turnPin(charms[item],'⭐',X,Y,size,t,u)
+    else pixelCharm('⭐',X,Y,size,t)
    }
   }
  }
@@ -26903,11 +28130,13 @@ function crossing(n,retry=false){
       rect(X+side*23-7,h-1,14,3,'#a5ffea')
      }
     }
+    const small=cv.clientWidth<500
     if(length>89)for(let j=0;j<=10;j++){
      const u=(j+(instant?0:(1-(clock*1.6)%1)))/11
      // Trace the crossing height, curving just the far end toward the moving ring.
      const xx=X+45+u*(length-87),h=Y+smooth((xx-X)/length)*diff+smooth((u-.68)/.32)*(nearest.y-nearest.crossY)
-     dot(xx,h,2.3,'#53214277');dot(xx,h,1.52,alignedFor(nearest)?'#88ffe9':'#fff5ba')
+     dot(xx,h,small?3.9:2.3,small?'#532142cc':'#53214277')
+     dot(xx,h,small?2.55:1.52,alignedFor(nearest)?'#88ffe9':'#fff5ba')
     }
     // Correct the selected altitude, even while the balloon is still catching up.
     const correction=nearest.crossY-f.goal
@@ -26940,7 +28169,7 @@ function crossing(n,retry=false){
    // Keep a low ring visible while the pilot decides where to steer.
    const low=f.tokens.some(a=>!a.got&&!a.miss&&a.x>152&&a.x<516&&a.y>216)
    const top=low?56:260
-   railSign(196,top,276,51);text(paused?'Tap to resume':goal,334,top+25,21,'#fff8db')
+   railSign(196,top,276,51);text(paused?'Tap to resume':goal,334,top+25,cv.clientWidth<500?24:21,'#fff8db')
   }
   if(!done)starMeter(clock)
   if(done&&!instant&&t-reachedAt>.82)fogPass(t,(t-reachedAt-.82)/1.14,night,true)
@@ -26954,17 +28183,17 @@ const firstAction={
  0:"Hold to aim. Release to shoot.",
  1:"Tap to pitch. Swing on gold.",
  2:"Drag to aim. Release to putt.",
- 3:"Release when the keeper moves away.",
- 4:"Slide to meet the landing mark.",
+ 3:"Hold inside the gold ring.",
+ 4:"Tap to serve.",
  5:"Swipe up the lane to bowl.",
- 6:"Hold at the target. Release when both lines meet.",
+ 6:"Hold as the line crosses gold.",
  7:"Tap to launch. Rub left and right.",
  8:"Tap for white hurdles. Hold for red.",
  9:"Drag between the flags.",
  10:"Alternate pedals on gold.",
  11:"Block high or low. Strike on the ring.",
  12:"Tap holds to climb. + restores grip.",
- 13:"Slide to aim. Release on mint.",
+ 13:"Slide the gold knob to aim.",
  14:"Hold to flip. Release on gold.",
  15:"Tap the falling ball inside gold.",
  16:"Hold on green. Release on red.",
@@ -26997,25 +28226,25 @@ const firstAction={
  43:"Jump one pearl at a time. Leave one.",
  44:"Paint connected squares to match each clue.",
  45:"Swap numbers. Make every line total 15.",
- 46:"Tap colors to grow the star patch.",
- 47:"Tap mirrors to aim at the star.",
- 48:"Set the dials. Check your guess.",
- 49:"Use all four tickets to make 29.",
- 50:"Tap two jars to stack matching colors.",
- 51:"Tap the matching key on the gold line.",
+ 46:"Grow the star patch in 8 pours.",
+ 47:"Turn the mirrors. Light the star.",
+ 48:"Tap the dials. Check 3 different digits.",
+ 49:"Make 29. Use all 4 tickets.",
+ 50:"Tap a jar, then a lit rim. Sort by color.",
+ 51:"Tap the key when its note reaches gold.",
  52:"Tap center or rim when the rings meet.",
- 53:"Repeat the bells in order.",
- 54:"Slide the dial to match the waves.",
- 55:"Tap beads to stars. Sweep left to right.",
- 56:"Trace the gold groove along the arrows.",
+ 53:"Watch the numbers. Tap the same bells.",
+ 54:"Hold and slide. Keep gold inside white.",
+ 55:"Tap strings to match stars. Swipe across.",
+ 56:"Drag around the gold ring with the arrows.",
  57:"Tap two to find a pair.",
  58:"Count every flash. Pick the total.",
  59:"Tap the cup hiding the sugar.",
  60:"Tap the four differences.",
- 61:"Tap the missing item, then the case.",
- 62:"Keep the moon inside the frame.",
+ 61:"Remember the souvenirs.",
+ 62:"Hold and follow the moon.",
  63:"Tap each word’s first and last letters.",
- 64:"Tap the words in the original order.",
+ 64:"Read the line, then mix it up.",
  65:"Tap letters to solve the clue.",
  66:"Start with MOON. Link last letter to first.",
  67:"Tap a blank, then its letter.",
@@ -27025,14 +28254,14 @@ const firstAction={
  71:"Tap to flip. Move the pan underneath.",
  72:"Tap flavors in ticket order.",
  73:"Trace the spiral. Tap six circles.",
- 74:"Pick a bowl. Tap the matching diner.",
- 75:"Follow the star. Reverse each lap.",
- 76:"Swipe across each dotted line.",
+ 74:"Tap the matching item below.",
+ 75:"Drag the spoon clockwise.",
+ 76:"Swipe along the dotted line.",
  77:"Tap all four friends, then Snap.",
  78:"Drag bands to the guides. Center the flowers.",
- 79:"Pick one color. Drag another onto the star.",
+ 79:"Mix the shade below the star.",
  80:"Tap the gold tip, then the center.",
- 81:"Drag a gear between its neighbors.",
+ 81:"Drag a gear into the gap.",
  82:"Hold a star to aim. Release to light its neighbors.",
  83:"Tap matching holes on opposite sides.",
  84:"Hold over a pearl. Avoid the ice.",
@@ -27059,8 +28288,8 @@ const firstAction={
  105:"Warm a patch. Its neighbors cool.",
  106:"Throw, then tap on green.",
  107:"Drag the sight above your finger.",
- 108:"Swipe toward gold on the bounce.",
- 109:"Release over the float. Tap to tuck.",
+ 108:"Tap to serve.",
+ 109:"Hold to aim for the striped float.",
  110:"Hold to rise. Release to slide down.",
  111:"Drag through a bell. Tap to catch.",
  112:"Tap a gap. Hold Run to cross.",
@@ -27072,18 +28301,18 @@ const firstAction={
  118:"Hold on mint. Release on gold.",
  119:"Tap below the rope to center the bead.",
  120:"Trace from gold through the white beads.",
- 121:"Drag to aim. Release toward the basket.",
- 122:"Tap on gold. Hold for doubles.",
- 123:"Hold your lane through the star.",
+ 121:"Tap a clear spot inside the circle.",
+ 122:"Tap to start the ropes.",
+ 123:"Hold Inside or Outside below the track.",
  124:"Drag the baton. Release on the glow.",
  125:"Turn the sail into the mint arc.",
  126:"Tap the belt when the bun reaches the sticks.",
  127:"Hold to cool. Keep the needle in mint.",
- 128:"Tap the top noodle to lift it.",
+ 128:"Tap an uncovered noodle at the rim.",
  129:"Tap to drop each layer into the guide.",
  130:"Drag the coals. Tap to flip.",
  131:"Press bubbles from largest to smallest.",
- 132:"Drag slowly to the mint star.",
+ 132:"Drag the cup slowly to the star.",
  133:"Connect three matching sweets without diagonals.",
  134:"Tap a roll, then a square. Avoid repeats.",
  135:"Tap pastries to balance the scales.",
@@ -27099,7 +28328,7 @@ const firstAction={
  145:"Pull down and left. Release on mint.",
  146:"Tap two seats to match the ticket.",
  147:"Hold to speed up. Cross signs in mint.",
- 148:"Raise for boats. Lower for cars.",
+ 148:"Tap “Lift bridge” for the boat.",
  149:"Move both travelers onto their marks.",
  150:"Hold to tiptoe. Release on amber.",
  151:"Stamp matches. Tap Fix for errors.",
@@ -27119,15 +28348,15 @@ const firstAction={
  165:"Swap towers to match both views.",
  166:"Tap two fireflies blinking together.",
  167:"Drag a slope from cloud to pot.",
- 168:"Tap nearby squares to gather ducklings.",
- 169:"Tap to switch tracks. Avoid thorns.",
+ 168:"Tap next to the lead duck.",
+ 169:"Tap to start rolling.",
  170:"Tap the bat. Pick the revealed mangoes.",
- 171:"Drag the flock to fit the gap.",
+ 171:"Tap a gold star to turn the flock.",
  172:"Start at the star. Copy in one stroke.",
  173:"Tap dots to copy the small snowflake.",
  174:"Push the fruit onto the saucers.",
  175:"Move owls to balance the perches.",
- 176:"Swipe to catch stars. Avoid rocks.",
+ 176:"Swipe through two stars at once.",
  177:"Plan a loop with arrows. Tap Go.",
  178:"Tap frogs to swap sides.",
  179:"Hold to trap both blue jellies. Avoid red.",
@@ -27148,15 +28377,15 @@ const firstAction={
  194:"Place hearts to match the numbers.",
  195:"Match domino ends from 1 to 6.",
  196:"Tap how many to take. Take the last one.",
- 197:"Pick the lighter side or the spares.",
+ 197:"Drag higher bags to the basket.",
  198:"Hold to roll. Release to brake.",
  199:"Slide sofas to free the pink one.",
  200:"Drag the matching sock into the basket.",
- 201:"Tap to set the beats. Tap Toss.",
+ 201:"Tap Launch to set a cap’s beat.",
  202:"Tap three gifts that match both clues.",
  203:"Hold to turn. Release just before the star.",
  204:"Tap pieces to fill the gold slots.",
- 205:"Tap balloons from highest to lowest."
+ 205:"Tap balloon 5 first."
 }
 function quickCue(g){
  if(g.tip)return g.tip
@@ -27170,7 +28399,7 @@ function instructions(g,intro=false){
   (keys?'<p class="muted">'+keys+'</p>':'')+
   (intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'
 }
-function coach(g){
+function coach(g,solo=false){
  let state,T=0,count=0,point=null,marker=null,glowT=-1,pending=false;
  const plans=[
  [[.56,182,258,182,258,1.02],[3.4,182,258,182,258,.51]],
@@ -27211,9 +28440,12 @@ function coach(g){
  [[.55,144,280],[1.89,144,280],[2.47,248,280],[3.05,352,280],[3.63,248,280],[4.21,456,280],[4.79,352,280],[5.37,248,280],[5.95,144,280]],
  [[.58,300,192],[1.45,300,192],[2.67,400,193],[3.89,300,192],[5.11,300,192]],
  [[3.23,120,164],[3.91,360,164],[4.62,240,164]],
- [[.56,300,232,200,232,.67],[1.33,200,232,200,232,1.26],[2.74,200,232,441,232,.8],[3.65,441,232,427,232,.62]],
+ // Hold through both locks, tracking the drift of the second frequency.
+ [[.53,300,230,415,230,3.9,[267,233,200,200,200,200,200,200,200,200,200,254,316,377,436,439,441,441,440,438,435,432,428,423,418].map(x=>[x,230])]],
  [[.55,215,187],[1.06,215,187],[1.54,300,265],[2.03,470,191],[2.57,470,191],[3.23,130,175,475,175,1.05]],
- [[.5,300,63,384,98,.36],[.94,384,98,419,182,.36],[1.38,419,182,384,266,.36],[1.82,384,266,300,301,.36],[2.26,300,301,216,266,.36],[2.7,216,266,181,182,.36],[3.14,181,182,216,98,.36],[3.58,216,98,300,63,.36]],
+ // One continuous turn, then show the reversal at the smaller groove.
+ [[.52,300,63,300,63,3.24,Array.from({length:23},(_,k)=>[300+119*sin((k+1)*PI/12),182-119*cos((k+1)*PI/12)])],
+  [4.24,300,103,300,261,1.55,Array.from({length:11},(_,k)=>[300-79*sin((k+1)*PI/12),182-79*cos((k+1)*PI/12)])]],
  [[2.2,-1,-1],[3.05,-1,-1],[4.25,-1,-1],[5.1,-1,-1]],
  [[4.56,-1,-1]],[[4.96,-1,-1]],[[1.53,-1,-1],[3.33,-1,-1]],
  [[2.25,300,280],[3.66,-1,-1,301,155,.91]],[[.51,355,235,464,281,1.43,[[416,271]]]],
@@ -27271,6 +28503,11 @@ function coach(g){
   g.id===43?[[.67,80.5,301],[1.81,171.5,137],[3.34,217,55],[4.61,126,219]]:
   g.id===44?[[.65,138,237],[1.43,211,237],[2.21,284,237],[2.99,357,237],[4.4,211,103]]:
   g.id===45?[[.64,114,93],[1.9,114,178],[3.29,203,93],[4.51,292,178]]:
+  g.id===46?[[.62,264,293],[2.24,76,293],[3.82,170,293],[5.21,264,293]]:
+  g.id===47?[[.63,181,288],[2.08,181,216],[3.55,325,216],[5.08,325,144]]:
+  g.id===48?[[.62,217,100],[1.56,327,100],[2.36,327,100],[3.46,329,215]]:
+  g.id===49?[[.62,76,186],[1.85,101,286],[3.05,170,186],[4.54,333,286]]:
+  g.id===50?[[.62,61,177],[1.83,295,177],[3.14,139,177],[4.46,295,177]]:
   paired?[[.6,516,194],[1.57,-1,-1],[2.4,-1,-1],[3.32,516,194],[4.27,-1,-1],[5.12,-1,-1]]:
   [[.6,516,194],[1.57,-1,-1],[2.64,516,194],[3.62,-1,-1]]
  const events=g.demo?g.demo.slice():g.id<34?plans[g.id]:g.id>=51?stage2[g.id-51]:puzzleSteps
@@ -27285,15 +28522,23 @@ function coach(g){
  const init=()=>{T=0;count=0;pending=false;glowT=-1;marker=null;point=null;let api=gameAPI({fx,tone:()=>{}});api.showHint=(x,y)=>{marker=[x,y]};state=g.build(api)};
  init();
  return function(t,dt){
- if(t<4.7||instant){vignette(g,t);return}
+ // Show the actual puzzle in reduced motion. Do not feed time, cues or
+ // input into a frozen board. Leave the gift a short establishing shot.
+ if(instant){
+  stage(g.id,0);rect(0,0,600,360,'#2a13342e')
+  c.save();state.draw(0,0);c.restore();return
+ }
+ const lead=solo?0:1.15
+ if(t<lead){vignette(g,t);return}
+ const age=t-lead
  if(T>({20:5,21:3.9,24:3.7,31:5.55,97:5.6,108:5.65,110:5.45,122:5.38,169:5.66}[g.id]||6.25)){init()}
  // Keep the first gesture clear of the opening dissolve.
  // Tap-only illustrated previews can advance between taps on sparse displays.
  // Stop precisely at each contact. Drags and timed challenges retain small steps.
  if((g.id>=34&&g.id<=50)||(g.id>=146&&g.id<=205&&g.timed===false&&!events.some(e=>e[5]))){
   const next=events[count]
-  dt=min(.17,dt,next&&!pending?max(0,next[0]-T):.17,max(0,t-5.57))
- }else dt=min(g.id>=51&&g.id<=54?.105:.049,dt,max(0,t-5.57))
+  dt=min(.17,dt,next&&!pending?max(0,next[0]-T):.17,max(0,age-(solo?.08:.34)))
+ }else dt=min(g.id>=51&&g.id<=54?.105:.049,dt,max(0,age-(solo?.08:.34)))
  // Land both ends of each orbit hold on the recorded cue. A few extra
  // milliseconds in the first orbit change the approach to the second.
  if(g.id===185&&events[count]){
@@ -27303,7 +28548,7 @@ function coach(g){
  T+=dt;
  stage(g.id,instant?0:T);rect(0,0,600,360,'#2a13342e');
  c.save();state.draw(T,dt);c.restore();
- if(t<5.96){c.save();c.globalAlpha=1-smooth((t-4.7)/1.26);vignette(g,t);c.restore()}
+ if(!solo&&age<.56){c.save();c.globalAlpha=1-smooth(age/.56);vignette(g,t);c.restore()}
  if(g.id===75){
  // Pause at the spoon between laps so the reversal is readable.
  const a=PI*2*(cap((T-.55)/2.12)-cap((T-3.26)/2.12))
@@ -27365,12 +28610,12 @@ let route=null;
 function start(gift,back){
  stopScore();scoreAt=0;d=gift;warmScenes(d);route={back,solo:false,n:0,passes:[],q:null};launch(0)
 }
-function trial(g,back,use=null,source=null){
+function trial(g,back,use=null,source=null,useLabel='Use game'){
  let ex=blank();Object.assign(ex,{suit:draft.suit,tone:draft.tone,crew:draft.crew,pet:draft.pet,place:draft.place,to:draft.to||'Mia',from:draft.from||'Leo'});ex.stops[0]={id:g.id,body:source?.body?.trim()?source.body:g.example,place:source?.place||'',photo:source?.photo};
  d=ex
  const own=!!source?.body?.trim()
  if(own)g=storyGame(ex.stops[0])
- plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,own,preview:g};intro()
+ plate(venues[g.id]);plate(ex.place);route={back,solo:true,n:0,passes:[],use,own,preview:g,useLabel};intro()
 }
 function current(){return route.preview||storyGame(d.stops[route.n])}
 // One itinerary follows the player from the boarding scene to the last letter.
@@ -27528,8 +28773,9 @@ const atlasLabels=[]
 const splitStopName=name=>stopSegments?Array.from(stopSegments.segment(name),x=>x.segment):Array.from(name)
 function flightAtlas(t,leg,progress,full){
  const {x,y,w,h}=view,slim=full&&w/h<.89,mini=!full
- const s=mini?.94:slim?w/413:cap(w/720,.88,1.32)
- const r=mini?25:slim?23*s:26*s
+ const px=cv?.clientWidth||w,compact=mini&&px<510,side=full&&!slim&&cv?.clientHeight<=500
+ const s=mini?compact?1.1:.94:slim?w/413:cap(w/720,.88,1.32)
+ const r=mini?compact?29:25:slim?23*s:26*s
  const offset=instant?0:t*2
  const currentStep=leg===0?0:leg-1+progress
  const pan=full?.5:.31+.34*currentStep/2
@@ -27547,10 +28793,11 @@ function flightAtlas(t,leg,progress,full){
  paintCloud(6,x+w*.94+cos(.31*offset)*40,y+h*.79+11*sin(offset*.53),w*.39,1,.77,offset)
  paintCloud(9,x+w*.55+sin(.26*offset)*74,y+h*.97,w*.56,0,.67,offset)
  shoreBreeze(offset)
- const first=slim?.17:.182,span=(1-first*2)*w
+ const first=.182,span=(1-first*2)*w
  const point=u=>{
   const a=cap(u/2)
-  return [x+w*first+u*span*.5,y+h*(slim?.499:mini?.565:.51)-sin(a*PI)*(slim?h*.135:h*.17)-sin(a*PI*2)*s*5]
+  const level=slim?.499:compact?.55:mini?.565:side?.465:.51
+  return [x+w*first+u*span*.5,y+h*level-sin(a*PI)*h*(slim?.135:side?.14:.17)-sin(a*PI*2)*s*5]
  }
  const arrive=instant||leg?1:ease(t/.84)
  const trace=leg?currentStep:0
@@ -27641,6 +28888,9 @@ function flightAtlas(t,leg,progress,full){
   const gleam=1.15+.75*sin(offset*2.2+i)
   star(-r*.79,-r*.58,2.24*gleam*s,'#fffde0')
   const xx=r*.793,yy=-r*.758
+  c.save();c.translate(xx,yy)
+  const badgeScale=compact?1.39:slim?1.13:1
+  c.scale(badgeScale,badgeScale);c.translate(-xx,-yy)
   dot(xx,yy+s,10.76*s,dark)
   dot(xx,yy,10.1*s,'#ffcf71')
   dot(xx,yy,8.94*s,grad(yy-9*s,yy+8*s,chosen?'#ff6274':isDone?'#39ba91':'#995171',ruby,dark))
@@ -27649,9 +28899,14 @@ function flightAtlas(t,leg,progress,full){
   if(isDone){line(xx-4*s,yy,xx-s,yy+3*s,WARM_WHITE,2*s);line(xx-s,yy+3*s,xx+5*s,yy-4*s,WARM_WHITE,2*s)}
   else text(String(i+1),xx,yy+.15*s,13*s,WARM_WHITE)
   c.restore()
-  const maxWidth=min(w*(slim?(i===1?.44:.316):.294),215*s),baseSize=slim?13.6*s:mini?13.6:12.9*s
+  c.restore()
+  // Design the caption for the visible phone width rather than the backing
+  // canvas. Keep all three pins and reserve space for the five return stars.
+  const maxWidth=min(w*(slim?(i===1?.43:.445):compact?.308:.294),215*s)
+  const baseSize=compact?cap(11.6*w/px,14,24.5):slim?max(13.6*s,min(16*s,12.6*w/px)):mini?13.6:12.9*s
+  const gutter=compact?14:21*s
   c.save();c.globalAlpha*=intro;c.font='700 '+baseSize+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle'
-  const maxText=maxWidth-21*s,measure=str=>c.measureText(str).width
+  const maxText=maxWidth-gutter,measure=str=>c.measureText(str).width
   const name=stopName(i).replace(/\s+/g,' ')
   // Cache only the three current captions. A tall screen has room for
   // another line below each pin without obscuring the other two.
@@ -27676,22 +28931,24 @@ function flightAtlas(t,leg,progress,full){
     lines.push(letters.splice(0,fit).join('').trim())
     while(letters[0]===' ')letters.shift()
    }
-   atlasLabels[i]={key,lines,width:min(maxWidth,max(60*s,...lines.map(v=>measure(v)+21*s)))}
+   atlasLabels[i]={key,lines,width:min(maxWidth,max(60*s,...lines.map(v=>measure(v)+gutter)))}
   }
-  const {lines,width}=atlasLabels[i],base=Y+r+18*s
+  const {lines,width}=atlasLabels[i],pad=compact?baseSize*.64:11.5*s
   const step=baseSize*1.14,add=(lines.length-1)*step
-  const L=X-width/2,top=base-11.4*s,H=23*s+add
+  // Outer labels may grow inwards beneath the arch on portrait phones.
+  const center=slim?cap(X,x+width/2+w*.024,x+w*.976-width/2):X
+  const L=center-width/2,top=Y+r+6.6*s,H=2*pad+add,base=top+pad
   rect(L-1.55*s,top-1.5*s,width+3.1*s,H+4.45*s,'#421331',6*s)
   rect(L,top,width,H,grad(top,top+H,'#fff3ac','#f8b154','#ffe496'),5*s)
   rect(L+1.35*s,top+1.35*s,width-2.7*s,H-2.7*s,chosen?grad(top,top+H,'#e7475e','#a70e35','#861333'):isDone?'#155650':'#442141',4*s)
-  for(const j of [-1,1])star(X+j*(width/2-6.2*s),top+H/2,2.13*s,'#ffdc83')
+  if(!compact)for(const j of [-1,1])star(center+j*(width/2-6.2*s),top+H/2,2.13*s,'#ffdc83')
   c.fillStyle='#fff5d6'
-  lines.forEach((name,j)=>c.fillText(name,X,base+.3*s+j*step,maxWidth-7*s))
+  lines.forEach((name,j)=>c.fillText(name,center,base+.3*s+j*step,maxWidth-7*s))
   c.restore()
  }
  const vehicle=leg?currentStep:mix(-.38,0,smooth(t/1.24)),[X,Y]=point(vehicle)
  const lift=sin(PI*progress)*(mini?16:26)+sin(offset*2)*2
- const size=mini?.31:slim?.315*s:.335*s
+ const size=compact?.276:mini?.31:slim?.315*s:side?.264*s:.335*s
  const low=Y-r-11*s-lift
  // The basket hovers above the current pin. The number remains unobscured.
  c.save();c.translate(X-9*s+sin(offset*1.36)*3,low+1.9*sin(offset*2.6))
@@ -27710,10 +28967,94 @@ function boarding(elapsed){
  if(t>1.99&&t<3.39)fogPass(t,(t-1.99)/1.4,true)
 }
 
+const recipientPaper=`<style>
+body #lantern .flight .souvenir{display:flex;gap:12px;align-items:center;min-width:0;overflow-wrap:anywhere}
+body #lantern .flight .pin-tag{display:inline-flex;align-items:center;gap:8px;max-width:100%;color:#702135;line-height:1.25;font-size:16px;font-weight:700}
+body #lantern .flight .pin-tag canvas{
+ width:40px;height:40px;padding:4px;flex:none;background:linear-gradient(#fffce0,#ffd58a);
+ border:2px solid #9b3545;border-radius:50%;box-shadow:0 0 0 2px #ffc353,0 0 0 3px #692e43,0 3px 0 3px #853041;image-rendering:pixelated
+}
+body #lantern .flight.voyage .souvenir .writing{font:500 15px/1.4 DM,system-ui,sans-serif}
+body #lantern .flight.voyage .pin-tag{max-width:19em}
+@media(min-width:961px){
+ body #lantern .flight.voyage .souvenir .writing{border-left:2px dashed var(--rule);padding-left:12px}
+}
+body #lantern .flight.memory .letter .sender-name{
+ color:#9a2843;font:700 clamp(23px,2.4vw,32px)/1.18 Postscript,Georgia,serif;letter-spacing:0;text-transform:none;flex:1;min-width:110px;overflow-wrap:anywhere
+}
+body #lantern .flight.letterview .stack.cap{gap:15px}
+body #lantern .flight.letterview .souvenir{padding:12px 6px 2px;border-top:2px dashed var(--rule);flex-wrap:wrap;justify-content:space-between}
+body #lantern .flight.letterview .souvenir .home-stars{margin:3px 0;font-size:14px}
+body #lantern .flight.letterview .letter h3{overflow-wrap:anywhere}
+body #lantern .flight.letterview .album{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:3px}
+body #lantern .flight.letterview .album .label{letter-spacing:.075em;font-size:12px}
+body #lantern .flight.letterview .paper{
+ scroll-margin:16px;background:#fff4d9;border:1px solid #daa87a;border-radius:6px;padding:0;color:#492337;box-shadow:0 2px 0 #e5bd92
+}
+body #lantern .flight.letterview .paper summary{
+ cursor:pointer;min-height:48px;padding:4px 12px 4px 8px;gap:9px;margin:0;line-height:1.28;
+ color:#6e2940;text-align:left;overflow-wrap:anywhere;border-radius:5px
+}
+body #lantern .flight.letterview .paper summary:focus-visible{outline:3px solid #147067;outline-offset:2px}
+body #lantern .flight.letterview .paper summary:after{font:700 20px/1 DM,system-ui,sans-serif}
+body #lantern .flight.letterview .paper summary canvas{width:36px;height:36px;image-rendering:pixelated}
+body #lantern .flight.letterview .paper summary b{
+ display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;color:#fffce2;background:#9c2946;
+ box-shadow:0 0 0 2px #ffc064,0 0 0 3px #78243f;font:800 14px/1 DM,system-ui,sans-serif
+}
+body #lantern .flight.letterview .paper[open] summary{background:#ffdf9f;border-bottom:2px dashed #ca955e;border-radius:5px 5px 0 0}
+body #lantern .flight.letterview .paper[open] b{background:#10665d}
+body #lantern .flight.letterview .paper .memory-leaf{display:flow-root;padding:12px 15px 15px}
+body #lantern .flight.letterview .stack.cap .paper .with-print{padding-top:0}
+body #lantern .flight:is(.voyage,.memory,.arrival,.letterview) .stack.cap>.row button:not(.print){min-height:44px}
+@media(max-width:960px){
+ body #lantern .flight.voyage .souvenir{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px}
+ body #lantern .flight.voyage .pin-tag{display:contents}
+ body #lantern .flight.voyage .pin-tag canvas{grid-area:1/1/3/2}
+ body #lantern .flight.voyage .souvenir .writing{font-size:14px}
+ body #lantern .flight .pin-tag{font-size:15px}
+ body #lantern .flight .pin-tag canvas{width:35px;height:35px}
+ body #lantern .flight.letterview .paper summary{font-size:14px;gap:7px}
+}
+@media(max-width:600px) and (max-aspect-ratio:114/100){
+ body #lantern .flight.letterview .row.cap{padding-bottom:calc(49vw + 40px)}
+}
+@media(max-width:490px){
+ body #lantern .flight.arrival .stack.cap{padding:13px 12px}
+ body #lantern .flight.arrival .flight-score{justify-content:center;gap:5px 8px}
+ body #lantern .flight.arrival .stack.cap>.row:last-child{display:grid;grid-template-columns:auto 1fr;gap:6px}
+ body #lantern .flight.arrival .stack.cap>.row:last-child button{width:100%;margin:0;padding:8px 4px;font-size:13px}
+ body #lantern .flight.arrival .stack.cap button.hot:after{margin-left:6px}
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:540px){
+ body #lantern .flight:is(.voyage,.arrival,.letterview) .playbox{padding:10px 17px 18px}
+ body #lantern .flight:is(.voyage,.arrival,.letterview) .row.cap h2{font-size:clamp(18px,3.2vw,24px)}
+ body #lantern .flight:is(.voyage,.arrival,.letterview) .row.cap .label{font-size:10px}
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap{display:flex;flex-direction:row;align-items:center;padding:10px 14px;gap:10px;width:min(97%,850px)}
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child{display:flex;flex:none;flex-wrap:nowrap;gap:8px;margin-left:auto}
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child button{margin:0;min-height:42px;padding:7px 5px;font-size:13px}
+ body #lantern .flight:is(.voyage,.arrival) .stack.cap button.hot:after{margin-left:6px}
+ body #lantern .flight.voyage .souvenir .writing{font-size:13px}
+ body #lantern .flight.arrival .flight-score{gap:3px 7px}
+ body #lantern .flight.arrival .flight-score i{width:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body #lantern .flight.letterview .paper[open] .memory-leaf{animation:lfUnseal .21s ease-out}
+ @keyframes lfUnseal{from{opacity:.4;transform:translateY(-5px)}}
+}
+</style>`
+// The name is a gift detail, independent of the score. Old gifts may have
+// neither a custom collectible nor a nickname.
+function giftPin(){
+ const item=Number.isInteger(d.item)&&charms[d.item]?d.item:0,name=d.joke?.trim()
+ if(!name&&!item)return ''
+ return '<span class="pin-tag"><canvas '+(name?'role="img" aria-label="'+charmLabels[item]+'"':'aria-hidden="true"')+' data-catch="'+item+'" width="112" height="112"></canvas><bdi>'+esc(name||charmLabels[item])+'</bdi></span>'
+}
 function titlebar(title,desc,lit,kind='voyage',between=false){
  const bg=['memory','intro','playing'].includes(kind)?venues[current().id]:kind==='voyage'&&route.n?route.n===1?26:27:d.place;
- return '<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
-+btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
+ const trim=!route.solo&&['voyage','memory','arrival','letterview'].includes(kind)?recipientPaper:''
+ return trim+'<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
++btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back&&!(route.solo&&route.useLabel?.startsWith('Back to')&&['intro','memory'].includes(kind))?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
 function closeup(html,buttons){
  const actions='<div class="row spread">'+buttons+'</div>'
@@ -27728,7 +29069,9 @@ function launch(n){
  playclip()
 }
 function playclip(){
- const line='<p class="writing">Play or read. Both lead to your letter.</p>'
+ const pin=giftPin()
+ const choice='<p class="writing">Both paths lead to your letter.</p>'
+ const line=pin?'<div class="souvenir">'+pin+choice+'</div>':choice
  const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read the story',()=>readStop(0),'bare','id="lf-read"')
  shell(titlebar('All aboard, '+d.to+'!','A gift from '+d.from,0)+closeup(line,actions),'flight',boarding,'The three stops on your way to '+places[d.place])
  if(!instant)tune([55,62,67,71,74,79],.2)
@@ -27740,39 +29083,73 @@ function readStop(n){
  winScene(true)
 }
 function intro(){
- route.reading=false
- const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo;
- let tag=solo?groups[g.group]:'Stop '+(route.n+1)+' of 3'+(m.place&&m.place!==g.title?' · '+m.place:'');
- let first=m.body.trim().split(/(?<=[.!?。])\s+/)[0]||'',fresh=first.length<120?first:first.slice(0,117).replace(/\s+\S*$/,'')+'…';
- let words=((!solo||route.own)&&fresh?'<p class="gold">'+esc(d.from)+' · “'+esc(fresh)+'”</p>':'')+instructions(g,true);
+ // Trying a game from a memory is a detour. Keep the reader's chosen path.
+ const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo
+ const title=solo?g.title:stopName(route.n)
+ const tag=solo?groups[g.group]:'Stop '+(route.n+1)+' of 3'+(title!==g.title?' · '+g.title:'')
+ // On a gift, the words and photo arrive together when the card opens.
+ let words=instructions(g,true)
+ if(solo&&route.own){
+  const first=m.body.trim().split(/(?<=[.!?。])\s+/)[0]||'',fresh=first.length<120?first:first.slice(0,117).replace(/\s+\S*$/,'')+'…'
+  if(fresh)words='<p class="gold">“'+esc(fresh)+'”</p>'+words
+ }
  if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
  let preview;
- shell(titlebar(g.title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline">'+esc(quickCue(g))+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn('Use game',pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g))(t,dt);},g.title+' introduction');tune([60,64+g.group%2,67+g.group],.16)
+ shell(titlebar(title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline"><span class="example-flag">'+(instant?'Preview':'Demo')+'</span> '+esc(quickCue(g))+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn(route.useLabel,pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn('Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g,solo))(t,dt);},g.title+' introduction')
+ // A tap on the demonstration starts a fresh game. A scroll, drag or
+ // canceled touch never starts a game. Keep an equivalent native button.
+ if(cv){
+  const scene=turn
+  cv.style.cursor='pointer'
+  cv.onclick=()=>{if(scene===turn&&cine==='intro'){wake();play(false)}}
+  cv.setAttribute('aria-label',g.title+' · '+quickCue(g)+' Tap the board to start.')
+ }
+ tune([60,64+g.group%2,67+g.group],.16)
+}
+function draftPick(g){
+ const pick={id:g.id,title:g.title},v=g.look
+ if(!v)return pick
+ const o=outings[v.kind],flavor=flavorBook[v.flavor]?.[0]||v.flavor
+ const phrase=shelfTopics[v.kind+'_'+v.key]
+ const topics=o?[o.label+' · '+o.choices.find(row=>row[0]===v.key)[1]]:[
+  phrase&&flavor&&flavor+' '+phrase,phrase,
+  v.label,g.title,flavor&&flavor+' '+v.label,
+  v.kind==='slice'&&v.label+' picnic',
+  v.kind==='fruit'&&v.label+' fruit',
+  v.key==='dip'&&'Chocolate dipped '+flavor,
+  v.kind==='fish'&&(g.id===89?'Photo of ':'Fishing for ')+v.label
+ ]
+ const topic=topics.find(t=>t&&studioRead({body:'',place:t}).get(g.id)?.code===v.code)||v.label
+ return {...pick,code:v.code,topic}
+}
+function isFreeStop(m){
+ return !m.body.trim()&&!m.place.trim()&&!m.photo&&!m.pick&&m.id<0&&!notePads.has(m)
 }
 function takeGame(g){
- const previous=d;d=draft;let i=d.stops.findIndex(m=>!m.body.trim());
- if(i<0&&outings[g.look?.kind]){
-  // A full draft has no blank memory to receive the example. Offer a visible
-  // stop title, never silently change a personal sentence or swap in the base game.
-  const outing=outings[g.look.kind],item=outing.choices.find(row=>row[0]===g.look.key)[1]
-  const topic=outing.label+' · '+item
-  const matches=m=>studioRead(m).get(g.id)?.code===g.look.code
+ const previous=d;d=draft;let i=d.stops.findIndex(isFreeStop)
+ const pick=draftPick(g)
+ const reserve=m=>Object.assign(m,{id:-1,fixed:false,manual:true,feel:-1,pick})
+ if(i<0){
   const choices=d.stops.map((m,n)=>{
-   // Preserve a specific preview (e.g. kitten, rather than a generic bear).
-   // Never save a shortened title that would resolve to a different game.
-   const name=matches(m)?m.place:[m.place,topic].filter(Boolean).join(' · ')
-   const valid=name.length<=48&&matches({...m,place:name})
+   if(!m.body.trim()){
+    const label=m.place||m.pick?.title||games[m.id]?.title||(notePads.has(m)?'Your notes':'Photo')
+    return btn(esc((n+1)+' · '+label),()=>{reserve(m);save();edit(n+1)})
+   }
+   const needs=pick.code&&studioRead(m).get(g.id)?.code!==pick.code
+   const name=needs?[m.place,pick.topic].filter(Boolean).join(' · '):m.place
+   const valid=!needs||name.length<=48&&studioRead({...m,place:name}).get(g.id)?.code===pick.code
    const caption=(n+1)+' · '+(valid?(name||m.body.slice(0,36)):'Edit this memory first')
    return btn(esc(caption),()=>{
-    if(valid){m.place=name;m.id=g.id;m.fixed=true;m.manual=true;save()}
+    if(valid){delete m.pick;m.place=name;m.id=g.id;m.fixed=true;m.manual=true;save()}
     edit(n+1)
    })
   })
-  shell('<div class="pad stack"><h2>'+esc(g.title)+'</h2><p>Choose a stop. If needed, its name will include “'+esc(topic)+'” as shown below. Your memory and photo stay the same.</p>'+choices.join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose')
+  const help=pick.code?'Choose a stop. Its name may include “'+esc(pick.topic)+'” as shown.':'Choose a stop for this game.'
+  shell('<div class="pad stack"><h2>'+esc(g.title)+'</h2><p>'+help+' Your memory and photo stay the same.</p>'+choices.join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose')
   return
  }
- if(i<0){shell('<div class="pad stack"><h2>Choose a stop</h2><p>Keep your memories and change the game to '+esc(g.title)+'.</p>'+d.stops.map((m,n)=>btn((n+1)+' · '+esc(m.place||m.body.slice(0,56)),()=>{m.id=g.id;m.fixed=true;m.manual=true;save();edit(n+1)})).join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose');return}
- Object.assign(d.stops[i],{id:g.id,fixed:true,manual:true,body:g.example});save();edit(i+1)
+ // “Use in my gift” selects a game, never the example author's memory.
+ reserve(d.stops[i]);save();edit(i+1)
 }
 function play(easy=false){
  const g=current(),checkpoint=route.n;
@@ -27880,6 +29257,8 @@ function play(easy=false){
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ // Leave Enter and Space to the focused control, even in one-button games.
+ if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('button,summary,a[href]'))return
  if(painted&&!paused&&!over&&typeof handler.key==='function'&&handler.key(e.key)){e.preventDefault();wake();return}
  let j='asdf'.indexOf(e.key.toLowerCase());
  const key=e.key.toLowerCase()
@@ -27891,22 +29270,37 @@ function play(easy=false){
  if(g.id===89&&key==='c')point=[526,286]
  if(point&&!paused&&!over){wake();touch(...point);e.preventDefault()}else if(e.key==='Escape'&&timed)pauseGame()};
 }
-document.addEventListener('keydown',e=>{if(onKey)onKey(e)});
-document.addEventListener('visibilitychange',()=>{last=0;syncScore();if(document.hidden){hushNotes();onBackground?.()}});
+// Losing focus can leave a game visible in another window. Pause it and
+// keep the score parked until a deliberate input, even after page restore.
+function leavePlayer(){
+ last=0;awaitGesture=true
+ stopScore();hushNotes();onBackground?.()
+}
+document.addEventListener('keydown',e=>{
+ if(!onKey)return
+ if(awaitGesture&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+    (e.key==='Escape'||e.key==='Backspace'||e.key.startsWith('Arrow')||e.key.length===1))wake()
+ onKey(e)
+})
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)leavePlayer()})
+if(typeof window!=='undefined'){
+ window.addEventListener?.('blur',leavePlayer)
+ window.addEventListener?.('pagehide',leavePlayer)
+}
 function winScene(skip){
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
  const next=n<3?'Next · Stop '+(n+1)+' of 3':'All three lanterns lit'
  const cue=route.solo||route.reading?'':'<div class="arrival-cue" role="group" aria-label="'+next+'">'+(n<3?'Next · '+esc(stopName(n)):'Home · '+esc(places[d.place]))+'</div>'
- let action=route.solo?btn('Play again',intro)+(route.use?btn('Use game',route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
+ let action=route.solo?btn('Play again',intro)+(route.use?btn(route.useLabel,route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
  if(route.reading){
-  action=btn('Play this stop',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
+  action=btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
  }
  const label=route.solo?'Game preview':(route.reading?'Memory ':'Stop ')+n+' of 3'
- const ending=skip?'':'<p class="gold">'+esc(g.ending)+'</p>'
+ const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'
  const sender=route.own?'Your memory':route.solo?'Example memory':'From '+d.from
  const card='<article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+
-  '<span class="label">'+esc(sender)+'</span></div>'+illustrated(m,n-1,'<p class="writing">'+esc(m.body)+'</p>')+'</article>'
- shell(titlebar(m.place||g.title,label,n,'memory')+closeup(ending+card+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory')
+  '<span class="'+(route.solo?'label':'sender-name')+'">'+esc(sender)+'</span></div>'+illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')+'</article>'
+ shell(titlebar(m.place?.trim()||g.title,label,n,'memory')+closeup(ending+card+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory')
  tune([55,62,67,71,74,76+route.n],.14)
 }
 function arrive(){
@@ -27923,12 +29317,41 @@ function arrive(){
  }
  }
 }
+function memoryTicket(m,i){
+ // A recognizable line works when two unlabelled stops use the same game.
+ const name=m.place?.trim(),words=m.body.trim().replace(/\s+/g,' ')
+ let caption=name||words||'Memory '+(i+1)
+ if(!name&&words.length>32){
+  const letters=splitStopName(words)
+  if(letters.length>32){
+   const first=letters.slice(0,32).join(''),gap=first.lastIndexOf(' ')
+   caption=(letters[32]!==' '&&gap>first.length*.6?first.slice(0,gap):first.trimEnd())+'…'
+  }
+ }
+ const label='Memory '+(i+1)+' · '+caption
+ return '<details class="paper"><summary aria-label="'+esc(label)+'"><b aria-hidden="true">'+(i+1)+'</b>'+token(storyGame(m),true)+
+  '<bdi>'+esc(caption)+'</bdi></summary><div class="memory-leaf">'+illustrated(m,i,'<p class="writing" dir="auto">'+esc(m.body)+'</p>')+'</div></details>'
+}
 function readLetter(){
  const carry=cine==='arrival'?showAt:0
  const farewell=btn('Fly again',()=>start(d,route.back))+
   btn('Watch landing',arrive,'bare')+
   (site?btn('Make a gift',()=>site.go('create'),'bare'):'')
- shell(titlebar('For '+d.to,places[d.place],3,'letterview')+closeup('<article class="letter stack">'+illustrated(d,3,'<p class="writing">'+esc(d.note)+'</p>')+'<h3>'+esc(d.from)+'</h3>'+starStrip(true)+(d.joke?'<span class="muted">P.S. '+esc(d.joke)+' made it home too.</span>':'')+'</article><div class="stack tight">'+d.stops.map((m,i)=>'<details class="paper" style="color:#262342"><summary style="cursor:pointer">'+token(storyGame(m),true)+' '+esc(m.place||storyGame(m).title)+'</summary>'+illustrated(m,i,'<p class="writing" style="padding-top:10px">'+esc(m.body)+'</p>')+'</details>').join('')+'</div>',farewell),'flight',t=>landing(t,true,carry),'Fireworks above your destination');
+ const letter='<article class="letter stack">'+illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>')+(alreadySigned(d)?'':'<h3 dir="auto">'+esc(d.from)+'</h3>')+'</article>'
+ const pins=giftPin()+starStrip(true)
+ const souvenir=pins?'<div class="souvenir" role="group" aria-label="Keepsakes">'+pins+'</div>':''
+ const album='<section class="album" aria-labelledby="lf-album"><h3 class="label" id="lf-album">Revisit a memory</h3>'+d.stops.map(memoryTicket).join('')+'</section>'
+ shell(titlebar('For '+d.to,places[d.place],3,'letterview')+closeup(letter+souvenir+album,farewell),'flight',t=>landing(t,true,carry),'Fireworks above your destination')
+ for(const ticket of root.querySelectorAll?.('.album details')||[]){
+  ticket.ontoggle=()=>{
+   if(!ticket.open||!ticket.isConnected)return
+   // Keep the first lines in reach even when a thumb opens the last tab at
+   // the bottom edge. Leave a fully visible memory and its place in view.
+   const box=ticket.getBoundingClientRect()
+   if(box.top>window.innerHeight*.6&&box.bottom>window.innerHeight)
+    ticket.scrollIntoView({block:'nearest',behavior:instant?'instant':'smooth'})
+  }
+ }
  tune([60,62,64,67,72,71,67,60],.28)
 }
 async function exportFile(value){
@@ -27978,8 +29401,17 @@ function storefront(){
   stopScore();scoreAt=0;hushNotes()
  }
  function reset(){
-  draft=d=blank();saved=false;
-  try{for(let key of [storeKey,'pysDraft','longway'])localStorage.removeItem(key)}catch{}
+  try{
+   if(!sameDraft()){draftNotice();return false}
+   for(let key of [storeKey,'pysDraft','longway'])localStorage.removeItem(key)
+   savedCopy=null
+  }catch{
+   // An in-memory draft can be cleared, but don't promise that a
+   // previously saved draft vanished when storage cannot be reached.
+   if(savedCopy!==null){saved=false;writeProblem='storage';draftNotice();return false}
+  }
+  draft=d=blank();saved=dirtyHere=false;writeProblem='';draftNotice()
+  return true
  }
  function named(s,max){return typeof s==='string'?s.slice(0,max):''}
  // Versions through 8 used different game and world IDs. Match stories again, never reinterpret those IDs.
@@ -28013,12 +29445,37 @@ function storefront(){
    d=prev;c=old
   },
   decorate(node,id){charmCanvas(node,badgeSymbol(id))},
+  resumeStep(){
+   const pending=draft.stops.findIndex(m=>notePads.has(m))
+   return pending>=0?pending+1:this.hasDraft()?unfinished(draft):-1
+  },
+  tryMemory(body,back){
+   // A trial never writes into a draft until its author asks. A named
+   // stop, attached print or locked choice also reserves an empty page.
+   const text=String(body||'').trim()
+   if(!text||text.length>1100)return false
+   const free=()=>draft.stops.findIndex(isFreeStop)
+   const slot=free(),source={...newMoment(),body:text}
+   if(!/[\p{L}\p{N}]/u.test(text))return false
+   const index=max(0,slot),stops=slot<0?blank().stops:draft.stops
+   const match=matchingGames(source,index,stops,rank(source,index,stops))[0]
+   if(!match)return false
+   source.id=match.id
+   const adopt=()=>{
+    if(slot<0||free()!==slot){back();return}
+    draft.stops[slot]={...source,fixed:true,manual:false};d=draft
+    save();edit(slot+1)
+   }
+   const act=slot<0?back:adopt
+   trial(storyGame(source),back,act,source,slot<0?'Back to sample':'Use this memory')
+   return true
+  },
   browse(){shelf()},
   featured(i){if(games[i])trial(games[i],home)},
   use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}},
   play(gift,back=home){start(gift||sample(),back)},
   choose(place){draft.place=place;save();site.go('create')},
-  hasDraft(){return !!(draft.from||draft.to||draft.note||draft.photo||draft.crew||draft.joke||draft.stops.some(s=>s.body.trim()||s.photo||s.place?.trim()||s.id>=0))},
+  hasDraft(){return !!(unsavedNotes()||draft.from||draft.to||draft.note||draft.photo||draft.crew||draft.joke||draft.suit||draft.tone||draft.pet||draft.item||draft.place||draft.stops.some(s=>s.body.trim()||s.photo||s.pick||s.place?.trim()||s.id>=0))},
   adopt(gift){
    if(this.hasDraft()&&!confirm('Use this story in place of the current draft? Your names will stay.'))return;
    draft=d={...gift,to:draft.to,from:draft.from,stops:gift.stops.map(m=>({...m}))};
@@ -28030,7 +29487,8 @@ function storefront(){
 
 if(payload){
  d=payload;warmScenes(d);route={n:0,solo:false,passes:[],back:null};
- shell('<div class="delivery hero">'+canvas()+'<section class="copy"><div class="label">From '+esc(d.from)+'</div><h1>For <em>'+esc(d.to)+'</em></h1><p>Three stops. One letter.</p>'+btn('Open my gift',()=>start(d,null),'hot')+'</section></div>','gift',t=>{if(instant)t=0
+ const longName=splitStopName(d.to).length>16||splitStopName(d.from).length>24
+ shell('<div class="delivery hero">'+canvas()+'<section class="copy'+(longName?' long-name':'')+'"><div class="label">From '+esc(d.from)+'</div><h1>For <em>'+esc(d.to)+'</em></h1><p>Three stops. One letter.</p>'+btn('Open my gift',()=>start(d,null),'hot')+'</section></div>','gift',t=>{if(instant)t=0
   backdrop(d.place,t,.5,1);weather(d.place,t,.72)
   const {x,y,w,h}=view
   const scale=narrow?min(.72,h*.278/239):.68

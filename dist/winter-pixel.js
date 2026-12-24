@@ -39,10 +39,13 @@ function winterScene(){
   if(paused)return
   hero.style.setProperty('--depth',Math.min(y,hero.offsetHeight)*.16+'px')
   hero.style.setProperty('--shift',Math.min(y,hero.offsetHeight)*-.085+'px')
-  let progress=clamp((h-document.getElementById('worlds').getBoundingClientRect().top)/(h*.48))
+  // Keep each row legible and tappable as it settles, including the last pair.
+  const top=document.getElementById('worlds').getBoundingClientRect().top
+  const columns=matchMedia('(max-width:680px)').matches?2:3
   cards.forEach((el,i)=>{
-   let side=i-1.5,f=clamp(progress*1.35-i*.09)
-   el.style.setProperty('--fan','translate('+(-side*(1-f)*78)+'%,'+((1-f)*64)+'px) rotate('+side*(2.8+(1-f)*8)+'deg)')
+   const side=i%columns-(columns-1)/2
+   const f=clamp((h-top-el.offsetTop)/Math.min(210,h*.34)-.05*(i%columns))
+   el.style.setProperty('--fan','translateY('+((1-f)*18)+'px) rotate('+side*(1.4+(1-f)*2)+'deg)')
   })
   sections.forEach((el,i)=>{
    let p=clamp((h-el.getBoundingClientRect().top)/(h*.24))

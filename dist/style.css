@@ -42,3 +42,58 @@ input,textarea,select{width:100%;background:white;border-radius:12px;border:1px 
 .found,.stamps .here{animation:stamp .4s ease-out}
 @keyframes stamp{from{opacity:.3;transform:translateY(8px) scale(.92)}70%{transform:scale(1.02)}}
 }
+
+/* A one-line trial lives between the snowbank and the postcards. */
+.memory-try{display:grid;grid-template-columns:122px auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:5px 22px;max-width:920px;margin:26px auto 6px;padding:22px 30px 19px 0;border-block:1px dashed #dec2a9}
+.memory-try canvas{grid-column:1;grid-row:1/3;width:100%;height:auto;align-self:center}
+.memory-try label{grid-column:2;grid-row:1/3;color:var(--ink);font:700 clamp(23px,2.35vw,33px)/1.08 Story,Georgia,serif;letter-spacing:-.045em}
+.memory-try label em{display:block}
+.memory-field{display:flex;gap:10px;align-items:stretch;min-width:0}
+.memory-field input{min-width:0;min-height:48px;padding:11px 15px;border-radius:14px;border-color:#caa99c;font-size:16px;color:var(--ink)}
+.memory-field input::placeholder{color:#896e71}
+.memory-field input[aria-invalid]{border-color:var(--red)}
+.memory-field .btn{min-height:48px;gap:9px;padding:10px 24px;background:#186353;box-shadow:0 3px #123e35}
+.memory-field .btn:hover{background:#104b41}
+.memory-field .tri{border-left-color:white}
+#try-note{margin:3px 0 0 3px;font-size:14px;line-height:1.45;color:#705058}
+.memory-try:has([aria-invalid]) #try-note{color:#96213b}
+#app #worlds{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.2vw,28px);max-width:1030px;margin:40px auto 0}
+#worlds .place img{aspect-ratio:1.88}
+#worlds .place .line{padding:14px 2px 9px}
+body.stillPage #worlds .place{translate:none;scale:none;transform:none}
+@media(max-width:850px){
+ .memory-try{grid-template-columns:95px minmax(0,1fr);gap:9px 10px;padding:18px 12px 18px 0}
+ .memory-try canvas{grid-row:1/4}
+ .memory-try label{grid-row:1;font-size:25px}
+ .memory-try label em{display:inline}
+ .memory-field{grid-column:2}
+ #try-note{margin:0}
+}
+@media(max-width:680px){
+ .memory-try{grid-template-columns:1fr 82px;margin-top:0;gap:8px 0;padding:5px 0 18px;border-top:0}
+ .memory-try label{grid-column:1;font-size:clamp(21px,6.35vw,29px)}
+ .memory-try canvas{grid-row:1;grid-column:2}
+ .memory-field,#try-note{grid-column:1/3}
+ .memory-field input{padding:10px}
+ .memory-field .btn{padding:10px 17px}
+ #app #worlds{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:26px;gap:17px 12px}
+ #worlds .place img{aspect-ratio:1.28}
+ #worlds .place .line{padding:12px 0 8px}
+}
+/* Leave room for the little heart above the bench and the flying envelope. */
+@media(min-width:921px){
+ .holiday .headline{padding-top:clamp(32px,3.1vw,90px)}
+ .holiday .headline .kicker{margin-bottom:10px}
+ .holiday .headline h1{font-size:clamp(52px,5vw,112px)}
+ .holiday .headline p{margin:13px auto 18px}
+ .holiday .headline .price-note{margin-top:12px}
+}
+@media(max-width:680px){
+ .holiday [data-friend=letter],.holiday [data-friend=sled]{top:56%}
+ .holiday .headline p{margin:14px auto 17px}
+}
+@media(max-width:360px){
+ header nav .brand{font-size:17px}
+ header nav .navbtn{white-space:nowrap}
+ .holiday .headline .kicker{margin-bottom:10px}
+}

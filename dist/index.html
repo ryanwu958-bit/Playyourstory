@@ -86,14 +86,20 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <div class="string left"></div><div class="string right"></div><div data-friend="letter"></div><div data-friend="sled"></div>
 <div class="headline">
 <div class="kicker"><span>✦</span> The Lantern Flight <span>✦</span></div>
-<h1>Turn your memories<br>into <em>a little game.</em></h1>
-<p>Turn three memories into games. Add your photos and a letter they’ll open at the end.</p>
+<h1>Give them a game<br><em>about you two.</em></h1>
+<p>They’ll play through three memories, find your photos and open your letter.</p>
 <div class="buttons"><a class="btn" href="#create"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C11-2-2 5 12 8C13-2 26 5 12 8Z"/></svg>Create your gift</a><button class="soft" onclick="demo()"><i class="tri"></i>Play demo</button></div>
 <div class="price-note" data-price>Free previews · $13.99 USD per gift</div>
 </div>
 <div class="drift snowbank"></div><button id="weather" aria-label="Pause motion" title="Pause motion"></button>
 </section>
-<section class="wrap worlds" id="worldsSection"><div class="worldHead"><div data-friend="bunny"></div><h2>Choose your <em>world</em></h2><div data-friend="bear"></div></div><p>Where should their adventure begin?</p><div id="worlds"></div></section>
+<form class="wrap memory-try" id="try-one" autocomplete="off" novalidate>
+ <canvas width="252" height="128" aria-hidden="true"></canvas>
+ <label for="try-memory">Try one <em>memory</em></label>
+ <div class="memory-field"><input id="try-memory" type="text" maxlength="1100" required placeholder="We baked cookies." enterkeyhint="go" aria-describedby="try-note"><button type="submit" class="btn"><i class="tri" aria-hidden="true"></i>Play</button></div>
+ <p id="try-note" role="status">This preview won’t change your gift.</p>
+</form>
+<section class="wrap worlds" id="worldsSection"><div class="worldHead"><div data-friend="bunny"></div><h2>Choose your <em>world</em></h2><div data-friend="bear"></div></div><div id="worlds"></div></section>
 <section id="how"><div class="drift top"></div>
 <div class="wrap guide" data-active="0">
 <div class="illustration">
@@ -102,9 +108,9 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <div class="still third"><img class="note-print" hidden data-print="4-4" alt="Leo and Mia by their Christmas tree"><h3>Dear Mia,</h3><p>I still remember the look on your face after that first bite. I’d make the same mistake every December if it meant hearing you laugh like that.</p><em>Love, Leo</em></div>
 </div>
 <div class="chapters"><h2>How it <em>works</em></h2>
-<button><b>1</b><span>Start with a memory<small>Write three moments and add a photo to each one if you like.</small></span></button>
-<button><b>2</b><span>Make it playable<small>Lock each memory and watch the draw. Play your match or change the game.</small></span></button>
-<button><b>3</b><span>Seal it with a letter<small>Tuck one last photo into your letter. They’ll open it under the fireworks.</small></span></button>
+<button><b>1</b><span>Start with a memory<small>Write what happened. Add a photo if you like.</small></span></button>
+<button><b>2</b><span>Make it playable<small>Lock your memory. Play the match or change it.</small></span></button>
+<button><b>3</b><span>Seal it with a letter<small>They’ll open your note under the fireworks.</small></span></button>
 <div class="buttons"><a class="btn" href="#create">Create your gift</a><button class=guideDemo onclick="demo()">▶ See it in action</button></div>
 </div></div>
 <div class="market" aria-hidden="true"><div class="glints"></div><div class="drift bottom"></div></div>

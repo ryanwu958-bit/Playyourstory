@@ -1,12 +1,13 @@
 // One studio session serves all storefront, editor and game routes.
 const $=id=>document.getElementById(id), app=$('app'), root=$('lantern')
-const art=['village','bay','paris','singapore']
+const art=['village','bay','paris','singapore','a0-0','a0-1']
 const host={
   go(hash){
     if(location.hash==='#'+hash) render()
     else location.hash=hash
   },
   appear(mode){
+    resetStartLink()
     stopWinter()
     app.replaceChildren()
     root.hidden=false
@@ -90,9 +91,42 @@ function showcase(){
   open(0)
 }
 function tryGame(i){studio.wake();host.go('game/'+i)}
+// Keep the trial in this view only. Never put the memory into a URL or storage.
+function memoryWindow(){
+  const form=$('try-one'),field=$('try-memory'),note=$('try-note'),hint=note.textContent
+  studio.cameo(form.querySelector('canvas'))
+  field.oninput=()=>{
+    if(field.hasAttribute('aria-invalid')){field.removeAttribute('aria-invalid');note.textContent=hint}
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const body=field.value.trim()
+    if(!body){field.setAttribute('aria-invalid','true');note.textContent='Write a memory first.';field.focus();return}
+    studio.wake()
+    const played=studio.tryMemory(body,()=>{
+      render()
+      const next=$('try-one')
+      if(!next)return
+      $('try-memory').value=body
+      next.querySelector('button').focus({preventScroll:true})
+      next.scrollIntoView({block:'center',behavior:'instant'})
+    })
+    if(played===false){
+      field.setAttribute('aria-invalid','true')
+      note.textContent='Add one detail, like what you did together.'
+      field.focus()
+    }
+  }
+}
 function landing(){
   app.replaceChildren($('landing').content.cloneNode(true))
-  $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')"><img src="pixel/'+file+'.webp" loading="lazy" alt="'+studio.places[i]+' at twilight"><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
+  const step=studio.resumeStep()
+  if(step>=0)for(const link of document.querySelectorAll('a.btn[href="#create"]')){
+    link.href=step?'#create/'+step:'#create'
+    link.lastChild.textContent=link.classList.contains('navbtn')?'Continue':'Continue gift'
+  }
+  memoryWindow()
+  $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')" aria-label="Choose '+studio.places[i]+'"><img src="pixel/'+file+'.webp" loading="lazy" alt=""><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
   $('picks').innerHTML=[0,51,103].map(i=>{
     const g=studio.games[i]
     return '<article class="gamebox special"><button class="mini" onclick="tryGame('+i+')" aria-label="Play '+g.title+'">'+studio.cover(g)+'</button><div class="badgeName">'+studio.groups[g.group]+'</div><h3>'+g.title+'</h3><p>'+g.goal+'</p><div class="line"><button class="link" onclick="tryGame('+i+')">Play game</button><button onclick="studio.use('+i+')">Use in gift</button></div></article>'
@@ -100,7 +134,13 @@ function landing(){
   GiftCheckout.pricing(app)
   winterScene();showcase();showPrints();studio.previews(app)
 }
+function resetStartLink(){
+  const link=document.querySelector('header .navbtn')
+  link.href='#create'
+  link.textContent='Create a gift'
+}
 function render(){
+  resetStartLink()
   stopWinter();studio.clear();app.replaceChildren()
   document.body.classList.remove('in-studio','flying')
   document.title='PlayYourStory — Personalized game gifts'
