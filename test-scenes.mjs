@@ -55,7 +55,9 @@ globalThis.fetch=async (url,opts)=>{
   assert(!data.draft.evidence)
   assert.equal(seen.body.store,false)
   const stageNotes={place:data.draft.place,targetColor:data.draft.color,objective:data.draft.sequence?.objective||''}
-  const text=JSON.stringify({stageNotes,sharing,care,decoration,challenge,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
+  const keep=(data.draft.suggestedDetails||[]).filter(x=>x.source!=='lemonade with ice').map(x=>x.index)
+  const terrain=data.memory.includes('by the lake')?{source:'the lake',scene:'river'}:null
+  const text=JSON.stringify({stageNotes,sharing,care,decoration,challenge,terrain,keep,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
   return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text}]}]})
  }
  firstPass=seen
@@ -200,9 +202,10 @@ sharing=null;event=principal;fixture=[dropped];revision=dropped
 event={...principal,reply:'you bought a horse'}
 assert.equal((await send({consent:true,memory:dropMemory}))[1].plan.mode,'catalog')
 event={...principal,move:'grill',trigger:'grilled',reply:''}
-pictures=[{item:'corn',color:'yellow',source:'corn',motion:'perch'},{item:'steak',color:'brown',source:'missing',motion:'perch'}]
+pictures=[{item:'corn',color:'yellow',source:'corn',motion:'perch'},{item:'steak',color:'brown',source:'missing',motion:'perch'},{item:'shell',color:'blue',source:'the lake',motion:'glide'}]
 const grilled=(await send({consent:true,memory:cooked}))[1].plan
 assert.equal(grilled.mode,'catalog')
+assert.equal(grilled.scene,'river')
 assert.equal(grilled.item,'chicken')
 assert.equal(grilled.challenge.twist,'grill')
 assert.deepEqual(grilled.illustration.details,[pictures[0]])
