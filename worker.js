@@ -57,6 +57,26 @@ async function signed(body,header,secret) {
   }
   return false
 }
+// Extras live beside the order. The order table keeps its original shape, and
+// orders placed before free edits simply have no row here.
+const EDIT_DAYS=30, MAX_EDITS=25, MAX_WAIT=400*86400
+const validSecret=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)
+let extrasReady
+async function extras(db){
+  extrasReady??=db.prepare('CREATE TABLE IF NOT EXISTS gift_extras (id TEXT PRIMARY KEY NOT NULL, edit_hash TEXT, opens_at INTEGER, revisions INTEGER NOT NULL DEFAULT 0, revised_at INTEGER)')
+    .run().catch(error=>{extrasReady=null;throw error})
+  await extrasReady
+}
+async function extra(db,id){
+  await extras(db)
+  return await db.prepare('SELECT * FROM gift_extras WHERE id=?').bind(id).first()||null
+}
+async function fingerprint(secret){
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode('playyourstory-edit-v1|'+secret)))
+  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')
+}
+// Only the browser that paid holds this secret. The gift link does not.
+const owns=async(row,secret)=>!!row?.edit_hash&&validSecret(secret)&&row.edit_hash===await fingerprint(secret)
 const lookup=(db,id)=>db.prepare('SELECT * FROM gift_orders WHERE id=?').bind(id).first()
 async function stripe(env,path,fields,id) {
   const headers={Authorization:'Bearer '+env.STRIPE_SECRET_KEY, 'Stripe-Version':'2024-06-20'}
@@ -125,28 +145,38 @@ async function throttle(req,db){
     db.prepare('DELETE FROM gift_rate WHERE until_at<?').bind(ts),
     db.prepare('DELETE FROM gift_orders WHERE paid_at IS NULL AND created_at<?').bind(ts-7*86400)
   ])
+  await extras(db)
+  await db.prepare('DELETE FROM gift_extras WHERE id NOT IN (SELECT id FROM gift_orders)').run()
   return limit.results[0].hits>25
 }
-function paid(order){return json({paid:true,box:order.box})}
+async function paid(db,order,secret){
+  const row=await extra(db,order.id)
+  const opensAt=row?.opens_at||null, mine=await owns(row,secret)
+  const details={...(opensAt?{opensAt}:{}),...(mine?{editUntil:order.paid_at+EDIT_DAYS*86400,editsLeft:Math.max(0,MAX_EDITS-row.revisions)}:{})}
+  // Until the chosen time, nobody but the sender receives even the sealed copy.
+  if(opensAt&&opensAt>now()&&!mine)return json({paid:true,locked:true,...details,now:now()})
+  return json({paid:true,box:order.box,...details})
+}
 function ready(url) {
   if(typeof url!=='string'||!url.startsWith('https://checkout.stripe.com/'))return unavailable()
   return json({url})
 }
-async function status(env,order,config,resume=false){
-  if(order.paid_at)return paid(order)
+async function status(env,order,config,resume=false,secret){
+  if(order.paid_at)return paid(env.DB,order,secret)
   if(order.mode!==config.mode||order.link_id!==config.link)return unavailable()
   if(!order.session_id)return json({paid:false,expired:false})
   if(!resume && order.checked_at && order.checked_at>now()-3)return json({paid:false,expired:false})
   await env.DB.prepare('UPDATE gift_orders SET checked_at=? WHERE id=?').bind(now(),order.id).run()
   const s=await stripe(env,'/'+order.session_id)
   if(!matches(order,s))return unavailable()
-  if(await settle(env.DB,order,s))return paid(order)
+  if(await settle(env.DB,order,s))return paid(env.DB,await lookup(env.DB,order.id),secret)
   if(resume && s.status==='open')return ready(s.url)
   return json({paid:false,expired:s.status==='expired'})
 }
 async function checkout(req,env,data,config){
   if(config.mode==='off')return unavailable()
-  const {id,box}=data
+  const {id,box,edit}=data
+  if(edit!==undefined&&(typeof edit!=='string'||!/^[a-f0-9]{64}$/.test(edit)))return bad()
   if(typeof box!=='string'||box.length<40||box.length>MAX_BOX||!/^[a-zA-Z0-9_-]+$/.test(box))return bad()
   if(await throttle(req,env.DB))return error('Please wait a few minutes before starting another checkout.',429)
   const db=env.DB, created=now()
@@ -155,7 +185,12 @@ async function checkout(req,env,data,config){
   const order=await lookup(db,id)
   if(order.box!==box || order.mode!==config.mode || order.link_id!==config.link)
     return error('This checkout belongs to another gift.',409)
-  if(order.paid_at)return paid(order)
+  if(order.paid_at)return paid(db,order)
+  if(edit){
+    await extras(db)
+    // First writer wins. Nobody can claim another person's order later.
+    await db.prepare('INSERT OR IGNORE INTO gift_extras (id,edit_hash) VALUES (?,?)').bind(id,edit).run()
+  }
   if(config.link) {
     const url=new URL(env.STRIPE_PAYMENT_LINK)
     url.searchParams.set('client_reference_id',id)
@@ -179,6 +214,25 @@ async function checkout(req,env,data,config){
     .bind(s.id,s.expires_at,id).run()
   return ready(s.url)
 }
+// Free changes to a gift that is already paid for. Same link, same key.
+async function revise(req,env,data){
+  const {id,secret,box,opensAt}=data
+  if(!validSecret(secret)||(box===undefined&&opensAt===undefined)||
+    (box!==undefined&&(typeof box!=='string'||box.length<40||box.length>MAX_BOX||!/^[a-zA-Z0-9_-]+$/.test(box)))||
+    (opensAt!==undefined&&opensAt!==null&&(!Number.isSafeInteger(opensAt)||opensAt<now()+60||opensAt>now()+MAX_WAIT)))return bad()
+  const db=env.DB
+  if(await throttle(req,db))return error('Please wait a few minutes before changing this gift again.',429)
+  const order=await lookup(db,id), row=await extra(db,id)
+  if(!order?.paid_at||!await owns(row,secret))return error('Gift not found',404)
+  if(box!==undefined&&box!==order.box){
+    if(now()>order.paid_at+EDIT_DAYS*86400)return error('The free edit period has ended.',410)
+    const used=await db.prepare('UPDATE gift_extras SET revisions=revisions+1,revised_at=? WHERE id=? AND revisions<?').bind(now(),id,MAX_EDITS).run()
+    if(!used.meta.changes)return error('This gift has no free edits left.',410)
+    await db.prepare('UPDATE gift_orders SET box=? WHERE id=? AND paid_at IS NOT NULL').bind(box,id).run()
+  }
+  if(opensAt!==undefined)await db.prepare('UPDATE gift_extras SET opens_at=? WHERE id=?').bind(opensAt,id).run()
+  return paid(db,await lookup(db,id),secret)
+}
 async function api(req,env,path) {
   const config=configuration(env)
   if(path==='/api/config' && req.method==='GET'){
@@ -187,17 +241,19 @@ async function api(req,env,path) {
   }
   if(req.method!=='POST')return error('Method not allowed',405)
   if(path==='/api/stripe/webhook')return webhook(req,env)
-  if(!['/api/checkout','/api/status','/api/gift'].includes(path))return error('Not found',404)
+  if(!['/api/checkout','/api/status','/api/gift','/api/revise'].includes(path))return error('Not found',404)
   if(req.headers.get('Origin')!==(env.SITE_ORIGIN||ORIGIN) ||
       req.headers.get('content-type')?.split(';')[0].trim()!=='application/json')return error('Invalid origin or content type',403)
   let data
-  try { data=JSON.parse(await readBody(req,path==='/api/checkout'?MAX_BOX+256:512)) }catch{return bad()}
+  try { data=JSON.parse(await readBody(req,['/api/checkout','/api/revise'].includes(path)?MAX_BOX+512:512)) }catch{return bad()}
   if(!validID(data?.id))return bad()
   if(path==='/api/checkout')return checkout(req,env,data,config)
+  if(data.secret!==undefined&&!validSecret(data.secret))return bad()
+  if(path==='/api/revise')return revise(req,env,data)
   const order=await lookup(env.DB,data.id)
   if(!order || (order.mode==='test' && config.mode!=='test'))return error('Gift not found',404)
-  if(path==='/api/gift')return order.paid_at?paid(order):error('Gift not found',404)
-  return status(env,order,config)
+  if(path==='/api/gift')return order.paid_at?paid(env.DB,order,data.secret):error('Gift not found',404)
+  return status(env,order,config,false,data.secret)
 }
 export default {
   async fetch(request,env) {

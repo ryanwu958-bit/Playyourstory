@@ -24,6 +24,18 @@ Use Stripe snapshot events checkout.session.completed and checkout.session.async
 
 After merchant activation and sandbox verification, replace the payment link URL, payment link ID, mode and signing secret with a matching live set. Verify pricing, tax treatment, and business details before accepting sales. Use one item with a fixed quantity of one. Keep discounts and shipping disabled.
 
+## Photo matching, free edits and opening times
+
+`look-design.mjs` serves `/api/look`. It sends one photo to the AI service and returns wardrobe numbers only. The option lists must stay in the same order as `crewLimits` in pixel-flight.js, and `test-look.mjs` checks this. `PYS_LOOK_DAILY_LIMIT` caps daily photo matches (default 200). `PYS_SCENE_DAILY_LIMIT` caps daily AI calls for games (default 300, about five calls per game).
+
+`/api/revise` replaces a paid gift's encrypted copy or sets its opening time. It needs the edit code kept in the buyer's browser. The Worker creates the `gift_extras` table on first use. Orders placed before this release have no edit code.
+
+`gift-card.js` draws the printable card in the browser. `qrcode.js` is qrcode-generator 2.0.4 (MIT).
+
+The homepage follows the calendar. Preview another season with `/?season=christmas`, `valentine` or `everyday`.
+
+The support address on the site is support@playyourstory.org. Turn on mail forwarding for it before release.
+
 ## Player checks
 
 Run `npm test` on Node 24. The suite uses the distributed player and needs no API keys. The arcade checks drive the games with synthetic taps, releases, drag paths and a simulated clock. Some legacy tests exercise the old alternative timing mode internally. That mode is absent from the player controls. The route tests exercise touch and keyboard input, both balloon flights, the score on the landing and letter, skipping, and replay. The gift tests include the new games and original game IDs, all six destinations, the encrypted order snapshot and self-contained offline player.

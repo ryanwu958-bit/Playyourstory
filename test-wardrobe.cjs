@@ -7,8 +7,9 @@ const vault=new Function(read('gift-vault.js')+';return GiftVault')()
 const noop=()=>{}
 const {createCanvas}=(()=>{try{return require('@napi-rs/canvas')}catch{return {}}})()
 const key='lantern.flight.3'
-const settings=[5,8,7,4,6,5,5,5,8,7,4,6,6]
+const settings=[7,14,10,5,6,9,8,7,14,10,5,6,6,6,6]
 const full=[2,3,2,2,3,4,1,3,4,3,1,4,3]
+const withFaces=[...full,4,1]
 const raw=data=>'p'+Buffer.from(JSON.stringify(data)).toString('base64url')
 const make=()=>({to:'Pip',from:'Félix',place:3,pet:0,suit:1,tone:2,item:0,joke:'',note:'Home 🧣',
   stops:['Our game','The lake','The ferry'].map((body,i)=>({id:i,place:'',body}))})
@@ -20,24 +21,27 @@ async function linksRoundTrip(){
  const extended=[2,...tuple.slice(1),full], gift={...make(),crew:full}
  assert.equal(await links.encode(gift),raw(extended))
  assert.deepEqual(await links.decode(raw(extended)),gift)
+ // Two extra slots carry a beard or freckles. The version number stays the same.
+ const faces={...gift,crew:withFaces}
+ assert.deepEqual(await links.decode(await links.encode(faces)),faces)
  const code=raw(extended)
  const id='0123456789abcdef'.repeat(2),sealed=await vault.seal(id,code)
  assert.deepEqual(await links.decode(await vault.open(id,sealed.box,sealed.key)),gift)
  for(let i=0;i<settings.length;i++){
   for(const num of [-1,null,'1',true,1.4,settings[i]]){
-   const bad=full.slice()
+   const bad=withFaces.slice()
    bad[i]=num
    await assert.rejects(links.encode({...gift,crew:bad}))
    await assert.rejects(links.decode(raw([2,...tuple.slice(1),bad])))
   }
   for(let j=0;j<settings[i];j++){
-   const crew=full.slice()
+   const crew=withFaces.slice()
    crew[i]=j
    const next={...gift,crew}
    assert.deepEqual(await links.decode(await links.encode(next)),next)
   }
  }
- for(const crew of [[],{},full.slice(1),[...full,3],new Array(full.length),1,'none']){
+ for(const crew of [[],{},full.slice(1),[...full,3],[...withFaces,1],new Array(full.length),1,'none']){
   await assert.rejects(links.encode({...gift,crew}))
   await assert.rejects(links.decode(raw([2,...tuple.slice(1),crew])))
  }
@@ -108,7 +112,8 @@ async function tryOut(reduced){
  assert.equal(el('person0').attrs['aria-expanded'],'true')
  assert.equal(el('person1').attrs['aria-expanded'],'false')
  assert.equal(draft().crew,undefined)
- for(let [k,v] of Object.entries({hat:2,cut:3,specs:2,scarf:3}))change('fit-'+k,v)
+ for(let [k,v] of Object.entries({hat:2,specs:2,scarf:3}))change('fit-'+k,v)
+ press('fit-cut3')
  press('fit-dye2');press('fit-tone3');press('fit-suit4')
  if(createCanvas)assert.notDeepEqual(self,pixel(0))
  assert.deepEqual(other,pixel(1))
@@ -127,9 +132,15 @@ async function tryOut(reduced){
  assert.equal(el('fit-tone1').attrs['aria-pressed'],'true')
  assert.equal(el('fit-suit2').attrs['aria-pressed'],'true')
  assert.equal(el('fit-hat').value,'1')
- change('fit-cut',7)
+ press('fit-cut7')
+ assert.equal(el('fit-hat').value,'2','Choosing a haircut takes off a hat that would hide it')
  assert(el('palette-dye').hidden)
- change('fit-cut',4)
+ press('fit-cut4')
+ change('fit-face',4)
+ assert.equal(draft().crew.length,15)
+ assert.deepEqual(draft().crew.slice(13),[0,4])
+ change('fit-face',0)
+ assert.equal(draft().crew.length,13,'Unused facial slots are not stored')
  assert(!el('palette-dye').hidden)
  for(let [k,v] of Object.entries({hat:3,specs:1,scarf:4}))change('fit-'+k,v)
  press('fit-dye3');press('fit-suit4')

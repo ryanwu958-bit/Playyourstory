@@ -19,6 +19,7 @@ import {createDesigner,designCSS} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
+cpSync('look-design.mjs',out+'look-design.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
 write(out+'dist/reactions.js',body(feedbackUI))
 let code,name
@@ -29,8 +30,8 @@ function replace(a,b){
 }
 function finish(){write(out+name,code)}
 start('worker.js')
-code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\n"+code
-replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
+code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\nimport {look} from './look-design.mjs'\n"+code
+replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/look')return await look(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
 finish()
 for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
@@ -102,12 +103,31 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    plate(directScene(plan)??venues[plan.id])
    designPreview={game:g,started:performance.now(),render:coach(g,true)}
    if(caption)caption.textContent=plan.title
+  }else if(!plan&&!m.body.trim()&&!area.value.trim()&&!drawing&&exampleStories[of]){
+   // Show an empty page what a memory turns into. This is never saved.
+   const [line,sample]=exampleStories[of],g=storyGame({...newMoment(),id:sample.id,body:line,plan:sample})
+   plate(directScene(sample)??venues[sample.id])
+   designPreview={game:g,example:true,started:performance.now(),render:coach(g,true)}
+   if(caption)caption.innerHTML='<small>For example</small>“'+esc(line)+'”'
   }else if(caption&&!drawing)caption.textContent='A game for '+(d.to||'your person')
   if(instant&&cv&&painting===paintDraw&&c)paintDraw(0,0)
  }
+ if(!m.plan&&!active&&!m.body.trim())queueMicrotask(()=>{if(box.isConnected&&!m.body.trim())showPreview(null)})
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
- const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
+ const resetDesign=site?.scenes?.mount({input:area,anchor:$('openers')||area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
   picture:{has:()=>!!imageSource(m),prepare:preparePrint,use(src){if(!canDesign())return;m.photo=src;save();photoEditor(m,of,meter);meter()}},
+  mood:{get:()=>m.mood||'',set(value){if(value)m.mood=value;else delete m.mood;save()}},
+  // A local match from the built-in games keeps the gift moving.
+  fallback(){
+   if(!canDesign()||!written())return null
+   const g=shortlist()[0]
+   return g?{title:g.title,accept(){
+    if(!canDesign())return
+    delete m.plan;delete m.pick;pick=null
+    Object.assign(m,{id:g.id,fixed:true,manual:false,feel:-1})
+    save();edit(step,fromReview)
+   }}:null
+  },
   avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
   progress:on=>{
    designBusy=on
@@ -153,7 +173,9 @@ replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.s
 replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`function win(){if(over)return;over=true;pressed=null;fingers=[];
  if(site?.scenes&&!/^#(create|gifts|return|cancel)/.test(location.hash))document.dispatchEvent(new CustomEvent('story-milestone',{detail:'trial_win'}))`)
 
-replace('function storyGame(m){',schema+'\n'+director+`
+const examples=file('example-stories.json')
+JSON.parse(examples).forEach(([,p])=>{if(!validStory(p,p.id))throw Error('Invalid example story '+p.title)})
+replace('function storyGame(m){','const exampleStories='+examples.trim()+'\n'+schema+'\n'+director+`
 function storyGame(m){
  const g=baseStoryGame(m)
  return validStory(m.plan,m.id)?directGame(g,m):g
@@ -198,11 +220,11 @@ replace('source.id=match.id','source.id=custom.id;source.plan=custom')
 
 // Only service-generated designs can enter new storefront stops. Old links,
 // offline files and purchased drafts retain their saved game and artwork.
-replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':'')")
+replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':fromReview||locked?'':btn(written()?'Finish later':'Skip for now',()=>edit(step+1),'bare moment-link','id=\"lf-skip\"'))")
 
 replace("btn('Change game',change,'bare moment-link')", "btn('Redesign',unlock,'bare moment-link')")
 replace("btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))", "btn('See example',()=>trial(g,()=>{back();$('openExample')?.click()}))")
-replace("m.body.trim()?'Choose a game':'Add a memory'", "m.body.trim()?'Design my game':'Add a memory'")
+replace("m.body.trim()?'Choose a game':'Add a memory'", "m.body.trim()?'No game yet':'No memory yet'")
 replace("trial(g,()=>back(i),()=>choose?choose(g):takeGame(g),source,choose?'Use game':'Use in my gift')","trial(g,()=>back(i),null,source)")
 replace("solo?btn('Use in my gift',()=>takeGame(g))", "solo?btn('Design my own',()=>site?site.go('create'):home())")
 replace("use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}}", "use(i){if(games[i])trial(games[i],home)}")
@@ -275,7 +297,7 @@ finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
 // Old links are still served at their original paths, including /game#gift.
-const bundles=['flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js']
+const bundles=['flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js','checkout.js','gift-vault.js','gift-card.js','style.css','holiday.css']
 const revision=createHash('sha256')
 for(const name of bundles)revision.update(file(out+'dist/'+name))
 const version=revision.digest('hex').slice(0,12)
