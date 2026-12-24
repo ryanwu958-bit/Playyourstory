@@ -3,40 +3,116 @@ export function createDesigner(){
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[]}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
   panel.hidden=false
-  panel.innerHTML=`<div class="scene-offer"><button class="scene-start" type="button">Design my game</button></div>
-   <div role="status" class="scene-status"></div><div class="scene-draft"></div>`
+  panel.innerHTML=`<div class="memory-tools" role="group" aria-label="Writing help">
+   <button type="button" class="memory-polish"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m3 13 10-10 4 4-10 10-5 1zM11 5l4 4M3 13l4 4M11 17h7"/></svg>Polish</button>
+   <button type="button" class="memory-suggest"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 14c0-3-3-3-3-7a6 6 0 0 1 12 0c0 4-3 4-3 7zM8 17h4M9 19h2"/></svg>Suggest details</button>
+  </div>
+  <div class="memory-output"></div>
+  <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
+    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 20–30 seconds</span></div>
+  <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
   anchor.after(panel)
-  if(submitButton)panel.querySelector('.scene-offer').remove()
-  const button=submitButton||panel.querySelector('button'),status=panel.querySelector('.scene-status'),editor=panel.querySelector('.scene-draft')
-  const original=button.textContent
-  const eligibility=()=>panel.isConnected&&!panel.hidden&&current()
-  let flight=null,version=0
-  function reset(){
-   version++;flight?.abort();flight=null;progress(false);peek(null);panel.removeAttribute('aria-busy')
-   status.textContent='';editor.inert=false;editor.replaceChildren()
-   button.textContent=original;button.disabled=false
+  const $=s=>panel.querySelector(s)
+  const button=submitButton||$('.scene-start'),status=$('.scene-status'),editor=$('.scene-draft')
+  const polish=$('.memory-polish'),suggest=$('.memory-suggest'),result=$('.memory-output')
+  if(submitButton){
+   $('.scene-start').remove()
+   $('.memory-tools').append($('.scene-eta'))
+   $('.scene-offer').remove()
   }
-  const wrong=()=>status.textContent='Could you add a detail, like what you did or what went wrong?'
+  const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
+  let flight=null,version=0
+  const label=()=>editor.childElementCount?'Design another version':original
+  function unlock(){
+   polish.disabled=suggest.disabled=button.disabled=false
+   editor.inert=false
+   panel.removeAttribute('aria-busy')
+   button.textContent=label()
+   progress(false)
+  }
+  function cancel(){
+   flight?.abort();flight=null
+   unlock()
+  }
+  function reset(){
+   version++
+   cancel()
+   editor.replaceChildren()
+   status.textContent='';result.replaceChildren()
+   button.textContent=original
+   peek(null)
+  }
+  function write(s){
+   input.value=s
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   input.focus()
+   input.setSelectionRange?.(input.value.length,input.value.length)
+  }
+  function add(tag,parent,words,cls=''){
+   const child=document.createElement(tag)
+   if(cls)child.className=cls
+   if(words)child.textContent=words
+   if(tag==='button')child.type='button'
+   parent.append(child)
+   return child
+  }
+  function writing(action,data,source){
+   const close=()=>{result.replaceChildren();input.focus()}
+   if(action==='polish'){
+    const edit=data.polished
+    if(typeof edit!=='string'||!edit.trim()||edit.length>1100||/[<>]/.test(edit))throw Error()
+    if(edit.trim()===source.trim()){
+     status.textContent='Your wording already reads well.'
+     return
+    }
+    add('strong',result,'Suggested edit')
+    add('p',result,edit).dir='auto'
+    if(editor.childElementCount)add('small',result,'Using the edit will clear this version so you can design a game from the new words.')
+    const row=add('div',result,'','memory-options')
+    add('button',row,'Use edit','memory-use').onclick=()=>{
+     if(!eligibility()||input.value!==source)return
+     write(edit)
+     const applied=input.value
+     const undo=add('div',result,'','memory-options')
+     add('span',undo,'Edit applied.')
+     add('button',undo,'Undo edit','memory-undo').onclick=()=>{
+      if(eligibility()&&input.value===applied)write(source)
+     }
+    }
+    add('button',row,'Keep original','memory-dismiss').onclick=close
+   }else{
+    if(!Array.isArray(data.questions))throw Error()
+    const questions=data.questions.filter(s=>typeof s==='string'&&s.trim()&&s.length<=120&&!/[<>]/.test(s)).slice(0,3)
+    if(!questions.length)throw Error()
+    const row=add('div',result,'','memory-options')
+    add('strong',row,'What else do you remember?')
+    add('button',row,'Dismiss','memory-dismiss').onclick=close
+    for(const q of questions){
+     const ask=add('button',result,q,'memory-question')
+     ask.dir='auto'
+     ask.onclick=()=>{
+      if(!eligibility()||input.value!==source)return
+      for(const el of result.querySelectorAll('.memory-question'))el.classList.toggle('chosen',el===ask)
+      input.focus();input.setSelectionRange?.(source.length,source.length)
+      input.scrollTop=input.scrollHeight
+     }
+    }
+   }
+  }
+  const wrong=()=>status.textContent='Start with a memory. A few words about what happened are enough.'
   function drawPlan(plan,token,source){
    const isCurrent=()=>token===version&&eligibility()&&input.value===source
    if(!isCurrent())return
    const card=show(plan)
-   if(!card){status.textContent='That game is already on your route. Try a different detail.';return}
+   if(!card){status.textContent='This preview couldn’t load. Please try again. Your memory is unchanged.';event('scene_fallback');return}
    if(trial){card.accept();return}
    peek(plan)
    editor.replaceChildren()
-   const add=(tag,where,words,cls='')=>{
-    const child=document.createElement(tag)
-    if(cls)child.className=cls
-    if(words)child.textContent=words
-    where.append(child)
-    return child
-   }
    const copy={...plan}
    const head=add('div',editor,'','scene-title')
    add('strong',head,plan.title).dir='auto'
@@ -81,7 +157,7 @@ export function createDesigner(){
    const use=add('button',row,'Use this game','green')
    use.type='button'
    use.onclick=()=>{
-    if(!isCurrent())return
+    if(!isCurrent()||!use.isConnected||flight)return
     const missing=Object.keys(fields).find(k=>!copy[k]||/[<>\n\r]/.test(copy[k]))
     if(missing){
      details.open=true;fields[missing].focus()
@@ -99,71 +175,96 @@ export function createDesigner(){
    }
    const close=add('button',row,'Dismiss','bare')
    close.type='button';close.onclick=()=>{reset();button.focus()}
-   button.textContent='Design another version'
-   status.textContent='Your game is ready. Check the details before saving.'
+   button.textContent=label()
+   status.textContent='Preview ready. Choose “Use this game” to save it.'
    head.scrollIntoView?.({block:'nearest'})
   }
-  async function requestDesign(){
-   if(!eligibility()){
-    status.textContent='Add or discard your open notes first.'
+  async function request(action){
+   if(flight){
+    cancel()
+    result.replaceChildren()
+    status.textContent='Canceled. Your words are unchanged.'
     return
    }
-   if(flight){flight.abort();flight=null;editor.inert=false;progress(false);panel.removeAttribute('aria-busy')
-    button.textContent=editor.childElementCount?'Design another version':original
-    status.textContent='Stopped. Your original words are unchanged.';return}
+   if(!eligibility()){status.textContent='Add or discard your open notes first.';return}
    const source=input.value,memory=source.trim()
-   if(!/[\p{L}\p{N}]/u.test(memory)||memory.length<3){wrong();input.focus();return}
-   editor.inert=true
-   event('scene_request')
+   if(!/[\p{L}\p{N}]/u.test(memory)||memory.length<2){wrong();input.focus();return}
+   const design=action==='design',payload={consent:true,memory}
+   if(!design)payload.action=action
+   else{
+    const used=avoid()
+    if(used.length)payload.avoid=used
+   }
    const token=version,controller=flight=new AbortController()
-   const art=setTimeout(()=>{
-    if(flight===controller)status.textContent='Drawing the keepsakes and finishing the game…'
-   },10000)
-   const timer=setTimeout(()=>controller.abort(),42500)
-   const review=setTimeout(()=>{
-    if(flight===controller)status.textContent='Checking the controls and difficulty…'
-   },3800)
-   panel.setAttribute('aria-busy','true')
-   progress(true)
+   const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
+   const timers=[]
+   function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
+   const deadline=setTimeout(()=>controller.abort(),design?61000:23000)
    const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
    watcher.observe(document.body,{childList:true,subtree:true})
-   const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
-   button.textContent='Cancel'
-   status.textContent='Building your scene and game…'
+   panel.setAttribute('aria-busy','true')
+   editor.inert=true
+   polish.disabled=suggest.disabled=true
+   result.replaceChildren()
+   if(design){
+    event('scene_request');progress(true);button.textContent='Cancel'
+    status.textContent='Finding the details that make this memory yours…'
+    later(6500,'Building the scene and choosing your challenge…')
+    later(14500,'Working on the controls and pixel art…')
+    later(29500,'Still designing your game. You can keep waiting or cancel.')
+   }else{
+    button.disabled=true
+    const row=add('div',result,'','memory-options')
+    add('span',row,action==='polish'?'Polishing your words…':'Finding details to ask about…')
+    add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live())cancel();result.replaceChildren()}
+    status.textContent=''
+   }
    try{
     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({consent:true,memory}),signal:controller.signal})
+     body:JSON.stringify(payload),signal:controller.signal})
     if(!live())return
-    if(response.status===422){wrong();event('scene_detail');return}
     if(response.status===429){
-     status.textContent='The workshop has reached its limit. Your words are still here. Please try again later.'
-     event('scene_fallback');return
-    }
-    if(!response.ok)throw Error()
-    const {plan}=await response.json()
-    if(!live())return
-    if(!plan||!show(plan)){
-     status.textContent='That design overlaps another memory. Add a different detail and try again.'
-     event('scene_detail')
+     status.textContent='The workshop is at capacity. Please try again later. Your words are unchanged.'
+     if(design)event('scene_fallback')
      return
     }
-    event('scene_ready')
+    if(response.status===422){
+     status.textContent=design?'Add a concrete detail about what happened, then try again.':'Try a little more context or keep your original wording.'
+     if(design)event('scene_detail')
+     return
+    }
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    if(!live())return
     status.textContent=''
-    drawPlan(plan,token,source)
+    if(!design){
+     result.replaceChildren()
+     writing(action,data,source)
+     return
+    }
+    if(!data.plan||!show(data.plan)){
+     status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
+     event('scene_fallback');return
+    }
+    event('scene_ready')
+    drawPlan(data.plan,token,source)
    }catch{
     if(live()){
-     event('scene_fallback')
-     status.textContent='We couldn’t finish your game. Your words are still here. Tap the design button to try again.'
+     if(design)event('scene_fallback')
+     status.textContent=design?'We couldn’t finish the game. Your words are still here. Please try again.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
-    clearTimeout(timer);clearTimeout(review);clearTimeout(art);watcher.disconnect()
+    clearTimeout(deadline);timers.forEach(clearTimeout);watcher.disconnect()
     if(flight===controller&&token===version){
-     flight=null;editor.inert=false;progress(false);panel.removeAttribute('aria-busy')
-     if(button.textContent==='Cancel')button.textContent=editor.childElementCount?'Design another version':original
+     if(!design&&status.textContent)result.replaceChildren()
+     flight=null;unlock()
     }
    }
   }
+  const requestDesign=()=>request('design')
   if(!submitButton)button.onclick=requestDesign
+  polish.onclick=()=>request('polish')
+  suggest.onclick=()=>request('suggest')
   reset.request=requestDesign
   input.addEventListener('input',reset)
   if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
@@ -190,7 +291,7 @@ body #lantern .scene-studio details label{margin:9px 0}
 body #lantern .scene-studio :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:vertical;color:#402338;background:#fffdf7;border:1px solid #b99583;border-radius:10px;padding:9px 10px;font:16px/1.35 DM,system-ui,sans-serif}
 body #lantern .scene-studio textarea{min-height:68px}
 #try-one .scene-studio{grid-column:3;padding:4px 0;border:0;border-radius:0;background:none}
-#try-one .scene-studio:not(:has(.scene-status:not(:empty))){display:none}
+
 #try-one .memory-field .btn{white-space:nowrap;padding-inline:18px}
 #try-one .scene-studio .scene-status{margin:0}
 .scene-studio[aria-busy=true] .scene-status{display:flex;align-items:center;gap:9px;color:#154d43}
@@ -204,7 +305,33 @@ body #lantern .scene-studio textarea{min-height:68px}
 @media(min-width:761px){body #lantern .moments #lf-panel:has(.postcard-scene){position:sticky;top:99px;align-self:start}}
 body #lantern .scene-title{max-width:100%;overflow-wrap:anywhere}
 #lantern .scene-studio:not(:has(.scene-draft>*)){border:0;background:none;padding:0 0 4px}
-#lantern .scene-studio:not(:has(.scene-draft>*)) .scene-start{width:100%}
+
 @media(max-width:850px){#try-one .scene-studio{grid-column:2}}
 @media(max-width:680px){#try-one .scene-studio{grid-column:1/-1}}
+.scene-studio .memory-tools,.scene-studio .memory-options,.scene-studio .scene-eta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.scene-studio .memory-tools{margin:0 0 10px;gap:6px 16px}
+.scene-studio .scene-eta{gap:6px;color:#725161;font:500 14px/1.4 DM,system-ui,sans-serif}
+.scene-studio :is(.scene-eta,.memory-tools) svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body :is(#lantern,#try-one) .scene-studio :is(.memory-tools,.memory-output) button{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0;padding:4px 1px;border:none;border-radius:4px;box-shadow:none;background:transparent;color:#85344b;font:700 14px/1.38 DM,system-ui,sans-serif;cursor:pointer;letter-spacing:0;transform:none;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#d1a6a6}
+body :is(#lantern,#try-one) .scene-studio :is(.memory-tools,.memory-output) button:hover{color:#13564a;text-decoration-color:currentColor}
+body :is(#lantern,#try-one) .scene-studio button:disabled{opacity:.55;cursor:wait}
+body :is(#lantern,#try-one) .scene-studio button:focus-visible{outline:3px solid #138675;outline-offset:3px}
+body :is(#lantern,#try-one) .scene-studio .memory-output:not(:empty){padding:11px 14px;margin:0 0 14px;display:grid;gap:6px;background:#fff7e5;border-radius:12px;border:1px solid #dabca1;color:#552a3c;font:500 15px/1.4 DM,system-ui,sans-serif}
+body :is(#lantern,#try-one) .memory-output p{font:500 18px/1.5 Story,Georgia,serif;margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+body :is(#lantern,#try-one) .scene-studio .memory-output .memory-use{padding:7px 14px;background:#236552;color:#fff9e9;border-radius:8px;text-decoration:none}
+body :is(#lantern,#try-one) .scene-studio .memory-output .memory-question{justify-content:flex-start;text-align:start;width:100%;padding:7px 10px;border-radius:8px;background:#fffcf5;border:1px solid #e6cdb3;font-weight:500;color:#442437;text-decoration:none;white-space:normal}
+body :is(#lantern,#try-one) .scene-studio .memory-output .memory-question:is(.chosen,:hover){background:#ebf1df;border-color:#659585;color:#174f40}
+body :is(#lantern,#try-one) .scene-studio .memory-question:before{content:'✦';color:#bb5c3c;font-size:13px}
+body #try-one .scene-studio .memory-tools{gap:4px 13px;margin:0}
+body #try-one .scene-studio .scene-eta{font-size:13px}
+body #try-one .scene-studio .memory-output:not(:empty){margin-top:7px}
+body #lantern .scene-studio .scene-offer{gap:10px 14px}
+body #lantern .scene-studio:has(.scene-draft>*) .scene-offer .scene-start{box-shadow:none;background:transparent;color:#24564d;text-decoration:underline;text-underline-offset:3px;padding:4px 1px;min-height:35px}
+body #lantern .scene-studio:has(.scene-draft>*):not([aria-busy]) .scene-eta{display:none}
+@media(max-width:480px){
+ body #lantern .scene-studio .scene-offer{gap:8px}
+ body #lantern .scene-studio .scene-offer .scene-start{padding-inline:12px}
+ body #lantern .scene-eta{font-size:13px}
+ body :is(#lantern,#try-one) .scene-studio .memory-tools button{min-height:41px}
+}
 `
