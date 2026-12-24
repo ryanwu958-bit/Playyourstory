@@ -26,7 +26,7 @@ function play(id,body,easy=false,place=''){
   }
   return state
  }
- for(let k of ['tap','up','move','cancel'])state[k]=(...args)=>{game[k]?.(...args);return state}
+ for(let k of ['tap','up','move','cancel','key'])state[k]=(...args)=>{game[k]?.(...args);return state}
  words.clear();tints.clear()
  return state.draw()
 }
@@ -36,6 +36,8 @@ const phrases=[
  [103,'You held the little yellow umbrella over me. Your right sleeve was soaked.'],
  [80,'We folded the parking ticket into a tiny swan and kept it on the dashboard.'],
  [80,'在车站，你把车票折成纸鹤。'],
+ [80,'You made a swan out of a napkin at dinner.'],
+ [80,'My heart melted when you turned that old receipt into a boat.'],
  [104,'We were six hours apart and planned every call.'],
  [51,'We learned to play the clarinet after tennis practice.'],
  [120,'The swimming pool frightened me. You taught me how to swim.'],
@@ -60,15 +62,38 @@ for(const easy of [false,true]){
   const sim=play(80,'You folded my red train ticket into a '+shape+'.',easy)
   assert.equal(sim.g.look.key,shape)
   assert.equal(sim.g.detail.stock,'train ticket')
+  assert.equal(sim.g.look.flavor,'red')
   sim.tap(100,24).up(100,24).tap(448,177).move(344,177).cancel().draw()
   assert.equal(sim.wins,0)
-  for(const [i,[x,y]] of [[448,177],[304,321],[160,177],[304,33]].entries()){
-   sim.tap(x,y)
-   if(i%2)sim.up(x,y).tap(304,177).up(304,177)
-   else sim.move(304,177).up(304,177)
-   sim.draw(2)
+  if(shape==='swan'){
+   sim.key('ArrowLeft').key('Enter').draw()
+   assert.match(sim.hud,/Different shape/)
+   sim.key('ArrowRight').key('Enter').draw()
+   assert.match(sim.hud,/Right shape/)
+   sim.key(' ').key('Enter').draw(4)
+   assert.match(sim.hud,/1 .*6 fit/)
+   sim.key('z').draw()
+   assert.match(sim.hud,/lifted/)
   }
-  assert.equal(sim.draw(43).wins,1,shape+' folded')
+  // Changing the order of the pieces must always leave a valid completion.
+  sim.key('n').draw().tap(539,316).up(539,316).draw()
+  assert.match(sim.hud,/gold outline/)
+  sim.key('h').draw()
+  let placed=0
+  for(let j=0;j<45&&!sim.hud.startsWith('One ');j++){
+   const [x,y]=sim.hint
+   if(x>380){
+    if(j%2)sim.tap(489,116).up(489,116)
+    else sim.key(' ')
+   }else{
+    if(placed++%2)sim.tap(x,y).up(x,y)
+    else sim.tap(489,116).move(x,y).draw().up(x,y)
+    assert.match(sim.hud,/fit |^One /,shape+' placement')
+   }
+   sim.draw(3)
+  }
+  assert.equal(placed,shape==='boat'?5:shape==='flower'?7:6)
+  assert.equal(sim.draw(54).wins,1,shape+' folded')
  }
  for(const line of ['Can we stay here','One more minute, just one more minute','再等我五分钟','Hurry hurry','Go!']){
   const sim=play(64,'You said “'+line+'” when I turned around.',easy)
