@@ -18,7 +18,7 @@ const good={...example,evidence:'the green frog'}
 const ask={consent:true,memory}
 const challenge={pace:'steady',rounds:3,twist:'drift',setup:'One last chance?',payoff:'Frog delivered!'}
 const illustration={light:'dusk',sky:'stars',details:[],icon:null}
-let firstPass,help,revision,patch,event,pictures
+let firstPass,help,revision,patch,event,pictures,sharing
 const jsonAnswer=object=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(object)}]}]})
 let ip=1,bytes=0,requests=0,fixture=[good],seen
 async function send(body=ask,options={}){
@@ -55,7 +55,7 @@ globalThis.fetch=async (url,opts)=>{
   assert(!data.draft.evidence)
   assert.equal(seen.body.store,false)
   const stageNotes={place:data.draft.place,targetColor:data.draft.color,objective:data.draft.sequence?.objective||''}
-  const text=JSON.stringify({stageNotes,challenge,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
+  const text=JSON.stringify({stageNotes,sharing,challenge,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
   return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text}]}]})
  }
  firstPass=seen
@@ -147,6 +147,7 @@ const dropped={...good,id:130,mode:'catalog',name:'Skewer',item:'skewer',title:'
 fixture=[dropped]
 const principal={trigger:'dropped',source:'chicken',reply:'you picked it up for me.',helper:'recipient',setting:'grill',cause:'drop',move:'recover',item:'chicken',name:'Chicken',color:'brown'}
 event=principal
+pictures=[{source:'barbecue',item:'burger',color:'brown',motion:'perch'}]
 revision=dropped
 const restored=(await send({consent:true,memory:dropMemory}))[1].plan
 assert.equal(restored.mode,'recover')
@@ -156,6 +157,46 @@ assert.deepEqual(restored.recovery,{cause:'drop',helper:'recipient',event:'dropp
 assert(!validStory({...restored,mode:'catalog'},130))
 assert(!validStory({...restored,recovery:{...restored.recovery,helper:'arbitrary'}},130))
 assert(!validStory({...restored,recovery:null},130))
+assert.equal(restored.intro,'I dropped the chicken barbecue.')
+assert.equal(restored.illustration.details.length,0)
+assert.match(restored.challenge.setup,/chicken/i)
+assert(!/burger|garden/i.test(JSON.stringify(restored)))
+// The quoted reply must outrank a reversed helper tag.
+const reversed='You dropped the chicken barbecue and I picked it up for you.'
+event={...principal,helper:'recipient',reply:'I picked it up for you.'}
+const flipped=(await send({consent:true,memory:reversed}))[1].plan
+assert.equal(flipped.recovery.helper,'sender')
+assert.equal(flipped.ending,event.reply)
+assert.equal(flipped.intro,'You dropped the chicken barbecue.')
+assert.equal(flipped.illustration.details.length,0)
+const took='Our brown dog Pickles stole my chicken at the barbecue while I reached for the lemonade.'
+const lemonade={source:'lemonade',item:'lemonade',motion:'perch',color:'yellow'}
+pictures=[...pictures,lemonade]
+event={...principal,move:'guard',trigger:'stole',reply:''}
+revision=null
+fixture=[{...dropped,mode:'guard',actor:'dog',title:'Pickles!',intro:'Pickles eyed the chicken.',evidence:'stole my chicken',ending:'Pickles stole my chicken'}]
+illustration.culprit={name:'Pickles',coat:'brown',outcome:'stole'}
+const snack=(await send({consent:true,memory:took}))[1].plan
+assert.equal(snack.mode,'guard')
+assert.equal(snack.item,'chicken')
+assert.deepEqual(snack.illustration.culprit,illustration.culprit)
+assert.deepEqual(snack.illustration.details,[lemonade])
+assert(!validStory({...snack,mode:'catch'},130))
+illustration.culprit={name:'Buddy',coat:'brown',outcome:'stole'}
+assert.equal((await send({consent:true,memory:took}))[1].plan.illustration.culprit.name,'')
+delete illustration.culprit
+const split='We split the last pink donut and you saved the bigger half for me.'
+event={...principal,move:'share',trigger:'split',reply:'you saved the bigger half for me.',item:'donut',color:'pink',name:'pink donut',setting:'home',source:'pink donut'}
+fixture=[{...dropped,id:68,actor:'none',title:'The bigger half',intro:'One pink donut left.',evidence:'pink donut',ending:event.reply}]
+sharing={kind:'larger',who:'sender'}
+const portion=(await send({consent:true,memory:split}))[1].plan
+assert.equal(portion.challenge.twist,'portion')
+assert.deepEqual(portion.sharing,sharing)
+assert.equal(portion.item,'donut')
+assert(!validStory({...portion,sharing:{kind:'save',who:'unknown'}},68))
+assert(!validStory({...portion,mode:'catalog'},68))
+assert(validStory({...portion,sharing:null,challenge:{...portion.challenge,twist:'balance'}},68))
+sharing=null;event=principal;fixture=[dropped];revision=dropped
 event={...principal,reply:'you bought a horse'}
 assert.equal((await send({consent:true,memory:dropMemory}))[1].plan.mode,'catalog')
 event={...principal,move:'grill',trigger:'grilled',reply:''}
