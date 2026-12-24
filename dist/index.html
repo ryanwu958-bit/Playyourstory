@@ -9,7 +9,17 @@
 <meta property="og:description" content="You both become the characters. They play three memories, then open your letter.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://playyourstory.org/">
-<meta property="og:image" content="https://playyourstory.org/console.webp">
+<meta property="og:site_name" content="PlayYourStory">
+<meta property="og:image" content="https://playyourstory.org/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Give them a game about you two. PlayYourStory.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://playyourstory.org/share.jpg">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#7e3550">
 <link rel="canonical" href="https://playyourstory.org/">
 <title>PlayYourStory — Personalized game gifts</title>
 <link rel="stylesheet" href="style.css">
@@ -52,6 +62,8 @@
 .gift-help details{border-bottom:1px solid #e9d6cf}
 .gift-help summary{font-weight:bold;cursor:pointer;padding:18px 0;line-height:1.4}
 .gift-help details p{margin-top:0}
+footer .occasions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line);font-size:15px}
+body.in-studio footer .occasions,body.flying footer .occasions{display:none}
 body #lantern #lf-sharing{overflow-wrap:anywhere}
 body #lantern #lf-sharing .gift-actions .open-link{padding:10px 6px}
 body #lantern #lf-sharing .gift-keep{border-top:1px dashed #a8bea6;padding-top:14px}
@@ -67,7 +79,7 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <a class="btn navbtn" href="#create">Create a gift</a>
 <button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
 <main><div id="app"><noscript><section class="wrap"><h1>PlayYourStory</h1><p>Turn three memories into a game. Enable JavaScript to play or create your gift.</p></section></noscript></div><div id="lantern" hidden></div></main>
-<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#refunds">Refunds</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="mailto:support@playyourstory.org">support@playyourstory.org</a></div></footer>
+<footer><div class="wrap occasions"><b>Gifts for</b><!--occasions--></div><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#refunds">Refunds</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="mailto:support@playyourstory.org">support@playyourstory.org</a></div></footer>
 <template id="gift-help">
 <section class="wrap gift-privacy gift-help">
   <h1>Help with a <em>gift</em></h1>
