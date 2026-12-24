@@ -14,7 +14,7 @@ function body(fn){
  const s=fn.toString()
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
-import {storySchema,validStory} from './scene-design.mjs'
+import {storySchema,validStory,memoryLines,quietPlan} from './scene-design.mjs'
 import {createDesigner,designCSS} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)
@@ -60,7 +60,7 @@ start('dist/flight.css')
 code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
-code=createDesigner.toString()+'\n'+code
+code=createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
 replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
 replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
@@ -239,14 +239,15 @@ replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p 
 // callback in its original sentence. Separately edited endings still appear.
 replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`,`
  const words=String(m.body||''),line=g.plan?String(g.ending||'').trim():''
- const quoteAt=line&&line.length>=2?words.lastIndexOf(line):-1
+ const quoteAt=line&&line.length>=2&&line.length<words.trim().length*.85?words.lastIndexOf(line):-1
+ const whole=line&&words.trim().replace(/[.。]$/,'')===line.replace(/[.。]$/,'')||line.length>=words.trim().length*.85&&words.includes(line)
  const exact=quoteAt>=0
  const written=exact&&!skip?
   esc(words.slice(0,quoteAt))+'<mark style="color:inherit;background:#ffdf84;padding:0 .04em;border-radius:3px;box-decoration-break:clone">'+esc(line)+'</mark>'+esc(words.slice(quoteAt+line.length)):
   esc(words)
  const ending=g.plan?
   ((g.plan.challenge&&!skip)?'<p class="gold" dir="auto">'+esc(g.plan.challenge.payoff)+'</p>':'')+
-  (exact?'':'<p dir="auto">'+esc(g.ending)+'</p>'):
+  (exact||whole?'':'<p dir="auto">'+esc(g.ending)+'</p>'):
   skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`)
 replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
 replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")

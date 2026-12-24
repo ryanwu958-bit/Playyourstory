@@ -135,7 +135,7 @@ const quest={...example,mode:'sequence',id:49,count:3,item:'umbrella',name:'Red 
 fixture=[{...quest,evidence:'with seconds to spare'}]
 const [code,answer]=await send({memory:trip,consent:true})
 assert.equal(code,200)
-assert.equal(answer.plan.ending,'with seconds to spare')
+assert.equal(answer.plan.ending,'caught the last train with seconds to spare.')
 assert.deepEqual(answer.plan.sequence,{...quest.sequence,version:2})
 for(const invalid of [q=>q.steps.pop()&&q.steps.pop(),q=>q.steps.push(q.steps[2]),q=>q.steps[1].item='umbrella',q=>q.steps[0].gesture='script',q=>q.steps[2].action='<b>tap</b>',q=>q.steps[0].url='example',q=>q.objective='w'.repeat(65)]){
  const plan=structuredClone(quest)
@@ -345,7 +345,7 @@ for(const x of ['<spam>','I waited for 3 days.', '','Call at 800-111-2222', 'htt
 }
 const moment={...polish,memory:'we never won the green frog in 2 tries. you said “again”'}
 help={polished:'We never won the green frog in 2 tries. You said “again”.',concise:'We never won the green frog in 2 tries. You said “again”.'}
-const pair={...help,concise:'We never won the green frog in 2 tries. You said “again”!' }
+const pair={...help,concise:'Never won the green frog in 2 tries. You said “again”.' }
 help=pair
 const beforePair=requests
 assert.deepEqual(await send(moment),[200,pair])
