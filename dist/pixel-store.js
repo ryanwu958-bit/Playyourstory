@@ -25,6 +25,20 @@ const host={
     studio.reset()
     this.go('create')
   },
+  // Match a photo to wardrobe choices. The photo leaves the browser once.
+  async look(photo){
+    const busy={error:'Photo matching is unavailable right now. You can still set each look by hand.'}
+    try{
+      const response=await fetch('/api/look',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',
+        headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout?.(30000),
+        body:JSON.stringify({consent:true,photo:photo.slice(photo.indexOf(',')+1)})})
+      const data=await response.json().catch(()=>({}))
+      if(response.ok&&Array.isArray(data.people)&&data.people.length)return data
+      if(data.reason==='nobody')return {error:'We couldn’t see a face in that photo. Try one that’s closer and well lit.'}
+      if(data.reason==='visitor')return {error:'That’s a lot of photos. Try again in ten minutes, or set the look by hand.'}
+      return busy
+    }catch{return busy}
+  },
   pricing:GiftCheckout.pricing,
   share:GiftCheckout.review
 }
@@ -66,10 +80,18 @@ function showPrints(){
  const stop=stopWinter
  stopWinter=()=>{observer.disconnect();stop()}
 }
+// The sample characters match the people in the sample photos.
+const casts=[
+  {suit:0,tone:1,crew:[2,4,0,0,3, 7,3, 2,11,1,0,2, 0, 0,3]},
+  {suit:3,tone:3,crew:[2,5,1,0,5, 4,0, 2,6,1,1,0, 0, 0,0]},
+  {suit:7,tone:5,crew:[2,2,0,0,4, 6,0, 2,10,2,0,3, 0, 0,2]},
+  {suit:2,tone:5,crew:[2,9,3,0,4, 7,6, 2,3,1,0,5, 0, 1,4]},
+  {suit:7,tone:0,crew:[2,1,2,0,2, 6,1, 2,3,1,0,1, 0, 0,2]}
+]
+const demoGift=()=>({...studio.sample(),suit:5,tone:5,crew:[1,8,1,0,2, 7,1, 2,10,0,0,3, 0, 0,2]})
 function example(n) {
   const [,title,world,pet,ids,stories,note]=albums[n]
-  return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,suit:[0,2,1,3,0][n],tone:n,
-    crew:[[0,1,2,0,0,4,0,1,0,0,0,2,0],[1,4,3,0,4,1,2,0,6,1,2,0,4],[3,2,1,0,2,2,1,1,0,0,3,1,0],[1,3,0,1,0,0,3,0,0,1,0,5,3],[0,5,4,0,1,3,2,1,6,2,0,2,5]][n],
+  return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,...casts[n],
     item:[6,1,3,0,1][n],joke:'',note,stops:ids.map((id,i)=>({place:'',body:stories[i],id,fixed:true,feel:-1}))}
 }
 function showcase(){
@@ -89,7 +111,7 @@ function showcase(){
     $('startSample').onclick=()=>studio.adopt(gift)
   }
   ;[...tabs.children].forEach((el,i)=>el.onclick=()=>open(i))
-  open(0)
+  open({christmas:4,valentine:2}[document.documentElement.dataset.season]||0)
 }
 function tryGame(i){studio.wake();host.go('game/'+i)}
 // Keep the trial in this view only. Never put the memory into a URL or storage.
@@ -119,6 +141,25 @@ function memoryWindow(){
     }
   }
 }
+// Four sample photos next to the characters dressed to match them.
+// The people in the photos are fictional.
+const pairs=[
+  ['1-4','Two friends on a coast, one with glasses, one with braids',{suit:4,tone:0,pet:3,crew:[2,6,1,1,0, 3,3, 2,5,1,0,5, 0, 0,0]}],
+  ['2-4','A couple laughing at a café table',{suit:7,tone:5,pet:3,crew:[2,2,0,0,4, 6,0, 2,10,2,0,3, 0, 0,2]}],
+  ['3-4','A couple meeting on a station platform',{suit:7,tone:6,pet:3,crew:[2,3,1,0,5, 2,5, 2,9,3,0,4, 0, 4,1]}],
+  ['0-4','Two people with a basketball after a game',{suit:0,tone:1,pet:3,crew:[2,4,0,0,3, 7,3, 2,11,1,0,2, 0, 0,3]}]
+]
+function lookalikes(){
+  const box=document.querySelector('.lookalike-pairs')
+  box.innerHTML=pairs.map(([key,alt])=>'<figure><img hidden data-print="'+key+'" alt="'+alt+'"><canvas width="520" height="360" role="img" aria-label="The matching pixel characters"></canvas></figure>').join('')
+  ;[...box.querySelectorAll('canvas')].forEach((el,i)=>studio.duo(el,pairs[i][2]))
+  const hero=document.querySelector('.hero-pair')
+  if(document.documentElement.dataset.season==='christmas')hero.remove()
+  else{
+    studio.duo(hero,{...pairs[1][2],pet:0},true)
+    studio.duo(document.querySelector('.end-pair'),{...pairs[0][2],pet:1},true)
+  }
+}
 function landing(){
   app.replaceChildren($('landing').content.cloneNode(true))
   const step=studio.resumeStep()
@@ -133,6 +174,7 @@ function landing(){
     return '<article class="gamebox special"><button class="mini" onclick="tryGame('+i+')" aria-label="Play '+g.title+'">'+studio.cover(g)+'</button><div class="badgeName">'+studio.groups[g.group]+'</div><h3>'+g.title+'</h3><p>'+g.goal+'</p><div class="line"><button class="link" onclick="tryGame('+i+')">Play game</button><button onclick="studio.use('+i+')">Use in gift</button></div></article>'
   }).join('')
   GiftCheckout.pricing(app)
+  lookalikes()
   winterScene();showcase();showPrints();studio.previews(app)
 }
 function resetStartLink(){
@@ -150,7 +192,7 @@ function render(){
   const path=location.hash.slice(1)
   if(/^create(\/[0-5])?$/.test(path))studio.edit(+path.split('/')[1]||0)
   else if(path==='games')studio.browse()
-  else if(path==='demo')previewAlbum('demo',studio.sample())
+  else if(path==='demo')previewAlbum('demo',demoGift())
   else if(/^sample\/[0-4]$/.test(path))previewAlbum(path.at(-1),example(+path.at(-1)))
   else if(/^game\/\d{1,3}$/.test(path)&&studio.games[+path.split('/')[1]])studio.featured(+path.split('/')[1])
   else if(/^(gifts|return|cancel)(\/[a-f0-9]{32})?$/.test(path)){
@@ -158,9 +200,10 @@ function render(){
     document.title='My gifts · PlayYourStory'
     GiftCheckout.history(panel,...path.split('/'))
   }
-  else if(path==='help'){
-    document.title='Gift help · PlayYourStory'
-    app.replaceChildren($('gift-help').content.cloneNode(true))
+  else if(['help','refunds','terms'].includes(path)){
+    const [id,title]={help:['gift-help','Gift help'],refunds:['refund-policy','Refunds'],terms:['terms-of-service','Terms']}[path]
+    document.title=title+' · PlayYourStory'
+    app.replaceChildren($(id).content.cloneNode(true))
   }
   else if(path==='restore'){
     const panel=studio.gifts()
@@ -169,15 +212,17 @@ function render(){
   }
   else if(path==='privacy'){
     app.innerHTML=`<section class="wrap gift-privacy"><h1>Your stories</h1>
+      <h2>Matching a photo</h2><p>Match a photo is optional. A small copy of the photo you choose goes once to an outside service, which picks the closest hair, skin tone, glasses, facial hair, headwear and coat color for each character. We don’t save the photo, identify anyone or add it to the gift. The same processor terms apply as for game design below.</p>
       <h2>While you write</h2><p>Your browser resizes each photo and removes its file metadata. Your draft, including photos, stays in this browser while you edit. Anyone using this browser profile can see it. If storage is full, the draft may last only until you close this tab.</p>
       <h2>At checkout</h2><p>Your browser encrypts your story, photos and letter together before sending them to our server. Stripe processes the payment using an order number. We keep the names in your story, your memories and your letter out of the payment details.</p>
       <h2>Sharing and storage</h2><p>The complete gift link includes the key to open the encrypted copy. Older links carry the story itself. Anyone with your full link or offline game can see your photos and read your letter. Share it privately.</p>
       <p>Anyone who uses this browser profile can also open <a class="gift-access" href="#gifts">My gifts</a>. Save your links and offline games before clearing site data. A .txt backup contains the full private link. <a class="gift-access" href="#restore">Restoring a link</a> checks the order number with our server, then opens the gift on your device and saves its key and encrypted copy in this browser. If you lose every copy and browser key, we can’t recover your gift.</p>
-      <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button><p><a class="gift-access" href="#help">Payment and gift help</a></p></section>`
+      <p>Your browser also keeps an edit code for each gift you buy. We store only a fingerprint of it, so nobody with the gift link can change the gift. If you choose an opening time, our server holds the encrypted gift back until then. When you update a gift, the new encrypted copy replaces the old one.</p>
+      <p>Clearing the draft leaves your order history and shared gifts in place.</p><button class="link" id="clear">Clear saved draft</button><p>Questions about your data? Email <a class="gift-access" href="mailto:support@playyourstory.org">support@playyourstory.org</a>.</p></section>`
     $('clear').onclick=()=>host.reset()
   }else{
     landing()
-    if(['how','faq','worldsSection'].includes(path))$(path).scrollIntoView()
+    if(['how','faq','worldsSection','characters'].includes(path))$(path).scrollIntoView()
   }
 }
 $('toggle').onclick=()=>$('toggle').setAttribute('aria-expanded',$('menu').classList.toggle('open'))

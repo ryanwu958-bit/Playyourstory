@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="flight.css">
 <link rel="preload" as="script" href="pixel-flight.js">
 <link rel="preload" as="image" href="pixel/village.webp">
-<style>body.for-recipient,body.for-recipient #lantern:not(:has(.flight)){background:#b0647c url(pixel/village.webp) center/cover}.arrival-note{background:#69233c;border-radius:10px}</style></head>
+<style>body.for-recipient,body.for-recipient #lantern:not(:has(.flight)){background:#b0647c url(pixel/village.webp) center/cover}.arrival-note{background:#69233c;border-radius:10px}.sealed-note{display:grid;justify-items:center;gap:14px;text-align:center;max-width:520px;padding:34px 26px}.sealed-note h1{margin:0}.sealed-note p{margin:0}.sealed-note .count{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.sealed-note .count span{display:grid;min-width:78px;padding:10px 8px;border-radius:10px;background:#fff4dd;color:#5a2038;font:600 14px/1.3 DM,system-ui,sans-serif}.sealed-note .count b{font:700 32px/1.1 Story,Georgia,serif}.sealed-note .hint{font-size:15px;opacity:.86}.sealed-note button{font:700 16px DM,system-ui,sans-serif;color:#5a2038;background:#ffd77b;border:0;border-radius:22px;padding:12px 22px;min-height:44px;cursor:pointer;box-shadow:0 3px #3f1224}</style></head>
 <body class="for-recipient">
 <main id="lantern"><div class="arrival-note" role="status">Lighting the lanterns…</div></main>
 <script src="flight-links.js"></script>
@@ -30,11 +30,40 @@ async function openFlight(){
       body:JSON.stringify({id}),cache:'no-store',referrerPolicy:'strict-origin',signal:AbortSignal.timeout?.(15000)})
   }catch{throw Error('Offline')}
   if(!response.ok)throw Error(response.status===404?'Missing':'Offline')
-  const {paid,box}=await response.json()
+  const {paid,box,locked,opensAt,now}=await response.json()
   if(!paid)throw Error('Missing')
+  if(locked)throw Object.assign(Error('Sealed'),{opensAt,skew:now*1000-Date.now()})
   return FlightLinks.decode(await GiftVault.open(id,box,key))
 }
+// The sender chose a time. Nothing about the gift is on this page yet.
+function sealed({opensAt,skew}){
+ const el=document.querySelector('#lantern'),end=opensAt*1000
+ document.title='Something is waiting for you · PlayYourStory'
+ el.innerHTML='<div class="arrival-note sealed-note"><svg viewBox="0 0 26 22" width="104" height="88" shape-rendering="crispEdges" aria-hidden="true"><path fill="#4a1230" d="M7 0h4v2h4V0h4v2h2v3h4v6h-2v11H3V11H1V5h4V2h2z"/><path fill="#ffd77b" d="M7 2h4v3H7zM15 2h4v3h-4zM11 5h4v17h-4z"/><path fill="#e2445c" d="M3 7h8v3H3zM15 7h8v3h-8zM5 12h6v8H5zM15 12h6v8h-6z"/><path fill="#ff8a92" d="M3 7h8v1H3zM15 7h8v1h-8zM5 12h6v1H5zM15 12h6v1h-6z"/></svg><h1>Something is waiting for you</h1><p class="opens"></p><div class="count" role="timer"></div><p class="hint">Keep this link. The gift opens right here.</p><button type="button">Add to my calendar</button></div>'
+ el.querySelector('.opens').textContent='It opens '+new Date(end).toLocaleString(undefined,{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+'.'
+ const box=el.querySelector('.count')
+ let last=''
+ function tick(){
+  const left=Math.max(0,Math.ceil((end-Date.now()-skew)/1000))
+  if(!left){box.textContent='Opening…';setTimeout(()=>location.reload(),1200);return}
+  const parts=[[Math.floor(left/86400),'day'],[Math.floor(left/3600)%24,'hour'],[Math.floor(left/60)%60,'minute'],[left%60,'second']]
+  while(parts.length>2&&!parts[0][0])parts.shift()
+  const text=parts.map(([n,w])=>'<span><b>'+n+'</b>'+w+(n===1?'':'s')+'</span>').join('')
+  if(text!==last)box.innerHTML=last=text
+  setTimeout(tick,1000)
+ }
+ tick()
+ el.querySelector('button').onclick=()=>{
+  const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'')
+  // iCalendar lines are limited to 75 bytes. Fold the private link.
+  const fold=s=>s.replace(/(.{70})/g,'$1\r\n ')
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PlayYourStory//EN','BEGIN:VEVENT','UID:'+opensAt+'-'+location.hash.slice(6,38)+'@playyourstory.org','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(end),'DTEND:'+stamp(end+1800000),'SUMMARY:Your gift is ready to open',fold('URL:'+location.href),fold('DESCRIPTION:Open it here: '+location.href),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Your gift is ready','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR']
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar'}))
+  a.href=url;a.download='Your-gift.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
+}
 openFlight().then(gift=>lantern(gift)).catch(error=>{
+ if(error.message==='Sealed')return sealed(error)
  const el=document.querySelector('#lantern')
  el.innerHTML='<div class="arrival-note" role="alert"><h1>This flight needs a little help</h1><p></p><a href="./">Visit PlayYourStory</a></div>'
  const copy={

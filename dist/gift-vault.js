@@ -39,6 +39,24 @@ const GiftVault = (() => {
     bytes.set(new Uint8Array(cipher), iv.length)
     return {box:encode(bytes), key:encode(new Uint8Array(await crypto.subtle.exportKey('raw', key)))}
   }
+  // A free edit keeps the same link, so it has to keep the same key. Every
+  // seal uses a new random IV.
+  async function reseal(id, token, key) {
+    const data = utf8.encode(check(token))
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const secret = await crypto.subtle.importKey('raw', decode(key, 43, 43), 'AES-GCM', false, ['encrypt'])
+    const cipher = await crypto.subtle.encrypt(options(id, iv), secret, data)
+    const bytes = new Uint8Array(iv.length + cipher.byteLength)
+    bytes.set(iv)
+    bytes.set(new Uint8Array(cipher), iv.length)
+    return encode(bytes)
+  }
+  // The edit code stays in the sender's browser. The server keeps a hash.
+  const secret = () => encode(crypto.getRandomValues(new Uint8Array(32)))
+  async function hash(value) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode('playyourstory-edit-v1|' + value)))
+    return Array.from(digest, b => b.toString(16).padStart(2,'0')).join('')
+  }
   async function open(id, box, key) {
     // Up to 680,000 ASCII bytes plus 12-byte IV and 16-byte authentication tag.
     const bytes = decode(box, 40, 906704)
@@ -47,5 +65,5 @@ const GiftVault = (() => {
     const data = await crypto.subtle.decrypt(params, secret, bytes.subarray(12))
     return check(new TextDecoder('utf-8',{fatal:true}).decode(data))
   }
-  return {seal,open}
+  return {seal,reseal,secret,hash,open}
 })()

@@ -17,7 +17,7 @@ function winterFriends(){
  // Pippin carries a letter. Marmalade waits inside a ribboned box.
  const kicker=document.querySelector('.gallery .kicker')
  if(kicker&&!kicker.querySelector('.px')){
-  kicker.prepend(winterArt.sprite('penguin'))
+  if((document.documentElement.dataset.season||'christmas')==='christmas')kicker.prepend(winterArt.sprite('penguin'))
   kicker.append(winterArt.sprite('kitten',.9))
  }
  livingLayers()
@@ -37,7 +37,8 @@ function livingLayers(){
   const dress=()=>{
    if(!picture.isConnected){narrow.removeEventListener('change',dress);return}
    picture.querySelector('.living')?.remove()
-   const life=overlay(picture.querySelector('img'),narrow.matches?'phone':'winter')
+   const img=picture.querySelector('img'),winter=(document.documentElement.dataset.season||'christmas')==='christmas'
+   const life=overlay(img,winter?narrow.matches?'phone':'winter':(img.currentSrc||img.src).match(/([\w-]+)\.webp/)?.[1])
    if(life)picture.append(life)
   }
   dress();narrow.addEventListener('change',dress)
@@ -49,5 +50,5 @@ function livingLayers(){
   frame.className='world-frame';img.replaceWith(frame);frame.append(img,life)
  }
  const market=document.querySelector('.market .glints')
- if(market){const life=winterArt.living('market');if(life){life.style.objectPosition='center bottom';market.replaceChildren(life)}}
+ if(market&&(document.documentElement.dataset.season||'christmas')==='christmas'){const life=winterArt.living('market');if(life){life.style.objectPosition='center bottom';market.replaceChildren(life)}}
 }

@@ -85,7 +85,7 @@ const FlightLinks = (() => {
     if (!Array.isArray(stops) || stops.length !== 3) throw Error('Incomplete trip')
     const gift = {
       to:str(to,36), from:str(from,36), place:index(place,6), pet:index(pet,4),
-      suit:index(suit,5), tone:index(tone,5), item:index(item,7),
+      suit:index(suit,9), tone:index(tone,8), item:index(item,7),
       joke:str(joke,38), note:str(note,5000),
       stops:stops.map(row => {
         if (!Array.isArray(row) || row.length !== 3) throw Error('Invalid memory')
@@ -96,9 +96,10 @@ const FlightLinks = (() => {
       // Cap, hair style, hair color, glasses, scarf. The second character
       // also has a coat and a skin tone, before those same five fields. The last
       // slot chooses a travel buddy fur pattern.
-      const limits=[5,8,7,4,6, 5,5, 5,8,7,4,6, 6], crew=data[11]
-      if (!Array.isArray(crew) || crew.length!==limits.length) throw Error('Invalid characters')
-      gift.crew=limits.map((limit,i)=>index(crew[i],limit))
+      // Rows made since photo characters add one facial detail per person.
+      const limits=[7,14,10,5,6, 9,8, 7,14,10,5,6, 6, 6,6], crew=data[11]
+      if (!Array.isArray(crew) || crew.length!==13 && crew.length!==15) throw Error('Invalid characters')
+      gift.crew=Array.from(crew,(value,i)=>index(value,limits[i]))
     }
     if (![to,from,note,...gift.stops.map(m=>m.body)].every(s=>s.trim())) throw Error('Incomplete gift')
     return gift

@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Turn three memories into a personalized pixel adventure. Choose your world, play the games, and share a letter hidden at the end.">
+<meta name="description" content="A game gift made from three of your memories. You both become the characters, and your letter waits at the end. Free to make and play. $13.99 to send.">
+<meta property="og:title" content="PlayYourStory: a game about you two">
+<meta property="og:description" content="You both become the characters. They play three memories, then open your letter.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://playyourstory.org/">
+<meta property="og:image" content="https://playyourstory.org/console.webp">
 <link rel="canonical" href="https://playyourstory.org/">
 <title>PlayYourStory — Personalized game gifts</title>
 <link rel="stylesheet" href="style.css">
@@ -13,8 +18,19 @@
 
 <link rel="preload" as="script" href="pixel-flight.js">
 <link rel="preload" as="image" href="pixel/village.webp">
-<link rel="preload" as="image" href="winter.webp" media="(min-width:681px)" fetchpriority="high">
-<link rel="preload" as="image" href="phone.webp" media="(max-width:680px)" fetchpriority="high">
+<script>
+// The season changes the artwork and a few words. Add ?season=valentine,
+// christmas or everyday to preview one.
+(()=>{
+ const now=new Date(),m=now.getMonth()+1,d=now.getDate(),ask=new URLSearchParams(location.search).get('season')
+ const season=['christmas','valentine','everyday'].includes(ask)?ask:m===12&&d<27?'christmas':m===1&&d>14||m===2&&d<15?'valentine':'everyday'
+ document.documentElement.dataset.season=season
+ for(const [href,media] of season==='christmas'?[['winter.webp','(min-width:681px)'],['phone.webp','(max-width:680px)']]:[['pixel/bay.webp','all']]){
+  const link=document.createElement('link')
+  link.rel='preload';link.as='image';link.href=href;link.media=media;link.fetchPriority='high';document.head.append(link)
+ }
+})()
+</script>
 <style>
 .sampleRoute button{display:inline-flex;align-items:center;gap:6px}
 .sampleRoute button canvas{width:22px;height:22px;image-rendering:pixelated}
@@ -47,28 +63,31 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 </head>
 <body>
 <header><nav><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a>
-<div id="menu"><a href="#worldsSection">Gift worlds</a><a href="#how">How it works</a><a href="#games">Preview games</a><a href="#faq">FAQ</a><a href="#gifts">My gifts</a></div>
+<div id="menu"><a href="#worldsSection">Gift worlds</a><a href="#how">How it works</a><a href="#characters">Characters</a><a href="#faq">FAQ</a><a href="#gifts">My gifts</a></div>
 <a class="btn navbtn" href="#create">Create a gift</a>
 <button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
 <main><div id="app"><noscript><section class="wrap"><h1>PlayYourStory</h1><p>Turn three memories into a game. Enable JavaScript to play or create your gift.</p></section></noscript></div><div id="lantern" hidden></div></main>
-<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#privacy">Privacy</a></div></footer>
+<footer><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#refunds">Refunds</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="mailto:support@playyourstory.org">support@playyourstory.org</a></div></footer>
 <template id="gift-help">
 <section class="wrap gift-privacy gift-help">
   <h1>Help with a <em>gift</em></h1>
   <p>On the device you used to pay, open <a class="gift-access" href="#gifts">My gifts</a>. If you’ve switched devices, <a class="gift-access" href="#restore">restore a saved link</a>.</p>
   <aside>
     <h2>Contact PlayYourStory</h2>
-    <p>Send a private message to <a class="gift-access" href="https://www.instagram.com/goplayyourstory/" target="_blank" rel="noopener noreferrer">@goplayyourstory on Instagram</a>. Tell us what happened and which browser you used.</p>
+    <p>Email <a class="gift-access" href="mailto:support@playyourstory.org">support@playyourstory.org</a>. Say what happened and which browser you used. We aim to reply within two business days. You can also message <a class="gift-access" href="https://www.instagram.com/goplayyourstory/" target="_blank" rel="noopener noreferrer">@goplayyourstory</a> on Instagram.</p>
     <p>Keep your full link, backup file, photos, letter and card details private. Support doesn’t need them.</p>
   </aside>
   <details><summary>I paid but can’t find the link</summary>
     <p>Go to <a class="gift-access" href="#gifts">My gifts</a> in the same browser profile and select your order to check payment. If it’s still waiting, try Check payment again in a few minutes. Keep your browser data and don’t pay again.</p>
   </details>
   <details><summary>I need a refund or I was charged twice</summary>
-    <p>Check your receipt for a support option or contact PlayYourStory above. Include the date, amount and currency of the charge and explain the issue. Keep your receipt private.</p>
+    <p>If nobody has opened the gift, you can have your money back within 14 days, for any reason. If the gift doesn’t work or you were charged twice, you get a full refund even after it’s been opened. Email us from the address on your receipt with the date and amount. <a class="gift-access" href="#refunds">Read the refund policy</a>.</p>
   </details>
   <details><summary>Can I fix a mistake?</summary>
-    <p>Use Preview full gift to check the names, photos and letter before paying. The link and offline game keep the version you bought. You can edit your draft for free. A new gift link for a revised version requires a separate purchase.</p>
+    <p>Yes, free for 30 days after you buy. Open <a class="gift-access" href="#gifts">My gifts</a> in the browser you paid with, choose Edit this gift, then Update for free. The link and the printed card stay the same. An offline copy you already downloaded keeps the old version, so download it again. If you bought before free edits began, email us.</p>
+  </details>
+  <details><summary>My recipient sees a countdown</summary>
+    <p>You chose an opening time. Open the gift in My gifts to change it or choose Open now.</p>
   </details>
   <details><summary>My recipient can’t open the gift</summary>
     <p>Open the order in My gifts, choose Copy gift link and send it in a private message. Include everything after the #. Try opening the link in an up-to-date browser outside the messaging app, or use Download offline game and share that file privately.</p>
@@ -76,7 +95,52 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
   <details><summary>I lost my backup</summary>
     <p>Check your sent messages, the original browser and your Downloads folder. Look for PlayYourStory-private-link.txt or Your-Lantern-Flight.html. An offline game opens directly in a browser. If all copies and browser keys are gone, we can’t recover the gift from a receipt.</p>
   </details>
-  <p><a class="gift-access" href="#privacy">How your stories are stored</a></p>
+  <p><a class="gift-access" href="#refunds">Refund policy</a> · <a class="gift-access" href="#terms">Terms</a> · <a class="gift-access" href="#privacy">How your stories are stored</a></p>
+</section>
+</template>
+<template id="refund-policy">
+<section class="wrap gift-privacy gift-help policy">
+  <h1>Refunds</h1>
+  <p class="updated">Last updated December 25, 2026</p>
+  <p>You can make and play your whole gift for free before paying. If something still goes wrong, here is what we do.</p>
+  <h2>If nobody has opened the gift</h2>
+  <p>Ask within 14 days of paying and we refund you in full. You don’t need a reason.</p>
+  <h2>If the gift has been opened</h2>
+  <p>We refund you in full if the link doesn’t open, a game can’t be finished, or the gift is missing something you added, and we can’t fix it within three business days of hearing from you. Tell us within 60 days of paying.</p>
+  <p>We don’t refund an opened gift because of a typo, a photo or a change of mind. Typos, photos, games and characters can be changed free for 30 days after you buy.</p>
+  <h2>If you were charged twice</h2>
+  <p>We refund the extra charge, whenever you notice it.</p>
+  <h2>How to ask</h2>
+  <p>Email <a class="gift-access" href="mailto:support@playyourstory.org">support@playyourstory.org</a> from the address on your receipt, with the date and amount. Please don’t send your gift link, letter or card details. Refunds go back to the way you paid. Your bank may take up to ten business days to show it.</p>
+  <p>Stripe sells the gift on our behalf, and your receipt says “Sold through Link”. You can also ask <a class="gift-access" href="https://support.link.com/topics/sold-through-link" target="_blank" rel="noopener noreferrer">Link support</a> for a refund. After a refund we may turn off the gift link.</p>
+  <p>This policy adds to any rights you have under the law where you live. It doesn’t replace them.</p>
+</section>
+</template>
+<template id="terms-of-service">
+<section class="wrap gift-privacy gift-help policy">
+  <h1>Terms</h1>
+  <p class="updated">Last updated December 25, 2026</p>
+  <p>These terms are an agreement between you and PlayYourStory (“we”). By making or buying a gift you accept them.</p>
+  <h2>Who can buy</h2>
+  <p>You need to be 18 or older to buy a gift. If you’re younger, ask a parent or guardian to buy it with you.</p>
+  <h2>What you get</h2>
+  <p>One payment covers one gift: a private link, a printable card, an offline copy, and free changes for 30 days, up to 25 updates. The person who receives it plays for free. We’ll keep your gift link working for at least one year after you buy. The offline copy is yours to keep, so download it.</p>
+  <h2>Your stories and photos</h2>
+  <p>They stay yours. You let us store and deliver them only to provide your gift. Use photos and stories you have the right to share, and think about how the people in them would feel. Get a parent’s permission before adding a photo of someone else’s child.</p>
+  <h2>What isn’t allowed</h2>
+  <p>Don’t use PlayYourStory to harass, threaten or deceive anyone, to share sexual or illegal content, to pretend to be someone else, or to disrupt the service. We can refuse or remove a gift that breaks these rules.</p>
+  <h2>Automatically designed games</h2>
+  <p>Software designs the games, suggests wording, paints pictures and matches characters to photos automatically. It can get details wrong. You see and play everything before you pay, so please check names, facts and endings. We may limit how many designs one person can make in a day.</p>
+  <h2>Payment</h2>
+  <p>Prices are in US dollars before tax. Stripe is the seller of record and handles your payment. Refunds follow our <a class="gift-access" href="#refunds">refund policy</a>.</p>
+  <h2>Links and backups</h2>
+  <p>Anyone with the full link can open the gift. We can’t read an encrypted gift or recover a lost key, so save your backup file.</p>
+  <h2>If something goes wrong</h2>
+  <p>We work to keep the service running but can’t promise it will never be interrupted. As far as the law allows, our total responsibility for a gift is limited to what you paid for it. Nothing here limits rights that can’t be limited by law.</p>
+  <h2>Changes</h2>
+  <p>If we change these terms, we’ll update the date above. The terms in force when you bought a gift keep applying to that gift.</p>
+  <h2>Contact</h2>
+  <p><a class="gift-access" href="mailto:support@playyourstory.org">support@playyourstory.org</a></p>
 </section>
 </template>
 <template id="landing">
@@ -87,10 +151,11 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <div class="headline">
 <div class="kicker"><span>✦</span> A pixel game made from your memories <span>✦</span></div>
 <h1>Give them a game<br><em>about you two.</em></h1>
-<p>Write three memories. Each one becomes a mini‑game. They win all three to open your letter.</p>
+<p>You both become the characters. Each memory becomes a mini‑game. They win all three to open your letter.</p>
 <div class="buttons"><a class="btn" href="#create"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C11-2-2 5 12 8C13-2 26 5 12 8Z"/></svg>Create your gift</a><button class="soft" onclick="demo()"><i class="tri"></i>Play demo</button></div>
 <div class="price-note" data-price>Free previews · $13.99 USD per gift</div>
 </div>
+<canvas class="hero-pair" width="900" height="420" aria-hidden="true"></canvas>
 <div class="drift snowbank"></div><button id="weather" aria-label="Pause motion" title="Pause motion"></button>
 </section>
 <form class="wrap memory-try" id="try-one" autocomplete="off" novalidate>
@@ -99,6 +164,10 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
  <div class="memory-field"><input id="try-memory" type="text" maxlength="1100" required placeholder="We baked cookies." enterkeyhint="go" aria-describedby="try-note"><button type="submit" class="btn"><i class="tri" aria-hidden="true"></i>Play</button></div>
  <p id="try-note" role="status">This preview won’t change your gift.</p>
 </form>
+<section class="wrap lookalike" id="characters">
+ <div class="lookalike-copy"><h2>It <em>looks</em> like you two</h2><p>Add a photo and we dress two little characters to match: hair, glasses, beard, favorite coat. Change anything you like. They show up in every game.</p><a class="btn" href="#create">Make your characters</a></div>
+ <div class="lookalike-pairs"></div>
+</section>
 <section class="wrap worlds" id="worldsSection"><div class="worldHead"><div data-friend="bunny"></div><h2>Choose your <em>world</em></h2><div data-friend="bear"></div></div><p class="world-note">This is the place they’ll light back up, one memory at a time.</p><div id="worlds"></div></section>
 <section id="how"><div class="drift top"></div>
 <div class="wrap guide" data-active="0">
@@ -108,7 +177,7 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <div class="still third"><img class="note-print" hidden data-print="4-4" alt="Leo and Mia by their Christmas tree"><h3>Dear Mia,</h3><p>I still remember the look on your face after that first bite. I’d make the same mistake every December if it meant hearing you laugh like that.</p><em>Love, Leo</em></div>
 </div>
 <div class="chapters"><h2>How it <em>works</em></h2>
-<button><b>1</b><span>Start with a memory<small>Write what happened. Add a photo if you like.</small></span></button>
+<button><b>1</b><span>Start with a memory<small>A sentence is enough. Add a photo if you like.</small></span></button>
 <button><b>2</b><span>Make it playable<small>Lock your memory. Play the match or change it.</small></span></button>
 <button><b>3</b><span>Seal it with a letter<small>When all three games are won, your letter opens.</small></span></button>
 <div class="buttons"><a class="btn" href="#create">Create your gift</a><button class=guideDemo onclick="demo()">▶ See it in action</button></div>
@@ -116,25 +185,52 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <div class="market" aria-hidden="true"><div class="glints"></div><div class="drift bottom"></div></div>
 </section>
 <section class="wrap gallery"><p class=kicker>✦ &nbsp; PLAY A SAMPLE GIFT &nbsp; ✦</p><h2>Who’s on your <em>mind?</em></h2><div id=occasions class=tabs></div><div id=sampler></div><p class="fiction">Sample stories feature fictional people and AI-generated photos.</p></section>
+<section class="wrap handover"><h2>Give it like a <em>real gift</em></h2><div class="handover-grid">
+<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M4 2h24v28H4z"/><path fill="#fff8e6" d="M6 4h20v24H6z"/><path fill="#5a2038" d="M9 7h6v6H9zM17 7h6v6h-6zM9 15h6v6H9zM17 15h2v2h-2zM21 15h2v4h-2zM17 19h2v2h-2zM19 17h2v2h-2z"/><path fill="#fff8e6" d="M11 9h2v2h-2zM19 9h2v2h-2zM11 17h2v2h-2z"/><path fill="#cf2b44" d="M12 24h8v1h-8z"/></svg><h3>Print the card</h3><p>A card with the two of you on the front and a code to scan. Slip it in an envelope.</p></article>
+<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M10 2h12v2h4v4h2v4h2v8h-2v4h-2v4h-4v2H10v-2H6v-4H4v-4H2v-8h2V8h2V4h4z"/><path fill="#fff8e6" d="M10 5h12v2h3v3h2v12h-2v3h-3v2H10v-2H7v-3H5V10h2V7h3z"/><path fill="#cf2b44" d="M15 8h2v9h7v2h-9z"/></svg><h3>Choose the moment</h3><p>Send the link early. It shows a countdown and opens at the minute you pick.</p></article>
+<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M21 2h5v2h2v2h2v5h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2H4v1H2V20h1v-2h2v-2h2v-2h2v-2h2v-2h2V8h2V6h2V4h2z"/><path fill="#ffd458" d="M21 5h4v2h2v4h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-3v-3H9v-3h2v-2h2v-2h2v-2h2V9h2V7h2z"/><path fill="#fff8e6" d="M5 21h3v3h3v3H5z"/></svg><h3>Fix it for free</h3><p>Found a typo after sending? Change words, photos or games for 30 days. Same link.</p></article>
+</div><p class="promise">Not opened yet? Full refund within 14 days. <a class="gift-access" href="#refunds">Refund policy</a></p></section>
 <section class="wrap pick"><div class="gameInvite"><div><h2>Try a <em>mini-game</em></h2><p>Shoot hoops at dusk, play a piano duet or share an umbrella on the walk home.</p><a class="btn" href="#games">Explore 206 games</a></div><button class="catGame" onclick="demo()" aria-label="Play the demo"><img src="console.webp" alt="A pixel cat perched on a gift-wrapped game console" loading="lazy"></button></div><div id="picks" class="three"></div></section>
 <section id="faq" class="wrap faq"><aside><h2>Good to <em>know</em></h2><p>Three games. One link. No app to install.</p><p><a class="gift-access" href="#help">Payment and gift help</a></p><div class=pilotLetter><canvas width="300" height="124" aria-hidden="true"></canvas></div></aside><div>
 <details><summary>Can I make a gift for a friend?</summary><p>Yes. Make it for a birthday, a graduation, a friendship or a Tuesday. You write the memories and the sign-off.</p></details>
-<details><summary>Is there a charge?</summary><p>Create and play through your draft for free. A one-time payment of <span data-gift-amount>$13.99</span> USD plus any applicable tax unlocks a shareable link and an offline game for that version. Your recipient plays for free. <span data-availability></span></p></details>
-<details><summary>How does my person open it?</summary><p>Send the whole gift link in a private message. It opens in a browser on a phone or computer. You can also download a standalone HTML file for offline play.</p></details>
+<details><summary>Is there a charge?</summary><p>Create and play through your draft for free. A one-time payment of <span data-gift-amount>$13.99</span> USD plus any applicable tax gets you a private link, a printable card, an offline copy and 30 days of free changes. Your recipient plays for free. <span data-availability></span></p></details>
+<details><summary>How does my person open it?</summary><p>Print the card and let them scan it, or send the link in a private message. It opens in a browser on a phone or computer. You can seal it until a date and time you choose.</p></details>
 <details><summary>Where can I find my gift again?</summary><p>Open <a class="gift-access" href="#gifts">My gifts</a> in the browser you used to pay. On a new device, <a class="gift-access" href="#restore">restore your saved link</a> or open the offline game. Keep these copies private. If every copy and browser key is lost, we can’t recover the gift.</p></details>
+<details><summary>How does the photo match work?</summary><p>We send a small copy of the photo to an outside service, which picks the closest hair, skin tone, glasses, facial hair and coat color from our wardrobe. We don’t save the photo or add it to the gift. It works with one photo of you both or one each. You can also dress the characters by hand.</p></details>
 <details><summary>Can I add photos?</summary><p>Yes. Pick one photo for each memory and one for the final letter. The player can tap any photo to see it full size. Photos are optional and included in the offline game.</p></details>
 <details><summary>Who can see my photos and letter?</summary><p>Your draft stays in this browser until checkout. Anyone with the complete gift link or offline game can see the photos and read the letter. Share privately and choose photos you have permission to use.</p></details>
-<details><summary>What if a game is too hard?</summary><p>Use Reset for a fresh try. In a gift, choose Story only to read the memory and move on.</p></details>
-<details><summary>Can I change a gift after sending?</summary><p>The link keeps the version you bought. You can edit your draft for free and purchase a new version separately.</p></details>
-<details><summary>What if I have a payment or refund question?</summary><p>If you’ve paid, check <a class="gift-access" href="#gifts">My gifts</a> before paying again. For a duplicate charge, refund request or a link that won’t open, <a class="gift-access" href="#help">contact PlayYourStory</a>. Keep your gift link and card details private.</p></details></div>
+<details><summary>What if a game is too hard?</summary><p>Use Reset for a fresh try. In a gift, they can choose Story only to read the memory and move on.</p></details>
+<details><summary>Can I change a gift after sending?</summary><p>Yes. For 30 days after you buy, open it in My gifts and change words, photos, games or characters for free. The link stays the same.</p></details>
+<details><summary>What if I have a payment or refund question?</summary><p>If you’ve paid, check <a class="gift-access" href="#gifts">My gifts</a> before paying again. If nobody has opened the gift you can get a full refund within 14 days. <a class="gift-access" href="#refunds">See the refund policy</a> or email <a class="gift-access" href="mailto:support@playyourstory.org">support@playyourstory.org</a>.</p></details></div>
 </section>
-<section class="end"><div class="drift top"></div><div class="wrap"><div data-friend="mail"></div><div><h2>Make their<br><em>Christmas.</em></h2><p>Three memories. One game made just for them.</p><a href="#create" class="btn">Create your gift</a></div></div></section></template>
+<section class="end"><div class="drift top"></div><div class="wrap"><div data-friend="mail"></div><div><h2>Make their<br><em data-occasion>Christmas.</em></h2><p>Three memories. One game made just for them.</p><a href="#create" class="btn">Create your gift</a></div></div></section></template>
 <script>
+// Dress the page once, before any copy of it is shown.
+;(()=>{
+ const season=document.documentElement.dataset.season,page=document.getElementById('landing').content
+ if(season==='christmas')return
+ const picture=page.querySelector('.holiday picture')
+ picture.querySelector('source').remove()
+ picture.querySelector('img').src='pixel/bay.webp'
+ picture.querySelector('img').alt='A harbor at dusk, with cherry blossom over the water'
+ for(const el of page.querySelectorAll('.string,[data-friend=sled],[data-friend=bear]'))el.remove()
+ const mail=page.querySelector('[data-friend=mail]'),pair=document.createElement('canvas')
+ pair.className='end-pair';pair.width=780;pair.height=420;pair.setAttribute('aria-hidden','true');mail.replaceWith(pair)
+ page.querySelector('[data-occasion]').textContent=season==='valentine'?'Valentine’s Day.':'day.'
+ // The walkthrough follows a story that fits any month.
+ const [first,second,third]=page.querySelectorAll('#how .still')
+ first.querySelector('img').dataset.print='2-1';first.querySelector('img').src='pixel/a0-1.webp';first.querySelector('img').alt='A coffee with a face in the foam'
+ first.querySelector('blockquote').textContent='“Our coffee went cold. You kept drawing little faces in the foam.”'
+ second.querySelector('canvas').dataset.cover='70';second.querySelector('canvas').setAttribute('aria-label','A game about a coffee')
+ third.querySelector('img').dataset.print='2-4';third.querySelector('img').alt='Leo and Mia laughing at a café table'
+ third.querySelector('p').textContent='I’m saving us a table by the window. Let’s stay until they put the chairs up again.'
+})()
 // Show the artwork immediately, even before the game engine finishes downloading.
-(()=>{
+;(()=>{
  const area=document.getElementById('app')
- if(location.hash==='#help'){
-   area.replaceChildren(document.getElementById('gift-help').content.cloneNode(true))
+ const page={'#help':'gift-help','#refunds':'refund-policy','#terms':'terms-of-service'}[location.hash]
+ if(page){
+   area.replaceChildren(document.getElementById(page).content.cloneNode(true))
    return
  }
  const first=document.getElementById('landing').content.firstElementChild.cloneNode(true)
@@ -163,6 +259,6 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 </script>
 <script src="actor.js"></script><script src="critters.js"></script><script src="friends.js"></script><script src="winter-pixel.js"></script>
 <script src="flight-links.js"></script><script src="pixel-flight.js"></script>
-<script src="gift-vault.js"></script><script src="checkout.js"></script>
+<script src="gift-vault.js"></script><script src="gift-card.js"></script><script src="checkout.js"></script>
 <script src="flight-stories.js"></script><script src="pixel-store.js"></script>
 </body></html>
