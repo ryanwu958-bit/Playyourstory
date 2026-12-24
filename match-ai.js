@@ -44,7 +44,7 @@ export async function matchAI(request,env,origin,readBody){
       if(!(await env.PYS_MATCH_LIMIT.limit({key,delta:key==='all'?1:5})).success)return reply({},429)
     }
     const res=await fetch('https://api.openai.com/v1/responses',{
-      method:'POST',redirect:'error',signal:abort.signal,
+      method:'POST',redirect:'manual',signal:abort.signal,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.PYS_OPENAI_KEY},
       body:JSON.stringify({model:'gpt-5.4-mini',store:false,reasoning:{effort:'none'},
         instructions:rules+menu,input:JSON.stringify({memory:data.memory.trim()}),
