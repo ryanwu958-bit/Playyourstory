@@ -76,7 +76,7 @@ replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.valu
   function openTrial(body,plan){`)
 replace('    })\n    if(played===false){','    },plan)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
-replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
+replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
 replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milestones such as starting a preview or reaching checkout once per tab session (30 minutes of inactivity). These counts contain no story, photos, names or gift keys. We record gift and letter opens by order. A reply is encrypted for anyone with the full gift link. An optional rating and review are shared with PlayYourStory and linked to the order. Public quoting requires separate permission. Please keep reviews free of personal details.</p>
@@ -298,7 +298,7 @@ for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-fli
 function feedbackServer(){
 // D1-only analytics. Never trust the browser for sales or expose a public stats API.
 const stages = new Set(['visit','trial','trial_win','editor','first_stop','three_stops',
-  'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback'])
+  'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no'])
 const schema = [
   'CREATE TABLE IF NOT EXISTS pys_counts(day TEXT,stage TEXT,n INTEGER NOT NULL,PRIMARY KEY(day,stage))',
   'CREATE TABLE IF NOT EXISTS pys_delivery(id TEXT PRIMARY KEY,opened TEXT,letter TEXT)',

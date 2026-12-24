@@ -26,7 +26,7 @@ export function createDesigner(){
    $('.scene-offer').remove()
   }
   const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
-  let flight=null,version=0,focus=''
+  let flight=null,version=0,focus='',asked=0
   const priority=$('.priority-detail')
   // Only offer a focus on deliberate selection. Typing is never a request.
   function showSelection(){
@@ -272,6 +272,33 @@ export function createDesigner(){
    close.type='button';close.onclick=()=>{reset();button.focus()}
    button.textContent=label()
    status.textContent='Preview ready. Choose “Use this game” to save it.'
+   // Only the two of them can grade this. Ask, and act on the answer.
+   const fit=add('div',editor,'','scene-fit')
+   fit.setAttribute('role','group');fit.setAttribute('aria-label','Is this the moment?')
+   editor.insertBefore(fit,row)
+   add('strong',fit,'Hide the words. Is this the two of you?')
+   const votes=add('div',fit,'','memory-choices'),reply=add('div',fit)
+   for(const [stage,words] of [['fit_yes','That’s us'],['fit_almost','Almost'],['fit_no','Not it']]){
+    const vote=add('button',votes,words)
+    vote.setAttribute('aria-pressed','false')
+    vote.onclick=()=>{
+     if(flight||!isCurrent())return
+     event(stage)
+     for(const b of votes.children)b.setAttribute('aria-pressed',String(b===vote))
+     reply.replaceChildren()
+     if(stage==='fit_yes'){add('small',reply,'Lovely. Save it below.');use.focus();return}
+     const box=add('div',reply,'','memory-answer'),miss=add('input',box)
+     miss.type='text';miss.dir='auto';miss.maxLength=160
+     miss.placeholder='The part that made it yours';miss.setAttribute('aria-label','What did it miss?')
+     const fix=add('button',box,'Fix it','memory-use')
+     const ready=()=>{fix.disabled=!/[\p{L}\p{N}]/u.test(miss.value)||/[<>]/.test(miss.value)}
+     miss.oninput=ready;ready()
+     add('small',box,'What did it miss? A few words are enough. They guide the next version and don’t appear in the gift.')
+     fix.onclick=()=>{if(!fix.disabled&&!flight&&isCurrent())request('design',{note:miss.value.trim()})}
+     miss.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();fix.click()}}
+     miss.focus()
+    }
+   }
    head.scrollIntoView?.({block:'nearest'})
   }
   async function request(action,extra){
@@ -290,6 +317,8 @@ export function createDesigner(){
     if(focus&&memory.includes(focus))payload.focus=focus
     const used=avoid()
     if(used.length)payload.avoid=used
+    // Answering means the memory grew. Pressing the button again does not.
+    if(asked&&memory.length>=asked+6)payload.asked=true
    }
    const restore=extra?[...result.childNodes]:[]
    if(extra)Object.assign(payload,extra)
@@ -352,6 +381,9 @@ export function createDesigner(){
      writing(action,data,source)
      return
     }
+    if(typeof data.question==='string'&&data.question.length<=120&&!/[<>]/.test(data.question)){
+     askFirst(data.question,data.ideas,source);event('scene_detail');return
+    }
     if(!data.plan||!show(data.plan)){
      status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
      event('scene_fallback');return
@@ -370,6 +402,37 @@ export function createDesigner(){
      flight=null;unlock()
     }
    }
+  }
+  // Too little to make it theirs yet. There is no way around this step, so it
+  // has to be easy: one question, and examples to react to.
+  function askFirst(question,ideas,source){
+   asked=source.trim().length;result.replaceChildren()
+   add('strong',result,'One more detail, and we can make it yours')
+   const q=add('p',result,question);q.dir='auto'
+   const box=add('div',result,'','memory-answer'),answer=add('input',box)
+   answer.type='text';answer.dir='auto';answer.setAttribute('aria-label',question);answer.placeholder='Only you two would know'
+   answer.maxLength=Math.max(0,Math.min(200,1098-source.trim().length))
+   const go=add('button',box,'Add it and make my game','memory-use')
+   const ready=()=>{go.disabled=answer.value.trim().length<4||!/[\p{L}\p{N}]/u.test(answer.value)||/[<>]/.test(answer.value)}
+   answer.oninput=ready;ready()
+   const list=(Array.isArray(ideas)?ideas:[]).filter(x=>typeof x==='string'&&x.trim()&&x.length<=80&&!/[<>]/.test(x)).slice(0,3)
+   if(list.length){
+    add('small',result,'Did something like this happen? Tap one and change it to what really happened.')
+    for(const idea of list){
+     const pick=add('button',result,idea,'memory-question')
+     pick.dir='auto'
+     pick.onclick=()=>{answer.value=idea.slice(0,answer.maxLength);ready();answer.focus();answer.select?.()}
+    }
+   }
+   add('small',result,'It is added to your memory in your own words. You can edit it any time.')
+   go.onclick=()=>{
+    if(go.disabled||flight||!eligibility()||input.value!==source)return
+    const base=source.trim(),extra=answer.value.trim(),zh=/\p{Script=Han}/u.test(base)
+    write(base+(/[.!?。！？…]$/u.test(base)?'':zh?'。':'.')+(zh?'':' ')+extra)
+    queueMicrotask(()=>request('design'))
+   }
+   answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go.click()}}
+   answer.focus()
   }
   // The workshop can be full. A quiet scene made only of the sender's own
   // words needs no service, so nobody is stuck on a deadline.
@@ -398,6 +461,11 @@ export function createDesigner(){
 }
 
 export const designCSS=`
+.scene-studio .scene-fit{display:grid;gap:8px;padding:11px 13px;border-radius:12px;background:#fffaf0;border:1px solid #e3c7a4}
+.scene-studio .scene-fit strong{font:700 17px/1.3 Story,Georgia,serif}
+body :is(#lantern,#try-one) .scene-studio .scene-fit button{min-height:42px;padding:7px 14px;border:1px solid #cba58f;border-radius:18px;background:#fffcf6;color:#683148;font:700 14px/1.3 DM,system-ui,sans-serif;box-shadow:none;cursor:pointer}
+body :is(#lantern,#try-one) .scene-studio .scene-fit button:is([aria-pressed=true],.memory-use){background:#175749;color:#fff9e9;border-color:#175749}
+.scene-studio .scene-fit small{color:#725161}
 .scene-studio[hidden],.scene-studio .scene-offer[hidden]{display:none!important}
 .scene-studio{box-sizing:border-box;min-width:0;border-radius:14px;border:1px solid #d3bc9c;background:linear-gradient(125deg,#fff3d6,#fff9ee);padding:12px;color:#502839;overflow-wrap:anywhere}
 .scene-studio .scene-offer,.scene-studio .scene-actions,.scene-studio .scene-title{display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}

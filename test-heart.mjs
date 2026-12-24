@@ -3,7 +3,7 @@
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {design,validStory,quietPlan,memoryLines,wholeLine,groundLines} from './scene-design.mjs'
+import {detailNeeded,design,validStory,quietPlan,memoryLines,wholeLine,groundLines} from './scene-design.mjs'
 import {cases,grade} from './eval-memories.mjs'
 const origin='https://playyourstory.org',db=new DatabaseSync(':memory:');db.exec(readFileSync('orders.sql','utf8'))
 const DB={prepare:q=>{const x=db.prepare(q);return {bind:(...a)=>({first:async()=>x.get(...a),run:async()=>x.run(...a)})}}}
@@ -102,3 +102,57 @@ console.log('Passed chases, quiet scenes, honest words, one guided retry, model 
  assert.equal(p.mode,'mishap');assert.equal(p.mishap.fate,'spill');assert.notEqual(p.scene,'home')
 }
 console.log('Passed mishaps, no empty results, no borrowed film strips and no surprise Christmas tree.')
+
+{ // The polisher has to work for people who type fast.
+ const ask=async(memory,answer)=>{globalThis.fetch=async()=>say(answer);const r=await design(new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'p'+ip++},body:JSON.stringify({consent:true,memory,action:'polish'})}),env,origin,r=>r.text());return [r.status,await r.json()]}
+ const raw='i just wanted to say that when i failed my driving test the 3rd time you didnt laugh, you just bought us fries and we ate them in the car park and you said next time'
+ const good={polished:"When I failed my driving test the third time, you didn't laugh. You just bought us fries, and we ate them in the car park. You said, next time.",concise:"I failed my driving test for the third time, and you bought us fries in the car park and didn't laugh."}
+ assert.deepEqual(await ask(raw,good),[200,good])
+ for(const bad of [good.polished.replace('third','second'),good.polished.replace("didn't laugh",'laughed'),good.polished+' The sunset painted golden shadows across windswept hillsides.',good.polished+' I will cherish it.'])assert.equal((await ask(raw,{polished:bad,concise:bad}))[0],422,bad)
+ assert.equal((await ask('Pickles and I met Theo at 2 parks in 3 days.',{polished:'Pickles and I met Theo at 3 parks in 2 days.',concise:''}))[0],422)
+ assert.equal((await ask('We met my friend Theo by the pier.',{polished:'We met my friend by the pier.',concise:''}))[0],422)
+}
+console.log('Passed fast typing, spelled numbers, kept names and no greeting card words.')
+
+{ // No detail, no game. Examples are offered, never inserted.
+ const thin={needed:'yes',question:'What went wrong or made you laugh in Japan?',ideas:['We got on the wrong train.','<b>no</b>','You gave me your last rice ball.']}
+ assert.deepEqual(detailNeeded(thin,'Our trip to Japan was the best thing ever.','English'),{question:thin.question,ideas:[thin.ideas[0],thin.ideas[2]]})
+ assert.equal(detailNeeded(thin,'Our trip to Japan was the best. We got on the wrong train twice.','English',true),null)
+ assert.equal(detailNeeded({needed:'no'},'You dropped my phone in the soup.','English'),null)
+ assert(detailNeeded(null,'We met','English').ideas.length===3);assert(detailNeeded(null,'We met','English',true));assert(/[？]$/.test(detailNeeded(null,'我爱你','Chinese').question))
+ assert.equal(detailNeeded({needed:'no'},'你把盐当成糖放进了饺子馅','Chinese'),null)
+ globalThis.fetch=async(u,o)=>{log.push(1);return say({...base('Our trip'),gap:thin,heart:{feeling:'everyday',core:'A trip',stay:'',mishap:'',pursuer:null},rule:null})};log=[]
+ const r=await design(new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'q1'},body:JSON.stringify({consent:true,memory:'Our trip to Japan was the best thing ever.'})}),env,origin,r=>r.text()),body=await r.json()
+ assert(!body.plan);assert.equal(body.question,thin.question);assert.equal(log.length,1,'Asking costs one request, not five')
+}
+console.log('Passed thin memories: one question, honest examples and no game until there is a detail.')
+
+{ // The rule has to be quoted, performable and kind.
+ const empty={witness:null,struck:null,nerves:'calm',talk:null,gift:null,road:null,seat:'none'}
+ globalThis.fetch=async(u,o)=>{
+  const b=JSON.parse(o.body),k=b.text.format.name
+  if(k==='game_brief')return say(brief)
+  if(k==='memory_scene')return say(drafts[0])
+  if(k!=='playtest')return say({})
+  const d=JSON.parse(b.input).draft
+  return say({verdict:{recognizable:'yes',missing:'',invented:''},challenge:{pace:'steady',rounds:3,twist:'trail',setup:'Go.',payoff:'Yes.'},stageNotes:{place:d.place,targetColor:d.color,objective:''},sharing:null,terrain:null,keep:[],care:null,decoration:null,gestures:[],illustration:{light:'natural',sky:'clear',details:[],icon:null,pose:'auto',echo:null,scorch:null,culprit:null}})
+ }
+ const run=async(memory,mode,extra,rule,heart={},note)=>{
+  brief={...base(memory),gap:{needed:'no',question:'',ideas:[]},rule:{...empty,...rule},heart:{feeling:'funny',core:'x',stay:'',mishap:'',pursuer:null,...heart}}
+  drafts=[plan({id:20,mode,item:'cup',color:'white',scene:'home',title:'Tea',name:'Tea',place:'Home',intro:'Remember?',ending:memory.slice(0,80),evidence:memory.split(' ').slice(0,3).join(' '),...extra})]
+  const r=await design(new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'r'+ip++},body:JSON.stringify({consent:true,memory,...(note?{note}:{})})}),env,origin,r=>r.text())
+  return (await r.json()).plan
+ }
+ const tea='You were so nervous you spilled tea on my dad’s slippers.'
+ let p=await run(tea,'mishap',{mishap:{fate:'spill',beats:[tea]}},{witness:{who:'My dad',look:'parent',source:'my dad’s slippers'},struck:{item:'shoes',color:'blue',name:'Slippers',source:'my dad’s slippers'},nerves:'shaky',seat:'bench'})
+ assert.equal(p.rule.witness.look,'parent');assert.equal(p.rule.struck.item,'shoes');assert.equal(p.rule.nerves,'shaky');assert.equal(p.rule.seat,'none');assert(validStory(p,p.id))
+ // Nobody who has died is staged, and nothing unquoted is.
+ const porch='When my grandfather died you drove four hours just to sit next to me on the porch steps.'
+ p=await run(porch,'vigil',{vigil:{together:'near',from:'dusk',to:'night',beats:['you drove four hours']}},{witness:{who:'Grandfather',look:'elder',source:'my grandfather died'},road:{by:'car',length:'four hours',source:'you drove four hours'}},{feeling:'sad',stay:'sit next to me'})
+ assert.equal(p.rule.witness,null);assert.equal(p.rule.road.length,'four hours');assert.equal(p.rule.seat,'steps');assert.equal(p.scene,'parkway')
+ p=await run(tea,'mishap',{mishap:{fate:'spill',beats:[tea]}},{witness:{who:'Your boss',look:'person',source:'your boss watched'}});assert(!p.rule)
+ // What the sender says it missed counts as a fact.
+ p=await run('You spilled tea everywhere the day we met.','mishap',{mishap:{fate:'spill',beats:['You spilled tea everywhere']}},{struck:{item:'shoes',color:'blue',name:'Slippers',source:'my dad slippers'}},{},'it went on my dad slippers')
+ assert.equal(p.rule.struck.item,'shoes')
+}
+console.log('Passed personal rules: quoted, performable, and never staging someone who has died.')

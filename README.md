@@ -34,6 +34,10 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 
 `scene-design.mjs` turns one memory into a plan. In order: a brief finds the heart (who did what to whom, and how it felt) and compares three concepts; a director picks the interaction; a reviewer hides the captions and asks whether the two people would recognize the moment, and can send it back once with the reason; a last pass edits the captions. Plain code then checks every claim against the sender's words. An unusual memory gets a simpler true scene, never an empty result.
 
+A memory without one specific detail is held back. The sender gets one question and three example answers to react to, and there is no skip. `rule` is what makes a scene theirs: a third person who was there, what the spill landed on, shaky hands, a speech cut short, the kindness that made a dog follow, the hours someone drove. Every part is quoted. Someone who has died is never staged.
+
+After each preview the sender answers "Is this the two of you?". The counts are `fit_yes`, `fit_almost` and `fit_no` in `pys_funnel`. The share of `fit_yes` is the number to improve.
+
 `vigil` is for staying with someone. `mishap` is for things that went wrong. A `journey` can have a `pursuer`. Each needs proof in the sender's own words.
 
 Requests use `gpt-6.2-sol`, then `gpt-6.1-terra`, then `gpt-5.4-mini` if one is unavailable. Set `PYS_MODEL` on the Worker to try another first. `PYS_SCENE_DAILY_LIMIT` caps paid requests per UTC day (300 by default, about 60 designs).
