@@ -18,7 +18,7 @@ const good={...example,evidence:'the green frog'}
 const ask={consent:true,memory}
 const challenge={pace:'steady',rounds:3,twist:'drift',setup:'One last chance?',payoff:'Frog delivered!'}
 const illustration={light:'dusk',sky:'stars',details:[],icon:null}
-let firstPass,help,revision,patch,event,pictures,sharing
+let firstPass,help,revision,patch,event,pictures,sharing,care,decoration
 const jsonAnswer=object=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(object)}]}]})
 let ip=1,bytes=0,requests=0,fixture=[good],seen
 async function send(body=ask,options={}){
@@ -55,7 +55,7 @@ globalThis.fetch=async (url,opts)=>{
   assert(!data.draft.evidence)
   assert.equal(seen.body.store,false)
   const stageNotes={place:data.draft.place,targetColor:data.draft.color,objective:data.draft.sequence?.objective||''}
-  const text=JSON.stringify({stageNotes,sharing,challenge,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
+  const text=JSON.stringify({stageNotes,sharing,care,decoration,challenge,illustration:{...illustration,details:[{source:'Not in the memory',item:'book',color:'blue',motion:'perch'}]},gestures:[]})
   return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text}]}]})
  }
  firstPass=seen
@@ -207,6 +207,12 @@ assert.equal(grilled.item,'chicken')
 assert.equal(grilled.challenge.twist,'grill')
 assert.deepEqual(grilled.illustration.details,[pictures[0]])
 assert(!validStory({...grilled,id:68},68))
+illustration.scorch={source:'I burned the first one',item:'chicken'}
+const burnt=(await send({consent:true,memory:cooked+' I burned the first one.'}))[1].plan
+assert.deepEqual(burnt.illustration.scorch,illustration.scorch)
+assert(!validStory({...burnt,illustration:{...burnt.illustration,scorch:{...illustration.scorch,item:'steak'}}},130))
+assert(!(await send({consent:true,memory:cooked}))[1].plan.illustration.scorch)
+delete illustration.scorch
 event=revision=pictures=null
 const hike='We ran back with the yellow umbrella through the rain to Kyoto station.'
 const travel={...good,id:18,mode:'journey',item:'umbrella',name:'Yellow umbrella',title:'Back to Kyoto',intro:'Run with the yellow umbrella?',scene:'platform',color:'yellow',evidence:'yellow umbrella',ending:'through the rain to Kyoto station.',journey:{travel:'run',destination:'Kyoto station',beats:['A yellow umbrella','Through the rain','Kyoto station']}}
@@ -223,6 +229,32 @@ assert.equal(breakfast.kitchen.method,'flip')
 assert(!validStory({...breakfast,kitchen:{...recipe,ingredients:[recipe.ingredients[1],recipe.ingredients[1]]}},68))
 assert(!validStory({...breakfast,kitchen:{...recipe,finish:'<img>'}},68))
 assert(!validStory({...breakfast,kitchen:null},68))
+// Never add an unmentioned errand to the gift. The mid-route action
+// belongs to the object that the helper actually tended.
+const globe='The blue glass snow globe slipped out of my pocket. You picked it up, wiped off the snow and handed it back.'
+const glass={...principal,move:'recover',item:'memento',color:'blue',name:'Snow globe',source:'snow globe',trigger:'slipped out of my pocket',reply:'wiped off the snow and handed it back',setting:'other'}
+event=glass;revision=null;fixture=[{...dropped,id:61,item:'memento',name:'Snow globe',title:'Snow globe',intro:'Back in the snow.',evidence:'snow globe',ending:glass.reply}]
+illustration.icon={source:'snow globe',rows:['....1111....','...122221...','..12277221..','.1227777721.','.12777777721','.12777277721','.12777777721','.12777777721','.12777777721','.1222222221.','...188881...','....1..1....']}
+care={act:'wipe',source:'wiped off the snow'}
+const gone=(await send({consent:true,memory:globe}))[1].plan
+assert.deepEqual(gone.recovery.care,care)
+assert.equal(gone.intro,'The blue glass snow globe slipped out of my pocket.')
+assert.equal(gone.item,'memento')
+assert(!validStory({...gone,recovery:{...gone.recovery,care:{...care,act:'other'}}},61))
+care={act:'wrap',source:'You picked it up'}
+assert(!(await send({consent:true,memory:globe}))[1].plan.recovery.care)
+care=null;event=null;illustration.icon=null
+const sunday='We made pancakes that Sunday morning with chocolate and strawberries. You called the wonky first one a little moon.'
+fixture=[{...good,id:71,mode:'kitchen',item:'pancake',place:'Kitchen',name:'Moon pancake',title:'Moon pancake morning',intro:'Sunday morning, back to that little moon.',scene:'kitchen',color:'brown',evidence:'pancakes',ending:'You called the wonky first one a little moon.',kitchen:{method:'flip',finish:'little moon pancakes',ingredients:[{item:'chocolate',name:'Chocolate',color:'brown'},{item:'strawberry',name:'Strawberries',color:'red'},{name:'Milk',item:'milk',color:'white'}]}}]
+decoration={motif:'moon',texture:'wonky',source:'wonky first one a little moon',toppings:['chocolate','strawberry','honey']}
+const moon=(await send({consent:true,memory:sunday}))[1].plan
+assert.equal(moon.kitchen.ingredients.length,2)
+assert.deepEqual(moon.kitchen.decoration,{...decoration,toppings:['chocolate','strawberry']})
+assert(!validStory({...moon,kitchen:{...moon.kitchen,decoration}},71))
+decoration={...decoration,source:'the little star',motif:'star'}
+assert(!(await send({consent:true,memory:sunday}))[1].plan.kitchen.decoration)
+decoration=null
+
 fixture=[good]
 assert.equal((await send({...ask,focus:'unrelated story'}))[0],400)
 assert.equal((await send({...ask,focus:'a'.repeat(65)}))[0],400)
