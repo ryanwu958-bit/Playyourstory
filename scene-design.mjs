@@ -586,16 +586,24 @@ function refine(plan,review,memory,brief){
  if(copy.mode==='guard')used.add(copy.actor)
  const permitted=new Set(Array.isArray(review.keep)?review.keep:[])
  const anchors=(brief?.pictures||[]).filter((pic,k)=>permitted.has(k))
- illustration.details=[...anchors,...illustration.details].filter(x=>{
+ // Two independent passes may describe the same noun using different
+ // sprites. Give a named object one place in the board and pin selection.
+ const noun=value=>norm(value).replace(/^(?:an?|the|my|your|our|that)\s+/u,'')
+ const drawn=new Set()
+ const candidates=[...anchors,...illustration.details].map(pic=>{
+  if(['bottle','cup','smoothie'].includes(pic?.item)&&/(?:lemonade|柠檬水|檸檬水)/iu.test(pic.source))
+   return {...pic,item:'lemonade'}
+  return pic
+ })
+ illustration.details=candidates.filter(x=>{
   const key=x?.item
   if(!pictured(x?.source,key)||scenery(x.source)||used.has(key)||key==='memento')return false
   if(key==='camera'&&/娃娃机|claw machine/iu.test(x.source))return false
-  used.add(key)
+  const subject=noun(x.source)
+  if(drawn.has(subject)||subject===noun(copy.name))return false
+  drawn.add(subject);used.add(key)
   return true
  }).slice(0,6)
- for(const pic of illustration.details){
-  if(['bottle','cup','smoothie'].includes(pic.item)&&/(?:lemonade|柠檬水|檸檬水)/iu.test(pic.source)&&copy.item!=='lemonade'&&!illustration.details.some(x=>x.item==='lemonade'))pic.item='lemonade'
- }
  const icon=illustration.icon
  if(icon){
   const grid=Array.isArray(icon.rows)?icon.rows.map(r=>String(r).trim().toUpperCase()):[]
@@ -604,7 +612,8 @@ function refine(plan,review,memory,brief){
      ink.length<18||ink.length>126||new Set(ink).size<3)illustration.icon=null
   else{
    icon.rows=grid
-   illustration.details=illustration.details.filter(bit=>norm(bit.source)!==norm(icon.source))
+   if(plan.item==='memento')illustration.details=illustration.details.filter(bit=>noun(bit.source)!==noun(icon.source))
+   else if(drawn.has(noun(icon.source)))illustration.icon=null
   }
  }
  if(illustration.icon&&plan.item!=='memento'){
@@ -804,6 +813,7 @@ function closeStory(source,memory,language){
   const extra=p.illustration.details.some(bit=>p.intro.toLowerCase().includes(bit.source.toLowerCase().replace(/^(?:a|the|our|my) /,'')))
   if(extra||phantom(p.intro))p.intro=zh?'别让'+who+'拿走'+p.name+'！':'Can you keep '+p.name+' away from '+who+'?'
   if(!zh&&/\b(?:one|two|three|four|saves?|snack|thief)\b/i.test(p.challenge.payoff))p.challenge.payoff='The last plate is safe!'
+  p.challenge.setup=zh?'看准金星，把'+p.name+'挪到那个盘子里。':'Move '+(/^(?:the |my |your |our |a )/i.test(p.name)?'':'the ')+p.name+' to the starred plate.'
   if(!zh&&pet.outcome==='stole')p.challenge.payoff=pet.name?'Remember what '+pet.name+' did?':'Remember how it happened?'
  }
  if(p.mode==='share'&&p.sharing){
