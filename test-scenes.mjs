@@ -34,7 +34,8 @@ globalThis.fetch=async (url,opts)=>{
  assert.equal(seen.body.store,false)
  const kind=seen.body.text.format.name
  if(kind==='polish_memory'||kind==='remember_details'){
-  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory'])
+  const source=JSON.parse(seen.body.input)
+  assert.deepEqual(Object.keys(source),kind==='polish_memory'&&source.detail?['memory','question','detail']:['memory'])
   return jsonAnswer(help)
  }
  if(kind==='game_challenger'||kind==='scene_finish'){
@@ -339,6 +340,33 @@ assert.equal(requests,count+1)
 for(const x of ['<spam>','I waited for 3 days.', '','Call at 800-111-2222', 'https://example.com']){
  help={polished:x}
  assert.equal((await send(polish))[0],422)
+}
+const moment={...polish,memory:'we never won the green frog in 2 tries. you said “again”'}
+help={polished:'We never won the green frog in 2 tries. You said “again”.',concise:'We never won the green frog in 2 tries. You said “again”.'}
+const pair={...help,concise:'We never won the green frog in 2 tries. You said “again”!' }
+help=pair
+const beforePair=requests
+assert.deepEqual(await send(moment),[200,pair])
+assert.equal(requests,beforePair+1)
+assert.deepEqual(seen.body.text.format.schema.required,['polished','concise'])
+for(const bad of ['blue frog','green frog in 3 tries','green frog <b>']){
+ help={...pair,concise:pair.concise.replace('green frog',bad)}
+ assert.deepEqual(await send(moment),[200,{polished:pair.polished}])
+}
+for(const bad of [pair.polished.replace('never ',''),pair.polished.replace('again','yay')]){
+ help={polished:bad,concise:bad}
+ assert.equal((await send(moment))[0],422)
+}
+help={polished:'',concise:pair.concise}
+assert.deepEqual(await send(moment),[200,{polished:pair.concise}])
+help={polished:'你把红色的相机递给我。',concise:'你把红色的相机递给我。'}
+assert.deepEqual(await send({...polish,memory:'你把红色的相机递给我'}),[200,{polished:help.polished}])
+const withDetail={...polish,question:'What did you share?',detail:'a bag of popcorn'}
+help={polished:'The 2 of us waited at the theater. We shared a bag of popcorn.',concise:'The 2 of us waited at the theater.'}
+assert.deepEqual(await send(withDetail),[200,{polished:help.polished}])
+assert.deepEqual(JSON.parse(seen.body.input),{memory:polish.memory,question:withDetail.question,detail:withDetail.detail})
+for(const invalid of [{question:undefined},{detail:''},{detail:'a'.repeat(121)},{action:'suggest'},{detail:'<p>'}]){
+ assert.equal((await send({...withDetail,...invalid}))[0],400)
 }
 const suggest={...polish,action:'suggest'}
 help={questions:['Which film was it?', 'What did you do while you waited?']}
