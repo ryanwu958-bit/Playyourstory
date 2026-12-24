@@ -27,3 +27,16 @@ footer:has(canvas.horizon) .occasions b{color:#ffd98a}
 /* Outside December the two of them stand on the promenade under the buttons.
    A little smaller and lower, so nobody's head touches the price note. */
 @media(min-width:681px){html:not([data-season=christmas]) .hero-pair{height:min(32%,268px);bottom:2.3vw}}
+
+/* While a game is being designed, a small diorama builds itself under the status line. */
+.scene-studio canvas.scene-wait{display:block;width:min(100%,360px);aspect-ratio:120/64;height:auto;image-rendering:pixelated;margin:10px 0 4px;filter:drop-shadow(0 3px 0 #ead6bd)}
+#try-one .scene-studio canvas.scene-wait{margin:12px 0 6px}
+
+/* The six worlds start unlit and come on one at a time (artwork.js adds .dark, then .lit). */
+#worlds.dark .place img{filter:brightness(.36) saturate(.5) contrast(1.06);transition:filter 1.2s cubic-bezier(.3,.7,.2,1)}
+#worlds.dark .place.lit img{filter:none}
+#worlds.dark .place{position:relative}
+#worlds.dark .place::after{content:"";position:absolute;left:50%;top:36%;width:12px;height:12px;margin:-6px;background:#fff3c4;box-shadow:0 0 0 3px #ffd98a,0 0 30px 14px #ffb45a99;opacity:0;pointer-events:none}
+#worlds.dark .place.lit::after{animation:worldSpark .75s steps(7) 1}
+@keyframes worldSpark{0%{opacity:0;transform:scale(.2)}22%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(3)}}
+@media(prefers-reduced-motion:reduce){#worlds.dark .place img{filter:none}#worlds.dark .place::after{display:none}}

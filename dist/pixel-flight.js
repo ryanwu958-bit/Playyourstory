@@ -30371,6 +30371,51 @@ function farLamps(place,t){
  }
  return out
 }
+// Stars for as long as it is dark enough to see them. They sit on the screen,
+// not in the scene, so the camera can push in underneath.
+function nightStars(t,a){
+ if(a<=0)return
+ const {x,y,w,h}=view,time=instant?0:t
+ c.save()
+ for(let k=0;k<58;k++){
+  const u=rnd(k,401),v=rnd(k,409)**1.6,tw=instant?.7:.5+.5*sin(time*(.7+1.9*rnd(k,7))+k*2.1)
+  if(tw<.2)continue
+  const X=round(x+u*w),Y=round(y+v*h*.4),big=k%7===0
+  c.globalAlpha=a*(1-v*.8)*min(1,tw*1.3)
+  rect(X,Y,big?2:1,big?2:1,tw>.75?'#fff6d8':'#b9a6e6')
+  if(k%11===0&&tw>.7){rect(X-2,Y,1,1,'#c9b8f0');rect(X+3,Y,1,1,'#c9b8f0');rect(X,Y-2,1,1,'#c9b8f0');rect(X,Y+3,1,1,'#c9b8f0')}
+ }
+ c.restore()
+}
+// A name in the sender's hand, written in lamplight while the scene waits.
+let handReady=false
+function handwriting(words,x,y,size,reveal,a,t){
+ if(a<=0||reveal<=0||!words)return
+ if(!handReady){
+  try{
+   const face='700 '+round(size)+'px Postscript'
+   if(document.fonts.check(face))handReady=true
+   else{document.fonts.load(face,words);return}
+  }catch{return}
+ }
+ c.save()
+ c.font='700 '+size+'px Postscript,cursive';c.textAlign='center';c.textBaseline='middle'
+ let wide=c.measureText(words).width
+ if(!(wide>0)){c.restore();return}
+ const room=view.w*.82
+ if(wide>room){size*=room/wide;c.font='700 '+size+'px Postscript,cursive';wide=room}
+ const left=x-wide/2-8,span=wide+16
+ c.beginPath();c.rect(left,y-size,span*reveal,size*2);c.clip()
+ c.globalAlpha*=a
+ c.shadowColor='#ff9a3c';c.shadowBlur=size*.55
+ c.fillStyle='#ffdf9c';c.fillText(words,x,y)
+ c.shadowBlur=0;c.fillStyle='#fff7df';c.fillText(words,x,y-.6)
+ c.restore()
+ if(reveal<1&&!instant){
+  const X=left+span*reveal,Y=y+sin(t*23)*size*.12
+  c.save();c.globalAlpha*=a;glow(X,Y,size*.42,'#ffd98a');pin(X,Y,3.2,'#fff7df');c.restore()
+ }
+}
 // A small cloud of breath when someone speaks in the cold.
 function breath(x,y,dir,t,a=1){
  if(instant)return
@@ -30570,6 +30615,11 @@ function prologue(){
    c.restore()
   }
   c.restore()
+  nightStars(t,cap((level-.56)/.26))
+  if(i<2){
+   const shown0=i===0?(instant?1:smooth((t-.7)/1.7)):1,fade=i===0?1:1-smooth(since0/.5)
+   handwriting('For '+d.to,view.x+view.w/2,view.y+view.h*(narrow?.25:.2),narrow?60:42,shown0,fade,t)
+  }
   {
    const {x:vx,y:vy,w:vw,h:vh}=view,edge=c.createRadialGradient(vx+vw/2,vy+vh*.55,min(vw,vh)*.42,vx+vw/2,vy+vh*.55,max(vw,vh)*.78)
    edge.addColorStop(0,'#05021600');edge.addColorStop(1,'#050216a8')

@@ -107,9 +107,118 @@
    if(done)k.glint(30,11,cap((loop-.7)/.12)*(1-smooth((loop-.9)/.1)))
   }
  }
+ // --- the workshop: what a sender watches while their game is designed --------
+ // A little diorama is sketched, filled, furnished and finally visited by two
+ // small people. Its five lanterns follow the same clock as the status line.
+ const marks=[0,6.5,14.5,23,34.5]
+ const person=(k,x,y,hair,coat,step,flip)=>{
+  k.box(x+1,y,3,2,hair);k.dot(x,y+1,hair);k.dot(x+4,y+1,hair)
+  k.box(x+1,y+2,3,2,'#ffd1a6');k.dot(flip?x+1:x+3,y+2,INK)
+  k.box(x,y+4,5,3,coat);k.dot(flip?x+4:x,y+5,'#ffd1a6')
+  k.dot(x+1,y+7,step?INK:'#6b3a4a');k.dot(x+3,y+7,step?'#6b3a4a':INK)
+  if(step)k.dot(x+(flip?0:4),y+7,INK)
+ }
+ scenes.workshop=(k,t,a)=>{
+  const quiet=still();if(quiet)t=60
+  const W=120,H=64,L=5,T=4,R=115,B=49,G=38
+  // parchment, with the faint grid a level is planned on
+  k.frame(1,0,W-2,54,'#fff4dc');k.box(2,51,W-4,2,'#f1dcb8')
+  for(let y=T+2;y<B;y+=6)for(let x=L+3;x<R;x+=6)k.dot(x,y,'#ead6b2')
+  const sky=['#4a2f7c','#6a3a8c','#93478f','#c25f92','#ea7f8c','#ffa983','#ffd0a0']
+  // 1. a pencil finds the horizon and two hills
+  const draw=cap(t/4),hills=cap((t-2)/4)
+  const hillY=x=>G-round(9*max(0,sin((x-12)/46*PI))**1.4)-round(6*max(0,sin((x-58)/52*PI))**1.6)
+  if(t<9){
+   for(let x=L;x<L+(R-L)*draw;x++)k.dot(x,G,'#c9a38f')
+   for(let x=L;x<L+(R-L)*hills;x+=2)k.dot(x,hillY(x),'#d9b9a6')
+  }
+  // 2. colour arrives: sky from the top, ground from below, then the sun
+  const fill=cap((t-6.5)/5),land=cap((t-9)/4)
+  if(fill>0){
+   const rows=round((G-T)*fill)
+   for(let y=T;y<T+rows;y++)for(let x=L;x<R;x++){
+    const v=(y-T)/(G-T)*(sky.length-1)+(bayer[(y&3)*4+(x&3)]-7.5)/18,edge=y>=T+rows-2&&fill<1&&(x+y)%2
+    if(!edge)k.dot(x,y,sky[cap(round(v),0,sky.length-1)])
+   }
+  }
+  const sun=cap((t-11)/.6)
+  if(sun>0){const r=5*(sun<1?1.25-.25*sun:1)*min(1,sun*1.4);a.globalAlpha=.25;k.disc(86,27,r+3,'#ffe9b0');a.globalAlpha=1;k.disc(86,27,r,'#fff0c2');k.disc(85,26,r*.55,'#fffbe6')}
+  if(land>0)for(let x=L;x<R;x++){
+   const top=hillY(x),rise=round((B-top)*land)
+   for(let y=B-1;y>=B-rise;y--)k.dot(x,y,y===top?'#9be08a':y<top+3?'#57b06c':y<G+4?'#3f8f62':'#2f7358')
+  }
+  if(t>13)for(let i=0;i<9;i++){const x=L+8+floor(rnd(i,5)*(R-L-16)),y=hillY(x)+2+floor(rnd(i,9)*5);if(y<B-1)k.dot(x,y,i%3?'#ffe08a':'#ff9fb0')}
+  // 3. furniture drops in, one piece at a time, and the controls blink on
+  const drop=at=>{const u=cap((t-at)/.45);return u<=0?null:round(-7*(1-u)*(1-u)+(u<1?0:0)-(u>.7&&u<1?1:0))}
+  const tree=(x,d)=>{const y=hillY(x)+d;k.box(x,y-3,1,4,'#6a3a2e');k.disc(x,y-7,3.4,'#1f5f4c');k.disc(x-.6,y-7.8,2.3,'#2f8a5e');k.dot(x-1,y-9,'#8fe08a')}
+  let d
+  if((d=drop(15))!==null)tree(20,d)
+  if((d=drop(16.5))!==null){
+   const x=40,y=hillY(44)+d
+   k.box(x,y-6,9,7,'#fff1d6');k.box(x,y-6,1,7,'#e9cfa8');k.box(x+3,y-3,2,4,'#8e2442')
+   for(let j=0;j<4;j++)k.box(x-1+j,y-7-j,11-j*2,1,j?'#c3304a':'#8e2442')
+   k.box(x+6,y-5,2,2,t>34.5?'#ffd458':'#7fb3d8');k.box(x+7,y-11,1,3,'#8e2442')
+  }
+  if((d=drop(18))!==null)tree(72,d)
+  if((d=drop(19.5))!==null){
+   const x=99,y=hillY(x)+d,lit=t>34.5
+   k.box(x,y-9,1,10,INK);k.box(x-1,y-12,3,3,lit?'#ffd458':'#b9a6c9');k.box(x-1,y-13,3,1,INK)
+   if(lit){a.globalAlpha=.22+(quiet?0:.06*sin(t*5));k.disc(x,y-10,5,'#ff9a3c');a.globalAlpha=1;k.dot(x,y-11,'#fff6d2')}
+  }
+  if(t>14.5&&t<23&&!quiet){
+   // the brush follows the newest piece
+   const bx=t<16.5?20:t<18?44:t<19.5?72:99,by=hillY(bx)-16+round(sin(t*9))
+   k.art(bx+2,by,['....K','...KW','..KW.','.KO..','KR...'],{K:INK,W:'#f1d9bd',O:AMBER,R:RED})
+  }
+  const pad=cap((t-20.5)/.5)
+  if(pad>0&&(quiet||pad>=1||floor(t*10)%2)){
+   k.frame(R-20,B-10,18,8,'#3a1838',INK)
+   k.box(R-17,B-7,5,1,'#ffe9c4');k.box(R-15,B-9,1,5,'#ffe9c4')
+   k.box(R-9,B-8,2,2,RED);k.box(R-6,B-6,2,2,GOLD)
+  }
+  // 4. the two of them walk in from either side
+  const walk=cap((t-23)/6.5),lx=round(-6+(50+6)*smooth(walk)),rx=round(W+1-(W+1-64)*smooth(walk))
+  if(t>23){
+   const step=walk<1&&!quiet&&floor(t*6)%2===0
+   person(k,lx,hillY(lx+2)-8,'#7a4030',MINT,step,false)
+   person(k,rx,hillY(rx+2)-8,'#2a1238',RED,step,true)
+  }
+  const star=cap((t-30)/.5)
+  if(star>0&&t<34.5)k.glint(59,hillY(59)-19-round(2*sin(t*3)),.5+.5*abs(sin(t*4)),'#fff3b8')
+  // 5. and recognise the place
+  if(t>34.5){
+   const up=quiet?0:round(1.5*sin(t*2.4)),pop=cap((t-34.5)/.4)
+   if(pop>=1||floor(t*12)%2)k.art(56,hillY(59)-17+up,heart,heartKeys)
+   for(let i=0;i<7;i++){const tw=quiet?.8:.5+.5*sin(t*(1.2+rnd(i,3))+i*2);if(tw>.5)k.dot(L+6+floor(rnd(i,31)*(R-L-12)),T+2+floor(rnd(i,37)*12),tw>.8?'#fff6d8':'#d9c4f0')}
+  }
+  // five lanterns keep count underneath
+  for(let i=0;i<5;i++){
+   const x=W/2-28+i*14,on=t>=marks[i],now=on&&(i===4?t<marks[4]+3:t<marks[i+1])
+   k.box(x,57,3,1,INK);k.box(x-1,58,5,5,INK);k.box(x,59,3,3,on?(now&&!quiet&&floor(t*3)%2?'#fff3c4':'#ffc04c'):'#e3cdb0')
+   if(on){a.globalAlpha=.25;k.box(x-2,57,7,7,'#ff9a3c');a.globalAlpha=1;k.box(x,59,3,3,now&&!quiet&&floor(t*3)%2?'#fff3c4':'#ffc04c')}
+  }
+ }
+ function workshop(panel){
+  const status=panel.querySelector('.scene-status')
+  if(!status||!status.textContent.trim()||panel.querySelector('canvas.scene-wait'))return
+  const el=document.createElement('canvas')
+  el.className='scene-wait';el.width=120;el.height=64;el.setAttribute('aria-hidden','true')
+  status.after(el)
+  const a=el.getContext('2d');if(!a)return
+  const k=plot(a),start=performance.now()
+  let last=-1
+  function frame(ms){
+   if(!el.isConnected)return
+   if(panel.getAttribute('aria-busy')!=='true'){el.remove();return}
+   const tick=still()?0:floor(ms/83)
+   if(tick!==last){last=tick;a.clearRect(0,0,120,64);scenes.workshop(k,(ms-start)/1000,a)}
+   requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+ }
  function vignette(el){
   const kind=el.dataset.art
-  if(!scenes[kind]||el.dataset.ready)return
+  if(!scenes[kind]||kind==='workshop'||el.dataset.ready)return
   el.dataset.ready='1';el.width=48;el.height=36
   const a=el.getContext('2d');if(!a)return
   const k=plot(a)
@@ -246,13 +355,32 @@
   requestAnimationFrame(frame)
  }
 
+ // "This is the place they'll light back up": the six worlds wait in the dark
+ // and come on one by one the first time they are scrolled into view.
+ function worlds(){
+  const grid=document.getElementById('worlds')
+  if(!grid)return
+  const cards=[...grid.querySelectorAll('.place')]
+  if(!cards.length)return
+  if(grid.dataset.lit==='1'){cards.forEach(c=>c.classList.add('lit'));return}
+  if(grid.dataset.lit||calm)return
+  grid.dataset.lit='0';grid.classList.add('dark')
+  const light=()=>{grid.dataset.lit='1';[...grid.querySelectorAll('.place')].forEach((c,i)=>setTimeout(()=>c.classList.add('lit'),220+i*230))}
+  try{const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();light()}},{threshold:.3});io.observe(grid)}catch{light()}
+  // Never leave a world dark because an observer misfired.
+  setTimeout(()=>{if(grid.dataset.lit==='0'&&grid.getBoundingClientRect().top<innerHeight*.9)light()},4000)
+ }
  // The landing page is stamped from a template, so pictures can arrive late.
  function dress(root){
+  worlds()
   root.querySelectorAll?.('canvas[data-art]').forEach(el=>el.dataset.art==='horizon'?horizon(el):vignette(el))
  }
  function begin(){
   dress(document)
-  try{new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches?.('canvas[data-art]'))dress(n.parentNode);else dress(n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
+  try{new MutationObserver(list=>{for(const m of list){
+   if(m.type==='attributes'){const p=m.target;if(p.classList?.contains('scene-studio')&&p.getAttribute('aria-busy')==='true')workshop(p);continue}
+   for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches?.('canvas[data-art]'))dress(n.parentNode);else dress(n)}
+  }}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy']})}catch{}
  }
  if(document.readyState==='loading')addEventListener('DOMContentLoaded',begin);else begin()
 })()
