@@ -30026,10 +30026,14 @@ function giftPin(){
  if(!name&&!item)return ''
  return '<span class="pin-tag"><canvas '+(name?'role="img" aria-label="'+charmLabels[item]+'"':'aria-hidden="true"')+' data-catch="'+item+'" width="112" height="112"></canvas><bdi>'+esc(name||charmLabels[item])+'</bdi></span>'
 }
+// Full scenes speak through the picture and the card, so their heading is only
+// for screen readers. A framed game keeps its sign: it says which memory this is.
+const unseen='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'
 function titlebar(title,desc,lit,kind='voyage',between=false){
+ const framed=kind==='intro'||kind==='playing'
  const bg=['memory','intro','playing'].includes(kind)?venues[current().id]:kind==='voyage'&&route.n?route.n===1?26:27:d.place;
  const trim=!route.solo&&['voyage','memory','arrival','letterview'].includes(kind)?recipientPaper+(kind==='voyage'||kind==='arrival'?talkStyle:''):''
- return trim+'<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
+ return trim+'<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"'+(framed?'':' style="'+unseen+'"')+'><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini"'+(framed?'':' style="margin-left:auto"')+'>'+itinerary(kind,lit,between)
 +btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back&&!(route.solo&&route.useLabel?.startsWith('Back to')&&['intro','memory'].includes(kind))?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
 function closeup(html,buttons){
@@ -30113,7 +30117,7 @@ function prologue(){
  let i=0,since=0,clock=0,zoom=0,face='',shown=-1,flown=false
  const set=narrow=>narrow?{leo:158,mia:240,pet:282,ship:412,s:1.6}:{leo:196,mia:292,pet:344,ship:476,s:1.92}
  const speech='<div class="talk" id="lf-talk" hidden><canvas id="lf-face" width="104" height="104" aria-hidden="true"></canvas><div class="talk-words"><b id="lf-who" dir="auto"></b><p dir="auto" aria-hidden="true"><span id="lf-said"></span><span id="lf-unsaid"></span></p><span class="talk-live" id="lf-live" aria-live="polite"></span></div></div>'
- const opening='<p class="writing talk-open" id="lf-opening">Three memories, three little games, and a letter at the end.</p>'
+ const opening='<p class="writing talk-open" id="lf-opening"><b dir="auto">For '+esc(d.to)+', from '+esc(d.from)+'</b>Three memories, three little games, and a letter at the end.</p>'
  shell(titlebar('For '+d.to,'A game from '+d.from,0)+closeup('<div id="lf-stagecard">'+opening+speech+'</div>','<div class="row talk-row" id="lf-choices">'+btn('Begin',next,'hot','id="lf-turn"')+btn('Skip intro',toMap,'bare','id="lf-touchdown"')+'</div>'),'flight',paint,d.from+' waits on a dark dock with one small lantern')
  const scene=turn
  const typing=()=>!instant&&beats[i].say&&shown<beats[i].say.length
@@ -30282,6 +30286,7 @@ body #lantern .talk b{display:inline-block;max-width:100%;box-sizing:border-box;
 body #lantern .talk p{margin:0;font:600 clamp(18px,1.55vw,22px)/1.38 DM,system-ui,sans-serif;color:#42202f;overflow-wrap:anywhere;min-height:2.76em}
 body #lantern .home-line{margin:0;font:600 18px/1.4 DM,system-ui,sans-serif;color:#42202f}
 body #lantern .home-line b{display:inline-block;font-size:14px;color:#fff5d8;background:#8e2442;border-radius:5px;padding:2px 9px;margin-right:9px}
+body #lantern .talk-open b{display:block;font:700 clamp(22px,2vw,28px)/1.2 Story,Georgia,serif;color:#8e2442;margin-bottom:6px;overflow-wrap:anywhere}
 body #lantern #lf-unsaid{visibility:hidden}
 body #lantern .talk-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body #lantern #lf-stagecard{align-self:center}
@@ -30526,7 +30531,7 @@ function winScene(skip){
  const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'
  const sender=route.own?'Your memory':route.solo?'Example memory':'From '+d.from
  const card='<article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+
-  '<span class="'+(route.solo?'label':'sender-name')+'">'+esc(sender)+'</span></div>'+illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')+'</article>'
+  '<span class="label" dir="auto" aria-hidden="true" style="order:2;margin-left:auto;text-align:right;overflow-wrap:anywhere">'+esc(m.place?.trim()||g.title)+'</span><span class="'+(route.solo?'label':'sender-name')+'">'+esc(sender)+'</span></div>'+illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')+'</article>'
  shell(titlebar(m.place?.trim()||g.title,label,n,'memory')+closeup(ending+card+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory')
  tune([55,62,67,71,74,76+route.n],.14)
 }
