@@ -11465,13 +11465,12 @@ game({
  art:'...hhhrrr.../.hppprrrrrR./.h*prrrrrrRR/hppprrrrRRRR/hrprrrrrRDRR/hrRRrrrrDDRR/.rRDrrrRDDRR/..RrrrrDDRR./..RRRRDDRR../...wwwwwi.../...wiRiiw.../...RRRRRD...'
 },6,q=>{
  const sets=[[0],[1,0],[2],[0,1],[1,2],[0,1,0]]
- let k=0,rest=0,go=false,clock=0,press=null,duck=0,fling=-1,impact=0
+ let k=0,rest=0,clock=0,press=null,duck=0,fling=-1,impact=0
  const cue=()=>sets[lo(5,q.n)][k]??0
  function hit(i){
   if(rest||q.n>=6)return
-  go=true
   if(i!==cue()){q.bad(300,167,k?'Combo reset':cue()===2?'Swipe down':'Other mitt');k=0;clock=0;rest=.35;return}
-  fling=i;impact=.28;duck=i===2?.49:0
+  q.clearBadge();fling=i;impact=.28;duck=i===2?.49:0
   q.sound(i===2?58:71)
   k++;clock=0
   if(k===sets[q.n].length){q.ok(300,167,i===2?'Nice slip!':q.n===0?'Nice jab!':'Combo!');rest=.67;k=0}
@@ -11496,12 +11495,17 @@ game({
    return true
   },cancel(){press=null},tap(x,y){
    if(rest)return
-   if(cue()===2){press=[x,y];return}
-   if(H(x-(x<300?173:427),y-148)<94)hit(x<300?0:1)
+   if(cue()===2){
+    if(y>=74&&y<=286)press=[x,y]
+    return
+   }
+   const side=x<300?0:1
+   const dx=(x-(side?427:173))/72,dy=(y-148)/87
+   if(dx*dx+dy*dy<1)hit(side)
   },move(x,y){slip(x,y)},up(x,y){slip(x,y);press=null},draw(t,dt,beat=dt){
    if(dt){
     impact=hi(0,impact-beat);duck=hi(0,duck-beat);rest=hi(0,rest-beat)
-    if(go&&!rest&&(clock+=dt)>(q.easy?4.3:2.75)){clock=0;rest=.45;k=0;press=null;q.bad(300,193,'Try again')}
+    if(k&&!rest&&(clock+=dt)>(q.easy?4.3:2.75)){clock=0;rest=.45;k=0;press=null;q.bad(300,193,'Try again')}
    }
    for(let s of [-1,1]){
     let x=300+s*258
@@ -11519,20 +11523,20 @@ game({
    rect(0,296,600,64,grad(296,360,'#a26780','#4d315d'));block(0,296,600,5,I)
    for(let i=0;i<8;i++)line(300+(i-4)*160,352,300+(i-4)*96,304,'#451f406b',3)
    block(0,326,600,4,'#fdb4cb49');shadow(300,302,5)
-   pilot(300,271+48*duck,2.85,'cheer',1,true)
+   pilot(300,271+48*duck,2.85,q.n===6?'cheer':duck?'tuck':'idle',1,true)
    for(let i=0;i<2;i++)mitt(i?427:173,147+6*S(t*3+i),i,t)
    for(let i=0;i<2;i++){
     const x=i?439:161,y=354-(fling===i?impact*431:0)+4*S(t*4+i)
     rect(x-42,y-39,84,85,I,25);rect(x-37,y-36,74,78,R,24);rect(x-27,y-31,55,16,'#ff9888',12);block(x-35,y+6,70,7,W)
    }
-   if(go&&!rest){const f=unit(1-clock/(q.easy?4.3:2.75));rect(211,55,178,10,I,4);rect(214,58,172*f,4,f<.23?R:M,2)}
+   if(k&&!rest){const f=unit(1-clock/(q.easy?4.3:2.75));rect(211,55,178,10,I,4);rect(214,58,172*f,4,f<.23?R:M,2)}
    if(!instant&&impact>0&&fling!==2){
     const p=1-impact/.28
     for(let j=0;j<14;j++){let a=j*PI/7;block((fling?427:173)+(31+41*p)*C(a),149+(46+53*p)*S(a),7-5*p,7-5*p,j%2?W:Y)}
    }
    const seq=sets[lo(5,q.n)]
    for(let j=0;j<seq.length;j++)badge(['Left','Right','Duck'][seq[j]],300+(j-.5*(seq.length-1))*97,36,84,j<k?G:j===k?P:I,j===k?Y:W,18)
-   badge(rest?'Ready…':cue()===2?'Swipe down':'Tap gold',300,307,161,!rest&&cue()===2?'#a23253':I)
+   badge(q.n===6?'Gloves together!':rest?'Ready…':cue()===2?'Swipe down':'Tap the gold mitt',300,307,198,!rest&&cue()===2?'#a23253':I)
   }}
 })
 
@@ -11562,13 +11566,22 @@ game({
    if(!pumping()&&!ready&&!issued){q.tell(dist()<0?'Wait for the mint strip':'Start on mint next time');return}
    if(pumping()&&!issued&&!ready){
     if((x<300)!==(dir>0)){q.tell('Press the side with the mint strip');return}
-    held=true;q.sound(57)
+    held=true;q.clearBadge();q.sound(57);q.tell('Hold through the bottom')
    }
-  },cancel(){if(held){held=false;charge=0;issued=true;q.tell("Try the next pass")}},up(){
+  },cancel(){
+   if(!held)return
+   held=false;charge=0
+   // A new contact can regrip while the board is still on mint.
+   issued=!pumping()
+   q.tell(issued?'Try the next pass':'Hold on mint to regrip')
+  },up(){
    if(!held)return
    held=false
-   if(release()&&charge>=threshold()){ready=true;q.sound(76)}
-   else{q.bad(xAt(u),225,charge<threshold()?'Hold longer':'Lift on gold');issued=true}
+   if(release()&&charge>=threshold()){ready=true;q.sound(76);q.tell('Lift lined up')}
+   else{
+    const hint=dist()>(q.easy?212:195)?'Release sooner':charge<threshold()?'Hold longer':'Wait for gold'
+    q.bad(xAt(u),225,hint);issued=true
+   }
   },draw(t,dt){
    if(play&&dt){
     if(flying>0){
@@ -11622,7 +11635,7 @@ game({
     for(let s of [-1,1]){bead(s*20,9,6,I);dot(s*20,9,3,Y)}
     rect(-37,-5,74,12,I,7);block(-34,-2,68,5,held?M:R)
     stick(-30,0,-41,-6,I,6);stick(30,0,41,-6,I,6)
-    pilot(0,-3,held?.94:1.08,flying?'jump':held?'throw':'idle',dir)
+    pilot(0,-3,held?.94:1.08,q.n===4&&instant?'cheer':flying?'jump':held?'throw':'idle',dir)
    },flying?dir*S(flying*PI)*.45:Math.atan(-2.22*((x-300)/223)**3))
    if(held){rect(205,91,190,18,I,6);rect(210,96,180*unit(charge/threshold()),8,charge>=threshold()?Y:M,4)}
    const canLift=release()&&held&&charge>=threshold()
@@ -11643,7 +11656,7 @@ game({
  clues:'slackline|slack line|slacklining|tightrope|tight rope|balancing on a rope|balance beam|rope walk',
  example:'Our first slackline was barely a foot above the grass. You held out one finger for me to lean on. Halfway across I noticed you were holding it an inch below my hand.',
  story:'It is only twelve steps from our tree to the picnic blanket.',ending:'There are two cold peaches waiting at the far end.',
- goal:'Tap either side or use ← → to nudge the gold bead into the mint band. Let it settle between taps to take twelve steps.',
+ goal:'Tap a nudge button below the rope or use ← →. Center the bead in mint, then let it settle. Take twelve steps.',
  demo:[[.45,168,260],[1.42,150,265],[3.24,454,285],[4.29,453,313],[5.29,421,295]],
  art:'ww...........wi/cc...........bc/dc....wyy....bc/dc....yzo....bc/ww.....o.....ww/wst.........stw/dcstm.....stmcb/dc.mmtttttmm.cb/dc..MMMMMMM..cb/bb...........bb'
 },12,q=>{
@@ -11654,9 +11667,11 @@ game({
  function rope(x){return 190+47*(1-((x-300)/247)**2)}
  return {key(k){
    if(k!=='ArrowLeft'&&k!=='ArrowRight')return false
-   this.tap(k==='ArrowLeft'?156:444);return true
-  },tap(x){
-   if(stun)return;go=true
+   this.tap(k==='ArrowLeft'?156:444,312);return true
+  },tap(x,y=312){
+   if(stun||y<232)return
+   if(!go)q.clearBadge()
+   go=true
    const d=x<300?-1:1
    lean=clamp(lean+d*(q.easy?.305:.37),-1.25,1.25)
    if(d<0)glowL=.22;else glowR=.22
@@ -11673,7 +11688,7 @@ game({
       step+=lo(dt,1.24-active)*(q.easy?1.75:1.55)
       if(step>=1){step-=1;q.ok(player()+27,132,({2:'Steady!',5:'Halfway',8:'Nearly!',11:'Made it!'})[q.n]||'')}
      }
-     if(A(lean)>1){stun=.69;step=0;q.bad(player(),210,'Feet down')}
+     if(A(lean)>1){stun=.69;step=0;q.bad(player(),210,'Step off. Try a small nudge')}
     }
    }
    grass(239,t)
@@ -11696,7 +11711,7 @@ game({
    at(x,y,1,()=>{
     stick(-61,-31,61,-30,I,7);stick(-60,-32,60,-31,Y,4)
     for(let s of [-1,1])bead(s*62,-30,7,R)
-    pilot(0,0,1.4,stun?'jump':step>.46?'run':'idle')
+    pilot(0,0,1.4,q.n===12?'cheer':stun?'jump':step>.46?'run':'idle')
    },lean*.63)
    rect(150,42,300,37,I,9);block(158,54,284,11,'#aa405c')
    block(300-width()*134,51,width()*268,17,M);block(298,51,4,17,W)
@@ -11710,13 +11725,16 @@ game({
     const foot=89+35*(q.n+1),h=rope(foot)
     block(foot-7,h-1,14,11,I);block(foot-5,h,10,7,M)
     if(!instant)glints(foot,h-5,t,.5)
-    if(!go||active<=0){
+    if(!go||active<=0||A(lean)>=width()){
      const side=lean>0?-1:1
      for(let i=-1;i<=1;i++)stick(pointer+side*21,60,pointer+side*14,60+6*i,W,3)
     }
    }
    for(let i=0;i<4;i++){let s=wind(),x=300+((i*81+flow*77)%372-186)*s;block(x,97+i*6,25,2,W);block(x+s*11,95+i*6,8,2,W)}
-   for(let s of [-1,1])badge(stun?'Balance…':s<0?'Lean left':'Lean right',300+144*s,312,189,((s<0?glowL:glowR)>0||(!stun&&!active&&lean*s<0))?G:I)
+   for(let s of [-1,1]){
+    const steer=!stun&&lean*s<0&&(!active||A(lean)>=width())&&q.n<12
+    badge(stun?'Balance…':q.n===12?'Made it!':s<0?'Nudge left':'Nudge right',300+144*s,312,189,((s<0?glowL:glowR)>0||steer)?G:I)
+   }
    for(let i=0;i<2;i++){let x=508+i*24;shadow(x,272);bead(x,259,13,O);oval(x+6,246,7,4,'#91e979')}
   }}
 })
@@ -26983,7 +27001,7 @@ const firstAction={
  116:"Tap the gold lane to pass.",
  117:"Tap gold mitts. Swipe down on red.",
  118:"Hold on mint. Release on gold.",
- 119:"Tap either side to center the bead.",
+ 119:"Tap below the rope to center the bead.",
  120:"Trace from gold through the white beads.",
  121:"Drag to aim. Release toward the basket.",
  122:"Tap on gold. Hold for doubles.",
