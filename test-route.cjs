@@ -46,8 +46,26 @@ function testTrip(reduced,touch,lowFps=false){
  const status=()=>nodes['lf-sky-score']?.textContent||''
  draw();click('Open my gift')
  assert.doesNotMatch(markup,/id="lf-touchdown" disabled/)
+ // The opening scene. A tap finishes a line, the next one moves on. It names
+ // both people, says why the light is gone, and ends on the chart by itself.
+ {
+  assert(markup.includes('<h2>For '+sample.to+'</h2>')&&markup.includes('A game from '+sample.from))
+  draw(3);click('Begin')
+  assert(nodes['lf-opening'].hidden&&!nodes['lf-talk'].hidden)
+  const heard=[]
+  for(let i=0;i<40&&!markup.includes('id="lf-read"');i++){
+   const line=nodes['lf-live']?.textContent
+   if(line&&heard.at(-1)!==line)heard.push(line)
+   draw(2);key('Enter')
+   if(nodes['lf-turn']?.hidden)draw(120)
+  }
+  assert.equal(heard.length,10);assert.equal(heard[0],sample.from+': '+sample.to+'? Over here.')
+  assert(heard.some(line=>line.includes('too dark')))
+  for(const m of sample.stops)assert(heard.some(line=>line.includes(m.place)),'The missing lights should be these memories')
+  assert.match(markup,/Light the three lanterns/);assert.match(markup,/Read without playing/)
+ }
  // The short read-through, including the offline player, works without waiting for a frame.
- click('Read the story')
+ click('Read without playing')
  for(let i=0;i<3;i++){
   assert(markup.includes(sample.stops[i].body))
   assert.equal((markup.match(/<li class="lit"/g)||[]).length,i+1)
@@ -63,12 +81,12 @@ function testTrip(reduced,touch,lowFps=false){
  assert(!signed.includes('data-catch=')&&!signed.includes('Twins &amp; tea'))
  assert.equal(markup.includes('data-catch="6"'),touch)
  assert.equal(markup.includes('Twins &amp; tea'),touch)
- click('Fly again');click('Read the story');click('Next memory');click('Play this stop')
- assert.match(markup,/Stop 2 of 3/)
+ click('Fly again');click('Read without playing');click('Next memory');click('Play this memory')
+ assert.match(markup,/Memory 2 of 3/)
  // A reader can try one stop and still finish reading, with or without a win.
  click('Story only')
- assert.doesNotMatch(markup,/Take off again/)
- click('Play this stop');click('Start game');draw(2)
+ assert.doesNotMatch(markup,/Fly to the next one/)
+ click('Play this memory');click('Start game');draw(2)
  if(!lowFps&&!reduced&&!touch){
   // Complete both Moonlight Duet phrases with real key events.
   key('a')
@@ -86,17 +104,17 @@ function testTrip(reduced,touch,lowFps=false){
   assert.match(markup,/>Replay</)
  }else click('Story only')
  assert(markup.includes(sample.stops[1].body))
- assert.doesNotMatch(markup,/Take off again/)
+ assert.doesNotMatch(markup,/Fly to the next one/)
  click('Next memory');assert(markup.includes(sample.stops[2].body))
  click('Open the letter');assert(!markup.includes('came home with you'))
  click('Fly again');draw(187)
- assert.match(markup,/Three stops before home/)
+ assert.match(markup,/Three lanterns to light/)
  assert.equal((markup.match(/<li class=/g)||[]).length,3)
  assert.equal((markup.match(/aria-current="step"/g)||[]).length,1)
  for(const m of sample.stops)assert(markup.includes(m.place))
  assert(nodes['lf-world'].width>=800,'Adaptive canvas should use a finer grid')
  click('Start playing')
- assert.match(markup,/Stop 1 of 3/)
+ assert.match(markup,/Memory 1 of 3/)
  assert(markup.includes('<h2>'+sample.stops[0].place+'</h2>'))
  assert(!markup.includes(sample.stops[0].body.split('.')[0]),'Memory should be revealed on its own card')
  assert.doesNotMatch(markup,/Gentle pace|Slower/)
@@ -104,15 +122,15 @@ function testTrip(reduced,touch,lowFps=false){
  assert.match(markup,/>Reset</)
  click('Reset');draw(2);click('Story only')
  for(const flight of [1,2]){
-  assert(markup.includes('Next · Stop '+(flight+1)+' of 3'))
+  assert(markup.includes('Next · Memory '+(flight+1)+' of 3'))
   assert.equal((markup.match(/<li class="lit"/g)||[]).length,flight)
-  click('Take off again')
+  click('Fly to the next one')
   draw(23);assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(markup,/skyline-route enroute/)
   draw(155)
   assert.equal(nodes['lf-flyon'].disabled,false)
   assert.match(markup,/skyline-route enroute/)
-  assert(markup.includes('Flying to stop '+(flight+1)+' of 3'))
+  assert(markup.includes('Flying to memory '+(flight+1)+' of 3'))
   assert.match(status(),/begin/,'Flight waits for player input')
   if(!touch&&!(reduced&&flight===1)){key('ArrowUp');draw(2);click('Pause');draw(70);assert.match(status(),/paused/);click('Pause')}
   if(reduced&&flight===1){click('Skip flight');click('Story only');continue}
@@ -134,14 +152,14 @@ function testTrip(reduced,touch,lowFps=false){
   assert.equal(nodes['lf-flyon'].disabled,false)
   draw(125)
   assert.equal(nodes['lf-flyon'].disabled,false)
-  assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land at stop '+(flight+1))
+  assert.match(status(),/5 of 5 stars/);assert.equal(nodes['lf-flyon'].textContent,'Land here')
   click('Skip flight')
   draw();click('Story only');draw()
  }
  assert.match(markup,/All three lanterns lit/)
  click('Fly home');draw(320)
  assert.equal((markup.match(/<li class="lit"/g)||[]).length,3)
- assert.match(markup,/All three stops complete/)
+ assert.match(markup,/All three lanterns lit/)
  const expected=reduced?'5 of 10 stars':'10 of 10 stars'
  assert(markup.includes(expected))
  click('Replay landing');draw();assert(markup.includes(expected))
@@ -149,7 +167,7 @@ function testTrip(reduced,touch,lowFps=false){
  assert(markup.includes('Jun'));assert(markup.includes(sample.note))
  click('Fly again');draw(177);click('Start playing');click('Story only')
  for(let i=0;i<2;i++){
-  click('Take off again')
+  click('Fly to the next one')
   if(i===0){draw(100);sky(73);draw(2);click('Pause');click('Skip flight')}
   else click('Skip flight')
   assert.match(markup,/Start game/);click('Story only')
@@ -159,7 +177,7 @@ function testTrip(reduced,touch,lowFps=false){
 
 }
 for(const lowFps of [false,true])for(const reduced of [false,true])for(const touch of [true,false])testTrip(reduced,touch,lowFps)
-console.log('Passed immediate boarding, story path, switching modes, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
+console.log('Passed the opening scene, its skip and its replay, immediate boarding, story path, switching modes, both flights with touch, keys, reduced motion, replay, skip, star totals, letter and reset.')
 // Keep the flight score out of the moment games, even in an
 // offline gift. Use a real PCM buffer and a lightweight Web Audio stand-in.
 function checkMusic(){

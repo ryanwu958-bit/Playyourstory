@@ -8829,569 +8829,602 @@ function blockPrint(im){
  return tile
 }
 
+// ---------------------------------------------------------------------------
+// Cast v2. Every character is plotted on one integer grid: one sprite pixel is
+// one playfield unit at scale 1. No curves, no anti-aliasing, no baked blur.
+// One key light (upper left), hue-shifted ramps, outlines tinted by material.
+// A finished frame is cached, so the animation loop only copies bitmaps.
+// Drop-in replacement: fly / friend / ropeHands keep their old signatures.
+// ---------------------------------------------------------------------------
 const castSprites=(()=>{
- const thread={k:'#28162f',b:'#623047',a:'#954544',h:'#c96c41',o:'#e49243',y:'#ffd463',l:'#fff2a2',w:'#fff8e8',v:'#eed5aa',j:'#9f7782',n:'#2d345c',q:'#484c76',u:'#8ba0b3',e:'#a4f9fc',f:'#4fc3e8',g:'#3376a9',r:'#df3351',i:'#a82145',p:'#ff7f79',t:'#218684',z:'#65cfbe'}
- // Left side in shadow. Jacket colors correspond to the coat selectors.
- const colors=[
-   {R:'#ec5a7b',D:'#b52348',H:'#ff93a1',F:'#1e9394',G:'#206074',V:'#82ead5'},
-   {R:'#26b3a6',D:'#176278',H:'#83f0ce',F:'#ef4951',G:'#a32249',V:'#ff9981'},
-   {R:'#ae78f1',D:'#6a3889',H:'#f8befc',F:'#ef556f',G:'#a8225d',V:'#ffb1a3'},
-   {R:'#f8a43a',D:'#be4a29',H:'#ffdf81',F:'#268677',G:'#244957',V:'#9adec4'},
-   {R:'#4481d5',D:'#31428c',H:'#8de4ff',F:'#ef5d4c',G:'#a32846',V:'#ffb27e'}
- ]
- const tint=[
-   {s:'#ffcb99',d:'#ef986f',x:'#ff93a1'},
-   {s:'#f8b37c',d:'#d77352',x:'#f57064'},
-   {s:'#d7895e',d:'#ad5442',x:'#ee6358'},
-   {s:'#ad6547',d:'#814042',x:'#ef7056'},
-   {s:'#81493c',d:'#582d37',x:'#df655d'}
- ]
- // Draw the whole costume on a fine, independent grid. Curved silhouettes
- // keep diagonals clean at every camera angle. The facets stay hand drawn.
- const BR='#c67546',K='#291a40',W='#fff2cf',Y='#ffc85a',B='#54334c',N='#48477a'
- const library=new Map()
- function trim(key,x,y,w,h,ox,oy,draw,angle=0,side=1){
-  const dest=c
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(side,1)
-  c.lineJoin='round';c.lineCap='round'
-  const tx=c.getTransform?.(),size=tx?Math.hypot(tx.a,tx.b):0
-  const original=size>4?2:size>2.6?1.65:size>1.5?1.25:1
-  const animal=/^(ear|muzzle|scarf)/.test(key)
-  const res=animal&&d.pet!==0?original:max(.85,original*.91)
-  const id=key+'@'+res
-  let sheet=library.get(id)
-  if(!sheet&&typeof document.createElement==='function'&&size>0){
-   const tile=document.createElement('canvas')
-   tile.width=Math.ceil(w*res);tile.height=Math.ceil(h*res)
-   const art=tile.getContext('2d')
-   if(art&&art.canvas===tile&&art!==c){
-    art.scale(tile.width/w,tile.height/h);art.translate(ox,oy)
-    art.lineCap='round';art.lineJoin='round'
-    try{c=art;draw();stipple(art,17,true)}finally{c=dest}
-    if(library.size>=84)library.delete(library.keys().next().value)
-    sheet=tile;library.set(id,sheet)
+ const GW=92,GH=92,OX=46,OY=84,N=GW*GH,TAU=PI*2
+ let g=new Array(N),M=new Uint8Array(N),list=[]
+ // Ramps run outline, deep, shade, base, light, spark.
+ const rose=['#4d0f33','#8f1c47','#c02a50','#ea4f69','#ff8a8c','#ffd6bd'],
+  teal=['#0d2f45','#135064','#1b7f83','#2cb5a2','#7ceebf','#dcffdf'],
+  violet=['#2f1550','#54308a','#7a4cc0','#ab79f0','#dcb0ff','#fdeaff'],
+  amber=['#5a2019','#983a22','#cd6526','#f79c36','#ffd26b','#fff3b4'],
+  blue=['#191a52','#2b3688','#3a5cbd','#4f8de6','#8cd0ff','#dff6ff'],
+  cherry=['#560f2c','#8e1a3c','#bf2947','#ee4a56','#ff8f7b','#ffe0bd'],
+  leaf=['#0f3037','#1a5047','#267a58','#3fa86a','#93dc89','#e6ffc0'],
+  coral=['#5b1a2c','#96313a','#cf4f41','#f77a55','#ffb27e','#ffe6b8'],
+  leather=['#43182c','#6e2c36','#96463a','#c06a43','#e79a56','#ffd48a'],
+  cream=['#7b4350','#b98276','#dcb592','#f7e2ba','#fff6dc','#ffffff'],
+  denim=['#1a1540','#2a2659','#3b3b78','#525a9c','#7d8cc4','#b4c8ea'],
+  brass=['#592033','#a4512f','#d98a35','#ffc04c','#ffe588','#fffbd8'],
+  ice=['#1b2a5e','#24508c','#2f86b8','#57c4dd','#a9f5ee','#ffffff']
+ const suits=[rose,teal,violet,amber,blue]
+ const collars=[teal,cherry,rose,leaf,coral],scarves=[null,teal,cherry,amber,violet,blue]
+ const skins=[
+  ['#8d3f4c','#dd7c66','#f3a583','#ffd1a6','#ffe7c6','#ff8f8a'],
+  ['#7d3541','#c8674f','#e29065','#fabb84','#ffd9a8','#f87468'],
+  ['#64283a','#9c4c41','#bd6d4b','#dc9462','#f3b783','#e8655a'],
+  ['#4d1f33','#7a3c3b','#975244','#b6704d','#d39266','#d9574f'],
+  ['#361628','#552b34','#6e3c3a','#8a5342','#aa7357','#c44f4d']]
+ const dyes=[
+  ['#2b1330','#46243f','#643849','#8a5257','#c88672','#f0b98f'],
+  ['#130f2b','#211b40','#322b56','#4a4478','#7f7cb0','#b9bfe2'],
+  ['#3c1526','#632632','#8b3c36','#b75d40','#eb9458','#ffcd86'],
+  ['#4e1a28','#8c332f','#c4522f','#f0803a','#ffb657','#ffe59a'],
+  ['#6b3527','#a8602f','#d9953f','#f7c55e','#ffe795','#fffbd6'],
+  ['#4a4068','#7a7098','#aba2bd','#ddd2dc','#fbf3ea','#ffffff'],
+  ['#4d1546','#852a62','#b84482','#ec6e9c','#ffa7ba','#ffdcd6']]
+
+ const md=(v,n)=>((v%n)+n)%n
+ const EYE='#2a1238',LASH='#3a1838'
+
+ // --- plotting -------------------------------------------------------------
+ const idx=(x,y)=>(y+OY)*GW+x+OX,inside=(x,y)=>x>=-OX&&x<GW-OX&&y>=-OY&&y<GH-OY
+ const dab=(x,y,k)=>{x=round(x);y=round(y);if(k&&inside(x,y))g[idx(x,y)]=k}
+ function on(x,y){if(!inside(x,y))return;const i=idx(x,y);if(!M[i]){M[i]=1;list.push(i)}}
+ const dabOn=(x,y)=>{on(round(x),round(y));on(round(x),round(y)+1)}
+ const box=(x,y,w,h)=>{x=round(x);y=round(y);for(let j=0;j<h;j++)for(let i=0;i<w;i++)on(x+i,y+j)}
+ function oval(cx,cy,rx,ry){
+  for(let y=Math.ceil(cy-ry);y<=cy+ry;y++)for(let x=Math.ceil(cx-rx);x<=cx+rx;x++)
+   if(((x-cx)/rx)**2+((y-cy)/ry)**2<=1)on(x,y)
+ }
+ // A rounded square. Higher p is squarer. Cheeks and mitts use this.
+ function pebble(cx,cy,rx,ry,p=2.6){
+  for(let y=Math.ceil(cy-ry);y<=cy+ry;y++)for(let x=Math.ceil(cx-rx);x<=cx+rx;x++)
+   if(abs((x-cx)/rx)**p+abs((y-cy)/ry)**p<=1)on(x,y)
+ }
+ function poly(...p){
+  let lo=1e9,hi=-1e9;for(let i=1;i<p.length;i+=2){lo=min(lo,p[i]);hi=max(hi,p[i])}
+  for(let y=Math.ceil(lo-.5);y<=hi+.5;y++){
+   const e=[],q=cap(y,lo+.01,hi-.01)
+   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+    const a=p[i+1],b=p[j+1];if((a<=q&&b>q)||(b<=q&&a>q))e.push(p[i]+(q-a)*(p[j]-p[i])/(b-a))
    }
-  }
-  if(sheet){
-   c.imageSmoothingEnabled=size<res*.86
-   c.drawImage(sheet,-ox,-oy,w,h)
-  }else draw()
-  c.restore()
- }
- function mark(fill,edge,width){
-  if(fill){c.fillStyle=fill;c.fill()}
-  if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke()}
- }
- function shape(fill,edge,width,x,y,...pieces){
-  c.beginPath();c.moveTo(x,y)
-  for(let q of pieces){
-   if(q.length===2)c.lineTo(...q)
-   else if(q.length===4)c.quadraticCurveTo(...q)
-   else c.bezierCurveTo(...q)
-  }
-  if(fill)c.closePath()
-  mark(fill,edge,width)
- }
- const cut=(f,...q)=>shape(f,null,0,...q),sew=(k,w,...q)=>shape(null,k,w,...q)
- function disc(x,y,rx,ry,fill,edge,width=1,angle=0){
-  c.beginPath();c.ellipse(x,y,rx,ry,angle,0,2*PI);mark(fill,edge,width)
- }
- function wash(y,h,...stops){
-  const g=c.createLinearGradient(0,y,0,h)
-  stops.forEach((v,i)=>g.addColorStop(i/(stops.length-1),v));return g
- }
- function patch(x,y,w,h,r,f,k,s=1){
-  r=min(r,w/2,h/2)
-  shape(f,k,s,x+r,y,[x+w-r,y],[x+w,y,x+w,y+r],[x+w,y+h-r],[x+w,y+h,x+w-r,y+h],[x+r,y+h],[x,y+h,x,y+h-r],[x,y+r],[x,y,x+r,y])
- }
- function twinkle(x,y,s,k=W){
-  cut(k,x,y-s,[x+s*.24,y-s*.2],[x+s,y],[x+s*.24,y+s*.2],[x,y+s],[x-s*.24,y+s*.2],[x-s,y],[x-s*.24,y-s*.2])
- }
- function goggles(){
-  patch(-34,-15,68,13,4,'#6b3141',K,2.6)
-  sew('#c77043',1.65,-33,-12,[27,-12])
-  for(let j=-29;j<29;j+=4)sew('#e9a256',.8,j,-7,[j+1.5,-7])
-  patch(.5,-12,17,7,2.6,'#c56a38',K,2)
-  patch(1,-11,15,2.7,1,'#ffde77')
-  for(const side of [1,-1]){
-   c.save();c.translate(side<0?-8:24,-10);c.rotate(.042*side)
-   const w=side<0?30.5:27.3
-   patch(-w/2,-12.5,w,25.7,7.4,'#50253b',K,2.7)
-   patch(-w/2,-12.1,w,23.1,6.8,wash(-12,11,'#fff1a5','#ffbe40','#c45b33'))
-   patch(1.9-w/2,-10.5,w-3.8,19.2,5.7,'#ffda65')
-   patch(3.2-w/2,-9.1,w-6.4,16.2,4.9,wash(-9,7,'#263463','#1e7da3','#64d8df'),B,1.5)
-   cut('#22598d',4.4-w/2,1,[-3,-2],[1,1],[5,-3],[w/2-4.3,0],[w/2-5.2,4.6],[1,5.7],[-w/2+6,5],[-w/2+4.6,3])
-   sew('#66cce2',1.2,4.6-w/2,2,[-4,4.4,3,2.8],[6,2])
-   cut('#c4fffb',-9,-1,[-9,-4],[-6,-7.5],[-1,-7.5],[-7,.7])
-   cut('#ffffff92',-3,1.9,[3,-6.8],[5,-6.5],[.2,1.2])
-   sew(W,1.5,4-w/2,-8.6,[5-w/2,-11.2,10-w/2,-11.2],[1,-11.2])
-   twinkle(7,-5,2.05);disc(-7.4,-5,1,1,W)
-   sew('#f49438',1.2,-7,9.3,[3,9.3])
-   c.restore()
-  }
-  for(let j of [-1,1])disc(8+j*2,-9,.78,.78,W)
- }
- // F, G and V are the three scarf inks on the collar and the moving tail.
- const ribbons=[null,
-  {F:'#169993',G:'#175c69',V:'#8ef2d8'},
-  {F:'#e63356',G:'#9c203f',V:'#ffa594'},
-  {F:'#efae32',G:'#b45a29',V:'#fff594'},
-  {F:'#ae80df',G:'#693482',V:'#f1c2fc'},
-  {F:'#4c98ee',G:'#394895',V:'#a9f0ff'}]
- // Base, lock, shade, and the narrow streaks that catch the light.
- const salon=[
-  ['#54334c','#855265','#412538','#cb8575'],
-  ['#29233d','#514364','#19162f','#887da0'],
-  ['#874332','#b96542','#562e35','#f39b62'],
-  ['#db6535','#f79242','#923438','#ffd074'],
-  ['#eeb756','#ffda7d','#ac632e','#fff3be'],
-  ['#b9aabb','#efe1d8','#7d7395','#fffde4'],
-  ['#c54b84','#fb82a0','#8c3065','#ffcbbd']
- ]
- function bow(x,y,s,m){
-  const {D,R,H}=colors[m]
-  c.save();c.translate(x,y);c.scale(s,s);c.rotate(-.28)
-  for(const side of [-1,1]){
-   c.save();c.scale(side,1)
-   shape(D,K,1.8,0,1,[6,4],[11,11],[5,10],[2,13])
-   shape(wash(-9,9,H,R,D),K,2,0,0,[9,-10,14,-10],[18,-4,15,7],[12,10,0,3])
-   sew(D,2,3,1,[8,-2,11,-1]);sew(W,1.3,8,-4,[11,-6,13,-6])
-   cut(H,5,2,[8,3],[11,5],[7,4])
-   c.restore()
-  }
-  patch(-4,-4,8,9,3,R,K,1.7);twinkle(-.8,-.5,3,Y);c.restore()
- }
- function headphones(m,low){
-  const {D,H,R}=colors[m]
-  const y=low?-30:-39
-  for(const [color,w] of [[K,9],[R,5],[H,1.5]])sew(color,w,-30,1,[-32,y+8,-13,y,2,y],[19,y,31,y+13,32,-7])
-  patch(30,-7,8,19,4,D,K,1.9)
-  patch(-39,-11,21,28,8,wash(-11,17,H,R,D),K,2.4)
-  patch(-32,-12,15,30,6,'#412847',K,1.9)
-  disc(-30,3,9.2,10.7,R,K,2)
-  disc(-30,3,6.4,8,D,H,1.2);twinkle(-30,3,5,Y);disc(-30,3,1.7,1.7,W)
-  sew(W,1.35,-37,-6,[-36,-9,-32,-9])
- }
- function eyewear(kind){
-  // Clear lenses keep the pilot's blinks and smile readable in every pose.
-  const round=kind===1,amber=kind===3
-  const rim=amber?'#703743':round?'#40203a':'#212343'
-  sew(rim,2,-19,9,[-14,10]);sew(rim,2,3,11,[8,8,13,11])
-  if(amber)sew('#ffcd51',1,3,10,[8,7,13,10])
-  for(const x of [-5.5,21.5]){
-   const w=x<0?9.6:8.8
-   if(round||amber){
-    disc(x,12,w,amber?7.6:8.75,'#fffacf1f',rim,amber?2.85:2)
-    if(amber)disc(x,12,w-.55,7.2,null,'#ffdb7b',1.4)
-   }else patch(x-w,4.45,w*2,15.3,4.4,'#baf6ff20',rim,2.15)
-   sew('#fff9dfa6',1.2,x-6,10,[x-4,7]);disc(x+4.2,15.9,.82,.82,W)
+   e.sort((a,b)=>a-b)
+   for(let i=1;i<e.length;i+=2)for(let x=Math.ceil(e[i-1]-.35);x<=e[i]+.35;x++)on(x,y)
   }
  }
- function backLocks(style){
-  const {cut:id,dye,suit:m}=style,[hair,lock,shade,shine]=salon[dye]
-  if(id===2){ // Bob with a turned-up edge
-   shape(wash(-11,32,hair,hair,shade),K,2.5,-30,-12,[-36,1,-32,22,-39,25],[-32,32,-15,31],[-11,28],[23,28],[36,30,39,23],[35,20,34,6,32,-10])
-   sew(lock,2.5,-29,-4,[-31,15,-29,19,-34,25]);sew(shine,1.3,-30,21,[-31,24,-32,25])
-  }else if(id===3){
-   // Curly tufts share a dark silhouette rather than separate black rings.
-   for(const side of [-1,1])for(const [x,y,r] of [[28,14,8],[32,6,8],[30,-4,9],[29,-13,8]]){
-    disc(side*x,y,r,r,hair,K,2.1)
-    sew(lock,2,x*side-r*.4,y-2,[x*side-1,y-6,x*side+r*.48,y-4])
-   }
-  }else if(id===4){
-   shape(wash(-22,35,lock,hair,shade),K,2.4,-24,-18,[-48,-31,-57,-16,-57,3],[-58,16,-53,28,-60,32],[-47,34,-39,27,-40,14],[-38,20,-41,23],[-32,18,-34,5,-31,1],[-25,-7])
-   sew(lock,2.2,-40,-14,[-54,-13,-51,7,-52,15])
-   sew(shine,1.8,-51,-7,[-54,-4,-53,1]);sew(lock,1.5,-46,17,[-46,24,-51,27])
-   disc(-37,-9,5.2,10,colors[m].R,K,1.8,-.11)
-   sew(colors[m].H,2,-39,-14,[-40,-10,-39,-6])
-  }else if(id===5){
-   for(const side of [1,-1]){
-    c.save();c.scale(side,1);c.translate(side<0?0:4,0)
-    for(let p=0;p<4;p++){
-     const x=29+(p%2?1.65:-1.4),y=5+p*7
-     disc(x,y,6.8,8.8,p%2?hair:shade,K,1.8,p%2?-.54:.54)
-     sew(lock,2,x-3,y-4,[x-1,y-1,x+2,y+1])
-    }
-    shape(hair,K,1.8,28,30,[34,35,30,43],[28,39],[24,40],[23,35,26,31])
-    patch(23,29,10,5,2,colors[m].R,K,1.6)
-    sew(colors[m].H,1.5,25,31,[28,31])
-    c.restore()
-   }
-  }
+ function limb(x,y,X,Y,r){
+  const n=max(1,Math.ceil(hypot2(X-x,Y-y)*2))
+  for(let i=0;i<=n;i++){const u=i/n;oval(mix(x,X,u),mix(y,Y,u),r,r)}
  }
- function frontLocks(style){
-  const {cut:id,dye}=style,[hair,lock,shade,shine]=salon[dye],free=style.hat>=2
-  if(free){
-   // The crown stays low enough to fit under balloon ropes and scoring rails.
-   if(id===3){
-    for(const [x,y,r] of [[-27,-17,10],[-21,-27,9],[-11,-32,10],[0,-33,11],[12,-30,11],[23,-24,10],[29,-14,9]])disc(x,y,r,r,hair,K,2.4)
-    shape(hair,null,0,-34,-4,[-36,-16,-25,-36,-8,-36],[9,-39,31,-30,34,-9],[31,-3])
-    for(const [x,y] of [[-26,-22],[-14,-31],[-1,-33],[15,-29],[-12,-15],[2,-18],[23,-18]]){
-     sew(lock,3,x-4,y+2,[x-2,y-6,x+6,y-4,x+5,y]);disc(x-1,y-2,1.3,1.3,shine)
-    }
-   }else if(id===6){
-    shape(hair,K,2.4,-35,-4,[-41,-17],[-32,-14],[-34,-27],[-22,-24],[-16,-40],[-8,-33],[5,-44],[7,-35],[22,-38],[20,-31],[34,-28],[30,-24],[39,-14],[30,-11],[30,-6])
-    for(const [x,y] of [[-27,-19],[-18,-27],[0,-32],[10,-30],[22,-23]]){
-     cut(lock,x,y,[x+6,y-4],[x+3,y+3],[x+8,y+8],[x+1,y+5]);sew(shine,1.4,x,y,[x+2,y-1])
-    }
-   }else{
-    cut(hair,-34,-3,[-31,-32,-11,-33],[10,-37,32,-28,33,-2],[30,2],[-28,2])
-    const parted=id===1||id===4||id===5
-    if(parted){
-     sew(shade,2.7,9,-31,[8,-23,19,-14,32,-11])
-     sew(lock,3,6,-31,[-1,-20,-11,-15,-29,-15])
-     sew(lock,2,4,-24,[-6,-12,-18,-10,-24,-9]);sew(lock,2.5,13,-29,[17,-21,26,-18])
-    }else{
-     for(let k=-2;k<=2;k++)sew(lock,2.1,8*k,-31+abs(k)*1.2,[8*k-6,-23,8*k-4,-15])
-    }
-    sew(lock,3,-28,-18,[-21,-30,-8,-30])
-    sew(shine,2,-25,-23,[-21,-28,-17,-28]);disc(-13,-29,1.75,1.24,shine)
-   }
+ const hypot2=(a,b)=>Math.sqrt(a*a+b*b)
+ // Commit the mask. tone() returns 1..5. The default is a lit, turned form
+ // with hard terminators, never a ring that follows the contour.
+ function ink(ramp,tone,edge=ramp[0]){
+  let x0=99,x1=-99,y0=99,y1=-99
+  for(const i of list){const x=i%GW-OX,y=floor(i/GW)-OY;x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rw=max(1,(x1-x0)/2),rh=max(1,(y1-y0)/2)
+  if(edge)for(const i of list){
+   const x=i%GW-OX,y=floor(i/GW)-OY
+   for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(inside(x+a,y+b)){const k=idx(x+a,y+b);if(!M[k]){const q=typeof edge==='function'?edge(x+a,y+b):edge;if(q)g[k]=q}}
   }
-  // Only trace the silhouette against the face. A black line across
-  // the crown would make uncovered hair look like a second hat.
-  function fringe(x,y,a,b,...edge){
-   cut(hair,x,y,a,b,...edge)
-   sew(shade,1.55,b.at(-2),b.at(-1),...edge)
+  for(const i of list){
+   const x=i%GW-OX,y=floor(i/GW)-OY,u=(x-cx)/rw,v=(y-cy)/rh
+   let q=tone?tone(x,y,u,v):undefined
+   if(q===undefined){const l=-(.6*u+.72*v);q=l>.62?4:l>-.34?3:l>-.86?2:1}
+   g[i]=typeof q==='string'?q:ramp[q]
   }
-  if(id===2){
-   fringe(-30,-8,[-25,-16,17,-17,31,-8],[30,4],[24,4],[22,0],[21,4],[-6,4],[-7,1],[-9,4],[-13,4],[-15,20],[-19,25],[-28,21])
-   for(let j=-2;j<=3;j++){
-    sew(lock,1.8,7*j+1,-10,[7*j,-4,7*j+1,.4])
-    if(j<1)sew(shine,1,7*j,-7,[7*j,-5])
-   }
-   sew(lock,2,-24,-8,[-26,8,-22,17]);sew(shine,1.3,-24,1,[-23,5])
-  }else if(id===3){
-   for(const [x,y,r] of [[-24,9,7.4],[-19,0,8],[-8,-2,7],[3,-3,8],[13,-1,7],[23,-3,7],[30,-5,6]]){
-    disc(x,y,r,r,hair,K,1.5)
-    sew(lock,1.9,x-3,y,[x-2,y-5,x+3,y-3,x+2,y-1])
-   }
-  }else if(id===4||id===5){
-   fringe(-30,-9,[-26,-14,-7,-11,7,-20],[14,-13,25,-16,31,-8],[32,4],[18,5,9,-3],[-1,4,-15,3],[-12,13,-20,16],[-26,15])
-   sew(lock,2.3,-18,0,[-5,-1,4,-7]);sew(lock,1.5,15,-7,[20,-1,27,0])
-   sew(shade,1.7,9,-23,[6,-14,9,-3]);sew(lock,1.5,12,-21,[16,-12,27,-8])
-   sew(shine,1.6,-11,-7,[-6,-8,-3,-11]);disc(19,-10,1.4,1,shine)
-  }else if(id===6){
-   fringe(-30,-9,[-6,-14,20,-15,28,-17],[34,2],[27,0],[31,5],[16,1],[13,5],[8,1],[0,6],[1,1],[-16,7],[-15,15],[-26,12])
-   sew(lock,2.2,-10,2,[2,-5]);sew(lock,1.8,14,-2,[23,1])
-   cut(lock,-23,-10,[-13,-13],[-15,-7],[-3,-11],[-16,-3],[-25,-2])
-   sew(shine,1.7,-22,-8,[-18,-9]);sew(shine,1.6,9,-12,[14,-7])
+  for(const i of list)M[i]=0
+  list=[]
+ }
+ const stamp=(x,y,rows,keys)=>rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]!=='.')dab(x+i,y+j,keys[r[i]])})
+
+ // --- frame store ----------------------------------------------------------
+ const frames=new Map()
+ function frame(key,draw){
+  let f=frames.get(key)
+  if(f)return f
+  const saved=g;g=new Array(N);list=[];draw()
+  const runs=[]
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;){
+   const k=g[y*GW+x],s=x++;while(x<GW&&g[y*GW+x]===k)x++
+   if(k)runs.push([s,y,x-s,k])
+  }
+  g=saved
+  f={runs}
+  try{
+   const e=document.createElement('canvas');e.width=GW;e.height=GH
+   const a=e.getContext('2d')
+   if(a&&a.canvas===e&&a!==c){for(const [x,y,w,k] of runs){a.fillStyle=k;a.fillRect(x,y,w,1)}f.sheet=e}
+  }catch{}
+  if(frames.size>=420)frames.delete(frames.keys().next().value)
+  frames.set(key,f);return f
+ }
+ // Enlarge by a whole number first, then let the browser take up the
+ // fraction. Pixels stay square and equal at every camera distance.
+ let easel=null
+ function show(f){
+  if(!f.sheet){for(const [x,y,w,k] of f.runs){c.fillStyle=k;c.fillRect(x-OX,y-OY,w+.02,1.02)}return}
+  const m=c.getTransform?.(),z=m?Math.hypot(m.a,m.b):1,keep=c.imageSmoothingEnabled,q=c.imageSmoothingQuality
+  const k=min(8,Math.ceil(z-.02))
+  if(k<2||abs(z-round(z))<.02&&m&&!m.b){
+   c.imageSmoothingEnabled=z<1;c.imageSmoothingQuality='high';c.drawImage(f.sheet,-OX,-OY)
   }else{
-   // The original fringe leaves the eyes plenty of room to smile.
-   if(free){
-    const parted=id===1
-    if(parted){
-     fringe(-30,-12,[-2,-12,7,-24,7,-24],[19,-13,21,-11,31,-10],[31,4],[24,3,18,1,13,-5],[7,0,-6,5,-13,4],[-12,11,-23,15],[-27,13])
-     sew(lock,2.2,8,-18,[5,-7,-5,-4,-21,-2]);sew(shine,1.3,-16,-4,[-13,-4,-12,-6])
-     sew(lock,1.7,17,-12,[19,-6,27,-2])
-    }else{
-     fringe(-29,-6,[4,-18,23,-16,30,-9],[29,5],[25,3],[23,1],[21,4],[16,4],[13,2],[8,4],[3,5],[5,1],[-3,5],[-8,5],[-13,9],[-15,14],[-19,11],[-20,18],[-26,15])
-     for(let j=-2;j<=3;j++)sew(lock,1.7,7*j+1,-12,[7*j-2,-6,7*j,-1])
-     sew(shine,1.6,-14,-8,[-14,-6]);disc(-7,-8,1.3,1,shine)
-    }
-   }else shape(hair,K,1.4,-29,-9,[30,-8],[29,5],[25,3],[23,1],[21,4],[16,4],[13,2],[8,4],[3,5],[5,1],[-3,5],[-8,5],[-13,9],[-15,14],[-19,11],[-20,18],[-26,15])
-   sew(lock,1.4,-18,2,[-16,7,-18,10]);sew(lock,1.2,-8,2,[-3,2,0,1])
+   easel??=document.createElement('canvas')
+   if(easel.width<GW*k||easel.height<GH*k){easel.width=GW*k;easel.height=GH*k}
+   const a=easel.getContext('2d');a.imageSmoothingEnabled=false
+   a.clearRect(0,0,GW*k,GH*k);a.drawImage(f.sheet,0,0,GW*k,GH*k)
+   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+   c.drawImage(easel,0,0,GW*k,GH*k,-OX,-OY,GW,GH)
   }
+  c.imageSmoothingEnabled=keep;c.imageSmoothingQuality=q
  }
- function bareHead(skin,bare){
-  shape(wash(-26,26,skin.s,skin.d,skin.d),K,2.5,-30,3,[-29,-17,-15,-27,3,-27],[22,-27,33,-14,33,6],[33,17,31,22,22,26],[17,28],[-6,28],[-17,26,-20,20,-22,17],[-28,16,-31,13,-30,3])
-  cut(wash(-22,24,skin.s,skin.s,skin.s),-20,5,[-21,-11,-10,-23,5,-24],[24,-24,31,-11,31,6],[31,23,24,25,14,26],[-5,26],[-14,24,-17,18,-18,13])
-  disc(-21,10,6.1,6.3,skin.s);sew(skin.d,2.5,-26,9,[-24,4,-21,8]);disc(-21,12,2,2,skin.x)
-  if(bare){
-   sew('#fff2c28a',2.7,-17,-12,[-12,-19,-4,-20]);disc(.2,-21,1.66,1.35,'#fff4bd9a')
-   sew(B,1.7,-10,2,[-8,-.4,-4,1]);sew(B,1.7,19,1,[23,-1,25,2])
-  }
- }
- function headpiece(m,tone,style){
-  const {R,H,D}=colors[m],skin=tint[tone],[hair,lock,shade,shine]=salon[style.dye]
-  if(style.cut===1){
-   shape(hair,K,2.4,-30,-9,[-41,4,-24,16,-38,32],[-32,32,-29,30],[-35,37],[-20,37,-13,31],[-14,39],[-2,34,0,25],[14,27],[31,34],[28,28],[39,29],[32,21,38,4,28,-11])
-   sew(lock,2,-31,5,[-26,21,-31,27]);sew(style.dye?shine:'#e08b47',1.2,-26,15,[-22,22,-24,27])
-  }
-  // The low square chin and the expression are shared across every look.
-  if(style.cut!==4&&style.cut!==5)backLocks(style)
-  const bare=style.hat>=2,shaved=style.cut===7
-  if(!bare||!shaved)shape(bare?wash(-36,17,lock,hair,shade):wash(-37,17,H,R,D),K,2.55,-36,-1,[-36,-25,-24,-35,-5,-36],[4,-36],[24,-36,33,-23,34,-6],[33,15],[25,24],[-21,25],[-35,13])
-  if(shaved)bareHead(skin,bare)
-  else{
-  shape(hair,K,2.5,-26,-8,[32,-7],[33,11],[33,21,28,23,23,26],[17,29],[-8,29],[-26,27,-28,18,-28,10])
-  shape(skin.d,K,2,-20,-5,[30,-3],[31.5,13],[31.4,19,28,22,24,24],[19,27],[16,28],[-5,28],[-12,27,-17,22,-18,14])
-  cut(wash(2,26,skin.d,skin.s,skin.s),-15,1,[29,1],[30,16],[30,20,24,23],[16,25.5],[-6,25.5],[-13,23,-15,17])
-  cut('#fff0c120',-8,13,[27,10],[28,16],[23,22],[14,23],[-7,19])
-  cut('#ffe6aa5e',24,22,[29,16],[28,20],[25,22])
-  frontLocks(style)
-  }
-  for(let x of [-10,25]){
-   disc(x,18,5.4,2.55,skin.x)
-   sew('#ffc397',1.1,x-2.5,18,[x-1.4,16.9]);sew('#ffc397',.9,x+.1,18.2,[x+1.3,17])
-  }
-  if(style.hat===0){
-   cut(D,10,-34,[24,-29,32,-19,32,-8],[23,-13],[15,-20])
-   sew(H,4.5,-28,-20,[-19,-33,-6,-32]);sew(W,1.7,-26,-24,[-22,-29,-16,-29])
-   sew(D,1.2,-7,-35,[-3,-31,-2,-20]);sew(H,.94,-5,-35,[-1,-31,0,-19])
-   for(let j=0;j<5;j++)sew('#ffd195',.8,-28+j*2.3,-18-j*1.4,[-26.9+j*2.3,-18.8-j*1.4])
-   patch(-39,-16,19,31,7,wash(-17,17,'#bc653b','#82383d','#5e2a39'),K,2.4)
-   patch(-37,-9,19,27,6,'#a85434',K,2.5)
-   patch(-34.5,-6,13.5,19.8,4.8,'#603140')
-   patch(-32.5,-4,9.6,15.3,3.5,'#834335')
-   twinkle(-28,3.1,4.8,'#ffbd47');disc(-28,3,1.5,1.5,W)
-   sew('#ffcc72',1.1,-35,-1,[-35,-7,-30,-7])
-   goggles()
-  }else if(style.hat===1){
-   disc(-6,-36,10,9,'#f4c593',K,2.1)
-   disc(-7,-38,8,6.7,W);disc(-4,-40,3,2,'#fff')
-   shape(wash(-36,-7,H,R,D),K,2.3,-35,-8,[-34,-29,-24,-36,-6,-36],[2,-36],[20,-36,32,-31,33,-8])
-   for(let j=-4;j<=4;j++){
-    let x=j*6.6,y=-33+abs(j)*1.84
-    sew(D,1,x*.74-3,y,[x,-23,x,-10])
-    sew(H,1.6,x*.74-.5,y+.4,[x+2,-23,x+2,-10])
-   }
-   for(let j=-3;j<=3;j++)twinkle(j*8,-18,3.6,j%2?Y:W)
-   patch(-36,-12,72,13,4.3,'#eeba92',K,2.6);patch(-35,-11,70,8.4,3.1,W)
-   for(let i=-32;i<=32;i+=4)sew('#c28373',.72,i,-9,[i+1,-3])
-   disc(26,-5,4.75,4.75,Y,B,1);twinkle(26,-5,3.2)
-  }else if(style.hat===3)bow(shaved?-16:-23,shaved?-17:-26,1.03,style.suit)
-  else if(style.hat===4)headphones(style.suit,shaved)
- }
- function eye(x,y,blink,gaze,joy=false){
-  if(joy||blink>.94){
-   sew(K,2.35,x-3.4,y+1,[x-1.5,y-3.8,x+1.4,y-3.8,x+3.5,y+1])
-   return
-  }
-  c.save();c.translate(x+gaze,y);c.scale(1,1-blink*.88)
-  patch(-2.85,-4.8,5.8,9.6,2.55,K)
-  disc(.2,2.36,2,1.66,'#a44e39');disc(-.67,-2.35,1.35,1.35,'#fff')
-  disc(1.24,2.23,.82,.82,'#ffda87');c.restore()
- }
- function portrait(x,y,t,style,feeling,roll){
-  c.save();c.translate(x,y);c.rotate(roll)
-  const {suit:m,tone,cut,dye,hat,specs}=style
-  if(cut===4||cut===5){
-   const pony=cut===4,anchor=pony?-35:0
-   // Give loose ends a little follow-through, hinged at the hair tie.
-   // Rotate the cached layer, never the gameplay hitbox or the camera.
-   c.save();c.translate(anchor,-8)
-   c.rotate(instant?0:-roll*.8+(pony?.091:.055)*sin(t*4.7-.42))
-   c.translate(-anchor,8)
-   trim('tailLocks'+m+cut+dye,0,0,112,88,66,41,()=>backLocks(style))
-   c.restore()
-  }
-  trim('cap'+m+tone+hat+cut+dye,0,0,88,94,44,48,()=>headpiece(m,tone,style))
-  const happy=feeling===2,jump=feeling===3
-  const blink=instant?0:cap(1-abs((t%3.71)-3.54)*9.8),gaze=instant?0:.62*sin(t*1.6)
-  eye(-5.5,12.2,blink,gaze,happy);eye(21.5,12,blink,gaze,happy)
-  if(happy||jump){
-   shape('#7c3142',B,1.1,4,19,[12,19],[12,25,4,25,4,19])
-   disc(8,22,2.6,1.1,'#ff8d84');if(happy)sew(W,1,5,19.55,[11,19.55])
-  }else sew(B,1.7,4.9,19.7,[7.7,22.5,11.1,19.55])
-  if(specs)trim('frames'+specs,0,0,58,27,22,1,()=>eyewear(specs))
-  if(hat===0&&!instant){
-   const glint=t%4.7
-   if(glint<.73){
-    c.save();c.globalAlpha*=sin(PI*glint/.73)
-    for(let j of [-8,24]){const u=j-7+glint*15;sew('#ddffff',1.35,u,-5,[u+6,-16]);twinkle(u+4,-13.2,2.1)}
-    c.restore()
+ // --- the two aviators -----------------------------------------------------
+ // Head pieces are plotted around the centre of the skull.
+ function backHair(st,hx,hy,sway){
+  const h=dyes[st.dye]
+  // Long hair reads as a few broad ribbons, lit on the left of each one.
+  const ribbon=(n,shift=0)=>(x,y,u,v)=>{const w=md(x+round(sin((y+shift)*.32)*1.6)+90,n);return v>.78?1:u>.72?1:w===0?1:w===1?4:w<n-1?3:2}
+  if(st.cut===1){ // long, loose waves
+   poly(hx-13,hy-6,hx+10,hy-6,hx+13,hy+6,hx+12,hy+14,hx+8,hy+17,hx+3,hy+14,hx-4,hy+19,hx-7-sway,hy+17,hx-11-sway,hy+22,hx-16-sway,hy+17,hx-15,hy+8)
+   ink(h,ribbon(6))
+  }else if(st.cut===2){ // bob
+   poly(hx-14,hy-6,hx+12,hy-6,hx+14,hy+9,hx+16,hy+11,hx+11,hy+13,hx-11,hy+13,hx-17-sway,hy+12,hx-14,hy+8);ink(h,ribbon(5))
+  }else if(st.cut===3){
+   for(const [x,y,r] of [[13,9,4.2],[14,3,4.6],[13,-3,5],[-12,10,4.6],[-14,4,5],[-13,-2,5]]){oval(hx+x,hy+y,r,r);ink(h,(a,b,u,v)=>u+v<-.7?4:u+v>.6?1:2)}
+  }else if(st.cut===4){ // ponytail with a ribbon
+   const X=hx-14,Y=hy-5
+   poly(X+2,Y-3,X-5,Y-6-sway,X-11-sway,Y-2,X-13-sway,Y+7,X-10-sway*2,Y+14,X-14-sway*2,Y+20,X-6-sway*2,Y+18,X-3-sway,Y+10,X-1,Y+4)
+   ink(h,(x,y,u,v)=>{const w=x-X+round((y-Y)*.28);return v>.8?1:w<-13?2:w<-9?4:w<-8?1:w<-5?3:2})
+   box(X-3,Y-3,4,6);ink(suits[st.suit],(x,y,u,v)=>v<-.3?4:v>.6?2:3)
+  }else if(st.cut===5){ // twin braids
+   for(const q of [-1,1]){
+    const X=hx+q*13+(q>0?-1:0)
+    for(let i=0;i<4;i++){oval(X-(q<0?sway*i*.4:0)+(i%2?.8:-.8),hy+7+i*4,3.4,2.8);ink(h,(x,y,u,v)=>u<-.1&&v<.2?4:v>.5?1:3)}
+    box(X-2-(q<0?round(sway*1.4):0),hy+21,4,2);ink(suits[st.suit],()=>4)
+    oval(X-(q<0?sway*1.6:0),hy+25,2,2.2);ink(h,()=>3)
    }
   }
-  c.restore()
  }
- function shoes(x,y,turn,back){
-  trim('shoe'+Number(back),x,y,38,26,14,18,()=>{
-   shape(wash(-14,2,'#bd7341',back?'#783947':'#9c4836','#60283a'),K,2.4,-10,-13,[7,-13],[8,-8],[16,-6],[20,-3,18,3],[15,4],[-8,4],[-11,2])
-   patch(-10,-15,18,5,1.7,'#e49556',B,1.25);sew(W,1.12,-7,-13,[2,-13])
-   sew('#ffca75',1.4,-8,.2,[16,.2]);sew('#ffd4a1',1.3,10,-5,[14,-4])
-   for(let i=0;i<2;i++)sew(W,1.2,4+i*3,-7.5+i,[2+i*3,-5+i])
-  },turn)
- }
- function coat(x,y,m,scarf){
-  const {D,H,R}=colors[m],{F,V,G}=ribbons[scarf]||colors[m]
-  trim('jacket'+m+scarf,x,y,68,50,34,25,()=>{
-   patch(-30,-14,17,31,5,'#9b4b38',K,2.5)
-   patch(-29,-12,15,8,3,'#c97841',B,1.5)
-   patch(-26,-7,5,7,1.5,Y,B);patch(-25,-5,3,2,1,B)
-   shape(wash(-14,17,H,R,D),K,2.7,-17,-11,[-12,-17],[15,-15],[20,5],[20,13],[15,17],[-13,17],[-20,14],[-20,5])
-   cut(D,-17,-7,[-8,-6],[-11,5],[-5,13],[17,13],[14,15],[-14,15],[-19,12])
-   patch(-12,1,11,9,2.4,D,B,.9);sew(H,1.1,-11,2,[-4,3])
-   sew(B,2.2,4,-9,[5,15]);sew(H,.9,6,-7,[7,14])
-   for(let v of [-4,3,10]){disc(5,v,1.95,1.95,Y,B,.84);disc(4.6,v-.46,.68,.68,W)}
-   sew('#fff8be',1.05,12,-3,[15,-2],[16,2])
-   shape(G,K,2,-18,-15,[-1,-11,17,-15],[19,-6],[5,-2,-19,-6])
-   sew(F,4,-16,-11,[0,-7,16,-11]);sew(V,1.2,-16,-12,[2,-9,15,-12])
-   disc(-15,-9,5,4,F,G,1);sew(V,1,-17,-9,[-15,-12,-13,-10])
+ function face(st,hx,hy,mood,blink,look){
+  const s=skins[st.tone],X=hx+1,Y=hy
+  // Skull, then a soft lower cheek so the jaw reads as a child's.
+  pebble(X,Y+1,12,11,2.5);oval(X+1,Y+6,11.6,6)
+  ink(s,(x,y,u,v)=>{
+   const a=x-X,b=y-Y
+   if(b>10||a>10&&b>4)return 2
+   if(a<-9)return 2
+   if(b<-2)return 2                         // cast shadow of the fringe or brim
+   return a>-4&&a<9&&b>-1&&b<2?4:3
   })
- }
- function mitt(x,y,m,ang,dir,near){
-  const {D,H,R}=colors[m]
-  trim('glove'+m+Number(near),x,y,32,46,16,8,()=>{
-   shape(wash(-4,20,near?H:R,near?R:D,D),K,2.2,-8,16,[-10,1,-6,-4,0,-4],[7,-4,9,2,8,16])
-   sew(near?H:R,1.8,-5,3,[-6,8,-4,11])
-   patch(-8,13,16,7,1.8,'#f4c592',K,1.8);patch(-7,14,14,3.9,1.4,W)
-   for(let j=-4;j<=6;j+=3)sew('#c78263',.64,j,15,[j,18])
-   shape(wash(20,34,'#eb9e57','#bf643d','#8e373b'),K,2.2,-6,20,[5,20],[7,24],[10,21,12,27,8,29],[5,37,-7,35,-7,27])
-   sew('#ffe096',1.36,-3,23,[-5,26,-3,28]);sew(B,.8,5,26,[5,29])
-  },ang,dir)
- }
- function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null,ride=null){
-  const style=uniformFor(d,alt),m=style.suit
-  const {F,G,V}=ribbons[style.scarf]||colors[m],run=pose==='run',jump=pose==='jump',cheer=pose==='cheer',fling=pose==='throw'||pose==='setshot'||pose==='dribble'
-  const t=instant?0:now*(dock?.36:1)+(alt?.41:0),phase=t*11.4,arc=sin(phase)
-  const wave=sin(t*5.2),puff=1.25*sin(t*3.15)
-  const reach=cheer?4*pow(max(0,wave),2):0
-  const tucked=pose==='tuck'
-  const body=tucked?-22:ride?-46:-34-(run?5*arc*arc:reach+puff),lean=tucked?10:ride?5:run?5:fling?3:0
-  c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1)/2,s/2)
-  // Two opposed strides. The rear shoe lifts during recovery only.
-  for(let j of [-1,1]){
-   const hip=j*11.5,flight=run?max(0,j*cos(phase)):0
-   const foot=tucked?j*21:ride?(6+j*ride.pedalX)*2/s-3:hip+(dock?dock.stride*j*8:run?j*arc*15:jump?j*5:fling?j*2:0)
-   const ground=ride?(4+j*ride.pedalY)*2/s-3:-5-(dock?max(0,j*dock.stride)*2.8:jump?(j<0?13:5):run?flight*10:reach*.6)
-   const knee=tucked?hip+14:ride?(hip+foot)*.5+12-j*ride.pedalY*.46:hip+(foot-hip)*.45+(jump?7:run?flight*7:0),kY=body+(tucked?10:19)
-   for(const [col,size] of [[K,15],[N,10],['#4a5883',4]]){
-    const u=size===4?3:0
-    line(hip+u,body+8,knee+u,kY,col,size);line(knee+u,kY,foot+u,ground-6,col,size)
-   }
-   shoes(foot,ground,run?-.48*flight+.21*arc*j:jump?-.32*j:0,j<0)
+  // Cheeks: a warm cluster with one bright pixel, not a circle.
+  for(const [a,w] of [[-7,4],[9,3]]){
+   for(let i=0;i<w;i++){dab(X+a+i,Y+6,s[5]);if(i&&i<w-1)dab(X+a+i,Y+7,s[5])}
+   dab(X+a+1,Y+6,'#ffb8a2')
   }
-  // Follow the collar with a continuous ribbon, folding the hem as it turns.
-  const tail=run||jump?53:44,scarfY=i=>body-9+(3+3*i/tail)*sin(t*6-i*.118)+i*(run?-.18:jump?-.25:.078)
-  const ribbon=(from,to,y,h,color,edge=null)=>{
-   const trace=[]
-   for(let i=from+1;i<=to;i++)trace.push([lean-15-i,scarfY(i)+y])
-   for(let i=to;i>=from;i--)trace.push([lean-15-i,scarfY(i)+y+h])
-   shape(color,edge,2.1,lean-15-from,scarfY(from)+y,...trace)
-  }
-  for(let j=0;j<4;j++){
-   let u=lean-15-tail,y=scarfY(tail)+j*3
-   sew(K,3.3,u,y,[u-4,y+sin(t*7+j)*1.4]);sew(j%2?W:V,1.75,u,y,[u-4,y+sin(t*7+j)*1.4])
-  }
-  ribbon(0,tail,-1,12,G,K);ribbon(0,tail,-.5,8,F);ribbon(0,tail,-.5,1.5,V)
-  for(let i of [tail-13,tail-6]){
-   ribbon(i,i+3,-.75,11,'#eac088');ribbon(i,i+3,-.75,8,W)
-  }
-  const near=tucked?1.26:ride?-1.37:dock?.27-.42*dock.stride:run?-arc*1.11:cheer?2.1+wave*.38:jump?1.93:.28+sin(t*3)*.07
-  const far=tucked?1.3:ride?1.47:pose==='fence'?1.35:grip?1.39+.48*grip.stroke:dock?.26+.43*dock.stride+1.82*dock.hello+.91*dock.touch:pose==='dribble'?1.35+.55*cos(t*8.72):pose==='setshot'?2.18:fling?2.43:run?arc*1.11:cheer?2.36-wave*.3:jump?2.24:.25
-  const arm=(side,angle)=>mitt(lean+side*14,body-7,m,-side*angle,side,side<0)
-  const pulling=pose==='heave'||pose==='grip'
-  if(!pulling&&!grip&&!dock&&!cheer&&!jump&&!fling)arm(1,far)
-  coat(lean,body,m,style.scarf)
-  const head=body-(tucked?36:41)+(run?1.3*sin(phase*2+.3):cheer?-reach*.5:.62*sin(t*3.15-.82))
-  portrait(lean+1,head,t,style,cheer||ride?.happy||pose==='heave'||dock&&dock.rest>(alt?.38:.64)?2:jump?3:1,tucked?.17:dock?.05*dock.rest+.009*sin(t*2):run?.064+.023*arc:cheer?-.09+.05*wave:fling?-.08:.025*sin(t*2.7))
-  if(grip){
-   const angle=.86+.52*grip.stroke
-   const handX=lean+14+27*sin(far),handY=body-7+27*cos(far)
-   studioPaint(c,{kind:'bat',key:grip.sport},handX+38*sin(angle),handY-38*cos(angle),99,angle)
-  }
-  if(grip||dock||cheer||jump||fling)arm(1,far)
-  if(!pulling)arm(-1,near)
-  c.restore()
- }
- // Coat, shadow, glint, ear tip and muzzle patch. A white blaze, tabby
- // stripes and asymmetrical patches remain distinct at balloon size.
- const pelts=[null,
-  ['#565774','#282343','#8f8da5','#33314d','#49475e'],
-  ['#c1bec8','#716e8f','#fff7f4','#8988a5','#9991ad'],
-  ['#ae6741','#642d3d','#ebae69','#763849','#854033'],
-  ['#fffbef','#e8c7cb','#ffffff','#e7c5cf','#f0dada'],
-  ['#fff3d9','#d89770','#fffdf4','#45354c','#e9873a']]
- function friend(x,y,s=1,dir=1,action='sit',pattern=d.crew?.[12]||0){
-  if(d.pet===3)return
-  const t=instant||action==='swatch'?0:now*(action==='home'?.32:1),id=d.pet,bun=id===2,pup=id===1,cat=id===0
-  const p=pelts[pattern],patchy=pattern===5,dusk=pattern===1
-  const [coat,fur,light,tip,spot]=p||[bun?'#fff5dd':pup?'#ffb859':'#ffad58',bun?'#edb7b2':pup?'#b45932':'#d96137',bun?'#fffdf9':'#ffdc86','#c47339','#c77037']
-  const fabric=id+'-'+pattern
-  const ribbon=bun?'#ef5486':pup?'#168f89':'#ea354a',deep=bun?'#b83c69':pup?'#24506d':'#a72c49'
-  const scamper=action==='run',leg=sin(15*t),wave=action!=='home'&&!scamper&&t%5.87>4.42&&t%5.87<5.6
-  const lift=scamper?abs(leg)*5:1.3*sin(4.48*t),yy=-39-lift,tt=sin(t*7)
-  c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1)/2,s/2)
-  c.lineJoin=c.lineCap='round'
-  if(bun)disc(-16,-12-lift,9,8,W,K,2.4)
-  else{
-   const dx=sin((pup?12:4)*t)*6,tx=-32+dx,ty=-30-lift+tt*4
-   for(const [col,w] of [[K,13],[coat,8.5]])sew(col,w,-10,-9-lift,[-26,-1-lift,-33,-15-lift,tx,ty])
-   if(cat)for(let k of [.34,.65])sew(fur,3.7,tx+dx*(k-1)*.42-3,ty+6+9*k,[tx+dx*(k-1)*.42+3,ty+5+9*k])
-   sew(W,8.6,tx,ty,[tx-dx*.42,ty+5])
-  }
-  trim('scarf'+fabric,0,-16-lift,48,40,24,19,()=>{
-   patch(-16,-10,32,24,9,wash(-8,12,fur,coat),K,2.7)
-   disc(2,6,10.7,8,W)
-   patch(-18,-10,36,10,4,deep,K,2.4);patch(-16,-9,32,6,3,ribbon)
-   sew('#ffefbe',1.2,-11,-7,[3,-6])
-   disc(4,-.7,4.5,4.5,Y,B,1.4);twinkle(4,-1,3.4)
-   disc(4,1.7,.8,.8,B)
-  })
-  for(const side of [-1,1]){
-   const up=wave&&side===1
-   const u=side*(up?19:9)+(scamper?leg*side*5:0),v=up?-13+tt*2:-5-(scamper?max(0,side*leg)*6:0)
-   disc(u,v,7.8,5.6,W,K,2.2,side*.13)
-   if(up){
-    disc(u,v+1,3.3,2.2,'#f78289')
-    for(let j=-1;j<=1;j++)disc(u+j*3.5,v-2.1+abs(j),1,1,'#ef8187')
-   }else for(let j=0;j<2;j++)sew('#d59583',1,u+j*3,v+4,[u+j*3,v+2.4])
-  }
-  c.translate(0,yy);c.rotate(.036*sin(2.2*t)+(wave?.082:0))
-  const ear=side=>trim('ear'+fabric+(patchy?side:''),side*(pup?22:14),pup?-10:-12,32,55,14,35,()=>{
-   if(bun){
-    shape(patchy?(side<0?tip:spot):p?coat:W,K,2.6,-7,4,[-10,-27,-4,-32,1,-32],[11,-32,9,-12,6,4])
-    if(pattern===4){
-     cut('#a79db5',-6,-18,[-6,-29,-1,-31,1,-31],[7,-30,8,-26,7,-17],[3,-19],[0,-16])
-     sew('#fef3fe',1.3,-4,-24,[-3,-27,-1,-28])
-    }
-    disc(.4,-13,3.6,13,'#ff9fab')
-   }else if(cat){
-    shape(patchy?(side<0?tip:spot):coat,K,2.5,-9,-1,[6,-14],[10,-17,11,-11],[10,8])
-    cut('#fd8580',-3,-.6,[7,-10],[7,4])
+  dab(X+4,Y+5,s[2]);dab(X+4,Y+4,s[4])
+  const eyes=[[-3,0],[7,0]]
+  for(const [a,b] of eyes){
+   const x=X+a,y=Y+b
+   if(mood===2){ // laughing arcs
+    stamp(x-1,y+1,['.kkk.','k...k'],{k:EYE})
+   }else if(blink){
+    stamp(x-1,y+3,['k...k','.kkk.'],{k:LASH})
    }else{
-    shape(wash(-7,18,patchy?(side<0?tip:spot):tip,patchy?(side<0?K:'#b34e2f'):p?fur:'#843743'),K,2.6,-4,-6,[7,-13,13,-1,11,10],[9,22,1,25,-5,16],[-8,9,-10,0,-4,-6])
-    sew(p?light:'#e59951',2.5,-2,-3,[4,-7,7,1])
+    stamp(x-(look<0?1:0),y-1,['.kkk','kkkk','kwek','kkek','keik','.ii.'],{k:EYE,w:'#ffffff',e:'#6b3350',i:'#c76a5c'})
+    if(look>0)dab(x+2,y+1,'#ffffff')
    }
-  },side*((bun?.24:.06)+.08*tt+(scamper?.2*leg:0)),side)
-  if(!pup){ear(-1);ear(1)}
-  trim('muzzle'+fabric,0,0,64,48,32,24,()=>{
-   shape(wash(-20,17,light,coat,coat,fur),K,2.7,-22,-6,[-20,-18,-12,-20,0,-20],[16,-20,21,-14,23,-5],[25,4,28,10,19,15],[11,20,-10,19,-17,16],[-27,12,-25,6,-22,-6])
-   if(patchy){
-    // Uneven calico patches wrap around the ears without covering the eyes.
-    cut('#f4923b',-21,-6,[-19,-15,-13,-19,-3,-18],[-2,-12,-7,-11,-7,-6],[-7,1,-15,9,-22,4])
-    cut('#50425a',8,-18,[16,-17,20,-13,21,-6],[20,-3,17,-4,15,-4],[12,-10,5,-10,8,-18])
-    sew('#ffc77c',1.6,-17,-11,[-13,-16,-9,-16]);sew('#847688',1.6,11,-15,[15,-14,17,-11])
-   }else if(dusk){
-    cut(W,-6,7,[-2,3,0,-9,2,-10],[4,-8,4,3,10,7])
-    for(let side of [-1,1])disc(side*9+2,-9,2.6,1.45,'#f3b566',null,0,.29*side)
-   }else if(pup)disc(-9,-3,10.2,11.7,spot)
-   if(pattern===3)for(let side of [-1,1])disc(side*9+2,-9,3.4,1.9,'#ffc36d',null,0,.31*side)
-   if(cat){
-    if(!patchy&&!dusk&&pattern!==4)for(let j of [-1,0,1])cut(fur,j*7-2.3,-18,[j*6,-10-abs(j)*2],[j*7+2.3,-18])
-    for(let side of [-1,1])for(let j of [-1,1])sew(dusk?W:B,1.05,18*side,7+j*1.4,[side*29,7+j*4])
-   }
-   cut(W,-16,14,[-13,5,-4,6,0,2],[4,-1,8,6,10,6],[17,6,19,12,16,14],[11,19,-9,19,-16,14])
-   for(let i of [-1,1]){
-    disc(i*14+2,5,4.1,2.3,'#fc857e')
-    sew('#ffe5ca',1,i*14+1,4,[i*14+.3,5.4])
-   }
-   if(pup)patch(-.5,8,6,6.2,3,'#ef6775',B,1)
-   sew(B,1.27,-3,7,[-1,11,2,8,2,6],[2,9,6,11,7,7])
-   shape(pup?K:'#d65766',B,.7,-.7,4,[0,2,5,2,5,4],[3,7,1,7,-.7,4])
-   disc(1.05,3.9,1,.55,W)
-  })
-  const blink=cap(1-abs((t+id*.43)%3.91-2.25)*10)
-  for(let i of [-1,1])eye(i*(pup?8.3:10.6)+2,-1.5,blink,sin(1.92*t)*.56,(wave&&tt>.16)||(cat&&action==='home'))
-  if(cat&&action==='home'){
-   patch(-1,7.85,6.2,5.5,2.85,'#f87187',B,1.04)
-   for(let side of [-1,1])for(let k=-1;k<=1;k++)sew('#e96154',.76,2+side*14+k*1.8,4,[1.4+side*14+k*1.8,6.4])
   }
-  if(pup){ear(-1);ear(1)}
+  if(mood!==2){const h=dyes[st.dye][st.dye===5?1:0];for(const a of [-3,7]){dab(X+a,Y-3,h);dab(X+a+1,Y-4,h);dab(X+a+2,Y-4,h)}}
+  // Mouth. A grin has teeth and a tongue. A hop is a small round o.
+  if(mood===2)stamp(X+1,Y+7,['kkkkk','kwwwk','krrpk','.kkk.'],{k:'#6d1f3a',w:'#fffbe8',r:'#c33a4d',p:'#ff8c86'})
+  else if(mood===4)stamp(X+1,Y+7,['.kkk.','.krk.','..k..'],{k:'#6d1f3a',r:'#d9606a'})
+  else if(mood===3)stamp(X+2,Y+7,['kkk','krk','kpk','.k.'],{k:'#6d1f3a',r:'#8f2a45',p:'#ff7f7c'})
+  else stamp(X+1,Y+7,['k...k','.kkk.'],{k:s[0]})
+ }
+ function fringe(st,hx,hy,free){
+  const h=dyes[st.dye],X=hx+1,Y=hy
+  if(st.cut===7)return
+  // Bangs: flat base, one lit ridge near the root, darker tips.
+  const lip=free?(x,y)=>y>Y-7?h[0]:null:h[0]
+  const lock=(x,y,u,v)=>v>.5?2:v>.1&&u>.3?2:y-Y<(free?-6:-5)&&x-X<5?4:3
+  if(free&&st.cut!==3){
+   if(st.cut===6){
+    poly(X-13,Y-3,X-16,Y-8,X-12,Y-8,X-14,Y-14,X-8,Y-12,X-7,Y-19,X-2,Y-14,X+4,Y-20,X+5,Y-14,X+12,Y-17,X+10,Y-11,X+16,Y-10,X+13,Y-6,X+14,Y-3)
+    ink(h,(x,y)=>{const a=x-X,b=y-Y,w=md(a+b*.6+60,9);return a>9||b>-5?2:w<2?5:w<4?4:w>7.4?2:3})
+   }else{
+    pebble(X,Y-5,13.6,11.4,2.2)
+    list=list.filter(i=>{const y=floor(i/GW)-OY;if(y>Y-5){M[i]=0;return false}return true})
+    // A broken halo of light, then two or three strand lines from the crown.
+    ink(h,(x,y)=>{
+     const a=x-X,b=y-Y,arc=-12+round(a*a*.045)
+     if(b===arc&&a>-9&&a<6&&md(a,5)!==2)return 5
+     if((b===arc+1||b===arc+2)&&a>-10&&a<7&&md(a,5)!==2)return 4
+     if(a===3+round((b+16)*.35)&&b<-7&&(st.cut===1||st.cut===4||st.cut===5))return 1
+     if(a>9)return 2
+     return md(a+round((b+9)*(a<0?-.3:.3))+60,6)===0&&b>-9?2:3
+    })
+   }
+  }
+  if(st.cut===3){
+   // Curls are separate coils, drawn back to front.
+   const coil=(x,y,r)=>{oval(X+x,Y+y,r,r);ink(h,(a,b,u,v)=>u+v<-.75?5:u+v<-.05?4:u+v>.75?2:3,h[1])}
+   if(free){pebble(X,Y-7,14,11,2.2);list=list.filter(i=>{if(floor(i/GW)-OY>Y-4){M[i]=0;return false}return true});ink(h,()=>2)
+    for(const [x,y,r] of [[-12,-7,4.6],[12,-6,4.2],[-9,-13,4.8],[8,-13,4.6],[-1,-16,5],[-4,-9,4.4],[5,-9,4.4]])coil(x,y,r)}
+   for(const [x,y,r] of [[-12,1,3.4],[12,-2,3.2],[-8,-4,3.4],[8,-5,3.2],[-2,-6,3.4],[3,-6,3.2]])coil(x,y,r)
+  }else if(st.cut===4||st.cut===5||st.cut===1){ // part on the right
+   poly(X+4,Y-11,X-13,Y-9,X-13,Y+6,X-11,Y+6,X-10,Y,X-7,Y-3,X-3,Y-5,X+2,Y-8);ink(h,lock,lip)
+   poly(X+4,Y-11,X+13,Y-9,X+14,Y+2,X+12,Y,X+10,Y-4,X+6,Y-7);ink(h,(x,y,u,v)=>v>.3?2:3,lip)
+  }else if(st.cut===2){ // straight bangs
+   poly(X-13,Y-10,X+13,Y-10,X+13,Y-4,X-10,Y-4,X-10,Y+8,X-13,Y+7);ink(h,(x,y)=>y-Y>=-5?2:md(x,5)===0?4:3,lip)
+   for(let i=-8;i<12;i+=4)dab(X+i,Y-4,h[1])
+  }else if(st.cut===6){
+   poly(X-13,Y-9,X+13,Y-9,X+13,Y-2,X+9,Y-6,X+7,Y-3,X+3,Y-6,X,Y-2,X-3,Y-6,X-7,Y-1,X-9,Y-4,X-12,Y+4);ink(h,lock,lip)
+  }else{
+   poly(X-13,Y-10,X+13,Y-10,X+13,Y-3,X+10,Y-6,X+6,Y-4,X+3,Y-7,X-1,Y-4,X-4,Y-6,X-8,Y-1,X-9,Y-4,X-12,Y+5,X-13,Y+3);ink(h,lock,lip)
+  }
+ }
+ function goggles(X,Y){
+  // Two small brass cups pushed up on the brow. The face stays open.
+  for(const [a,w] of [[-7,9],[4,9]]){
+   pebble(X+a+w/2-.5,Y,w/2+.3,3.9,3.2);ink(brass,(x,y,u,v)=>v<-.5?5:u<-.55?4:v>.55?2:3)
+   pebble(X+a+w/2-.5,Y,w/2-1.4,2.4,3);ink(ice,(x,y,u,v)=>u-v>.75?1:u+v<-.55?5:u+v<.1?4:v>.35?3:2,brass[1])
+  }
+  dab(X+2,Y,brass[3]);dab(X+3,Y,brass[4]);dab(X+2,Y+1,brass[1]);dab(X+3,Y+1,brass[1])
+ }
+ function hat(st,hx,hy,bob){
+  const X=hx+1,Y=hy,s=suits[st.suit]
+  if(st.hat===0){
+   // Leather dome with a seam, shearling lining, and a buttoned ear flap.
+   pebble(X-.5,Y-6,14.4,11.4,2.3);for(let y=Y-4;y<Y+9;y++)for(let x=-18;x<20;x++)if(M[idx(X+x,y)]&&y>Y-5){}
+   list=list.filter(i=>{const y=floor(i/GW)-OY;if(y>Y-6){M[i]=0;return false}return true})
+   ink(s,(x,y)=>{
+    const a=x-X,b=y-Y
+    if(a===3&&b<-9)return 2
+    if(a===4&&b<-9)return 4
+    if(b<-13&&a>-9&&a<1)return 5
+    if(b<-10&&a>-12&&a<-1)return 4
+    return a>9||b>-7&&a>5?1:a>6?2:3
+   })
+   // strap
+   for(let x=-14;x<14;x++){dab(X+x,Y-9,leather[2]);dab(X+x,Y-8,leather[1])}
+   dab(X-12,Y-9,brass[4]);dab(X-11,Y-9,brass[3])
+   // flap
+   poly(X-15,Y-6,X-8,Y-6,X-8,Y+5,X-10,Y+9,X-13,Y+9,X-15,Y+5);ink(leather,(x,y,u,v)=>u<-.4&&v<.4?4:v>.6||u>.6?2:3)
+   dab(X-12,Y+6,brass[4]);dab(X-11,Y+6,brass[2]);dab(X-12,Y+7,brass[2])
+   // shearling: uneven tufts, lit from the left
+   for(let x=-14;x<=13;x++){const w=md(x*7+90,5);box(X+x,Y-7+(w===0?1:0),1,3+(w<2?0:1))}
+   ink(cream,(x,y,u,v)=>{const w=md(x*5+y*3+90,7);return u>.7?2:w<1?2:y===Y-7?5:w>4?3:4})
+   goggles(X,Y-10)
+  }else if(st.hat===1){
+   // Rib-knit beanie, turned cuff, big wool bobble that lags the bounce.
+   pebble(X-.5,Y-6,14.2,11.6,2.2)
+   list=list.filter(i=>{const y=floor(i/GW)-OY;if(y>Y-6){M[i]=0;return false}return true})
+   ink(s,(x,y)=>{
+    const a=x-X,b=y-Y,r=(md(a+30+(b<-12?1:0),4))
+    if(a>9)return r===0?1:2
+    const z=md(b+40,3)===0&&r===2
+    return r===0?2:z?5:a<-3&&b<-8?4:3
+   })
+   box(X-15,Y-9,30,6);ink(cream,(x,y,u)=>{const r=md(x+60,3);return r===0?2:u>.7?2:y===Y-9?5:r===1?4:3})
+   const by=Y-20-bob
+   oval(X-2,by,5.6,5.2);ink(cream,(x,y,u,v)=>{const w=md(x*5+y*7+300,6);return u+v>.75?2:w===0?2:u+v<-.5?5:w<3?4:3})
+   for(const [a,b] of [[-7,0],[4,-1],[-4,-6],[1,-6],[-2,5]])dab(X-2+a+(a<0?0:0),by+b,cream[3])
+  }else if(st.hat===3){
+   const bx=X-8,by=Y-(st.cut===7?10:13)
+   poly(bx-1,by,bx-8,by-5,bx-9,by+4);ink(s,(x,y,u,v)=>v<-.2?4:v>.5?2:3)
+   poly(bx+1,by,bx+8,by-5,bx+8,by+4);ink(s,(x,y,u,v)=>v<-.2?4:v>.4?2:3)
+   box(bx-2,by-2,4,4);ink(s,(x,y,u,v)=>u+v<0?5:4)
+  }else if(st.hat===4){
+   for(let a=-14;a<=13;a++){const y=Y-3-round(sqrt(max(0,1-(a/14.6)**2))*15);box(X+a,y,1,3);}
+   ink(s,(x,y,u)=>u<-.3?4:u>.5?2:3)
+   pebble(X-13,Y+2,4,6,2.6);ink(s,(x,y,u,v)=>u<-.2&&v<.1?4:u>.4||v>.6?2:3)
+   pebble(X-13,Y+2,1.7,3,2.4);ink(s,()=>5,s[1])
+   box(X+13,Y-2,2,8);ink(s,()=>2)
+  }
+ }
+ function specs(kind,hx,hy){
+  const X=hx+1,Y=hy,k=kind===3?'#8d3f3a':kind===1?'#4a1f45':'#242655',hi=kind===3?'#ffd06a':'#e9fbff'
+  for(const a of [-5,6]){
+   for(let i=1;i<6;i++){dab(X+a+i,Y-3,k);dab(X+a+i,Y+5,k)}
+   for(let j=-2;j<5;j++){dab(X+a,Y+j,k);dab(X+a+6,Y+j,k)}
+   if(kind===2){dab(X+a,Y-3,k);dab(X+a+6,Y-3,k);dab(X+a,Y+5,k);dab(X+a+6,Y+5,k)}
+   if(kind===3)for(let i=1;i<6;i++)dab(X+a+i,Y-2,'#b9623f')
+   dab(X+a+1,Y-1,hi);dab(X+a+2,Y-2,hi)
+  }
+  dab(X+2,Y,k);dab(X+3,Y-1,k);dab(X+4,Y-1,k);dab(X+5,Y,k)
+ }
+ function drawHead(st,hx,hy,mood,blink,look,bob){
+  const free=st.hat>=2
+  face(st,hx,hy,mood,blink,look)
+  if(free&&st.cut===7){const s=skins[st.tone];for(let a=-6;a<0;a++)dab(hx+a,hy-8,s[4]);for(let a=-8;a<-3;a++)dab(hx+a,hy-7,s[4])}
+  // near ear when nothing covers it
+  if(st.hat!==0&&st.hat!==4&&st.cut!==2&&st.cut!==3){const s=skins[st.tone];oval(hx-11,hy+4,2.4,3);ink(s,(x,y,u)=>u>.3?2:3);dab(hx-11,hy+4,s[5])}
+  fringe(st,hx,hy,free)
+  hat(st,hx,hy,bob)
+  if(st.specs)specs(st.specs,hx,hy)
+ }
+ // --- body -----------------------------------------------------------------
+ function boot(fx,fy,a,back){
+  const C=cos(a),S=sin(a),p=[-4,-7,2,-7,3,-4,7,-3,8,-1,8,0,-4,0]
+  const q=[];for(let i=0;i<p.length;i+=2)q.push(fx+p[i]*C-p[i+1]*S,fy+p[i]*S+p[i+1]*C)
+  poly(...q);ink(leather,(x,y,u,v)=>v>.7?1:back?(v<-.5?3:2):u<-.2&&v<-.1?4:3)
+  if(abs(a)<.25){
+   for(let i=-4;i<=8;i++)dab(fx+i,fy,back?cream[1]:cream[3])
+   for(let i=-4;i<=2;i++){dab(fx+i,fy-7,back?cream[2]:cream[4]);dab(fx+i,fy-6,back?cream[1]:cream[3])}
+   dab(fx+2,fy-4,back?leather[3]:cream[4]);dab(fx+4,fy-2,leather[back?2:5])
+  }
+ }
+ function leg(hx0,hy0,kx,ky,fx,fy,a,back){
+  limb(hx0,hy0,kx,ky,2.5);limb(kx,ky,fx-.5,fy-6,2.4)
+  ink(denim,(x,y,u,v)=>back?(u<-.3?2:1):u<-.25?4:u>.45?2:3)
+  boot(fx,fy,a,back)
+ }
+ function sleeve(bx,by,st,side,angle,near){
+  // angle 0 hangs, positive swings outward and up.
+  const s=suits[st.suit],x=bx+side*(near?6:7),y=by-4,dx=side*sin(angle),dy=cos(angle)
+  const ex=x+dx*7,ey=y+dy*7
+  limb(x,y,ex,ey,near?2.9:2.7);ink(s,(a,b,u,v)=>near?(u+v<-.35?5:u+v<.35?4:3):(u+v<-.2?3:2))
+  limb(x+dx*8.4,y+dy*8.4,x+dx*9.2,y+dy*9.2,2.6);ink(cream,(a,b,u,v)=>u+v<0?5:near?4:3)
+  pebble(x+dx*12.4,y+dy*12.4,2.6,2.7,2.3);if(dy>-.3)dabOn(x+dx*12+2.6*side,y+dy*12-1)
+  ink(leather,(a,b,u,v)=>u+v<-.5?5:u+v<.35?4:near?3:2)
+ }
+ function coat(bx,by,st,crouch){
+  const s=suits[st.suit]
+  // satchel on the back hip
+  pebble(bx-8,by+1,4,5,3);ink(leather,(x,y,u,v)=>v<-.3?4:u<-.4?3:2);dab(bx-9,by+1,brass[4]);dab(bx-9,by+2,brass[2])
+  const w=crouch?1:0
+  poly(bx-6,by-8,bx+7,by-8,bx+8,by-1,bx+8+w,by+6,bx-7-w,by+6,bx-7,by-1)
+  ink(s,(x,y)=>{const a=x-bx,b=y-by;if(b>4)return 2;if(a>5)return 2;if(a<-4&&b<3)return 4;return b>2&&a<1?2:3})
+  // hem, zip, pocket, two brass snaps
+  for(let a=-7-w;a<=8+w;a++){dab(bx+a,by+6,a<3?cream[4]:cream[3]);dab(bx+a,by+7,denim[0])}
+  for(let b=-5;b<6;b++)dab(bx+3,by+b,s[1])
+  for(const b of [-2,2]){dab(bx+5,by+b,brass[4]);dab(bx+5,by+b+1,brass[1])}
+  for(let a=-5;a<0;a++){dab(bx+a,by+2,s[1]);dab(bx+a,by+3,s[4])}
+ }
+ function muffler(bx,by,st){
+  const f=scarves[st.scarf]||collars[st.suit]
+  pebble(bx+1,by-8,9,3.2,3);ink(f,(x,y,u,v)=>v<-.3?(x%3===0?5:4):v>.4?2:3)
+  pebble(bx-6,by-7,3,3,2.4);ink(f,(x,y,u,v)=>u+v<-.3?5:3)
+ }
+ function scarfTail(bx,by,st,phase,mode){
+  const f=scarves[st.scarf]||collars[st.suit],len=mode==='run'?26:mode==='jump'?24:20
+  const drop=mode==='run'?-.12:mode==='jump'?-.3:.34
+  const path=i=>by-7+drop*i+(1+i*.09)*sin(phase*TAU/8-i*.34)
+  for(let i=0;i<=len;i++){const y=round(path(i)),h=i<4?4:5;box(bx-7-i,y,1,h)}
+  ink(f,(x,y)=>{const i=bx-7-x,o=y-round(path(i));const band=i>len-9&&i<len-6||i>len-5&&i<len-2;return band?(o<2?cream[4]:cream[2]):o===0?4:o>3?1:(i%6===0?2:3)})
+  for(let k=0;k<3;k++){const y=round(path(len))+k*2;dab(bx-8-len,y,f[4]);dab(bx-9-len,y+(phase+k)%2,f[k%2?3:2])}
+ }
+
+ // Poses are sampled at twelve frames a second. The eight step cycle has
+ // contact, down, pass and up on each side; hair and scarf trail one beat.
+ const quant=(v,n)=>round(v*n)/n
+ function rig(pose,t,dock,ride,grip,s){
+  const f=floor(t*12),r={mood:1,look:0,lean:0,by:-19,hy:-19.5,hx:0,phase:floor(t*9)%8,mode:'rest',legs:null,bob:0,over:false,sway:0,near:.2,far:.24,arms:true}
+  const breath=[0,0,0,1,1,1,1,0][floor(t*3.4)%8]
+  if(pose==='run'){
+   const k=floor(t*14.5)%8,a=k*TAU/8,S=sin(a),C=cos(a)
+   r.lean=3;r.by=-19-[1,0,2,3,1,0,2,3][k];r.mode='run';r.bob=[0,1,1,0,0,1,1,0][k];r.sway=[1,2,2,1,1,2,2,1][k]
+   r.near=-S*1.15;r.far=S*1.15
+   r.legs=[-1,1].map(j=>{const u=j*S,lift=max(0,j*C);return {fx:u*9.5+1,fy:-round(lift*7),a:u>.6?-.3:u<-.5&&lift>.1?.42:lift>.6?.22:0,kx:u*4+(lift>0?4:1),ky:-9-lift*3}})
+  }else if(pose==='jump'){
+   r.by=-21;r.mode='jump';r.mood=3;r.near=2;r.far=2.3;r.over=true;r.lean=1;r.sway=-1
+   r.legs=[{fx:-7,fy:-4,a:.5,kx:-2,ky:-10},{fx:6,fy:-8,a:-.2,kx:7,ky:-13}]
+  }else if(pose==='cheer'){
+   const k=floor(t*10)%8,h=[0,1,3,4,4,3,1,0][k]
+   r.by=-19-h;r.mood=2;r.near=2.15+[0,.1,.25,.35,.3,.15,0,0][k];r.far=2.4-[0,.1,.2,.3,.3,.1,0,0][k];r.over=true;r.bob=k<4?0:2;r.sway=k<4?1:-1;r.mode=h>2?'jump':'rest'
+   r.legs=[{fx:-5,fy:-(h>2?h-2:0),a:h>2?.25:0,kx:-6,ky:-9-h*.6},{fx:6,fy:-(h>2?h-1:0),a:h>2?.2:0,kx:6,ky:-9-h*.6}]
+  }else if(pose==='tuck'){
+   r.by=-12;r.lean=4;r.hy=-18;r.hx=1;r.near=1.2;r.far=1.3;r.mode='run';r.sway=2
+   r.legs=[{fx:-8,fy:-3,a:0,kx:2,ky:-10},{fx:11,fy:-3,a:-.15,kx:10,ky:-11}]
+  }else{
+   r.by=-19-breath;r.hy=-19.5+(breath&&floor(t*3.4)%8===3?1:0);r.bob=breath?0:1;r.sway=breath
+   r.near=.14+breath*.07;r.far=.2
+   r.look=floor(t/1.7)%5===3?1:0
+   if(pose==='throw'){r.far=2.5;r.over=true;r.lean=1.5;r.near=-.5}
+   else if(pose==='setshot'){r.far=2.2;r.over=true;r.lean=1.5;r.near=-1.9}
+   else if(pose==='dribble'){r.far=1.05+.35*[1,.6,0,-.7,-1,-.6,0,.7][floor(t*11)%8];r.over=true;r.lean=1.5}
+   else if(pose==='fence'){r.far=1.45;r.over=true;r.lean=1.5}
+   else if(pose==='talk'){r.mood=f%3?4:1;r.far=.75+.25*[0,1,1,0][floor(t*3)%4];r.over=true}
+   else if(pose==='point'){r.far=2.05;r.over=true}
+   else if(pose==='lift'){r.far=2.75;r.near=2.6;r.over=true;r.mood=2}
+   else if(pose==='heave'){r.mood=2;r.arms=false;r.lean=-1}
+   else if(pose==='grip')r.arms=false
+   const wide=pose==='throw'||pose==='setshot'||pose==='dribble'||pose==='fence'||pose==='heave'||grip
+   r.legs=[{fx:wide?-7:-5,fy:0,a:0,kx:wide?-6:-5,ky:-9},{fx:wide?7:5,fy:0,a:0,kx:wide?6:5,ky:-9}]
+  }
+  if(dock){
+   const S=quant(dock.stride,6)
+   r.near=.14-.42*S;r.far=.2+.43*S+1.9*quant(dock.hello,6)+.95*quant(dock.touch,6);r.over=true
+   r.legs=[-1,1].map(j=>({fx:j*5+S*j*5,fy:-round(max(0,j*S)*2.6),a:0,kx:j*5+S*j*3,ky:-9}))
+   r.hx+=round(1.2*dock.rest);r.hy+=round(dock.rest)
+  }
+  if(ride){
+   r.by=-23;r.lean=3;r.near=-1.35;r.far=1.45;r.mode='run';r.sway=1;r.over=true
+   r.legs=[-1,1].map(j=>{const fx=quant((6+j*ride.pedalX)/s-1.5,1),fy=quant((4+j*ride.pedalY)/s-1.5,1);return {fx,fy,a:0,kx:(fx+3)/2+6,ky:(fy-14)/2-2}})
+   if(ride.happy)r.mood=2
+  }
+  if(grip){r.far=1.39+.48*quant(grip.stroke,8);r.over=true}
+  return r
+ }
+ const sheetKey=st=>[st.suit,st.tone,st.hat,st.cut,st.dye,st.specs,st.scarf].join()
+ function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null,ride=null){
+  const st=uniformFor(d,alt),t=instant?0:now*(dock?.6:1)+(alt?.41:0)
+  const r=rig(pose,t,dock,ride,grip,s)
+  if(dock&&dock.rest>(alt?.38:.64))r.mood=2
+  const blink=!instant&&(r.mood===1||r.mood===4)&&(t%3.71>3.55||t%8.3>8.16)
+  const near=quant(r.near,10),far=quant(r.far,10),bx=round(r.lean),by=round(r.by),hx=round(bx+r.hx),hy=round(by+r.hy)
+  const legs=r.legs.map(l=>[round(l.fx),round(l.fy),quant(l.a,8),round(l.kx),round(l.ky)])
+  const key=sheetKey(st)+'|'+[near,far,bx,by,hx,hy,r.phase,r.mode,r.mood,+blink,r.look,r.bob,r.sway,+r.over,+r.arms,legs].join()
+  c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1),s)
+  const farArm=()=>sleeve(bx,by,st,1,far,false)
+  show(frame('b'+key,()=>{
+   scarfTail(bx,by,st,r.phase,r.mode)
+   if(st.cut===4||st.cut===1||st.cut===5&&0)backHair(st,hx,hy,r.sway)
+   legs.forEach(([fx,fy,a,kx,ky],i)=>leg(bx*.4+(i?3:-3),by+6,kx,ky,fx,fy,a,i===0))
+   if(r.arms&&!r.over)farArm()
+   coat(bx,by,st,pose==='tuck')
+   if(st.cut!==4&&st.cut!==1)backHair(st,hx,hy,r.sway)
+   muffler(bx,by,st)
+   drawHead(st,hx,hy,r.mood,blink,r.look,r.bob)
+   if(r.arms&&!r.over||r.arms&&!grip&&r.over){if(r.over)farArm();sleeve(bx,by,st,-1,near,true)}
+  }))
+  if(grip){
+   const a=.86+.52*grip.stroke,q=1.39+.48*grip.stroke
+   const X=bx+7+14*sin(q),Y=by-4+14*cos(q)
+   c.save();c.scale(.5,.5)
+   studioPaint(c,{kind:'bat',key:grip.sport},X*2+38*sin(a),Y*2-38*cos(a),99,a)
+   c.restore()
+   show(frame('g'+key,()=>{farArm();sleeve(bx,by,st,-1,near,true)}))
+  }
   c.restore()
  }
  function ropeHands(size,dir,alt){
-  const m=uniformFor(d,alt).suit
-  c.save();c.scale(dir*size/2,size/2)
-  const shoulder=-41
-  mitt(14,shoulder,m,-1.23,1,false)
-  mitt(-14,shoulder,m,-1.17,-1,true)
+  const st=uniformFor(d,alt)
+  c.save();c.scale(dir*size,size)
+  show(frame('r'+sheetKey(st),()=>{sleeve(0,-17,st,1,1.23,false);sleeve(0,-17,st,-1,-1.2,true)}))
   c.restore()
  }
- return {fly,friend,ropeHands}
-})()
+ // Head and collar for the speech card.
+ function bust(alt,open){
+  const st=uniformFor(d,alt)
+  show(frame('u'+sheetKey(st)+Number(open),()=>{backHair(st,0,-16,0);coat(0,4,st,false);muffler(0,4,st);drawHead(st,0,-16,open?4:1,false,0,0)}))
+ }
 
+ // --- cat, puppy, bunny ----------------------------------------------------
+ const coats={
+  ginger:['#5c1f2e','#a5432f','#d96c34','#fb9f45','#ffcb6e','#ffeaa8'],
+  honey:['#57262a','#9c4c2c','#cf7d35','#f3b04e','#ffd882','#fff2bd'],
+  milk:['#6d4052','#ad8390','#d9b9b4','#f8e6d3','#fff8e8','#ffffff'],
+  night:['#120e2a','#1f1a3e','#312b57','#484378','#6f6da6','#a9add8'],
+  ash:['#38304f','#625a7c','#8d86a6','#b9b4c9','#dedbe4','#ffffff'],
+  cocoa:['#33152a','#58293a','#7f4140','#a9634b','#d08e62','#f0c08c'],
+  snow:['#665a7e','#a79fc0','#d3cde0','#f3effa','#ffffff','#ffffff']}
+ const ribbons=[cherry,teal,rose]
+ const beastKind=['cat','pup','bun']
+ function furOf(id,pattern){
+  const main=[null,coats.night,coats.ash,coats.cocoa,coats.snow,coats.milk][pattern]||[coats.ginger,coats.honey,coats.milk][id]
+  return main
+ }
+ // The same head serves every pose. (X,Y) is the centre between the eyes.
+ function petHead(id,pattern,X,Y,o){
+  const f=furOf(id,pattern),white=coats.snow,dark=coats.night,calico=pattern===5,tux=pattern===1
+  const ear=side=>{
+   const k=calico?(side<0?coats.ginger:coats.night):f
+   if(id===0){
+    const x=X+side*8,t=o.ear*side
+    poly(x-4,Y-4,x+(side<0?-2:2)+t,Y-14,x+4.4,Y-6);ink(k,(a,b,u,v)=>side<0&&u<0?4:side>0&&u>.4?2:3)
+    poly(x-1.6,Y-5,x+(side<0?-1:1)+t,Y-10,x+2,Y-6);ink(k,()=>'#ff9d94',k[2])
+   }else if(id===1){
+    const x=X+side*12,t=o.ear
+    poly(x-2,Y-8,x+2,Y-8,x+3,Y-6,x+3+(side>0?1:0),Y+2+t,x+2,Y+6+t,x-2,Y+6+t,x-3-(side<0?1:0),Y+2+t,x-3,Y-6)
+    const z=pattern&&!calico?k:coats.cocoa
+    ink(z,(a,b,u,v)=>v>.6?1:side<0&&u<0&&v<.3?4:side>0?2:3)
+   }else{
+    const x=X+side*5,t=round(o.ear*side)
+    poly(x-3.4,Y-6,x-3.6+t,Y-19,x-1+t,Y-24,x+2+t,Y-24,x+3.8+t,Y-18,x+3.4,Y-6);ink(k,(a,b,u,v)=>side<0&&u<-.2?4:side>0&&u>.5?2:3)
+    poly(x-1+t*.6,Y-9,x-1.4+t,Y-18,x+t,Y-21,x+1.4+t,Y-18,x+1.4+t*.6,Y-9);ink(k,(a,b,u)=>u<0?'#ffb7b2':'#f5878f',k[2])
+   }
+  }
+  if(id!==1){ear(-1);ear(1)}
+  pebble(X,Y,id===1?11.6:12,9.4,2.5);oval(X,Y+3,12.4,6.4)
+  ink(f,(x,y)=>{
+   const a=x-X,b=y-Y
+   if(calico){if(a<-1&&b<-1&&a+b<-5)return coats.ginger[b<-6?4:3];if(a>3&&b<-1&&a-b>8)return coats.night[a>8?2:3]}
+   if(b>7||a>10)return 2
+   if(a+b<-10&&b>-9)return 4
+   return 3
+  })
+  // Markings before the face goes on.
+  if(id===0&&!calico&&!tux&&pattern!==4){
+   for(const [a,n] of [[-1,4],[-4,3],[3,3]])for(let j=0;j<n;j++)dab(X+a,Y-9+j,f[2]),dab(X+a+1,Y-9+j,f[2])
+   for(const q of [-1,1])for(const b of [1,4])for(let i=0;i<3;i++)dab(X+q*(11-i)+(q>0?1:0),Y+b,f[2])
+  }
+  if(id===1&&!calico&&!tux){oval(X-5,Y-2,4.4,5);ink(pattern?f:coats.cocoa,(x,y,u,v)=>pattern?2:u+v<-.5?4:3,null)}
+  // Muzzle. The pup and the tuxedo coat get a blaze up the brow.
+  if(id===1||tux){poly(X-1,Y-8,X+2,Y-8,X+4,Y+2,X-2,Y+2);ink(white,(x,y,u)=>u>.4?2:4,null)}
+  oval(X+1,Y+5,6.6,3.8);ink(white,(x,y,u,v)=>v>.5||u>.75?2:4,null)
+  // Eyes: tall, dark, one big light and one small.
+  const E='#24102f'
+  for(const a of [-6,6]){
+   const x=X+a,y=Y-1
+   if(o.happy)stamp(x-1,y+1,['.kk.','k..k'],{k:E})
+   else if(o.blink)stamp(x-1,y+3,['k..k','.kk.'],{k:E})
+   else stamp(x-1,y-1,['.kk.','kwwk','kwkk','kkkk','.ki.'],{k:E,w:'#ffffff',i:'#a65a53'})
+  }
+  for(const a of [-9,8]){dab(X+a,Y+4,'#ff9a92');dab(X+a+1,Y+4,'#ff9a92');dab(X+a+(a<0?1:0),Y+5,'#ff9a92')}
+  if(id===1){stamp(X-1,Y+2,['nnnn','nwnn','.nn.'],{n:'#2c1433',w:'#9b7f9c'});dab(X+1,Y+5,'#5a2540')
+   if(o.happy||o.tongue)stamp(X-1,Y+6,['mmmmm','.tpt.','.tt..'],{m:'#5a2540',t:'#f4606f',p:'#ff9da0'});else stamp(X-2,Y+6,['m..m..m','.mm.mm.'],{m:'#5a2540'})
+  }else{
+   stamp(X,Y+2,['nnn','.n.'],{n:id===2?'#f0788a':'#e4596a'})
+   if(o.happy)stamp(X-1,Y+4,['m.m.m','.mtm.','..m..'],{m:'#5a2540',t:'#ff8088'})
+   else stamp(X-2,Y+4,['m..m..m','.mm.mm.'],{m:'#5a2540'})
+   if(id===2&&!o.happy){dab(X+1,Y+6,'#ffffff');dab(X+1,Y+7,'#d3cde0')}
+   if(id===0)for(const q of [-1,1])for(const [b,n] of [[3,3],[6,3]])for(let i=0;i<n;i++)dab(X+1+q*(11+i),Y+b+(i>1?(b>4?1:-1):0),tux?'#e9e4f4':f[0])
+  }
+  if(id===1){ear(-1);ear(1)}
+ }
+ function petTail(id,f,pts,tip){
+  for(let i=1;i<pts.length;i++)limb(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],id===0?2.1:2.5)
+  const [ex,ey]=pts[pts.length-1]
+  ink(f,(x,y,u,v)=>hypot2(x-ex,y-ey)<4?(tip?4:2):id===0&&md(x+y,6)<2?2:u<-.3?4:3)
+ }
+ function paw(x,y,up){
+  pebble(x,y-2,3.4,2.6,2.4);ink(coats.snow,(a,b,u,v)=>v>.4?2:u>.5?3:4)
+  if(up){dab(x-1,y-2,'#ff9a92');dab(x,y-2,'#ff9a92');dab(x-2,y-4,'#ff9a92');dab(x,y-4,'#ff9a92');dab(x+2,y-4,'#ff9a92')}else{dab(x-1,y,'#a79fc0');dab(x+1,y,'#a79fc0')}
+ }
+ function petCollar(id,x,y){
+  pebble(x,y,8,2.3,3);ink(ribbons[id],(a,b,u,v)=>v<-.2?4:u>.4?2:3)
+  pebble(x+3,y+3,2.2,2.2,2.2);ink(brass,(a,b,u,v)=>u+v<0?5:3)
+ }
+ function friend(x,y,s=1,dir=1,action='sit',pattern=d.crew?.[12]||0){
+  if(d.pet===3)return
+  const id=d.pet,f=furOf(id,pattern),still=instant||action==='swatch',t=still?0:now*(action==='home'?.55:1)
+  const run=action==='run',beat=floor(t*(run?15:8)),wave=!run&&action!=='home'&&!still&&t%5.87>4.42&&t%5.87<5.7
+  const o={blink:!still&&(t+id*.43)%3.91>3.76,happy:wave||id===0&&action==='home',ear:still?0:[0,0,1,1,0,0,-1,0][floor(t*2.6+id)%8]*(run?1:.8),tongue:run}
+  const breath=still?0:[0,0,1,1][floor(t*2.7)%4],wag=still?0:[0,1,2,1,0,-1,-2,-1][(id===1?beat*2:beat)%8]
+  const step=run?beat%6:0,up=wave?beat%2:0
+  const key=['p',id,pattern,run?1:0,step,run?0:wag,breath,+o.blink,+o.happy,o.ear,wave?1+up:0,+o.tongue].join()
+  c.save();c.translate(x,y);c.scale(s*(dir<0?-1:1),s)
+  show(frame(key,()=>{
+   const chest=coats.snow
+   if(run){
+    // Six-beat bound: gather, push, stretch, reach, land, pass.
+    const lift=[0,3,5,4,1,0][step],len=[-1,1,3,3,1,-1][step],swing=[-3,-6,-7,0,5,2][step],front=[1,5,8,7,3,0][step],by=-10-lift
+    if(id===2){oval(-12-len,by-2,3.6,3.4);ink(chest,(a,b,u,v)=>u+v<0?4:2)}
+    else petTail(id,f,[[-9-len,by-2],[-15-len,by-4-step%2],[-20-len,by-7+[0,1,2,1,0,-1][step]]],id===1)
+    limb(-7-len*.5,by+3,-6+swing-len,-3-(step===2||step===3?lift*.8:0),2.4);ink(f,()=>2);paw(-6+swing-len,-(step===2||step===3?lift:0),false)
+    limb(5,by+3,3+front,-3-(step===1||step===2?lift*.8:0),2.3);ink(f,()=>2);paw(3+front,-(step===1||step===2||step===3?lift:0),false)
+    pebble(-2,by,10+len*.6,6.2,2.3);ink(f,(x,y,u,v)=>pattern===5&&u<-.3?coats.ginger[v<0?4:3]:v>.45?2:v<-.45&&u<.4?4:3)
+    limb(-5,by+4,-1+swing*.5,-3-lift*.4,2.4);ink(f,()=>3);paw(-1+swing*.5,-round(lift*.5),false)
+    limb(7,by+4,9+front*.7,-3-lift*.4,2.4);ink(f,()=>3);paw(9+front*.7,-round(lift*.5),false)
+    petCollar(id,8,by-4);petHead(id,pattern,9,by-11,o)
+   }else{
+    const by=-9
+    if(id===2){oval(-11,-5,4,3.8);ink(chest,(a,b,u,v)=>u+v<0?4:2)}
+    else if(id===0)petTail(0,f,[[-6,-4],[-13,-3],[-17,-8],[-17-wag*.4,-14],[-14-wag,-19]],pattern===1)
+    else petTail(1,f,[[-7,-5],[-13,-8],[-15-wag,-14]],true)
+    pebble(-1,by+.6,8.6,8.6,2.3);oval(-2,-4,9.6,4.2)
+    ink(f,(x,y,u,v)=>pattern===5&&u<-.2&&v<.3?coats.ginger[u<-.6?4:3]:u<-.35&&v<.3?4:u>.6||v>.7?2:3)
+    oval(2,-8,4.6,6);ink(chest,(x,y,u,v)=>v>.4||u>.6?2:4,null)
+    paw(-6,0,false)
+    if(wave){limb(8,-10,12,-15-up,2.2);ink(f,()=>3);paw(13,-16-up*2,true)}else paw(7,0,false)
+    paw(1,0,false)
+    petCollar(id,1,-14-breath)
+    petHead(id,pattern,1,-22-breath,o)
+   }
+  }))
+  c.restore()
+ }
+
+ return {fly,friend,ropeHands,bust}
+})()
 function pilot(x,y,s=1,pose='idle',dir=1,alt=false){castSprites.fly(x,y,s,pose,dir,alt)}
 function pet(x,y,s=1,dir=1,action='sit'){castSprites.friend(x,y,s,dir,action)}
 
@@ -9734,152 +9767,86 @@ const cloudArt = (() => {
    [[0,10,8,1],[5,17,21,1],[14,7,7,1],[36,19,22,1],[43,2,10,1],[69,9,15,1],[77,18,23,1]]
   ]
  ]
+ // Eight flat inks per sky: lit crest to violet underside.
  const colors=[
-  ['#fff8cd','#ffe8a2','#ffcf87','#ffb482','#ff9583','#ef7e92','#d46a92','#af598b','#884e83','#664377'],
-  ['#fff8de','#deedff','#c3cff7','#b4acec','#9b8add','#856ac9','#6757b1','#554693','#3e397f','#332d6e'],
-  ['#ffffef','#ffeed3','#ffe2c7','#ffcbcc','#f5beda','#d7abe1','#bc9cde','#a48cd1','#817fc1','#696bb1']
+  ['#fff9dc','#ffe9b4','#ffd09a','#ffb08c','#f98f90','#dd7296','#b25c94','#81498a'],
+  ['#fdfbff','#dfe6ff','#bcc6f4','#9a9fe4','#7c7ace','#6359b2','#4c4193','#383073'],
+  ['#ffffff','#ffeee0','#ffdcd2','#fbc6d6','#deb0de','#b99ad8','#9484c6','#7470ae']
  ]
- // Re-sample each original contour on a twelve-times finer grid. Each bank has
- // four independent sunlit ridges, a shadowed fold and free-floating wisps.
- const cache=new Map(),step=12
- function profile(path,n,k){
-  const pts=path.split(' ').map(p=>p.split(',').map(Number))
-  const row=new Float32Array(1200).fill(NaN)
-  for(let i=1;i<pts.length;i++){
-   let [a,b]=pts[i-1],[z,d]=pts[i]
-   if(z<=a)continue
-   const start=i>1?pts[i-2][1]:b,end=pts[i+1]?.[1]??d
-   for(let x=a*step;x<=z*step;x++){
-    let u=(x/step-a)/(z-a)
-    const slope=(d-b)*.54,curve=((d-start)*.39-slope)*(1-u)+(slope-(end-b)*.39)*u
-    const j=x/step+n*1.2+k*2.1
-    const r=sin(j*1.24)*.67+sin(j*2.54)*.35+sin(j*5.16)*.18+sin(j*8.58)*.11+sin(x*2.6)*.039
-    const h=step*(mix(b,d,u)+curve*u*(1-u)+r*(k===3?.22:.48))
-    if(!Number.isFinite(row[x])||h<row[x])row[x]=h
-   }
+ const rgb=colors.map(r=>r.map(s=>parseInt(s.slice(1),16)))
+ const cache=new Map(),atan=Math.atan2,bayer=[0,2,3,1]
+ function ridge(path){
+  const p=path.split(' ').map(q=>q.split(',').map(Number))
+  return x=>{
+   if(x<=p[0][0])return p[0][1]
+   for(let i=1;i<p.length;i++)if(x<=p[i][0]){const [a,b]=p[i-1],[u,v]=p[i];return b+(v-b)*(x-a)/max(.01,u-a)}
+   return p[p.length-1][1]
   }
-  if(k===3)return row
-  // Grow overlapping, asymmetric billows around each authored crest.
-  // The undersides keep the broad flat shape of the old sprites.
-  const puffs=row.slice()
-  for(let i=16;i<1184;i+=17+floor(rnd(i,n+7)*24)){
-   if(!Number.isFinite(row[i]))continue
-   const r=18+41*rnd(i,n+8),v=.68+.49*rnd(i,n+6)
-   for(let j=max(0,Math.ceil(i-r));j<=min(1199,i+r);j++){
-    const f=(j-i)/r
-    const y=row[i]+r*v*(.74-sqrt(max(0,1-f*f)))+1.5*sin(j*.24+n)+.82*sin(j*.68)
-    if(y<puffs[j])puffs[j]=max(0,y)
-   }
-  }
-  // Round sudden steps in the painted profile, including internal folds.
-  // Blend the side light across each crest instead of extruding a cliff.
-  for(let pass=0;pass<2;pass++){
-   const src=puffs.slice()
-   for(let i=0;i<puffs.length;i++){
-    if(!Number.isFinite(src[i]))continue
-    let sum=0,weights=0
-    for(let d=-14;d<=14;d++){
-     const h=src[i+d]
-     if(Number.isFinite(h)){sum+=(15-abs(d))*h;weights+=15-abs(d)}
-    }
-    puffs[i]=sum/weights+.65*sin(i*.31+k)+.43*sin(i*.74+n)
-   }
-  }
-  return puffs
  }
- function build(id,theme){
-  const layout=designs[id],edges=layout.slice(0,4).map((v,j)=>profile(v,id,j)),height=round(max(...edges[3].filter(Number.isFinite),...layout[4].map(s=>s[1]*step)))+8
-  let bitmap
+ // Stack round billows from the back row to the front. Every billow is lit
+ // from the upper left and quantized to whole inks. Edges stay hard.
+ function build(id,theme,W){
+  const layout=designs[id],k=W/100,top=ridge(layout[0]),low=ridge(layout[3])
+  const xs=layout[0].split(' ').map(q=>+q.split(',')[0]),x0=xs[0],x1=xs[xs.length-1]
+  let peak=99,base=0
+  for(let x=x0;x<=x1;x++){peak=min(peak,top(x));base=max(base,low(x))}
+  const H=Math.ceil((base+5)*k)+2,tone=new Int8Array(W*H).fill(-1)
+  const puff=(cx,cy,r,bias)=>{
+   const R=max(1.5,r*k),X=cx*k,Y=cy*k
+   for(let y=max(0,Math.ceil(Y-R));y<=min(H-1,Y+R);y++)for(let x=max(0,Math.ceil(X-R));x<=min(W-1,X+R);x++){
+    const u=(x-X)/R,v=(y-Y)/R,q=u*u+v*v,g=atan(v,u)
+    if(q>1-.13*sin(g*3+cx)-.09*sin(g*5+cy*2)-.06*sin(g*9+cx))continue
+    const w=x/k,floorY=low(w)+.7*sin(w*.9+id)+.4*sin(w*2.3)
+    if(y/k>floorY)continue
+    const depth=(y/k-peak)/max(6,base-peak)
+    let n=bias+3.1*depth+1.75*(u*.45+v*.85)+(bayer[(y&1)*2+(x&1)]-1.5)*.085
+    if(floorY-y/k<1.1)n=max(n,5.4)
+    tone[y*W+x]=cap(round(n),0,7)
+   }
+  }
+  for(let row=0;row<4;row++){
+   let x=x0+2+row*1.6,j=0
+   while(x<x1-1){
+    const a=top(x),b=low(x),thick=max(1.2,b-a),edge=min(1,(x-x0)/9,(x1-x)/9)
+    const r=max(1.3,min(7.4-row*.5,thick*(.27+.2*rnd(j+row*31,id+3)))*(.45+.55*edge))
+    puff(x,a+r*.72+row*thick*.25+rnd(j,row+id)*thick*.08,r,1.1+row*.4);x+=r*(.7+.5*rnd(j,id+row*7+2));j++
+   }
+  }
+  const f={W,H}
   try{
-   const tile=document.createElement('canvas');tile.width=1200;tile.height=height+16
-   const p=tile.getContext('2d')
-   if(p&&p.canvas===tile&&p.createImageData){
-    const a=p.createImageData(1200,height+16),pixels=a.data,cols=colors[theme].map(s=>parseInt(s.slice(1),16))
-    const grain=(x,y)=>{let h=Math.imul(x,9230129)^Math.imul(y,2246822519)^Math.imul(id,391);h=Math.imul(h^h>>>13,1597334677);return ((h^h>>>16)>>>0)/4294967296-.5}
-    const mask=new Float32Array(1200),shadeWave=new Float32Array(2048)
-    for(let j=0;j<2048;j++)shadeWave[j]=sin(j*PI/1024)
-    for(let i=0;i<1200;i++){
-     if(edges[0][i]<edges[3][i])mask[i]=(i?mask[i-1]:0)+1
-    }
-    for(let i=1198;i>=0;i--)mask[i]=min(mask[i],mask[i+1]+1)
-    for(let i=0;i<1200;i++){
-     const veil=smooth(mask[i]/106)
-     const top=edges[0][i],bottom=edges[3][i]
-     if(!(top<bottom))continue
-     const slope=cap(((edges[0][i+5]||top)-(edges[0][i-5]||top))*.062,-.58,.58)
-     const curl=sin(i*.018+id)*.27+sin(i*.0565)*.09
-     for(let j=round(top);j<bottom;j++){
-      const z=j>=edges[2][i]?2:j>=edges[1][i]?1:0
-      let gap=j-edges[z][i],shade=sqrt(max(0,gap*.066))*(z===0?1.39:1.04)
-      const noise=grain(i>>2,j>>1)*.36+grain(i>>1,j)*.29+grain(i,j)*.24
-      const rim=cap(1-gap/36)
-      const fold=shadeWave[(i*9.45+j*11.73+id*326)&2047]*.34+shadeWave[(i*4.56-j*5.87)&2047]*.57+shadeWave[(i*23.47+j*15.97)&2047]*.12
-      let tone=[.16,1.77,3.57][z]+shade+1.25*j/height+noise+rim*(curl-slope)+fold*(1-rim)
-      if(gap<4.8+noise*3.2&&z<2)tone=z===0?.23:1.62
-      if(bottom-j<2)tone=4.25+noise
-      const stop=cap(tone,0,9),index=floor(stop),blend=round((stop-index)*5)*.2
-      const q=cols[index],next=cols[min(index+1,9)],start=((j+8)*1200+i)*4
-      pixels[start]=mix(q>>16,next>>16,blend)
-      pixels[start+1]=mix((q>>8)&255,(next>>8)&255,blend)
-      pixels[start+2]=mix(q&255,next&255,blend)
-      pixels[start+3]=255*veil*cap(min((j-top)*.53+.55,(bottom-j)*.093))
-     }
-    }
-    // Soften abrupt cutoffs along the sides of individual billows.
-    for(let j=0;j<height+16;j++){
-     let L=0,R=0
-     for(let i=0;i<1200;i++){
-      const a=(j*1200+i)*4+3,b=(j*1200+1199-i)*4+3
-      L=pixels[a]?L+1:0;R=pixels[b]?R+1:0
-      if(L>0&&L<12)pixels[a]*=.12+.88*smooth(L/12)
-      if(R>0&&R<12)pixels[b]*=.12+.88*smooth(R/12)
-     }
-    }
-    p.putImageData(a,0,0);stipple(p,12);bitmap=tile
+   const e=document.createElement('canvas');e.width=W;e.height=H
+   const a=e.getContext('2d')
+   if(a&&a.canvas===e&&a!==c&&a.createImageData){
+    const im=a.createImageData(W,H),p=im.data,ink=rgb[theme]
+    for(let i=0;i<W*H;i++)if(tone[i]>=0){const q=ink[tone[i]],j=i*4;p[j]=q>>16;p[j+1]=q>>8&255;p[j+2]=q&255;p[j+3]=255}
+    a.putImageData(im,0,0);f.sheet=e
    }
   }catch{}
-  return {bitmap,height,layout,edges}
+  return f
  }
- function prime(i,pal){
-  const id=i+pal*10
-  let item=cache.get(id)
-  if(!item){item=build(i,pal);cache.set(id,item)}
+ function prime(id,theme,W){
+  const key=id*100+theme*10+(W>240?1:0)
+  let item=cache.get(key)
+  if(!item){item=build(id,theme,W);cache.set(key,item)}
   return item
  }
- function paint(variant,x,y,width,theme=0,opacity=1,t=0){
+ return function(variant,x,y,width,theme=0,opacity=1,t=0){
   if(width<=0||opacity<=0)return
   const id=((variant|0)%designs.length+designs.length)%designs.length
   if(!colors[theme])theme=0
-  const {bitmap,height,layout,edges}=prime(id,theme),s=width/1200
-  c.save();c.globalAlpha*=cap(opacity);c.imageSmoothingEnabled=true
-  c.translate(x-width*.5,y-height*s*.5);c.scale(s,s)
-  c.imageSmoothingQuality="medium"
-  if(bitmap){
-   const m=c.getTransform?.()
-   c.imageSmoothingEnabled=!m||Math.hypot(m.a,m.b)<.86
-   c.drawImage(bitmap,0,-8)
-  }
-  else for(let i=0;i<1200;i+=6){
-   if(edges[0][i]<edges[3][i])rect(i,edges[0][i],6.5,edges[3][i]-edges[0][i],colors[theme][3])
-  }
-  for(let i=0;i<layout[4].length;i++){
-   let [u,v,w,h]=layout[4][i],p=t*.62+id*.837+i*2.6
-   const dx=u*12+18*sin(p),dy=v*12+7*cos(p*.74)
-   c.globalAlpha=cap(opacity)*(.32+.18*sin(p*1.33))
-   const ice=colors[theme][v*12>height*.7?4:1];rect(dx,dy,w*1.3,h*.7,ice);rect(dx-2,dy-1,w*.69,h*.34,ice)
-   rect(dx+w*1.9,dy+3,w*.58,.84,ice)
+  const {W,H,sheet}=prime(id,theme,width>330?340:200),s=width/W
+  c.save();c.globalAlpha*=cap(opacity)
+  c.translate(x-width*.5,y-H*s*.5);c.scale(s,s)
+  if(sheet){const m=c.getTransform?.();c.imageSmoothingEnabled=!!m&&Math.hypot(m.a,m.b)<.9;c.drawImage(sheet,0,0)}
+  else rect(W*.1,H*.35,W*.8,H*.5,colors[theme][3])
+  // Loose wisps step along in whole pixels.
+  for(const [i,[u,v,w]] of designs[id][4].entries()){
+   const dx=round(u*W/100+3*sin(t*.62+id+i*2.6)),dy=round(v*W/100+cos(t*.45+i))
+   const k=colors[theme][v>25?4:1];rect(dx,dy,round(w*W/150),1,k);rect(dx+2,dy-1,round(w*W/300),1,k)
   }
   c.restore()
  }
- if(!instant&&typeof requestIdleCallback==='function'){
-  let j=0
-  const queue=[4,6,3,5,0,7,8,1,2,9]
-  const warm=()=>{prime(queue[j%10],j<10?1:0);if(++j<20)requestIdleCallback(warm)}
-  requestIdleCallback(warm)
- }
- return paint
 })()
-
 function paintCloud(variant,x,y,width,theme=0,opacity=1,t=0){cloudArt(variant,x,y,width,theme,opacity,t)}
 function cloudBank(t,progress,night=false,reverse=false){
  if(progress<=0||progress>=1)return
@@ -27025,7 +26992,7 @@ function shell(html,mode,paint,ttl){
  syncScore()
  if(!payload&&writeProblem)draftNotice()
  fillTokens();
- if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your pilot on the lantern route')}
+ if(cv){c.setTransform(cv.width/600,0,0,cv.height/360,0,0);cv.setAttribute('aria-label',ttl||'Your characters on their way between memories')}
  transition?.()
  if(cine&&root.querySelector){
   const heading=root.querySelector('.enter:not(.departed) .flight h2')
@@ -27103,7 +27070,7 @@ function cards(ls,fn,shelf=false){
 function home(){
  if(site)return site.go('home');
  d=draft;handlers={};let more=draft.to||draft.stops.some(s=>s.body);
- shell('<div class="hero">'+canvas()+'<section class="copy"><div class="label">The Lantern Flight</div><h1>Three memories.<br><em>One little flight.</em></h1><p>Turn three moments you shared into a game that ends at their door.</p><div class="row">'+btn('Play a sample',()=>start(sample(),home),'hot')+btn(more?'Continue draft':'Create yours',()=>edit(0))+'</div></section></div><div class="pad stack"><div class="row spread"><div class="stack tight"><div class="label">Pick a stop</div><h2>Take a game for a spin.</h2></div>'+btn('Browse all '+(games.length+Object.keys(outings).length),()=>shelf())+'</div>'+cards([0,51,103,68,102,47].map(x=>games[x]),g=>trial(g,home))+'<div class="row spread"><span class="muted">A gift you can play offline</span>'+btn('Save the whole studio',()=>exportFile(null),'bare')+'</div><span class="muted" id="lf-export"></span></div>','home',(t)=>{
+ shell('<div class="hero">'+canvas()+'<section class="copy"><div class="label">PlayYourStory</div><h1>Three memories.<br><em>One little game.</em></h1><p>Turn three moments you shared into a game that ends at their door.</p><div class="row">'+btn('Play a sample',()=>start(sample(),home),'hot')+btn(more?'Continue draft':'Create yours',()=>edit(0))+'</div></section></div><div class="pad stack"><div class="row spread"><div class="stack tight"><div class="label">Pick a stop</div><h2>Take a game for a spin.</h2></div>'+btn('Browse all '+(games.length+Object.keys(outings).length),()=>shelf())+'</div>'+cards([0,51,103,68,102,47].map(x=>games[x]),g=>trial(g,home))+'<div class="row spread"><span class="muted">A gift you can play offline</span>'+btn('Save the whole studio',()=>exportFile(null),'bare')+'</div><span class="muted" id="lf-export"></span></div>','home',(t)=>{
  let year=instant?0:t;
  stage(0,year,0);for(let i=0;i<17;i++)lamp(i*39,19+sin(i*.47)*12,.42+sin(i)*.04);balloon(root.clientWidth<580?310:448,245+8*sin(year*1.5),.925,true,3);
  paintCloud(6,65,323,236,1,.97,year);paintCloud(3,308,346,355,1,.9,year);paintCloud(8,571,310,261,1,1,year);
@@ -27301,7 +27268,7 @@ function shelf(returnTo=home,choose=null,filter=-1,q='',offset=0,memory=null){
  output()
 }
 function sample(){
- let ex=blank();Object.assign(ex,{from:'Leo',to:'Mia',pet:0,place:0,tone:1,joke:'our lucky star',note:'Mia,\n\nI kept the ticket from that train we missed. It’s in my coat pocket with the mitten you said I’d lose. Every time I put my hand in there I get that whole night back.\n\nIf you’re free on Saturday, let’s take the long way home again. I’ll bring the sheet music.'});
+ let ex=blank();Object.assign(ex,{from:'Leo',to:'Mia',pet:0,place:0,tone:1,crew:[0,1,2,0,0,4,0,1,0,0,0,2,0],joke:'our lucky star',note:'Mia,\n\nI kept the ticket from that train we missed. It’s in my coat pocket with the mitten you said I’d lose. Every time I put my hand in there I get that whole night back.\n\nIf you’re free on Saturday, let’s take the long way home again. I’ll bring the sheet music.'});
  ex.stops=[{place:'Behind the school',id:0,body:'We said just one last shot, then another and another. The light over the basketball court went out. You held up your phone for me to see the hoop, with my red mitten between your teeth.'},{place:'The station piano',id:51,body:games[51].example},{place:'The walk home',id:32,body:'We cut through the park with the streetlights behind us, looking for the other mitten. You kept pointing out fireflies with your phone until I realized the lights were moving exactly when you did.'}];return ex
 }
 const dressingCSS=`
@@ -27358,7 +27325,7 @@ function updateCharmProof(){
  if(mark?.getContext)charmCanvas(mark,charms[i])
 }
 function dressingRoom(){
- const roles=['Pilot','At home']
+ const roles=['Them','You']
  const swatches={
   tone:['Skin tone',skins,['Light','Warm','Medium','Brown','Deep']],
   suit:['Coat',coats,['Cherry','Ocean','Lilac','Honey','Indigo']],
@@ -27677,7 +27644,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
  if(site)site.editing(step)
  d=draft;let of=step-1,m=d.stops[of]
  const complete=[!!(d.to.trim()&&d.from.trim()),...d.stops.map(s=>!!validMoment(s)&&s.fixed!==false),!!d.note.trim()]
- const labels=['Pilot','1st stop','2nd stop','3rd stop','Letter','Review']
+ const labels=['Names','Memory 1','Memory 2','Memory 3','Letter','Review']
  const progress=labels.map((label,i)=>btn(label,()=>edit(i),step===i?'selected':'bare',
    'data-step="'+i+'"'+(i===step?' aria-current="step"':'')+' aria-label="'+label+(complete[i]?', complete':'')+'"'+(complete[i]?' data-ready="yes"':''))).join('')
  const top='<div class="row station ticket-route" role="group" aria-label="Gift steps">'+progress+'</div><div id="lf-local-only" hidden></div><section class="pad stack edit-page">'
@@ -27772,12 +27739,12 @@ function edit(step=0,fromReview=false,openFields=fromReview){
  let offer=false,ranking=null
  const handpicked=()=>!!(pick||(games[m.id]&&(m.manual===true||m.manual==null&&m.fixed)))
  const lead='<div class="stack moment-text"><section class="stack entry-fields" id="lf-entry"><div class="label">Memory '+step+' of 3</div><h2>'+asks[of]+'</h2><p class="muted" id="lf-pick-hint">'+(pick?'Your pick · '+esc(pick.title):hints[of])+'</p>'
- const fields=field('loc','Name this stop (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+
+ const fields=field('loc','Where were you? (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+
   '<label>Your memory<textarea id="lf-body" dir="auto" rows="4" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
  const receipt='<section id="lf-receipt" tabindex="-1" hidden></section>'
  const tools='</section>'+receipt+'<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
  const scene=()=>'<div class="postcard-scene">'+canvas()+'<div id="lf-draw-label" role="status">A game for '+esc(d.to||'your person')+'</div></div>'
- shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your pilot waiting for a memory')
+ shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your characters waiting for a memory')
  const box=$('panel'),area=$('body'),place=$('loc')
  function meter(){
   const left=1100-m.body.length
@@ -27801,7 +27768,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   if(locked){
    receipt.hidden=false
    const title=m.place.trim()||'Memory '+step
-   receipt.innerHTML='<div class="label">Stop '+step+' of 3</div><h2 dir="auto">'+esc(title)+'</h2>'+
+   receipt.innerHTML='<div class="label">Memory '+step+' of 3</div><h2 dir="auto">'+esc(title)+'</h2>'+
     illustrated(m,of,'<p class="writing" dir="auto">'+esc(m.body)+'</p>',true)
   }
   $('tools').innerHTML=active?btn('Edit memory',unlock,'bare moment-link'):drawing?'':btn(notePads.has(m)?'Resume notes':'Need an idea?',()=>{if(notePads.has(m))writing();else ideas();scrollPanel()},'bare moment-link','id="lf-openExample"')
@@ -27860,7 +27827,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   const match=()=>{pick=null;delete m.pick;m.manual=false;save();$('pick-hint').textContent=hints[of];draw(false)}
   const add=()=>{place.value=m.place=name;ranking=null;save();draw(false)}
   formError('')
-  const note=fits?'Name this stop “'+name+'” to keep this game?':'Mention “'+pick.topic+'” in your memory or stop name to keep this game.'
+  const note=fits?'Use “'+name+'” as the place to keep this game?':'Mention “'+pick.topic+'” in your memory or its place to keep this game.'
   const primary=fits?btn('Use this name',add,'hot'):btn('Edit words',()=>{offer=false;nav();area.focus()},'hot')
   $('next').innerHTML='<div class="stack tight"><p id="lf-pick-note" tabindex="-1" role="status">'+esc(note)+'</p><div class="row">'+primary+btn('Match my words',match,'bare')+'</div></div>'
   $('pick-note').focus()
@@ -28062,25 +28029,25 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   const target=$('review-'+j)
   target?.focus?.({preventScroll:true})
   target?.scrollIntoView?.({block:'nearest',behavior:'instant'})
-  if($('order'))$('order').textContent='Moved to stop '+(j+1)
+  if($('order'))$('order').textContent='Moved to memory '+(j+1)
  }
  const leg=(m,i)=>{
   const game=complete[i+1]?storyGame(m):null
   const title=m.place.trim()||('Memory '+(i+1))
-  const command=btn('Edit',()=>edit(i+1,true),'bare','aria-label="Edit stop '+(i+1)+'"')
-  const move=(label,j)=>btn(label,()=>swap(i,j),'bare','aria-label="'+label+' · Stop '+(i+1)+'"')
+  const command=btn('Edit',()=>edit(i+1,true),'bare','aria-label="Edit memory '+(i+1)+'"')
+  const move=(label,j)=>btn(label,()=>swap(i,j),'bare','aria-label="'+label+' · Memory '+(i+1)+'"')
   const used=s=>s.body.trim()||s.place.trim()||s.pick||s.photo
   const order=!used(m)?'':(i?move('Move up',i-1):'')+(i<2?move('Move down',i+1):'')
   const test=()=>trial(game,()=>edit(5),()=>edit(5),m,'Back to review')
   const stamp=game?token(game,true):'<span class="unlit" aria-hidden="true">'+(i+1)+'</span>'
   const gameLabel=game?'<b>'+esc(game.title)+'</b>':'<b class="absent">'+(m.body.trim()?'Choose a game':'Add a memory')+'</b>'
-  return '<article class="script-stop" tabindex="-1" id="lf-review-'+i+'"><div class="row spread"><div class="seal">'+stamp+'<div><div class="label">Stop '+(i+1)+'</div><h3 dir="auto">'+esc(title)+'</h3></div></div>'+command+'</div>'+
+  return '<article class="script-stop" tabindex="-1" id="lf-review-'+i+'"><div class="row spread"><div class="seal">'+stamp+'<div><div class="label">Memory '+(i+1)+'</div><h3 dir="auto">'+esc(title)+'</h3></div></div>'+command+'</div>'+
    illustrated(m,i,'<p dir="auto" class="memory-line">'+esc(m.body)+'</p>',true)+
    '<div class="stop-footer"><div class="test-leg">'+gameLabel+(game?btn('Play',test,'','aria-label="Play '+esc(game.title)+'"'):'')+'</div><div class="move-leg">'+order+'</div></div></article>'
  }
  const title='<div class="review-intro">'+letterStamp()+'<div><h2>Review your gift</h2><p class="muted" dir="auto">'+esc(d.from.trim()||'You')+' to '+esc(d.to.trim()||'…')+' · '+esc(places[d.place])+'</p></div>'+btn('Change names &amp; looks',()=>edit(0),'bare')+'</div>'
  const pendingNotes=d.stops.findIndex(s=>notePads.has(s))
- const needs=pendingNotes>=0?btn('Review notes for stop '+(pendingNotes+1),()=>{edit(pendingNotes+1,true,true)},'hot'):missing>=0?btn(labelsMissing[missing],()=>edit(missing),'hot'):''
+ const needs=pendingNotes>=0?btn('Review notes for memory '+(pendingNotes+1),()=>{edit(pendingNotes+1,true,true)},'hot'):missing>=0?btn(labelsMissing[missing],()=>edit(missing),'hot'):''
  const reviewLetter='<article class="script-stop last"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4),'bare','aria-label="Edit letter"')+'</div>'+
   illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>',true)+(d.note.trim()?(alreadySigned(d)?'':'<h3 class="signature" dir="auto">'+esc(d.from)+'</h3>'):'<b class="absent">Write a letter</b>')+'</article>'
  const share=missing>=0||pendingNotes>=0?'':site?'<section id="lf-sharing" class="paper stack"></section>':
@@ -28184,55 +28151,92 @@ function dockSprig(x,y,dir,place,t){
  })
 }
 function boardwalk(y=284){
- const {x,w}=view;
- const a=x+round(w*.052),span=round(w*.896),frost=d.place===0;
- const plank=(x,h)=>{
-  rect(x-10,y+4,21,h,'#3b223f');
-  rect(x-7,y+5,15,h-4,'#8f4545');rect(x-6,y+9,4,h-10,'#c2714c');
-  for(let i=0;i<3;i++){rect(x-10,y+31+i*5,20,4,'#603036');rect(x-10,y+30+i*5,19,2,'#e9a75d')}
- };
- const posts=3+floor(span/116),gap=span/posts;
- for(let j=0;j<=posts;j++){
-  let xx=round(a+gap*j);plank(xx,80+floor(8*sin(j)));
-  if(j===posts)continue
-  const sag=33+2*sin((instant?0:now)*1.7+j)
-  for(const [color,weight] of [['#401d3c',3.3],['#ffc567',1.35]]){
-   c.beginPath();c.moveTo(xx,y+32);c.quadraticCurveTo(xx+gap*.5,y+32+sag,xx+gap,y+32)
-   c.lineWidth=weight;c.strokeStyle=color;c.stroke()
+ const {x,w}=view
+ const a=x+round(w*.052),span=round(w*.896),frost=d.place===0,time=instant?0:now
+ const posts=3+floor(span/116),gap=span/posts,L=26,T=46
+ const wide=span+L*2,tall=T+96
+ // The timber is plotted once on the same grid as the cast, then reused.
+ dockPrints.get(span+'/'+d.place)||(()=>{
+  let sheet=null,a2=null
+  try{sheet=document.createElement('canvas');sheet.width=wide;sheet.height=tall;a2=sheet.getContext('2d');if(!a2||a2.canvas!==sheet||a2===c)a2=null}catch{}
+  const q=(x,y,w,h,k)=>{if(!a2)return;a2.fillStyle=k;a2.fillRect(round(x),round(y),round(w),round(h))}
+  const D=['#2c1533','#4b2138','#74323e','#9c4a41','#c26c49','#e39a5c','#ffcb84']
+  // Piles: round, lit on the left, wrapped with rope below the deck.
+  for(let j=0;j<=posts;j++){
+   const X=L+round(gap*j),h=84-(j%2)*6
+   q(X-9,T+18,19,h-18,D[0]);q(X-8,T+18,17,h-19,D[2]);q(X-8,T+18,3,h-19,D[5]);q(X-5,T+18,5,h-19,D[4]);q(X,T+18,4,h-19,D[3]);q(X+7,T+18,2,h-19,D[1])
+   for(let i=0;i<5;i++){const Y=T+44+i*8+(i*j)%3;q(X-5+i%3*2,Y,1,5,D[3]);q(X+3,Y+3,1,4,D[1])}
+   for(let i=0;i<3;i++){q(X-10,T+34+i*4,21,4,D[1]);q(X-10,T+34+i*4,20,2,'#d8a266');q(X-9,T+34+i*4,6,1,'#ffe3a4');for(let u=-8;u<9;u+=4)q(X+u,T+35+i*4,1,2,'#a4653f')}
   }
-  for(let k=1;k<=5;k++){
-   const u=k/6,Y=y+32+2*sag*u*(1-u),X=xx+u*gap
-   const flicker=sin((instant?0:now)*2+j*.84+k*1.21)
-   glow(X,Y+4,10+flicker*2,'#ffac5c')
-   oval(X,Y+4,2.36,3.26,'#ff9841');oval(X,Y+4,1.47,2.16,'#fff8c2')
+  // Cross beam under the lip.
+  q(L-18,T+16,span+36,8,D[0]);q(L-17,T+16,span+34,6,D[2]);q(L-17,T+16,span+34,1,D[1])
+  for(let i=0;i<span;i+=37)q(L+i+rnd(i,3)*18,T+19,9+rnd(i,4)*12,1,D[3])
+  // Deck boards seen slightly from above. Each one has its own tone and grain.
+  const back=T-9,front=T+6
+  q(L-22,back-1,span+44,front-back+13,D[0])
+  let X=L-21,n=0
+  while(X<L+span+21){
+   const wv=min(17+floor(rnd(n,5)*7),L+span+21-X),v=rnd(n,8),base=v<.3?3:v>.78?5:4
+   q(X,back,wv-1,front-back,D[base]);q(X,back,wv-1,1,D[base+1]);q(X,back+1,1,front-back-1,D[min(6,base+1)]);q(X+wv-2,back,1,front-back,D[base-1])
+   for(let i=0;i<3;i++){const u=X+2+rnd(n,11+i)*(wv-7),z=back+3+i*4;q(u,z,2+rnd(n,15+i)*5,1,D[base-1])}
+   if(v>.55&&wv>12){q(X+5,back+6,4,3,D[base-1]);q(X+6,back+7,2,1,D[1])}
+   q(X+2,front-3,1,1,D[1]);q(X+wv-5,front-3,1,1,D[1]);q(X+2,front-4,1,1,D[6])
+   X+=wv;n++
   }
- }
-
- rect(a-22,y-2,span+44,28,'#42213b',6);
- for(let i=0;i<2;i++){
-  let Y=y+i*12;
-  rect(a-19,Y,span+38,10,i===0?'#d78148':'#a94f41');
-  for(let j=0;j<span+20;j+=57){
-   let X=a-14+j;
-   rect(X,Y+3,3,6,'#823347');rect(X+5,Y+2,2,3,'#773145');
-   rect(X+14,Y+5,19,1,'#fba55b');rect(X+9,Y+7,25,1,'#80343d')
+  // One long face beam, jointed every few posts, in shadow under the lip.
+  q(L-21,front,span+42,10,D[3]);q(L-21,front,span+42,2,D[1]);q(L-21,front+2,span+42,1,D[4]);q(L-21,front+8,span+42,2,D[2])
+  for(let i=0;i<span+30;i+=13+rnd(i,2)*21){q(L-16+i,front+4+rnd(i,5)*3,7+rnd(i,8)*17,1,D[rnd(i,3)>.5?2:4])}
+  for(let i=96;i<span;i+=118){q(L-21+i,front+2,1,8,D[0]);q(L-25+i,front+5,2,2,D[1]);q(L-25+i,front+5,1,1,D[6]);q(L-17+i,front+5,2,2,D[1]);q(L-17+i,front+5,1,1,D[6])}
+  if(frost){
+   // Snow keeps to the back rail and the lip, worn thin where people walk.
+   const S=['#7f8fd0','#a9bbee','#d6e2ff','#fbfdff']
+   for(let i=-22;i<span+22;i++){
+    const z=sin(i*.11)+sin(i*.27+2)*.7+sin(i*.53)*.4,h=3+round(1.5+z*1.2)
+    q(L+i,back-h+2,1,h,S[3]);q(L+i,back+2,1,1+(z>0?1:0),S[2]);if(z<-.6)q(L+i,back+3,1,1,S[1])
+    const f=round(2+1.1*sin(i*.19+1)+.8*sin(i*.47)),drip=max(0,round(3.4*sin(i*.23+4)+1.6*sin(i*.61)))
+    q(L+i,front-f+1,1,f+1+drip,S[3]);q(L+i,front+1+drip,1,1,S[1]);if(drip>2)q(L+i,front+drip,1,1,S[2])
+   }
+   for(let i=0;i<span;i+=23){const u=L+i+rnd(i,2)*14,z=back+4+rnd(i,6)*5;q(u,z,5+rnd(i,9)*9,1,S[2]);q(u+2,z-1,3+rnd(i,7)*5,1,S[3])}
+   for(let i=-16;i<span+16;i+=5+floor(rnd(i,3)*7)){
+    const h=4+round(rnd(i,9)**2*15);q(L+i,T+24,3,h*.5,'#8fa6e6');q(L+i,T+24,2,h*.55,'#d9f3ff');q(L+i+1,T+24+h*.4,1,h*.6,'#b9dcff');q(L+i,T+24,1,h*.3,'#ffffff')
+   }
+  }else{
+   const P=[0,['#ff9fc4','#ffe0ec'],['#e8692f','#ffb648'],['#ffcf6b','#fff2b8'],['#7db04e','#cfe07a'],['#ffe58a','#c9d86a']][d.place]
+   for(let i=0;i<span;i+=9){const u=L+i+rnd(i,2)*8,z=back+2+rnd(i,4)*11;if(rnd(i,7)>.42){q(u,z,2,1,P[0]);q(u+1,z-1,1,1,P[1])}}
   }
+  if(dockPrints.size>7)dockPrints.delete(dockPrints.keys().next().value)
+  dockPrints.set(span+'/'+d.place,{sheet:a2&&sheet})
+ })()
+ const {sheet}=dockPrints.get(span+'/'+d.place)
+ // Bulbs hang behind the beam, in front of the far water.
+ const cord=[]
+ for(let j=0;j<posts;j++){
+  const X=a+gap*j,sag=17+2*sin(time*1.4+j)
+  for(let i=0;i<=gap;i+=1){const u=i/gap;rect(round(X+i),round(y+34+4*sag*u*(1-u)*.55),1,1.6,'#3a1a3a')}
+  for(let k=1;k<=5;k++){const u=k/6;cord.push([round(X+u*gap),round(y+36+4*sag*u*(1-u)*.55),j*5+k])}
  }
- rect(a-19,y-2,span+38,5,frost?'#d1dcff':'#ffa953');rect(a-19,y-3,span+38,3,frost?'#fffdfa':'#ffe299');
- for(let side of [a,a+span]){
-  rect(side-8,y-36,17,43,'#5a2840',3);rect(side-5,y-34,11,36,'#a34f42');
-  rect(side-4,y-32,3,32,'#df9657');lamp(side,y-45,.69,true)
+ c.save();const keep=c.imageSmoothingEnabled,m=c.getTransform?.();c.imageSmoothingEnabled=!!m&&Math.hypot(m.a,m.b)<.9
+ if(sheet)c.drawImage(sheet,a-L,y-T+2);else{rect(a-22,y-6,span+44,30,'#4b2138');rect(a-20,y-6,span+40,15,'#c26c49')}
+ c.imageSmoothingEnabled=keep;c.restore()
+ for(const [X,Y,n] of cord){
+  const on=instant||sin(time*2.1+n*1.7)>-.72,k=frost?[['#ff5a5f','#ffd0b0'],['#ffc24b','#fff6c4'],['#4fd3a4','#e2ffe0'],['#5fb4ff','#e6f6ff']][n%4]:['#ffab45','#fff3b8']
+  if(on)glow(X+1,Y+3,11,k[0])
+  rect(X,Y-1,2,2,'#3a1a3a');rect(X-1,Y+1,4,4,k[0]);rect(X,Y+5,2,1,k[0]);rect(X,Y+1,1,2,on?k[1]:k[0])
  }
- if(frost)for(let j=0;j<span;j+=8){
-  let ic=round(rnd(j,9)*11);
-  rect(a+j,y+24,5,ic,'#7995d4');rect(a+j,y+24,3,ic-2,'#c7faff')
+ for(const side of [a,a+span]){
+  const D=['#2c1533','#74323e','#9c4a41','#c26c49','#f0ad68']
+  rect(side-8,y-37,17,38,D[0]);rect(side-7,y-36,15,36,D[2]);rect(side-7,y-36,3,36,D[4]);rect(side-4,y-36,4,36,D[3]);rect(side+5,y-36,3,36,D[1])
+  rect(side-10,y-39,21,5,D[0]);rect(side-9,y-38,19,3,D[4]);rect(side-9,y-36,19,1,D[2])
+  for(let i=0;i<4;i++)rect(side-1+i%2*3,y-31+i*8,1,5,D[1])
+  if(frost){rect(side-10,y-41,21,3,'#fbfdff');rect(side-8,y-42,15,1,'#fbfdff');rect(side+3,y-38,5,2,'#d6e2ff')}
+  lamp(side,y-(frost?50:47),.69,true)
  }
- const drift=instant?0:now
- dockSprig(a,y,1,d.place,drift)
- dockSprig(a+span,y,-1,d.place,drift+.64)
- paintCloud(4,a+span*.17+25*sin(drift*.47),y+128+sin(drift)*6,span*.88,frost?1:0,.89,drift);
- paintCloud(6,a+span*.87-21*sin(drift*.54),y+126+cos(drift)*5,span*.71,frost?1:0,.83,drift)
+ dockSprig(a,y,1,d.place,time)
+ dockSprig(a+span,y,-1,d.place,time+.64)
+ paintCloud(3,a+span*.2+18*sin(time*.4),y+116+sin(time)*2,span*.72,frost?1:0,1,time)
+ paintCloud(9,a+span*.86-14*sin(time*.46),y+112+cos(time)*2,span*.58,frost?1:0,1,time)
 }
+const dockPrints=new Map()
 function floatingStep(x,y,t,variant=7){
  const night=[0,1,3].includes(d.place);
  let s=sin(t*1.4)*2-14;
@@ -28618,6 +28622,9 @@ function landing(elapsed,letter=false,carry=0,album=null){
   balloon(246+45*t,213+27*t,.69+sin(t)*.08,true,3)
  }else{
   backdrop(d.place,t,.5,1)
+  // The town is still dark. Each lantern that reaches its hook gives a third back.
+  const lamps=letter||instant?3:smooth((t-5.75)/.3)+smooth((t-6.1)/.3)+smooth((t-6.45)/.3)
+  if(lamps<3)gloom(.76*(1-lamps/3),[[t<4?166+(1-smooth((t-2.12)/1.93))*58:166,ground-100,150,.9],[(narrow?422:441),ground-30,92,.9]])
   const land=smooth((t-2.12)/1.93),leave=smooth((t-4.92)/1.75)
   const cross=smooth((t-4.05)/.82),follow=smooth((t-4.36)/.72)
   const walk=smooth((t-4.87)/1.5),meet=smooth((t-4.76)/1.59)
@@ -28790,7 +28797,7 @@ function crossing(n,retry=false){
   button.disabled=next==='closed'
   button.style.visibility=button.disabled?'hidden':''
   if(next==='land'){
-   button.className='hot';button.textContent='Land at stop '+(n+1)
+   button.className='hot';button.textContent='Land here'
   }
  }
  const proceed=()=>{
@@ -28812,7 +28819,7 @@ function crossing(n,retry=false){
   return score+(left&&f.score+left<5?' · '+left+' left':'')
  }
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
- const sky=titlebar(title,'Flying to stop '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
+ const sky=titlebar(title,'Flying to memory '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
  shell(sky+'<div class="hud" role="status" id="lf-sky-score">'+esc(ready?steerHint:approach)+'</div>'+closeup('',bar),'flight',paint,title+' · '+goal+'. Tap or drag to steer, or use the arrow keys.')
  offer('skip')
  if(!ready)$('piloting').style.visibility='hidden'
@@ -29560,10 +29567,10 @@ const stopName=i=>d.stops[i].place?.trim()||storyGame(d.stops[i]).title
 function itinerary(kind,lit,between){
  if(route.solo)return ''
  const n=route.n,complete=kind==='arrival'||kind==='letterview',booking=kind==='voyage'
- const label=route.albumHome?'Replaying stop '+(n+1)+' of 3':complete?'All three stops complete':booking?'Three stops before home':between?'Flying to stop '+(n+1)+' of 3':kind==='memory'?'Stop '+lit+' of 3 complete':'Stop '+(n+1)+' of 3'
+ const label=route.albumHome?'Replaying memory '+(n+1)+' of 3':complete?'All three lanterns lit':booking?'Three lanterns to light':between?'Flying to memory '+(n+1)+' of 3':kind==='memory'?'Lantern '+lit+' of 3 lit':'Memory '+(n+1)+' of 3'
  const dots=d.stops.map((m,i)=>{
   const done=!!route.albumHome||i<lit,active=(!done||route.albumHome)&&i===n
-  return '<li class="'+(done?(active?'lit current':'lit'):active?'current':'future')+'"'+(active?' aria-current="step"':'')+' aria-label="'+esc('Stop '+(i+1)+' of 3, '+stopName(i)+(done?', complete':active?', current':', ahead'))+'"><i aria-hidden="true">'+(done?'✓':i+1)+'</i></li>'
+  return '<li class="'+(done?(active?'lit current':'lit'):active?'current':'future')+'"'+(active?' aria-current="step"':'')+' aria-label="'+esc('Memory '+(i+1)+' of 3, '+stopName(i)+(done?', lit':active?', current':', ahead'))+'"><i aria-hidden="true">'+(done?'✓':i+1)+'</i></li>'
  }).join('')
  return '<ol class="skyline-route'+(between?' enroute':'')+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+dots+'</ol>'
 }
@@ -30021,7 +30028,7 @@ function giftPin(){
 }
 function titlebar(title,desc,lit,kind='voyage',between=false){
  const bg=['memory','intro','playing'].includes(kind)?venues[current().id]:kind==='voyage'&&route.n?route.n===1?26:27:d.place;
- const trim=!route.solo&&['voyage','memory','arrival','letterview'].includes(kind)?recipientPaper:''
+ const trim=!route.solo&&['voyage','memory','arrival','letterview'].includes(kind)?recipientPaper+(kind==='voyage'||kind==='arrival'?talkStyle:''):''
  return trim+'<div class="flight '+kind+'" style="--sky:url('+pathFor(bg)+')"><div class="playbox"><div class="row cap spread"><div class="stack tight"><div class="label">'+esc(desc)+'</div><h2>'+esc(title)+'</h2></div><div class="mini">'+itinerary(kind,lit,between)
 +btn(muted?'Sound off':'Sound on',()=>{muted=!muted;syncScore();if(muted)hushNotes();else{wake();tone(69)}$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',String(!muted))},'bare','id="lf-sound" aria-pressed="'+(!muted)+'"')+(route.back&&!(route.solo&&route.useLabel?.startsWith('Back to')&&['intro','memory'].includes(kind))?btn(route.solo?'Back':'Exit',()=>{d=draft;route.back()},'bare'):'')+'</div></div><div class="frame">'+canvas()+'</div>'
 }
@@ -30037,13 +30044,261 @@ function launch(n){
  if(n>0)return crossing(n)
  playclip()
 }
-function playclip(){
+// --- Opening scene ----------------------------------------------------------
+// The premise in one image: it is too dark to read a letter. Every lit window
+// in town is something these two remember, and three of the lights are out.
+// Light is the score. It is lost here, carried home by balloon, and returned
+// in the landing, when there is finally enough of it to read by.
+const introSeen=new WeakSet()
+let nightCanvas=null
+const bayer4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
+// Darkness with stepped pools of lamplight. Two playfield units per cell, and
+// an ordered dither between six levels, so the falloff is drawn, not blurred.
+function gloom(level,pools=[]){
+ if(level<=.01)return
+ const {x,y,w,h}=view,W=Math.ceil(w/2)+2,H=Math.ceil(h/2)+2
+ try{
+  nightCanvas??=document.createElement('canvas')
+  if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H}
+  const a=nightCanvas.getContext('2d'),im=a!==c&&a.createImageData?.(W,H)
+  if(im?.data){
+   const p=im.data
+   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    let lit=0
+    for(const [u,v,r,s] of pools){
+     const X=(x+i*2-u)/r,Y=(y+j*2-v)/(r*.82),q=X*X+Y*Y
+     if(q<1)lit+=s*(1-q)*(1-q)*1.55
+    }
+    const k=cap((1-min(1,lit))*6+(bayer4[(j&3)*4+(i&3)]-7.5)/22,0,6),o=(j*W+i)*4
+    p[o]=11;p[o+1]=7;p[o+2]=40;p[o+3]=255*level*round(k)/6
+   }
+   a.putImageData(im,0,0)
+   const keep=c.imageSmoothingEnabled
+   c.imageSmoothingEnabled=false;c.drawImage(nightCanvas,x,y,W*2,H*2);c.imageSmoothingEnabled=keep
+   return
+  }
+ }catch{}
+ c.save();c.globalAlpha*=level*.7;rect(x,y,w,h,'#0b0728');c.restore()
+}
+function script(){
+ const place=i=>d.stops[i].place?.trim().replace(/[.。!！]+$/,'')
+ const named=[0,1,2].every(place)
+ return [
+  {id:'hush'},
+  {id:'meet',by:'from',say:d.to+'? Over here.'},
+  {id:'letter',by:'from',say:'I wrote you a letter.'},
+  {id:'ask',by:'to',say:'Read it to me?'},
+  {id:'dark',by:'from',say:'I tried. It’s too dark to make out my own handwriting.'},
+  {id:'town',by:'from',say:'Every light out here is something we remember. Three went out.'},
+  {id:'names',by:'from',say:named?[0,1,2].map(place).join('. ')+'.':'Three of our best ones.'},
+  {id:'go',by:'to',say:'Then I’ll go and light them.'},
+  {id:'whoosh',by:'from',say:'I was hoping you’d say that.'},
+  {id:'joke',by:'to',say:'You had a balloon this whole time?'},
+  {id:'keep',by:'from',say:'I was getting to that. Go on. I’ll keep this one lit.'},
+  {id:'leave'}
+ ]
+}
+function emote(x,y,kind,age){
+ const up=ease(age/.18),s=1.5
+ if(up<=0||age>1.5)return
+ at(round(x),round(y-6*up),s*up,()=>{
+  rect(-7,-13,14,12,'#3a1838');rect(-8,-12,16,10,'#3a1838');rect(-7,-12,14,10,'#fff6dc');rect(-2,-2,4,2,'#fff6dc');rect(-1,0,2,1,'#3a1838')
+  if(kind==='!'){rect(-1,-11,2,5,'#d42c4e');rect(-1,-5,2,2,'#d42c4e')}
+  else if(kind==='?'){rect(-2,-11,4,1,'#d42c4e');rect(1,-10,2,2,'#d42c4e');rect(-1,-8,2,2,'#d42c4e');rect(-1,-5,2,2,'#d42c4e')}
+  else{rect(-3,-10,2,3,'#e83f58');rect(1,-10,2,3,'#e83f58');rect(-4,-9,8,2,'#e83f58');rect(-3,-7,6,1,'#e83f58');rect(-2,-6,4,1,'#e83f58');rect(-1,-5,2,1,'#e83f58')}
+ })
+}
+function prologue(){
+ const beats=script()
+ let i=0,since=0,clock=0,zoom=0,face='',shown=-1,flown=false
+ const set=narrow=>narrow?{leo:158,mia:240,pet:282,ship:412,s:1.6}:{leo:196,mia:292,pet:344,ship:476,s:1.92}
+ const speech='<div class="talk" id="lf-talk" hidden><canvas id="lf-face" width="104" height="104" aria-hidden="true"></canvas><div class="talk-words"><b id="lf-who" dir="auto"></b><p dir="auto" aria-hidden="true"><span id="lf-said"></span><span id="lf-unsaid"></span></p><span class="talk-live" id="lf-live" aria-live="polite"></span></div></div>'
+ const opening='<p class="writing talk-open" id="lf-opening">Three memories, three little games, and a letter at the end.</p>'
+ shell(titlebar('For '+d.to,'A game from '+d.from,0)+closeup('<div id="lf-stagecard">'+opening+speech+'</div>','<div class="row talk-row" id="lf-choices">'+btn('Begin',next,'hot','id="lf-turn"')+btn('Skip intro',toMap,'bare','id="lf-touchdown"')+'</div>'),'flight',paint,d.from+' waits on a dark dock with one small lantern')
+ const scene=turn
+ const typing=()=>!instant&&beats[i].say&&shown<beats[i].say.length
+ function next(){
+  if(scene!==turn||flown)return
+  if(typing()){shown=beats[i].say.length;letters();return}
+  if(i===0){wake();$('opening').hidden=true;$('talk').hidden=false;$('turn').textContent='Next'}
+  enter(i+1)
+ }
+ function enter(n){
+  i=n;since=clock;shown=0;face=''
+  const b=beats[i]
+  if(b.id==='leave'){
+   if(instant){toMap();return}
+   $('turn').hidden=true;$('touchdown').textContent='Skip'
+  }
+  if(b.say){
+   $('who').textContent=b.by==='from'?d.from:d.to
+   $('live').textContent=$('who').textContent+': '+b.say
+   if(instant)shown=b.say.length
+   letters()
+  }
+  if(b.id==='letter')tune([67,72,76,79],.09)
+  if(b.id==='dark')tune([55,51],.2)
+  if(b.id==='names')tune([64,67,71],.72)
+  if(b.id==='whoosh'){for(const [k,at] of [[36,0],[43,.05],[48,.12],[55,.2],[64,.3],[72,.42]])tone(k,.9,at)}
+ }
+ function letters(){
+  const say=beats[i].say
+  if(!say)return
+  $('said').textContent=say.slice(0,shown);$('unsaid').textContent=say.slice(shown)
+ }
+ function toMap(){
+  if(scene!==turn)return
+  introSeen.add(d);chart()
+ }
+ onKey=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target?.closest?.('button,a,input'))return
+  if([' ','Enter','ArrowRight'].includes(e.key)){e.preventDefault();next()}
+  else if(e.key==='Escape')toMap()
+ }
+ if(cv){cv.style.cursor='pointer';cv.onclick=()=>{if(scene===turn)next()}}
+ function portrait(by,open){
+  const el=$('face'),key=by+open
+  if(face===key||!el?.getContext)return
+  face=key
+  const a=el.getContext('2d'),keep=c
+  if(!a||a===c)return
+  a.setTransform(1,0,0,1,0,0);a.clearRect(0,0,104,104)
+  c=a;try{a.save();a.translate(50,103);a.scale(2.4*(by==='to'?-1:1),2.4);castSprites.bust(by==='from',open);a.restore()}finally{c=keep}
+ }
+ function paint(t,dt){
+  clock=t
+  const b=beats[i],id=b.id,order=k=>beats.findIndex(q=>q.id===k),past=k=>i>order(k),since0=t-since,u=instant?9:since0
+  if(b.say&&!instant){
+   const want=min(b.say.length,floor(max(0,u-(id==='meet'?.35:.12))*36))
+   if(want>shown){
+    if(floor(want/3)>floor(shown/3)&&/\w/.test(b.say[want-1]))tone((b.by==='from'?57:69)+want*7%5,.045)
+    shown=want;letters()
+   }
+  }
+  const talk=k=>b.by===k&&typing()
+  if(b.say)portrait(b.by,talk(b.by)&&floor(t*9)%2===0)
+  const L=set(narrow),ground=narrow?267:281,s=L.s,lampX=(L.leo+L.mia)/2,lampY=ground-15
+  // Push in for the secret, pull back for the town, hold still for the joke.
+  const near=narrow?1.9:1.46,goal=i<order('town')?near:id==='names'||id==='town'||id==='leave'?1:narrow?1.05:1.08
+  zoom=instant||!zoom?goal:zoom+(goal-zoom)*min(1,dt*(id==='town'?1.5:2.4))
+  const middle=view.x+view.w/2,focus=mix(middle,lampX+(i>1?14:-6),cap((zoom-1)/(near-1))),floorY=ground+(narrow?6:-2),roar=past('go')?(id==='whoosh'?u-.18:9):-1,burn=roar<=0?0:smooth(roar/.55)
+  const shake=!instant&&roar>0&&roar<.3?sin(roar*90)*2.2*(1-roar/.3):0
+  const gone=id==='leave'?u:0
+  if(gone>4.15){toMap();return}
+  c.save();c.translate(middle,floorY+shake);c.scale(zoom,zoom);c.translate(-focus,-floorY)
+  backdrop(d.place,t,.5,1);weather(d.place,instant?0:t,.7)
+  // The town sleeps in its own layer of night, whatever stands on the dock.
+  const wake0=id==='leave'?mix(.62,.5,smooth(gone/3)):burn?mix(.84,.62,burn):i>=order('town')?mix(.9,.82,id==='town'?smooth(u/1.4):1):.9
+  gloom(wake0,burn?[[L.ship,ground-96,260*burn,.42]]:[[lampX,lampY,120,.16]])
+  boardwalk(ground)
+  // The balloon has been standing there in the dark all along.
+  const board=gone>1.5,rise=smooth((gone-1.62)/2.1)
+  const by=ground-4-168*rise+(burn?1.4*sin(t*2.6):0),bx=L.ship+46*rise
+  if(i>=order('town'))oval(L.ship,ground+2,33*(1-rise*.7),4,'#2a123890')
+  c.save();c.globalAlpha*=burn?mix(.5,1,burn):i>=order('town')?(id==='town'?.5*smooth((u-.4)/1.2):.5):0
+  balloon(bx,by,.72-.12*rise,board,0);c.restore()
+  // The sender, a lantern on the boards between them, then the traveller.
+  oval(L.leo,ground,17*s,3,'#2a123880')
+  const wave=gone>.5?{stride:0,hello:.62+.34*sin(t*7),touch:0,rest:1}:null
+  if(wave)castSprites.fly(L.leo,ground-2,s,'home',1,true,wave)
+  else castSprites.fly(L.leo,ground-2,s,id==='letter'?'lift':id==='town'||id==='names'?'point':talk('from')?'talk':'idle',1,true)
+  const flick=instant?1:1+.05*sin(t*8.3)+.03*sin(t*19)-(id==='dark'?.42*max(0,sin(min(1,u/.9)*PI))*(floor(t*22)%3?1:.3):0)
+  lamp(lampX,lampY,.62,true)
+  if(id==='letter')swoop(L.leo+1,ground-67*s-7*ease(u/.25)+1.4*sin(t*4),.3*ease(u/.22),false)
+  else if(i>order('letter')&&i<order('town'))swoop(L.leo+17*s,ground-24*s,.19,false)
+  if(i>0){
+   const arrive=id==='meet'?smooth(u/1.35):1,off=smooth((gone-.05)/1.25),hop=cap((gone-1.02)/.5)
+   const mx=mix(mix(L.mia+300,L.mia,arrive),L.ship-4,off),my=ground-2-40*sin(PI*hop)-12*hop
+   const looks=gone?1:roar>0&&(id==='whoosh'||id==='joke'&&u<1.15)?1:-1
+   if(!board){
+    oval(mx,ground,17*s*(1-hop*.5),3,'#2a123880')
+    castSprites.fly(mx,my,s*(1-.3*hop),hop>0?'jump':arrive<.98||gone&&off>.01?'run':talk('to')?'talk':'idle',looks,false)
+   }
+   const pr=id==='meet'?smooth((u-.18)/1.4):1,po=smooth((gone-.12)/1.3),ph=cap((gone-1.12)/.4)
+   const startle=roar>0&&roar<.5&&!instant?9*sin(PI*roar/.5):0
+   if(!board)pet(mix(mix(L.pet+320,L.pet,pr),L.ship+9,po),ground-2-startle-32*sin(PI*ph)-12*ph,s*.86*(1-.3*ph),gone?1:-1,pr<.98||gone?'run':'sit')
+   if(id==='go')emote(L.mia,ground-62*s,'!',u)
+   if(id==='whoosh')emote(L.pet,ground-38*s,'!',u-.2)
+   if(id==='keep')emote(L.leo,ground-62*s,'♥',u-.5)
+  }
+  // Night goes on top of the whole set. Only light removes it.
+  const r=(i===0?132+5*sin(t*1.7):176)*flick
+  const pools=[[lampX,lampY-22,r,1]]
+  if(id==='letter')pools.push([L.leo,ground-64*s,74*ease(u/.25),.9])
+  if(burn)pools.push([bx,by-92,360*burn,.9],[bx,by-30,210*burn,.8])
+  const level=id==='leave'?mix(.34,.22,rise):burn?mix(.62,.34,burn):i>=order('town')?mix(.86,.62,id==='town'?smooth(u/1.4):1):.86
+  if(id==='names')for(let j=0;j<3;j++){const z=cap(1-abs(u-.55-j*.78)/.62);if(z>0){const [X,Y]=hook(j);pools.push([X,Y,96,.9*z])}}
+  gloom(level,pools)
+  c.save();c.globalAlpha*=.5;glow(lampX,lampY-4,30*flick,'#ff9c40');c.restore()
+  if(id==='letter'){c.save();c.globalAlpha*=.6;glow(L.leo,ground-64*s,34*ease(u/.25),'#ffd98a');c.restore()}
+  if(burn){
+   c.save();c.globalAlpha*=.36;glow(bx,by-84,(128+10*sin(t*9))*burn,'#ff9a55');c.restore()
+   if(id==='whoosh'&&roar<1.6)for(let k=0;k<22;k++){const a=k*2.4,q=roar*(46+70*rnd(k,4));pin(bx+cos(a)*q*.7,by-52-abs(sin(a))*q-18*roar,3.4*(1-roar/1.6),k%2?'#ffe08a':'#ff9b52')}
+  }
+  // Someone small is already watching from the dark.
+  if(i===0&&d.pet!==3&&!(t%4.1>3.95)){const X=L.pet-20,Y=ground-25;for(const q of [-5,5]){rect(X+q-1.5,Y,3,3,'#ffd866');rect(X+q-.5,Y,1,3,'#3a1838')}}
+  if(i>=order('town')){
+   c.save();c.globalAlpha*=(id==='town'?smooth((u-.5)/.6):1)*(1-smooth(gone/1.2)*.6)
+   const {x,w}=view,rope=X=>{const q=(X-x)/w;return hook(1)[1]-52+44*(2*q-1)**2*-1+(narrow?8:14)*sin(q*PI)}
+   for(let X=x;X<x+w;X+=2){const Y=rope(X);rect(X,round(Y),2.2,1.7,'#2b1636');if(round(X-x)%22===0){rect(X-1,round(Y)+1,3,4,'#5d4470');rect(X-1,round(Y)+1,1,2,'#8b6f9a')}}
+   for(let j=0;j<3;j++){const [X,Y]=hook(j);rect(X-.8,rope(X),1.6,Y-28-rope(X),'#2b1636')}
+   c.restore()
+  }
+  if(i>=order('town'))for(let j=0;j<3;j++){
+   const [X,Y]=hook(j),show=(id==='town'?smooth((u-.7-j*.22)/.5):1)*(1-smooth(gone/1.2)*.5)
+   if(show<=0)continue
+   const z=id==='names'?cap(1-abs(u-.55-j*.78)/.62):0
+   c.save();c.globalAlpha*=show
+   lamp(X,Y,.74,false)
+   if(z>0){c.globalAlpha*=z;storyLight(travelPins()[j].symbol,X,Y+4,.78,j,t)}
+   c.restore()
+  }
+  c.restore()
+  if(gone>2.75)fogPass(t,(gone-2.75)/2.8,true)
+ }
+ function hook(j){return [304+(j-1)*(narrow?95:128),(narrow?96:112)+(j===1?6:-2)]}
+}
+// The chart states the goal in one line and offers both ways through.
+function chart(){
  const pin=giftPin()
- const choice='<p class="writing">Both paths lead to your letter.</p>'
- const line=pin?'<div class="souvenir">'+pin+choice+'</div>':choice
- const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read the story',()=>readStop(0),'bare','id="lf-read"')
- shell(titlebar('All aboard, '+d.to+'!','A gift from '+d.from,0)+closeup(line,actions),'flight',boarding,'The three stops on your way to '+places[d.place])
+ const goal='<p class="writing">Win a game to bring each light back. All three open the letter.</p>'
+ const line=pin?'<div class="souvenir">'+pin+goal+'</div>':goal
+ const actions=btn('Start playing',intro,'hot','id="lf-touchdown"')+btn('Read without playing',()=>readStop(0),'bare','id="lf-read"')
+ shell(titlebar('Light the three lanterns','A game from '+d.from,0)+closeup(line,actions),'flight',t=>{
+  flightAtlas(instant?2:t*.75,0,1,true)
+  if(!instant&&t<1.15)fogPass(t,.5+t/2.3,true)
+ },'A map of three memories on the way to '+places[d.place])
  if(!instant)tune([55,62,67,71,74,79],.2)
+}
+const talkStyle=`<style>
+body #lantern .flight.voyage .stack.cap:has(.talk-row){width:min(780px,calc(100vw - 28px));max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 22px;align-items:center;box-sizing:border-box}
+body #lantern .flight.voyage .stack.cap:has(.talk-row)>.row:last-child{padding:0;border:0;margin:0}
+body #lantern .talk-row{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+body #lantern .talk-row button{min-width:128px;min-height:42px}
+body #lantern :is(.talk,.talk-open)[hidden],body #lantern .talk-row [hidden]{display:none!important}
+body #lantern .talk{display:grid;grid-template-columns:88px minmax(0,1fr);gap:18px;align-items:center;min-height:92px}
+body #lantern .talk canvas{width:88px;height:88px;image-rendering:pixelated;background:linear-gradient(#5b3a7d,#2c1c50);border-radius:10px;box-shadow:0 0 0 2px #fff0c4,0 0 0 4px #6b2745}
+body #lantern .talk b{display:inline-block;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 14px/1.2 DM,system-ui,sans-serif;color:#fff5d8;background:#8e2442;border-radius:5px;padding:4px 10px;margin-bottom:7px}
+body #lantern .talk p{margin:0;font:600 clamp(18px,1.55vw,22px)/1.38 DM,system-ui,sans-serif;color:#42202f;overflow-wrap:anywhere;min-height:2.76em}
+body #lantern .home-line{margin:0;font:600 18px/1.4 DM,system-ui,sans-serif;color:#42202f}
+body #lantern .home-line b{display:inline-block;font-size:14px;color:#fff5d8;background:#8e2442;border-radius:5px;padding:2px 9px;margin-right:9px}
+body #lantern #lf-unsaid{visibility:hidden}
+body #lantern .talk-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body #lantern #lf-stagecard{align-self:center}
+body #lantern .flight.voyage p.writing.talk-open{margin:0;font:600 clamp(18px,1.55vw,22px)/1.4 DM,system-ui,sans-serif;color:#42202f}
+@media(max-width:680px){
+ body #lantern .flight.voyage .stack.cap:has(.talk-row){display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:13px}
+ body #lantern .flight.voyage .stack.cap:has(.talk-row)>*{grid-area:auto;width:100%;margin:0}
+ body #lantern .talk{grid-template-columns:62px minmax(0,1fr);gap:12px;min-height:84px}
+ body #lantern .talk canvas{width:62px;height:62px}
+ body #lantern .talk p{font-size:17px}
+ body #lantern .talk-row{flex-direction:row-reverse;width:100%}
+ body #lantern .talk-row button{flex:1 1 0;min-width:0;white-space:nowrap}
+}
+</style>`
+function playclip(){
+ if(introSeen.has(d)){chart();return}
+ prologue()
 }
 // A reader opens the same photo cards in order. They can join the game at any
 // stop, without losing a photo, replaying the boarding screen or earning points.
@@ -30055,7 +30310,7 @@ function intro(){
  // Trying a game from a memory is a detour. Keep the reader's chosen path.
  const g=current(),m=d.stops[route.n],pick=route.use,solo=route.solo
  const title=solo?g.title:stopName(route.n)
- const tag=solo?groups[g.group]:(route.albumHome?'Replay · Stop ':'Stop ')+(route.n+1)+' of 3'+(title!==g.title?' · '+g.title:'')
+ const tag=solo?groups[g.group]:(route.albumHome?'Replay · Memory ':'Memory ')+(route.n+1)+' of 3'+(title!==g.title?' · '+g.title:'')
  // On a gift, the words and photo arrive together when the card opens.
  let words=instructions(g,true)
  if(solo&&route.own){
@@ -30113,7 +30368,7 @@ function takeGame(g){
     edit(n+1)
    })
   })
-  const help=pick.code?'Choose a stop. Its name may include “'+esc(pick.topic)+'” as shown.':'Choose a stop for this game.'
+  const help=pick.code?'Choose a memory. Its place may include “'+esc(pick.topic)+'” as shown.':'Choose a memory for this game.'
   shell('<div class="pad stack"><h2>'+esc(g.title)+'</h2><p>'+help+' Your memory and photo stay the same.</p>'+choices.join('')+btn('Cancel',()=>{d=previous;intro()})+'</div>','choose')
   return
  }
@@ -30177,7 +30432,7 @@ function play(easy=false){
   $('pause').textContent=paused?'Resume':'Pause'
   if(!paused&&rules)rules.open=false
  }
- shell(titlebar(g.title,route.solo?groups[g.group]:(route.albumHome?'Replay · Stop ':'Stop ')+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue)+'</div>'+closeup(instructions(g),
+ shell(titlebar(g.title,route.solo?groups[g.group]:(route.albumHome?'Replay · Memory ':'Memory ')+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue)+'</div>'+closeup(instructions(g),
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>{if(!over)play(easy)},'','id="lf-reset-game"')+'</div>'+(route.solo?'':btn(route.albumHome?'Back to letter':'Story only',()=>{if(!over)winScene(true)},'bare','id="lf-skip-game"'))),'flight',draw,g.title+' · '+g.goal);
  // Give players time to read. Closing help never restarts a timed challenge.
  const rules=$('rules')
@@ -30259,15 +30514,15 @@ if(typeof window!=='undefined'){
 function winScene(skip){
  if(skip&&route.albumHome)return backToLetter()
  let m=d.stops[route.n],g=current(),n=route.n+1;route.passes[n-1]=skip;
- const next=n<3?'Next · Stop '+(n+1)+' of 3':'All three lanterns lit'
+ const next=n<3?'Next · Memory '+(n+1)+' of 3':'All three lanterns lit'
  const cue=route.solo||route.reading||route.albumHome?'':'<div class="arrival-cue" role="group" aria-label="'+next+'">'+(n<3?'Next · '+esc(stopName(n)):'Home · '+esc(places[d.place]))+'</div>'
- let action=route.solo?btn('Play again',intro)+(route.use?btn(route.useLabel,route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Take off again':'Fly home',n<3?()=>launch(n):arrive,'hot');
+ let action=route.solo?btn('Play again',intro)+(route.use?btn(route.useLabel,route.use,'hot'):btn('Browse games',()=>site?site.go('games'):shelf(),'hot')):btn(skip?'Play this memory':'Replay',intro,'bare')+btn(n<3?'Fly to the next one':'Fly home',n<3?()=>launch(n):arrive,'hot');
  if(route.albumHome){
   action=btn('Replay',intro,'bare')+btn('Back to letter',backToLetter,'hot')
  }else if(route.reading){
-  action=btn(skip?'Play this stop':'Replay',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
+  action=btn(skip?'Play this memory':'Replay',intro,'bare')+btn(n<3?'Next memory':'Open the letter',n<3?()=>readStop(n):readLetter,'hot')
  }
- const label=route.solo?'Game preview':(route.reading?'Memory ':'Stop ')+n+' of 3'
+ const label=route.solo?'Game preview':skip||route.reading?'Memory '+n+' of 3':'Lantern '+n+' of 3 lit'
  const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'
  const sender=route.own?'Your memory':route.solo?'Example memory':'From '+d.from
  const card='<article class="letter stack tight" style="margin:5px 0"><div class="row">'+token(g)+(g.kept?token({id:g.kept.id,look:g.kept}):'')+
@@ -30275,10 +30530,16 @@ function winScene(skip){
  shell(titlebar(m.place?.trim()||g.title,label,n,'memory')+closeup(ending+card+cue,action),'flight',t=>vignette(g,t,true),'A lantern lights up above your memory')
  tune([55,62,67,71,74,76+route.n],.14)
 }
+// The payoff for the first scene. Same speaker, same letter, enough light.
+function homeLine(){
+ return '<p class="home-line" id="lf-homeline" dir="auto"'+(instant?'':' style="visibility:hidden"')+'><b>'+esc(d.from)+'</b> “There. Now I can read it to you.”</p>'
+}
 function arrive(){
- shell(titlebar('Welcome home, '+d.to+'!',places[d.place],3,'arrival')+closeup(starStrip(),btn('Replay landing',arrive,'bare')+btn('Open the letter',readLetter,'hot')),'flight',t=>landing(t),'The balloon lands and two friends reunite')
+ shell(titlebar('Bringing the lights home',places[d.place],3,'arrival')+closeup(homeLine()+starStrip(),btn('Replay landing',arrive,'bare')+btn('Open the letter',readLetter,'hot')),'flight',t=>landing(t),'The balloon lands and two friends reunite')
  tune([48,55,60,64,67,72],.32);let beat=0
  update=t=>{
+ // He can only say it once the third lantern is back on its hook.
+ if(t>9.5&&$('homeline'))$('homeline').style.visibility=''
  // Advance the fallback melody even while muted. Never play a backlog of notes.
  const index=Math.floor((t-4.8)/.9)
  if(index<beat||instant)return
@@ -30413,7 +30674,7 @@ async function exportFile(value){
   }catch{target.textContent='Download failed. Check your connection and retry.';return}
  }
  const data=JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
- const src='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Lantern Flight</title><body style="margin:0;background:#f7bc91"><div id="lantern"></div><scr'+'ipt>('+lantern.toString()+')('+data+',null,'+JSON.stringify(artwork)+')</scr'+'ipt>';
+ const src='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A game made for you</title><body style="margin:0;background:#f7bc91"><div id="lantern"></div><scr'+'ipt>('+lantern.toString()+')('+data+',null,'+JSON.stringify(artwork)+')</scr'+'ipt>';
  try{const a=document.createElement('a');const uri=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));a.href=uri;a.download=value?'Your-Lantern-Flight.html':'PlayYourStory-Studio.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(uri),5000);
  target.textContent='Open the HTML file to play offline.'}catch{target.textContent='Download failed. Please use the gift link instead.'}
 }
