@@ -19,8 +19,7 @@ export function createDesigner(){
   const panel=document.createElement('section')
   panel.className='scene-studio'
   panel.hidden=true
-  panel.innerHTML=`<div class="scene-offer"><button class="scene-start" type="button">${trial?'Custom preview':'Design my scene'}</button>
-   <p>Only this memory’s text goes to an external story service. <a class="gift-access" href="#privacy">Details</a></p></div>
+  panel.innerHTML=`<div class="scene-offer"><button class="scene-start" type="button">${trial?'Custom preview':'Design my scene'}</button></div>
    <div role="status" class="scene-status"></div><div class="scene-draft"></div>`
   anchor.after(panel)
   const button=panel.querySelector('button'),status=panel.querySelector('.scene-status'),editor=panel.querySelector('.scene-draft')
@@ -114,6 +113,8 @@ export function createDesigner(){
    event('scene_request')
    const token=version,controller=flight=new AbortController()
    const timer=setTimeout(()=>controller.abort(),20000)
+   const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
+   watcher.observe(document.body,{childList:true,subtree:true})
    const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
    button.textContent='Cancel'
    status.textContent='Building your scene and game…'
@@ -125,6 +126,11 @@ export function createDesigner(){
     if(!response.ok)throw Error()
     const {plan}=await response.json()
     if(!live())return
+    if(!plan||!show(plan)){
+     status.textContent='This scene needs a different detail. Try a new version or choose another game.'
+     event('scene_detail')
+     return
+    }
     event('scene_ready')
     status.textContent=''
     drawPlan(plan,token,source)
@@ -134,7 +140,7 @@ export function createDesigner(){
      status.textContent=trial?'The custom preview is busy. Play works on this device.':'The story service is busy. You can still lock a game on this device.'
     }
    }finally{
-    clearTimeout(timer)
+    clearTimeout(timer);watcher.disconnect()
     if(flight===controller&&token===version){
      flight=null;editor.inert=false
      if(button.textContent==='Cancel')button.textContent=editor.childElementCount?'Try another version':original
@@ -158,8 +164,6 @@ export const designCSS=`
 .scene-studio[hidden],.scene-studio .scene-offer[hidden]{display:none!important}
 .scene-studio{box-sizing:border-box;min-width:0;border-radius:14px;border:1px solid #d3bc9c;background:linear-gradient(125deg,#fff3d6,#fff9ee);padding:12px;color:#502839;overflow-wrap:anywhere}
 .scene-studio .scene-offer,.scene-studio .scene-actions,.scene-studio .scene-title{display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}
-.scene-studio .scene-offer p{flex:1 1 170px;margin:0;color:#664250;font:14px/1.42 DM,system-ui,sans-serif}
-.scene-studio .scene-offer a{color:#7e2039;text-decoration:underline}
 body #lantern .scene-studio .scene-start,body #try-one .scene-start{font:700 15px/1.2 DM,system-ui,sans-serif;display:block;cursor:pointer;flex:none;background:#176657;color:#fff8de;border:0;padding:12px 16px;min-height:44px;box-shadow:0 3px #103e37;border-radius:12px}
 body #lantern .scene-studio .scene-start:hover,body #try-one .scene-start:hover{background:#104d41}
 .scene-studio .scene-status:not(:empty){font-size:14px;line-height:1.45;color:#7b2937;margin:12px 0 0}
@@ -173,8 +177,10 @@ body #lantern .scene-studio label{display:grid;gap:5px;color:#5a3443;margin:0;fo
 body #lantern .scene-studio details label{margin:9px 0}
 body #lantern .scene-studio :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:vertical;color:#402338;background:#fffdf7;border:1px solid #b99583;border-radius:10px;padding:9px 10px;font:16px/1.35 DM,system-ui,sans-serif}
 body #lantern .scene-studio textarea{min-height:68px}
-#try-one .scene-studio{grid-column:3;padding:10px 0 0;border:0;border-top:1px dashed #dcbca6;border-radius:0;background:none}
-#try-one .scene-offer p{font-size:13px}
+#try-one .scene-studio{grid-column:3;padding:4px 0;border:0;border-radius:0;background:none}
+#try-one .scene-offer{justify-content:flex-start}
+#lantern .scene-studio:not(:has(.scene-draft>*)){border:0;background:none;padding:0 0 4px}
+#lantern .scene-studio:not(:has(.scene-draft>*)) .scene-start{width:100%}
 @media(max-width:850px){#try-one .scene-studio{grid-column:2}}
 @media(max-width:680px){#try-one .scene-studio{grid-column:1/-1}}
 `
