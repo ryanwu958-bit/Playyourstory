@@ -50,6 +50,7 @@ function testTrip(reduced,touch,lowFps=false){
  // both people, says why the light is gone, and ends on the chart by itself.
  {
   assert(markup.includes('<h2>For '+sample.to+'</h2>')&&markup.includes('A game from '+sample.from))
+  assert(markup.includes('For '+sample.to+', from '+sample.from+'</b>'))
   draw(3);click('Begin')
   assert(nodes['lf-opening'].hidden&&!nodes['lf-talk'].hidden)
   const heard=[]
