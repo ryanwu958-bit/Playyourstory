@@ -5,6 +5,7 @@
 // Quotes: SELECT day,rating,review FROM pys_replies WHERE allow_quote=1
 import {readFileSync as read,writeFileSync as write,cpSync,mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 const file=n=>read(n,'utf8')
 const out='.wrangler/story/'
 mkdirSync(out,{recursive:true})
@@ -35,7 +36,7 @@ for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
  if(page==='dist/index.html'){
   replace('Sample stories feature fictional people and AI-generated photos.','The people and photos in these sample stories are fictional.')
-  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. Designing a game sends the text of that memory to an external story service.')
+  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. Writing help and game design send only the selected memory’s text to an external story service.')
   replace('This preview won’t change your gift.','Free preview. Your draft won’t change.')
   replace('<button type="submit" class="btn"><i class="tri" aria-hidden="true"></i>Play</button>', '<button type="submit" class="btn scene-start">Design my game</button>')
   replace('Lock your memory. Play the match or change it.','Design a game from each memory. Play it before you send it.')
@@ -75,7 +76,7 @@ replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.valu
   function openTrial(body,plan){`)
 replace('    })\n    if(played===false){','    },plan)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
-replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Design my game and Design another version send the text in that memory box to an external story service to design the game. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
+replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
 replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milestones such as starting a preview or reaching checkout once per tab session (30 minutes of inactivity). These counts contain no story, photos, names or gift keys. We record gift and letter opens by order. A reply is encrypted for anyone with the full gift link. An optional rating and review are shared with PlayYourStory and linked to the order. Public quoting requires separate permission. Please keep reviews free of personal details.</p>
@@ -89,10 +90,8 @@ replace('function paintCharm(ctx,symbol,x,y,size,t){',"function paintCharm(ctx,s
 replace('stage(g.id,0);rect','stage(g.id,0,directScene(g.plan)??-1);rect')
 replace('if(venues[+el.dataset.cover]===i)','if((directScene(d.stops?.[+el.dataset.stop]?.plan)??venues[+el.dataset.cover])===i)')
 replace('!plate(venues[id])','!plate(d.stops?.[+el.dataset.stop]?.plan?directScene(d.stops[+el.dataset.stop].plan):venues[id])')
-replace('function sameScene(p,id,looks){',`function sameScene(p,id,looks,candidate){
- if((p.plan?.mode||'catalog')!==(candidate?.mode||'catalog'))return false
- if(candidate?.mode==='sequence')return JSON.stringify(p.plan.sequence)===JSON.stringify(candidate.sequence)
- if(candidate&&candidate.mode!=='catalog')return p.id===id&&p.plan.item===candidate.item&&p.plan.color===candidate.color&&p.plan.actor===candidate.actor`)
+// The same activity can represent two different memories. Prior game types
+// inform generation and never prevent the writer from accepting a result.
 replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel'),area=$('body'),place=$('loc')
  let designPreview=null,designBusy=false
  const showPreview=plan=>{
@@ -107,12 +106,16 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
   if(instant&&cv&&painting===paintDraw&&c)paintDraw(0,0)
  }
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
- const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:m.plan,current:canDesign,peek:showPreview,
-  progress:on=>{designBusy=on;if(on&&$('draw-label'))$('draw-label').textContent='Fitting the pieces together…'},
+ const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
+  avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
+  progress:on=>{
+   designBusy=on
+   const caption=$('draw-label')
+   if(caption&&!drawing)caption.textContent=on?'Fitting the pieces together…':designPreview?.game.title||'A game for '+(d.to||'your person')
+  },
   show:plan=>{
    if(!validStory(plan,plan?.id)||!canDesign())return null
    const proposed={...m,id:plan.id,plan}
-   if(draft.stops.some((p,j)=>j!==of&&sameScene(p,plan.id,studioRead(proposed),plan)))return null
    const g=storyGame(proposed)
    if(!g?.plan)return null
    return {goal:plan.sequence?g.tip:g.goal,limits:storySchema().properties,accept(){
@@ -122,7 +125,14 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     draw(false)
    }}
   }})
- if(resetDesign)place.addEventListener('input',resetDesign)`)
+`)
+// A stop label is unsent metadata. Only a memory change invalidates a game.
+replace('if(untouched&&area.value===m.body&&place.value===m.place)return',`if(area.value===m.body){
+   if(m.place!==place.value){m.place=place.value;ranking=null;save();meter()}
+   return
+  }`)
+replace('if(m.body)m.id=rank(m,i,n.stops).choice', 'm.id=-1;m.fixed=false')
+
 replace('const locked=active||drawing','const locked=active||drawing\n  if(locked)resetDesign?.()')
 // Persist an explicitly approved design before the decorative reel.
 // Navigating to another stop can cancel the presentation, never the approval.
@@ -200,7 +210,7 @@ replace('const choices=shortlist()\n  if(another)', 'const choices=[pick.plan].m
 replace('reel=[...others.slice(0,9).reverse(),winner,others[0]]', 'reel=[winner,winner,winner]')
 replace("if(instant)finish()\n  else setTimeout(finish,1990)", "finish()")
 replace('function paintDraw(t){',`function paintDraw(t,dt=0){
-  if(designPreview&&!drawing){
+  if(designPreview&&!designBusy&&!drawing){
    const age=instant?0:max(0,(performance.now()-designPreview.started)/1000)
    designPreview.render(age,instant?0:min(.06,dt||.016))
    return
@@ -231,9 +241,28 @@ replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
 replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1);g.worldInk?.(instant?0:time);")
 replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1);g.worldInk?.(instant?0:T);")
 replace("g.title,route.solo?groups[g.group]", "g.title,route.solo?(g.plan?'Your game':groups[g.group])")
-replace("g.title+' · '+quickCue(g)+' Tap the board to start.'", "g.title+' · '+quickCue(g)+' Tap the board to start.'")
+
 finish()
 
+// Keep the generated player, editor, decoder and styles together on refresh.
+// Old links are still served at their original paths, including /game#gift.
+const bundles=['flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js']
+const revision=createHash('sha256')
+for(const name of bundles)revision.update(file(out+'dist/'+name))
+const version=revision.digest('hex').slice(0,12)
+for(const name of ['index.html','flight.html']){
+ const html=out+'dist/'+name
+ let content=file(html)
+ for(const bundle of bundles)content=content.replaceAll(bundle+'"',bundle+'?v='+version+'"')
+ write(html,content)
+}
+// The retired shop script no longer offers a local editor to stale embeds.
+write(out+'dist/shop.js', "if(location.pathname==='/'||location.pathname==='/index.html')location.replace('/?studio="+version+"#create')\n")
+for(const name of ['pixel-flight.js','pixel-store.js','index.html']){
+ const current=file(out+'dist/'+name)
+ if(/lf-lock|Lock (?:&amp;|&) match|Lock my pick|That scene is already on your route/i.test(current))
+  throw Error('Retired controls found in '+name)
+}
 for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-flight.js','dist/pixel-store.js','dist/flight-links.js']){
  execFileSync(process.execPath,['--check',out+part])
 }
