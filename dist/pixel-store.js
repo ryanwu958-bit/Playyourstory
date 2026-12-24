@@ -77,6 +77,8 @@ function showPrints(){
   if(entries.some(e=>e.isIntersecting)){observer.disconnect();apply()}
  },{rootMargin:'480px'})
  observer.observe(guide)
+ const pairsBox=document.querySelector('.lookalike-pairs')
+ if(pairsBox)observer.observe(pairsBox)
  const stop=stopWinter
  stopWinter=()=>{observer.disconnect();stop()}
 }
@@ -151,7 +153,7 @@ const pairs=[
 ]
 function lookalikes(){
   const box=document.querySelector('.lookalike-pairs')
-  box.innerHTML=pairs.map(([key,alt])=>'<figure><img hidden data-print="'+key+'" alt="'+alt+'"><canvas width="520" height="360" role="img" aria-label="The matching pixel characters"></canvas></figure>').join('')
+  box.innerHTML=pairs.map(([key,alt])=>'<figure><img hidden data-print="'+key+'" alt="'+alt+'"><canvas width="610" height="360" role="img" aria-label="The matching pixel characters"></canvas></figure>').join('')
   ;[...box.querySelectorAll('canvas')].forEach((el,i)=>studio.duo(el,pairs[i][2]))
   const hero=document.querySelector('.hero-pair')
   if(document.documentElement.dataset.season==='christmas')hero.remove()
