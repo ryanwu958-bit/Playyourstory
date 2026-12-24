@@ -16,7 +16,9 @@ Characters and companions are plotted on one integer grid in `castSprites`. One 
 
 ## Night, lamplight and scene changes
 
-`gloom(level,pools)` draws the darkness at one playfield unit per cell in ten stepped levels. Each pool is `[x,y,radius,strength]`. It clears the cells the last pass lit before adding the new pools, so keep that step when changing it. `lampReach` asks the same question for anything that should only exist in the light. `nightLife` uses it for the warm wash on the boards, the two moths, and whatever falls through the lantern light: snow in Snowfall Village, petals, leaves or dust elsewhere, and fireflies in the two warm worlds. `farLamps` thins the dark over the lamps painted into each world, from `sceneSets[place].lamp`.
+`gloom(level,pools)` draws the darkness in ten stepped levels. `nightCell` is one playfield unit on a desktop with a fine pointer and eight or more cores, and two everywhere else, which is a quarter of the work on a phone. Each pool is `[x,y,radius,strength]`. It clears the cells the last pass lit before adding the new pools, so keep that step when changing it. `lampReach` asks the same question for anything that should only exist in the light. `nightLife` uses it for the warm wash on the boards, the two moths, and whatever falls through the lantern light: snow in Snowfall Village, petals, leaves or dust elsewhere, and fireflies in the two warm worlds. `farLamps` thins the dark over the lamps painted into each world, from `sceneSets[place].lamp`.
+
+`inLamplight` draws one figure alone on a sheet that shares the screen's pixel grid, tints it warm on the lantern side and cool on the far side, and sets it back in place. It falls back to a plain draw wherever a second canvas is unavailable.
 
 `nightStars` and `handwriting` are drawn on the screen, not in the scene, so the camera can move beneath them. Both fade as the town lights up. The name on the opening frame uses the handwriting font and waits until it has loaded.
 
@@ -46,7 +48,7 @@ After merchant activation and sandbox verification, replace the payment link URL
 
 `/api/revise` replaces a paid gift's encrypted copy or sets its opening time. It needs the edit code kept in the buyer's browser. The Worker creates the `gift_extras` table on first use. Orders placed before this release have no edit code.
 
-`gift-card.js` draws the printable card in the browser. `qrcode.js` is qrcode-generator 2.0.4 (MIT).
+`gift-card.js` draws the printable card in the browser. Its airmail edge, the ribbon on the photo and the small lights beside the code are stamped on whole pixels in the colours of the chosen look, so they print as crisply as the code. Keep the margins beside the names clear. `qrcode.js` is qrcode-generator 2.0.4 (MIT).
 
 The homepage follows the calendar. Preview another season with `/?season=christmas`, `valentine` or `everyday`.
 
