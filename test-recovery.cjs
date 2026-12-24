@@ -5,6 +5,7 @@ const read=name=>fs.readFileSync(__dirname+'/dist/'+name,'utf8')
 const load=(file,name)=>new Function(read(file)+'\nreturn '+name)()
 const vault=load('gift-vault.js','GiftVault'),links=load('flight-links.js','FlightLinks')
 const raw=read('checkout.js')
+let key=''
 const id='0123456789abcdef'.repeat(2), storageKey='lantern.order.1.'+id
 const gift={to:'Lía <3',from:'Alex',place:3,pet:1,suit:2,tone:3,item:2,joke:'two coffees',note:'I still have the swan. 🦢',
   stops:['Our street','The station','Last bus home'].map((body,i)=>({id:i,place:'',body}))}
@@ -19,7 +20,9 @@ function element(tag){
   const nodes=new Map()
   return {
     tag,isConnected:true,children:[],value:'',textContent:'',focus:noop,select:noop,remove:noop,
-    append(child){this.children.push(child)},
+    append(...items){for(const child of items){child.parentNode=this;this.children.push(child)}},
+    replaceChildren(...items){this.children=[...items]},setAttribute(k,v){this[k]=v},
+    classList:{add:noop,remove:noop},style:{setProperty:noop},
     click(){if(!this.disabled)return this.onclick?.()},
     removeAttribute(name){delete this[name]},
     set innerHTML(html){
@@ -37,7 +40,14 @@ function element(tag){
         }
       }
     },
-    querySelector(name){const node=nodes.get(name);assert(node,'Missing '+name);return node}
+    find(name){
+      if(nodes.has(name))return nodes.get(name)
+      for(const child of this.children)if(child?.find){
+        if(name[0]==='.'&&String(child.className||'').split(' ').includes(name.slice(1))||name[0]==='#'&&child.id===name.slice(1))return child
+        const inner=child.find(name);if(inner)return inner
+      }
+    },
+    querySelector(name){const node=this.find(name);assert(node,'Missing '+name);return node}
   }
 }
 function context(options={}){
@@ -59,19 +69,23 @@ function context(options={}){
     calls.push([path,init.body])
     if(options.offline)throw Error('Unavailable')
     if(path==='/api/config')return Response.json({mode:options.mode||'live',amount:1399,currency:'usd'})
-    assert(['/api/gift','/api/status'].includes(path),'Unexpected network operation')
+    assert(['/api/gift','/api/status','/api/revise'].includes(path),'Unexpected network operation')
     assert.equal(init.cache,'no-store')
     assert.equal(init.redirect,'error')
     assert.equal(init.method,'POST')
-    assert.equal(init.body,JSON.stringify({id}),'Only an order ID may leave the device')
+    const sent=JSON.parse(init.body)
+    if(options.revise&&path==='/api/revise')return options.revise(sent)
+    assert.deepEqual(sent,sent.secret?{id,secret:options.secret}:{id},'Only an order ID, or the buyer’s edit code, may leave the device')
+    assert(!init.body.includes(options.linkKey||key),'The gift key never leaves the device')
     if(options.pending)return options.pending
     if(options.error)return Response.json({},{status:options.error})
-    return Response.json({paid:options.paid??true,box:options.box})
+    return Response.json({paid:options.paid??true,...(options.locked?{locked:true,opensAt:options.locked}:{box:options.box}),...(options.details||{})})
   }
   const host={go(path){routes.push(path)}}
   const studio={exportFile:gift=>downloads.push({gift}),wake:noop,play:noop}
   const urls={createObjectURL(file){const k='blob:local'+files.size;files.set(k,file);return k},revokeObjectURL(k){files.delete(k)}}
-  const deps={document,host,studio,URL:urls,location:{search:''},sessionStorage,localStorage,fetch,
+  const GiftCard={looks:{dusk:{name:'Dusk',paper:'#fff',accent:'#000'}},front:async()=>element('canvas'),folded:async()=>element('canvas'),save:async()=>downloads.push({card:true}),print:noop}
+  const deps={GiftCard,navigator:{},document,host,studio,URL:urls,location:{search:''},sessionStorage,localStorage,fetch,
     setTimeout:noop,clearTimeout:noop,GiftVault:vault,FlightLinks:links,render:noop}
   const app=new Function(...Object.keys(deps),raw+'\nreturn GiftCheckout')(...Object.values(deps))
   const get=name=>panel.querySelector(name)
@@ -87,16 +101,19 @@ async function main(){
   assert.match(site,/<footer>.*href="#help"/)
   assert.match(site,/<template id="gift-help">[\s\S]*?href="#restore"/)
   assert.match(store,/path==='restore'/)
-  assert.match(store,/path==='help'/)
-  const {box,key}=await vault.seal(id,await links.encode(gift))
+  for(const page of ['help','refunds','terms'])assert.match(store,new RegExp("'"+page+"'"))
+  assert.match(site,/<footer>.*mailto:support@playyourstory\.org/)
+  assert.match(site,/<template id="refund-policy">/)
+  assert.match(site,/<template id="terms-of-service">/)
+  const sealed=await vault.seal(id,await links.encode(gift)),{box}=sealed
+  key=sealed.key
   const url='https://playyourstory.org/flight#open='+id+'.'+key
   const original={box,key,id,mode:'live',time:123456,started:true}
   const orderStore=()=>new Map([[storageKey,JSON.stringify(original)]])
   const checkout=context({box,storage:orderStore()})
   await checkout.app.history(checkout.panel,'return',id)
   assert.equal(checkout.get('#url').value,url)
-  assert.equal(checkout.get('a').href,url)
-  await checkout.press('.gift-backups','Save link (.txt)')
+  await checkout.press('.gift-backups','Save backup (.txt)')
   await checkout.press('.gift-backups','Download offline game')
   const [{file,name},{gift:offline}]=checkout.downloads
   assert.equal(name,'PlayYourStory-private-link.txt')
@@ -183,12 +200,44 @@ async function main(){
   assert.equal(paused.storage.size,0)
   const review=context({box})
   await review.app.review(review.panel,gift,noop)
-  assert.match(review.get('.gift-hint').textContent,/new purchase/)
+  assert.match(review.get('.gift-hint').textContent,/free for 30 days/)
   assert.deepEqual(review.get('.gift-actions').children.map(x=>x.textContent),['Preview full gift','Unlock gift · $13.99'])
   await review.app.history(review.panel,'return')
   assert.match(review.panel.html,/#restore/)
   assert.match(review.panel.html,/#help/)
   assert(!review.panel.html.includes('#open='))
+  // Free edits. The buyer's code travels, the gift key never does.
+  const secret=vault.secret(),mine={...original,paid:true,edit:secret},month=Math.floor(Date.now()/1000)+20*86400
+  const details={editUntil:month,editsLeft:25}
+  const owner=context({box,secret,details,storage:new Map([[storageKey,JSON.stringify(mine)]])})
+  await owner.app.history(owner.panel,'gifts',id)
+  assert(owner.panel.children.some(part=>part.children?.some(x=>x.textContent==='Choose when it opens')))
+  await owner.press('.gift-backups','Save backup (.txt)')
+  const backupText=await owner.downloads[0].file.text()
+  assert.equal(backupText.split('\n')[0],url)
+  assert(backupText.includes('Edit code: '+secret))
+  const moved=context({box,secret,details})
+  await moved.choose(new File([backupText],'PlayYourStory-private-link.txt'))
+  assert.equal(moved.get('#gift-link').value,url,'The edit code never shows in the link field')
+  await moved.get('#gift-restore').click()
+  assert.equal(JSON.parse(moved.storage.get(storageKey)).edit,secret)
+  const typo={...gift,note:'I still have the swan. Fixed.'}
+  let update
+  const editor=context({box,secret,details,storage:new Map([[storageKey,JSON.stringify(mine)]]),revise:sent=>{update=sent;return Response.json({paid:true,box:sent.box,...details})}})
+  await editor.app.review(editor.panel,typo,noop)
+  assert.deepEqual(editor.get('.gift-actions').children.map(x=>x.textContent),['Preview full gift','Update for free','Make it a separate gift instead'])
+  await editor.press('.gift-actions','Update for free')
+  assert.equal(update.secret,secret)
+  assert(!JSON.stringify(update).includes(key))
+  assert.equal((await links.decode(await vault.open(id,update.box,key))).note,typo.note,'The same link opens the new version')
+  assert.deepEqual(editor.routes,['gifts/'+id])
+  const stranger=context({box,storage:orderStore()})
+  await stranger.app.review(stranger.panel,typo,noop)
+  assert(stranger.get('.gift-actions').children.some(x=>x.textContent==='Unlock gift · $13.99'),'No edit code, no free edit')
+  const sealedGift=context({box,locked:month})
+  await sealedGift.paste(url)
+  assert.match(sealedGift.message(),/sealed until/)
+  assert.equal(sealedGift.storage.size,0)
   const test=context({box,sandbox:true,mode:'test'})
   await test.paste(url)
   assert.equal(JSON.parse(test.storage.get(storageKey)).mode,'test')

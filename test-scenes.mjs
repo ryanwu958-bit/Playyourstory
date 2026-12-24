@@ -445,4 +445,10 @@ assert(!JSON.stringify(db.prepare('SELECT * FROM gift_rate').all()).match(/throt
 assert(validStory(example,136))
 assert(!validStory(example,0))
 assert.equal(storySchema().properties.evidence,undefined)
+// The feeling only comes from a fixed list, and only that sentence is added.
+fixture=[good]
+assert.equal((await send({consent:true,memory,mood:'quiet'}))[0],200)
+assert.match(firstPass.body.instructions,/feel quiet/)
+assert.equal((await send({consent:true,memory,mood:'angry'}))[0],400)
+assert.equal((await send({consent:true,memory,mood:'constructor'}))[0],400)
 console.log('Five passes, opt-in writing, privacy, language, validation, retry, daily and visitor limits passed',requests,'mock calls',Math.round(bytes/requests),'bytes per request')

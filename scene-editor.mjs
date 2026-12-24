@@ -3,7 +3,7 @@ export function createDesigner(){
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],picture=null}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
@@ -13,6 +13,7 @@ export function createDesigner(){
    <button type="button" class="memory-suggest"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 14c0-3-3-3-3-7a6 6 0 0 1 12 0c0 4-3 4-3 7zM8 17h4M9 19h2"/></svg>Suggest details</button>
   </div>
   <div class="priority-detail" aria-live="polite"></div><div class="memory-output"></div>
+  <div class="scene-mood" role="radiogroup" aria-label="How should it feel to play?"><span aria-hidden="true">How should it feel?</span></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
     <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 40 seconds</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
@@ -25,6 +26,17 @@ export function createDesigner(){
    $('.memory-tools').append($('.scene-eta'))
    $('.scene-offer').remove()
   }
+  // One choice about the feeling, instead of a menu of game types.
+  const moods=$('.scene-mood')
+  if(mood){
+   for(const [key,label] of [['','Surprise me'],['playful','Funny'],['lively','Exciting'],['quiet','Quiet']]){
+    const b=document.createElement('button')
+    b.type='button';b.textContent=label;b.setAttribute('role','radio')
+    b.setAttribute('aria-checked',String(mood.get()===key))
+    b.onclick=()=>{if(flight)return;mood.set(key);for(const k of moods.querySelectorAll('button'))k.setAttribute('aria-checked',String(k===b))}
+    moods.append(b)
+   }
+  }else moods.remove()
   const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
   let flight=null,version=0,focus='',asked=0
   const priority=$('.priority-detail')
@@ -174,6 +186,24 @@ export function createDesigner(){
     }
    }
   }
+  // Never leave someone stuck on one memory because a service is busy.
+  function offerReady(){
+   const ready=!trial&&fallback()
+   if(trial){
+    const row=add('div',editor,'','scene-ready')
+    add('span',row,'Meanwhile, see what a finished gift feels like.')
+    const link=add('a',row,'Play the demo');link.href='#demo'
+    return
+   }
+   if(!ready)return
+   editor.replaceChildren()
+   const row=add('div',editor,'','scene-ready')
+   add('strong',row,ready.title)
+   add('span',row,'A ready-made game that fits your words. You can redesign it later.')
+   const use=add('button',row,'Use this for now','green')
+   use.onclick=()=>{if(eligibility()&&!flight)ready.accept()}
+   button.textContent='Try again'
+  }
   const wrong=()=>status.textContent='Start with a memory. A few words about what happened are enough.'
   function drawPlan(plan,token,source){
    const isCurrent=()=>token===version&&eligibility()&&input.value===source
@@ -207,7 +237,7 @@ export function createDesigner(){
    }
    const details=add('details',editor)
    add('summary',details,'Edit the details')
-   const labels={title:'Scene title',place:'Location on the sign',name:'Object label',intro:'Opening',ending:'Ending'}
+   const labels={title:'Title',place:'Place name',name:'Object name',intro:'Before they play',ending:'Highlighted after they win'}
    const fields={}
    for(const key of ['title','place','name','intro','ending']){
     const line=key==='intro'||key==='ending'
@@ -271,7 +301,7 @@ export function createDesigner(){
    const close=add('button',row,'Dismiss','bare')
    close.type='button';close.onclick=()=>{reset();button.focus()}
    button.textContent=label()
-   status.textContent='Preview ready. Choose “Use this game” to save it.'
+   status.textContent='Your game is ready.'
    // Only the two of them can grade this. Ask, and act on the answer.
    const fit=add('div',editor,'','scene-fit')
    fit.setAttribute('role','group');fit.setAttribute('aria-label','Is this the moment?')
@@ -380,6 +410,7 @@ export function createDesigner(){
     if(focus&&memory.includes(focus))payload.focus=focus
     const used=avoid()
     if(used.length)payload.avoid=used
+    if(mood?.get())payload.mood=mood.get()
     // Answering means the memory grew. Pressing the button again does not.
     if(asked&&memory.length>=asked+6)payload.asked=true
    }
@@ -389,6 +420,7 @@ export function createDesigner(){
    const token=version,controller=flight=new AbortController()
    const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
    const timers=[]
+   let stuck=false
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
    const deadline=setTimeout(()=>controller.abort(),design?78000:27000)
    const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
@@ -427,7 +459,7 @@ export function createDesigner(){
       :reason==='visitor'?'Too many requests from this network. '+(when?'Try again at '+when+' local time.':'Try again in 10 minutes.')
       :'The workshop is busy. Please try again later.'
      status.textContent=message+' Your words are unchanged.'
-     if(design){event('scene_fallback');offerSimple(source)}
+     if(design){event('scene_fallback');stuck=true}
      return
     }
     if(response.status===422){
@@ -449,20 +481,21 @@ export function createDesigner(){
     }
     if(!data.plan||!show(data.plan)){
      status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
-     event('scene_fallback');return
+     event('scene_fallback');stuck=true;return
     }
     event('scene_ready')
     drawPlan(data.plan,token,source)
    }catch{
     if(live()){
-     if(design){event('scene_fallback');offerSimple(source)}
-     status.textContent=design?'We couldn’t finish the game. Your words are still here. Please try again.':'Writing help is unavailable right now. Keep editing or try again.'
+     if(design){event('scene_fallback');stuck=true}
+     status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
     clearTimeout(deadline);timers.forEach(clearTimeout);watcher.disconnect()
     if(flight===controller&&token===version){
      if(!design&&status.textContent)recover()
      flight=null;unlock()
+     if(stuck&&!offerSimple(source))offerReady()
     }
    }
   }
@@ -501,21 +534,25 @@ export function createDesigner(){
   // words needs no service, so nobody is stuck on a deadline.
   function offerSimple(source){
    const plan=typeof quietPlan==='function'&&quietPlan(source)
-   if(!plan||!show(plan))return
-   const row=add('div',result,'','memory-options')
+   if(!plan||!show(plan))return false
+   const row=add('div',editor,'','memory-options')
    add('span',row,'Need it now?')
    add('button',row,'Make a simple version','memory-use').onclick=()=>{
     if(flight||!eligibility()||input.value!==source)return
-    result.replaceChildren();status.textContent=''
+    editor.replaceChildren();status.textContent=''
     drawPlan(plan,version,source)
    }
-   add('small',result,'A calm, hold-to-stay scene using only your own words. You can redesign it later.')
+   add('small',editor,'A calm, hold-to-stay scene using only your own words. You can redesign it later.')
+   return true
   }
   const requestDesign=()=>request('design')
   if(!submitButton)button.onclick=requestDesign
   polish.onclick=()=>request('polish')
   suggest.onclick=()=>request('suggest')
   reset.request=requestDesign
+  // Editing help needs words to work on. An empty box shows openers instead.
+  const showTools=()=>{if(!trial&&!submitButton)$('.memory-tools').hidden=!input.value.trim()}
+  input.addEventListener('input',showTools);showTools()
   input.addEventListener('input',reset)
   if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
   return reset
@@ -546,6 +583,15 @@ body #lantern .scene-studio label{display:grid;gap:5px;color:#5a3443;margin:0;fo
 body #lantern .scene-studio details label{margin:9px 0}
 body #lantern .scene-studio :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:vertical;color:#402338;background:#fffdf7;border:1px solid #b99583;border-radius:10px;padding:9px 10px;font:16px/1.35 DM,system-ui,sans-serif}
 body #lantern .scene-studio textarea{min-height:68px}
+.scene-studio .scene-mood{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:2px 0 13px}
+.scene-studio .scene-mood span{font:700 15px/1.3 DM,system-ui,sans-serif;color:#50283e;margin-right:4px;flex-basis:100%}
+.scene-studio .memory-tools[hidden]{display:none!important}
+body #lantern .scene-studio .scene-mood button{min-height:42px;padding:8px 15px;border-radius:21px;border:1.5px solid #dcc0a5;background:#fffdf7;color:#5a2c43;font:700 15px/1.2 DM,system-ui,sans-serif;box-shadow:none}
+body #lantern .scene-studio .scene-mood button[aria-checked=true]{background:#155952;border-color:#155952;color:#fff9e8}
+.scene-studio .scene-ready{display:grid;gap:7px;justify-items:start;padding:13px 15px;border-radius:12px;background:#fff7e4;border:1px solid #e6c9a4;color:#532a3e;font:500 15px/1.4 DM,system-ui,sans-serif}
+.scene-studio .scene-ready strong{font:700 20px/1.2 Story,Georgia,serif}
+.scene-studio .scene-ready a{color:#85344b;font-weight:700}
+#try-one .scene-studio .scene-ready{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:9px}
 #try-one .scene-studio{grid-column:3;padding:4px 0;border:0;border-radius:0;background:none}
 
 #try-one .memory-field .btn{white-space:nowrap;padding-inline:18px}

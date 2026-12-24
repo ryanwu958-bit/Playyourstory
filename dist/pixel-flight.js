@@ -8323,7 +8323,7 @@ const $=id=>document.getElementById('lf-'+id), root=document.getElementById('lan
 const CSS="\n#lantern{--ink:#232340;--rose:#ae3344;--paper:#fff8e9;--muted:#6a5862;--mist:#eee3d4;--mint:#196157;color-scheme:light;isolation:isolate;box-sizing:border-box;background:var(--paper);color:var(--ink);font:16px/1.5 \"Trebuchet MS\",Avenir,system-ui,sans-serif;max-width:1080px;margin:0 auto;overflow:hidden;border-radius:18px;container-type:inline-size;}\n#lantern *{box-sizing:border-box;letter-spacing:normal}\n#lantern :is(h1,h2,h3,p){color:inherit;margin:0;padding:0;overflow-wrap:anywhere}\n#lantern :is(h1,h2,h3,.brand){font-family:Georgia,\"Times New Roman\",serif;font-weight:bold;line-height:1.06;letter-spacing:-.043em;text-wrap:balance}\n#lantern h1{font-size:clamp(38px,7.4cqw,74px)}#lantern h2{font-size:clamp(27px,4.5cqw,44px)}#lantern h3{font-size:23px}\n#lantern :is(button,input,textarea,select){font:inherit;color:inherit;padding:10px 14px;margin:0;border:1.5px solid #e2d3c5;border-radius:13px;min-width:0;background:white}\n#lantern button{cursor:pointer;font-weight:700;font-size:15px;min-height:43px;line-height:1.24;transition:transform .15s,background .15s;border-radius:24px;touch-action:manipulation}\n#lantern button:hover:not(:disabled){transform:translateY(-2px);border-color:#ab8076}\n#lantern button:active:not(:disabled){transform:scale(.96)}\n#lantern :focus-visible{outline:3px solid #269884;outline-offset:2px}\n#lantern button:disabled{opacity:.48;cursor:default}\n#lantern button.hot{color:#fffdf6;background:var(--rose);border-color:var(--rose);box-shadow:0 3px 0 #7a2337;padding:12px 21px}\n#lantern button.green,#lantern button.selected{color:white;background:var(--mint);border-color:var(--mint)}\n#lantern button.bare{background:transparent;color:inherit;border-color:transparent;padding:8px}\n#lantern button.brand{font-size:22px}\n#lantern input:not([type=checkbox]),#lantern textarea,#lantern select{width:100%;min-height:46px;outline-offset:2px;color:var(--ink)}\n#lantern label{display:grid;gap:5px;font-size:15px;font-weight:700;min-width:0}\n#lantern textarea,#lantern input{font-size:16px!important;font-weight:400;resize:vertical;line-height:1.5}\n#lantern canvas{display:block;max-width:100%;width:100%;height:auto}\n#lantern .nav,#lantern .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}\n#lantern .nav{padding:10px 3%;justify-content:space-between;font-size:16px;background:#fff8e9}\n#lantern .trim{height:5px;background:repeating-linear-gradient(120deg,#c64649 0 14px,transparent 14px 24px,#2f6a70 24px 38px,transparent 38px 48px)}\n#lantern .row.spread{justify-content:space-between}\n#lantern .stack{display:grid;gap:16px;align-content:start;min-width:0}\n#lantern .tight{gap:8px}\n#lantern .pad{padding:clamp(18px,4cqw,42px)}\n#lantern .label{font-size:13px;line-height:1.3;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--rose)}\n#lantern .muted{font-size:15px;line-height:1.45;color:var(--muted)}\n#lantern .hero{position:relative;display:grid;align-items:center;background:#181731;min-height:clamp(390px,57cqw,555px);overflow:hidden}\n#lantern .hero canvas{height:100%;object-fit:cover;position:absolute;inset:0;object-position:60% center}\n#lantern .hero:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#141332f5,#1b183880 44%,transparent 70%)}\n#lantern .copy{position:relative;z-index:1;width:68%;padding:5.8%;display:grid;justify-items:start;gap:17px;color:#fff9eb}\n#lantern .copy em{font-family:Georgia,serif;color:#ffcd7f}\n#lantern .copy .label{color:#ffe9af}#lantern .copy p{max-width:310px;font-size:17px;line-height:1.45}\n#lantern .copy button:not(.hot){background:#fff6dc;color:var(--ink);border-color:#fff6dc}\n#lantern .copy button.hot{background:#e24949;border-color:#e24949;box-shadow:0 3px #88283e}\n#lantern .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}\n#lantern .tile{overflow:hidden;border-radius:16px;background:#fffdf7;text-align:left;display:flex;flex-direction:column;align-items:stretch;padding:0;box-shadow:0 3px #ead8c4;font-size:16px}\n#lantern .tile div{padding:11px 12px;display:grid;gap:6px}\n#lantern .tile span{color:var(--muted);font-weight:500;font-size:14px}\n#lantern .tile canvas{aspect-ratio:5/3}\n#lantern .studio{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:25px}\n#lantern .studio.wide{grid-template-columns:1.18fr 1fr}\n#lantern .paper{padding:16px;border:1px solid #ebd5bf;border-radius:18px;background:#fffcf6}\n#lantern .polaroid{background:#fffdf4;padding:10px 10px 16px;box-shadow:1px 4px 13px #542a281a;border-radius:6px;transform:rotate(1deg);display:grid;gap:14px;text-align:center}\n#lantern .polaroid canvas{border-radius:4px}\n#lantern .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}\n#lantern .mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap}\n#lantern .mini button{padding:7px 11px;font-size:14px;min-height:40px}\n#lantern .mini button.swatch{width:42px;height:42px;border:4px solid #fff;border-radius:100%;box-shadow:0 0 0 1px #e4d3bd}\n#lantern .mini button.swatch.chosen{box-shadow:0 0 0 3px var(--ink)}\n#lantern .station{background:#faf0df;justify-content:space-evenly;padding:9px 3%;gap:4px}\n#lantern .station button{font-size:14px;padding:6px 10px}\n#lantern .writing{font:20px/1.48 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}\n#lantern .linepaper{background:repeating-linear-gradient(white 0 31px,#e0edea 31px 32px);font:19px/32px Georgia,serif!important;padding:7px 14px!important}\n#lantern button.option{border-radius:14px;text-align:left;padding:12px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}\n#lantern button.option i{font-size:27px;font-style:normal}#lantern button.option small{display:block;font-size:14px;font-weight:400;line-height:1.4;margin-top:4px;color:#755964}\n#lantern .option.selected small{color:#e1f8ee}\n#lantern .press{height:8px;border-radius:10px;background:#f2dfc2;overflow:hidden}#lantern .press b{background:#d44644;display:block;height:100%;animation:sorter .8s ease-out}\n@keyframes sorter{from{width:0}to{width:100%}}\n#lantern .flight{background:#15162f;color:#fff6dc;padding:0 0 18px}\n#lantern .flight .label{color:#ffd484}\n#lantern .flight .muted{color:#dfdaeb}\n#lantern .flight .frame{position:relative;overflow:hidden;background:#1d1d3c}\n#lantern .flight .cap{padding:14px 18px;align-items:center}\n#lantern .flight .playbox{max-width:800px;margin:auto}\n#lantern .flight button{background:#302e4d;border-color:#534c6c;color:paper;color:#fff6dc}\n#lantern .flight button.hot{color:#3e1d28;background:#ffd475;border-color:#ffd475;box-shadow:0 3px #ae663d}\n#lantern .flight button.selected{background:#8bfae1;color:#20243c}\n#lantern .hud{background:#292541;padding:10px 16px;font-weight:bold;font-size:16px;min-height:45px;text-align:center;color:#ffdf91}\n#lantern .trail{display:flex;align-items:center;gap:6px}\n#lantern .trail i{height:12px;width:12px;border-radius:50%;background:#625c72;border:2px solid #faf2d844}\n#lantern .trail i.lit{background:#ffc654;box-shadow:0 0 14px #ffc65477}\n#lantern .letter{color:var(--ink);background:#fffbeb;border-radius:5px;box-shadow:0 6px 0 #dbc2a3;transform:rotate(-.6deg);padding:clamp(18px,4cqw,48px);margin:6px 5% 18px}\n#lantern .flight .letter .muted{color:var(--muted)}#lantern .letter .label{color:var(--rose)}\n#lantern .notice{color:#aa2943;font-weight:600}\n#lantern .gold{color:#ffd371}\n#lantern .enter{animation:pageIn .34s ease-out}\n@keyframes pageIn{from{opacity:.45;transform:translateY(6px)}}\n@container(max-width:740px){#lantern .studio,#lantern .studio.wide{grid-template-columns:minmax(0,1fr);gap:18px}#lantern .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#lantern .polaroid{max-width:420px;margin:auto;width:100%}#lantern .station button{padding:7px 9px}#lantern .copy{width:73%}}\n@container(max-width:580px){#lantern .hero{min-height:0;padding-top:59%}#lantern .hero canvas{height:auto;object-fit:contain}#lantern .hero:after{background:linear-gradient(0deg,#181731 0%,#181731 48%,transparent 72%)}#lantern .copy{width:100%;margin-top:-9%;padding-top:0;gap:14px}#lantern .copy h1{font-size:clamp(35px,9.6cqw,55px)}#lantern .copy p{font-size:16px}#lantern .nav{padding:8px 9px;gap:2px}#lantern button.brand{font-size:19px;padding:5px}#lantern .row{gap:7px}#lantern .nav button{font-size:14px;padding:8px}#lantern .tile div{padding:10px}#lantern .flight .cap{padding:11px 12px}#lantern .tiles{gap:10px}#lantern .flight h2{font-size:24px}#lantern .flight .row button{font-size:14px;padding:9px 10px}#lantern .nav .more{display:none}}\n@media(prefers-reduced-motion:reduce){#lantern *{animation:none!important;transition:none!important}}\n";
 const PIXEL_CSS="\nbody:is(.flying,.for-recipient),body:has(#lantern .flight){margin:0;background:#ffc795}\nbody #lantern:has(.flight),body #lantern:has(.delivery){max-width:none;overflow:visible;container-type:normal;border-radius:0;background:#ffd2aa;box-shadow:none}\nbody #lantern .enter:has(.flight),body #lantern .enter:has(.delivery){animation:none;transform:none;overflow:visible}\nbody #lantern canvas,canvas[data-cover]{image-rendering:pixelated}body #lantern #lf-world,body #lantern canvas[data-cover],body canvas[data-cover]{image-rendering:auto}\nbody #lantern .flight{\n --wine:#572a40;--edge:#662a40;--coral:#c5354f;--sheet:#fff6df;--rule:#e8bb82;--shade:#58213752;\n min-height:100svh;padding:0;position:relative;isolation:isolate;background:transparent;color:#50283e;display:grid;align-items:center\n}\nbody #lantern .flight:before,body #lantern .delivery:before{\n content:'';position:fixed;inset:0;z-index:-3;background:#ecc1bf var(--sky) center/cover no-repeat;image-rendering:pixelated\n}\nbody #lantern .moments #lf-panel:has(.postcard-scene) .postcard-scene{transform:none;margin-inline:0}body #lantern .flight:is(.intro,.playing):before{inset:-14px;filter:saturate(.82) blur(6px);image-rendering:auto}\nbody #lantern .flight:is(.intro,.playing):after{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(125deg,#22132d9c,#5f264454 50%,#1c183363),linear-gradient(to bottom,#251b4763,transparent 43%,#26173237 76%,#34173b66);pointer-events:none}\nbody #lantern .flight .playbox{width:min(calc(100% - 8vw),max(1000px,calc((100svh - 210px)*1.66 + 355px)),1460px);max-width:none;padding:30px 0;margin:auto;display:grid;gap:0 34px;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,390px);grid-template-rows:auto 1fr auto;align-items:center}\nbody #lantern .flight .row.cap{grid-column:1/-1;z-index:2;min-width:0;display:flex;justify-content:space-between;padding:0 0 20px;gap:14px;align-items:center;flex-wrap:nowrap;text-align:left}\nbody #lantern .flight .row.cap>.stack{flex:1;gap:5px;align-content:center;justify-items:start}\nbody #lantern .flight .cap .label{font:700 12px/1.3 DM,system-ui,sans-serif;letter-spacing:.14em;color:#a02b3b}\nbody #lantern .flight .row.cap .label{color:#723444;background:#ffecb9;padding:4px 10px 4px 12px;box-shadow:0 2px 0 #8f3f55;clip-path:polygon(0 0,100% 0,calc(100% - 5px) 50%,100% 100%,0 100%)}\nbody #lantern .flight h2{font:700 clamp(31px,3.5vw,58px)/1.12 Story,Georgia,serif;letter-spacing:-.045em;text-shadow:0 3px #612841,0 0 9px #4c1e42,2px 1px #74354e,-1px -1px #542441;color:#fffbe5;text-wrap:balance}\nbody #lantern .flight .cap>.mini{margin-left:auto;gap:10px;justify-content:flex-end;max-width:48%}\nbody #lantern .flight .cap .trail{gap:0;display:flex;filter:drop-shadow(0 2px 1px #4f154622)}\nbody #lantern canvas.signal{width:32px;height:49px;max-width:none}\nbody #lantern .flight .frame,body #lantern .flight .frame:has(+.hud){width:100%;grid-area:2/1;align-self:end;border-radius:5px 5px 0 0;border:4px solid var(--wine);box-shadow:0 0 0 5px #fff5d6,0 0 0 8px var(--edge),0 8px 0 8px #8f464d,0 20px 26px #49153355;background:#ffc8a5;overflow:hidden}\nbody #lantern .flight .frame canvas{aspect-ratio:5/3;position:relative;z-index:0}\nbody #lantern .flight .hud{grid-area:3/1;align-self:start;color:#632944;background:#fff0c8;font:700 15px/1.35 DM,system-ui,sans-serif;padding:11px 12px 10px;border-radius:0 0 4px 4px;box-shadow:0 0 0 5px #fff5d6,0 0 0 8px var(--edge),0 6px 0 8px #92404b,0 16px 28px #49153342;z-index:1;min-height:42px;overflow-wrap:anywhere}\nbody #lantern .flight .frame:has(+.hud){border-bottom:0}\nbody #lantern .flight .hud:before,body #lantern .flight .hud:after{content:'\u2726';color:#d68637;margin:0 .7em}\nbody #lantern .flight .stack.cap{position:relative;grid-area:2/2/4/3;align-self:center;background:var(--sheet);display:flex;flex-direction:column;align-items:stretch;gap:15px;padding:clamp(19px,2vw,29px);color:var(--wine);border-radius:5px;box-shadow:inset 0 0 0 2px #ffd38d,0 0 0 4px #fff7dd,0 0 0 7px var(--edge),0 7px 0 7px #a94b4a,0 21px 30px #4b163e60;animation:unfold .42s cubic-bezier(.23,.94,.36,1.16) both;font:16px/1.5 DM,system-ui,sans-serif;text-align:left}\nbody #lantern .flight .stack.cap>.row:last-child{padding-top:15px;border-top:2px dashed var(--rule);display:flex;gap:12px;align-items:center}\nbody #lantern .flight .stack.cap .row .row{gap:11px}\nbody #lantern .flight .cap .muted{color:#7b4a52;font-size:14px}\nbody #lantern .flight p.gold{color:#a83147;font-weight:700;font-size:15px;line-height:1.46}\nbody #lantern .flight .writing{color:var(--wine);font:20px/1.42 Georgia,serif}\nbody #lantern .flight.intro .stack.cap>.writing{font:700 clamp(19px,1.6vw,25px)/1.26 Story,Georgia,serif;letter-spacing:-.026em}\nbody #lantern .flight .cap summary{font-size:15px;color:#a13743;font-weight:700}\nbody #lantern .flight .cap details[open] summary{margin-bottom:6px}\nbody #lantern .flight .cap button,body #lantern .delivery .copy button{\n color:#613142;line-height:1.19;background:#fff2cf;border:2px solid #6a3041;border-radius:6px;box-shadow:inset 0 3px #fffbee,inset 0 -3px #f0c290,0 3px 0 #6a3041;min-height:42px;font:700 15px/1.24 DM,system-ui,sans-serif;padding:10px 15px;position:relative;transition:transform .15s,filter .15s\n}\nbody #lantern .flight .row.cap button{font-size:14px;min-height:40px;padding:9px 14px}\nbody #lantern .flight .cap button.hot,body #lantern .delivery .copy button.hot{color:#fffdee;background:#c12b46;border-color:#641c37;box-shadow:inset 0 3px #ff7580,inset 0 -4px #9c1b3b,0 3px 0 #5c1d37;padding:12px 19px;font-size:16px;text-shadow:0 1px 0 #8b1e39}\nbody #lantern .flight .cap button.hot:after,body #lantern .delivery .copy button.hot:after{content:'';display:inline-block;border:5px solid transparent;border-left:7px solid currentColor;border-right:0;margin-left:11px}\nbody #lantern .flight .cap button.selected{background:#24705e;box-shadow:inset 0 3px #69ad83,inset 0 -4px #145451,0 3px 0 #5c1d37;color:white}\nbody #lantern .flight .cap button:hover,body #lantern .delivery .copy button:hover{transform:translateY(-2px);filter:brightness(1.05)}\nbody #lantern .flight .cap button:active,body #lantern .delivery .copy button:active{transform:translateY(2px)}\nbody #lantern .flight .stack.cap button.bare{background:none;border-color:transparent;box-shadow:none;color:#8c3242;text-decoration:underline;text-underline-offset:3px;padding:6px}\nbody #lantern .flight.playing #lf-goal{font:700 clamp(17px,1.45vw,21px)/1.45 DM,system-ui,sans-serif}\nbody #lantern .flight.playing .stack.cap>.row>.mini{max-width:none;display:grid;grid-template-columns:1fr 1fr;width:100%;gap:11px}\nbody #lantern .flight.playing .stack.cap button{font-size:14px;padding:10px 8px}\nbody #lantern .flight .stamp{display:flex;align-items:center;gap:11px;font:700 12px/1.3 DM,system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#a22e43}\nbody #lantern .flight .stamp canvas,body #lantern canvas.token{height:54px;width:54px;background:#ffe4a9;border:2px solid #c67e59;outline:2px dashed #b5614b;outline-offset:2px;transform:rotate(-5deg);flex:none;padding:5px}\nbody #lantern .flight .stamp:after{content:'';height:2px;background:#e6bd83;flex:auto}\nbody #lantern .flight:is(.voyage,.arrival,.memory,.letterview){align-items:stretch}\nbody #lantern .flight:is(.voyage,.arrival,.memory,.letterview) .playbox{width:100%;margin:0;padding:clamp(20px,3.5vh,46px) clamp(28px,4vw,78px) clamp(30px,4.5vh,63px);grid-template-columns:1fr;grid-template-rows:auto 1fr auto;min-height:100svh;align-items:start;gap:0}\nbody #lantern .flight:is(.voyage,.arrival,.memory,.letterview) .row.cap{padding:0 0 12px;align-self:start}\nbody #lantern .flight:is(.voyage,.arrival,.memory,.letterview) .frame{position:fixed;inset:0;width:100%;height:100%;grid-area:auto;border:0;border-radius:0;box-shadow:none;z-index:-1;background:transparent}\nbody #lantern .flight:is(.voyage,.arrival,.memory,.letterview) .frame canvas{width:100%;height:100%;aspect-ratio:auto;object-fit:fill}\nbody #lantern .flight:is(.voyage,.arrival) .stack.cap{grid-area:3/1;justify-self:center;width:min(910px,87vw);display:grid;grid-template-columns:1fr auto;gap:3px 22px;align-items:center;padding:18px 27px;align-self:end}\nbody #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child{grid-column:2;grid-row:1/4;align-self:center;padding:0;border:none;display:grid;gap:4px;justify-items:center}\nbody #lantern .flight:is(.voyage,.arrival) .writing{font-size:clamp(18px,1.5vw,22px);line-height:1.35}\nbody #lantern .flight #lf-cue{font-weight:700;text-align:center;font-size:13px;color:#9b3340}\nbody #lantern .flight #lf-cue:empty{display:none}\nbody #lantern .flight:is(.memory,.letterview) .stack.cap{grid-area:2/1/4;justify-self:end;width:min(49%,630px);padding:34px clamp(24px,3vw,48px) 27px;align-self:center;gap:22px;margin:18px min(2vw,30px) 0 0;--sheet:#fff8e7;background:linear-gradient(135deg,#ffefcc66,transparent 42%),var(--sheet);animation:postcardArrival .52s cubic-bezier(.21,.85,.3,1.06) both}\nbody #lantern .flight:is(.memory,.letterview) .stack.cap:before{content:'';position:absolute;top:6px;left:6px;right:6px;height:10px;background:repeating-linear-gradient(-49deg,#ba4055 0 13px,transparent 13px 23px,#508890 23px 36px,transparent 36px 46px)}\nbody #lantern .flight .letter{border-radius:0;background:transparent;box-shadow:none;padding:0;margin:0;gap:14px}\nbody #lantern .flight .letter .writing{font:clamp(18px,1.45vw,23px)/1.62 Georgia,serif;color:#492337}\nbody #lantern .flight .letter h3,body #lantern .flight.memory .stack.cap>p.gold{font:700 clamp(25px,2.4vw,36px)/1.12 Postscript,'Bradley Hand',cursive;color:#b93648;letter-spacing:0}\nbody #lantern .flight .letter .row{gap:15px}\nbody #lantern .flight .letter h3{text-align:right}\nbody #lantern .flight .paper{background:#fff0cf;border:1px solid #edcca2;border-radius:6px;padding:12px 16px}\nbody #lantern .flight .paper summary{display:flex;align-items:center;gap:10px}\nbody #lantern .flight .paper summary:after{content:'+';margin-left:auto}\nbody #lantern .flight .paper[open] summary:after{content:'\u2212'}\nbody #lantern .flight .paper summary canvas{width:26px;height:26px;flex:none}\nbody #lantern .flight .paper .writing{font-size:17px}\nbody #lantern .flight .letterview .stack{gap:12px}\nbody #lantern .delivery.hero{width:100%;max-width:none;border-radius:0;min-height:100svh;isolation:isolate;padding:0;background:#edba9f;box-shadow:none}\nbody #lantern .delivery.hero canvas{height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}\nbody #lantern .delivery.hero:after{display:none}\nbody #lantern .delivery .copy{position:relative;width:min(40vw,485px);margin:10vh 0 10vh 8vw;padding:35px 39px;text-align:left;z-index:1;gap:17px;background:#fff3d9;border-radius:4px;color:#552939;box-shadow:0 0 0 4px #ffdc99,0 0 0 7px #65253c,0 8px 0 8px #ab4c4b}\nbody #lantern .delivery .copy .label,body #lantern .delivery .copy em{color:#b02b46}\nbody #lantern .delivery .copy p{color:#673943;font:20px/1.45 Georgia,serif}\nbody #lantern .delivery .copy h1{font:700 clamp(38px,4.25vw,74px)/1.08 Story,Georgia,serif}\nbody #lantern .match-scene{position:relative;isolation:isolate;display:grid;min-height:264px;place-items:center;align-content:center;gap:15px;text-align:center;overflow:hidden;background:#66385c var(--matchscene) center/cover;image-rendering:pixelated}\nbody #lantern .match-scene:before{position:absolute;content:'';inset:0;z-index:-1;background:#45224769}\nbody #lantern .match-scene .label,body #lantern .match-scene h3{color:ivory;text-shadow:1px 2px #561d47}\nbody #lantern .match-scene canvas{width:76px;height:76px;background:#ffecb7;padding:6px;box-shadow:0 0 0 3px #fff0bc,0 0 0 6px #592642;animation:spinPost .25s ease-out infinite alternate}\n@keyframes spinPost{to{transform:rotate(6deg) translateY(-3px)}}\n@keyframes unfold{from{opacity:.15}to{opacity:1}}\n@keyframes postcardArrival{from{opacity:.18}to{opacity:1}}\n@media(max-width:960px){\n body #lantern .flight:is(.intro,.playing) .playbox{width:min(91vw,calc(135svh - 191px),780px);min-width:min(91vw,520px);display:flex;flex-direction:column;gap:0;padding:19px 0 26px;align-items:stretch}\n body #lantern .flight:is(.intro,.playing) .stack.cap{width:100%;margin-top:29px;gap:9px;padding:17px 19px}\n body #lantern .flight.playing .stack.cap>.row>.mini{display:flex;width:auto;flex:1 1 auto;justify-content:start;gap:8px}\n body #lantern .flight.playing .stack.cap button{padding:7px 9px;font-size:13px;min-height:38px}\n body #lantern .flight .stack.cap>.row:last-child{padding-top:10px;gap:9px}\n body #lantern .flight .stack.cap>.row:last-child>.row{gap:10px}\n body #lantern .flight .cap .stamp{display:none}\n body #lantern .flight .hud{font-size:14px;padding:8px;min-height:36px}\n body #lantern .flight .hud:before,body #lantern .flight .hud:after{display:none}\n}\n@media(max-aspect-ratio:114/100){\n body #lantern .flight:is(.memory,.letterview) .playbox{grid-template-rows:auto 1fr;align-content:start}\n body #lantern .flight:is(.memory,.letterview) .stack.cap{width:min(99%,690px);justify-self:center;align-self:start;margin:0;padding:28px 21px 20px;gap:13px}\n body #lantern .flight:is(.memory,.letterview) .row.cap{min-height:49svh;align-items:start}\n body #lantern .flight:is(.memory,.letterview) .frame canvas{position:fixed}\n body #lantern .delivery.hero{display:flex;align-items:flex-end}\n body #lantern .delivery .copy{width:min(86vw,550px);margin:46svh auto 5vh;padding:23px;gap:12px}\n body #lantern .delivery.hero canvas{object-position:70% center}\n}\n@media(max-width:650px){\n body #lantern .flight .row.cap{gap:8px;align-items:start;padding-bottom:20px}\n body #lantern .flight .row.cap h2{font-size:clamp(22px,6vw,30px)}\n body #lantern .flight .cap .label{font-size:10px;letter-spacing:.075em;max-width:100%}\n body #lantern .flight .cap>.mini{gap:6px;max-width:46%;width:auto;margin:0;align-items:start;justify-content:flex-end}\n body #lantern .flight .row.cap button{font-size:12px;min-height:36px;padding:7px 8px}\n body #lantern .flight .cap .trail{width:100%;justify-content:end}\n body #lantern canvas.signal{height:31px;width:22px}\n body #lantern .flight:is(.voyage,.memory,.arrival,.letterview) .playbox{padding:19px 18px 25px}\n body #lantern .flight:is(.voyage,.arrival) .stack.cap{display:flex;width:100%;gap:9px;padding:15px 17px}\n body #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child{display:flex;justify-content:space-between;align-self:stretch;gap:8px}\n body #lantern .flight:is(.voyage,.arrival) .stack.cap>.row:last-child button{margin-left:auto;padding:10px;font-size:14px}\n body #lantern .flight #lf-cue{font-size:12px;flex:1;text-align:left}\n body #lantern .flight.intro .stack.cap{font-size:15px}\n body #lantern .flight .cap button,body #lantern .flight .cap button.hot{padding:10px 12px;font-size:14px}\n body #lantern .flight .stack.cap button.bare{padding:7px 1px;font-size:13px}\n body #lantern .flight .stack.cap .row{gap:7px}\n body #lantern .flight .letter .writing{font-size:17px}\n body #lantern .flight .stack.cap p.gold{font-size:14px}\n body #lantern .flight.memory .stack.cap p.gold{font-size:25px}\n body #lantern .flight .stack.cap>.row:last-child{flex-wrap:wrap}\n body #lantern .flight .stack.cap .row>.row{flex-wrap:wrap}\n body #lantern .flight .cap .row>.mini{max-width:none}\n body #lantern .flight .cap .row>.mini button{flex:1 1 auto}\n body #lantern .flight .frame+div.hud{font-size:13px}\n}\n@media(prefers-reduced-motion:reduce){body #lantern *,body #lantern *:before{animation:none!important;transition:none!important}}\nbody #lantern .flight .hud{width:100%}\nbody #lantern .flight .stack.cap :is(.row,.writing,.gold,.muted){min-width:0;overflow-wrap:anywhere}\nbody #lantern .flight .letter .row>.label{max-width:calc(100% - 72px);overflow-wrap:anywhere}\nbody #lantern .flight .row.cap .label{max-width:100%;overflow-wrap:anywhere}\nbody #lantern .flight .letter .row>.label,body #lantern .flight .letter h3{text-wrap:pretty}\n@media(max-width:650px){\n body #lantern .flight .stack.cap .row:last-child>.row{flex:1 0 auto;max-width:100%}\n body #lantern .flight.intro .stack.cap>.row>.row{gap:9px}\n body #lantern .flight .stack.cap .row>.row>button{flex:1}\n body #lantern .flight.playing .stack.cap .mini button{flex:1 1 19%}\n body #lantern .flight .cap .trail{height:33px}\n body #lantern .flight .row.cap>.stack{flex:auto}\n}\n";
 const PI=Math.PI,{sin,cos,abs,floor,pow,max,min,round,sqrt}=Math,cap=(v,z=0,h=1)=>min(h,max(z,v)),mix=(a,b,v)=>a+(b-a)*v,smooth=t=>(t=cap(t),t*t*(3-2*t)),ease=t=>1-(1-cap(t))**3;
-const ink='#221e39', paper='#fff4d7',red='#f4504f',gold='#ffd069',aqua='#8df6cf',places=['Snowfall Village','Sakura Bay','Paris','Singapore','Alpine Lake','Firefly Hill'], coats=['#f35650','#29a99d','#b283fa','#ec9a25','#4b86db'], skins=['#ffdfb4','#efb182','#ca8359','#a55e41','#754332'];
+const ink='#221e39', paper='#fff4d7',red='#f4504f',gold='#ffd069',aqua='#8df6cf',places=['Snowfall Village','Sakura Bay','Paris','Singapore','Alpine Lake','Firefly Hill'], coats=['#f35650','#29a99d','#b283fa','#ec9a25','#4b86db','#4d4a5e','#f3e3c3','#4f9a55','#f58bb0'], skins=['#ffdfb4','#efb182','#ca8359','#a55e41','#754332','#ffeedb','#dea06c','#53302a'];
 const str=x=>String(x??''),esc=x=>str(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(i,s)=>{let n=sin(i*185.2+s*75.31)*45672;return n-floor(n)};
 const newMoment=()=>({body:'',place:'',id:-1,fixed:false,feel:-1}),blank=()=>({to:'',from:'',pet:0,suit:0,tone:0,place:0,item:0,joke:'',note:'',stops:[newMoment(),newMoment(),newMoment()]});
@@ -8334,16 +8334,21 @@ const charms=['⭐','🍪','🧋','🌷','🍓','🎾','🧸'],charmLabels=['Sta
 function standardCrew(gift){
  return [0,0,0,0,0, (gift.suit+2)%5,(gift.tone+1)%5, 1,1,0,0,0, 0]
 }
+// Slots 13 and 14 hold each person's facial detail. Gifts made before faces
+// were added have 13 slots and always keep the characters they were sent with.
+const crewLimits=[7,14,10,5,6, 9,8, 7,14,10,5,6, 6, 6,6]
 function validCrew(row){
- const limits=[5,8,7,4,6, 5,5, 5,8,7,4,6, 6]
- return Array.isArray(row)&&row.length===limits.length&&limits.every((limit,i)=>Number.isInteger(row[i])&&row[i]>=0&&row[i]<limit)
+ return Array.isArray(row)&&(row.length===13||row.length===15)&&row.every((v,i)=>Number.isInteger(v)&&v>=0&&v<crewLimits[i])
 }
 function uniformFor(gift,other){
  const row=gift.crew||standardCrew(gift),i=other?7:0
  return {suit:other?row[5]:gift.suit,tone:other?row[6]:gift.tone,
-  hat:row[i],cut:row[i+1],dye:row[i+2],specs:row[i+3],scarf:row[i+4]}
+  hat:row[i],cut:row[i+1],dye:row[i+2],specs:row[i+3],scarf:row[i+4],face:row[other?14:13]||0}
 }
-let draft=blank(),d=draft,saved=false,storeKey='lantern.flight.3',giftOnly=!!payload;
+// New drafts open somewhere that suits the month. A saved draft keeps its place.
+const homePlace=!payload&&site&&typeof document!=='undefined'&&['valentine','everyday'].includes(document.documentElement?.dataset?.season)?1:0
+const fresh=()=>({...blank(),place:homePlace})
+let draft=fresh(),d=draft,saved=false,storeKey='lantern.flight.3',giftOnly=!!payload;
 // Track the exact bytes this tab loaded or last saved. A stale writer may
 // keep working locally, but never silently restores a photo another tab removed.
 let savedCopy=null,writeProblem='',dirtyHere=false,retaining=false
@@ -8853,14 +8858,23 @@ const castSprites=(()=>{
   denim=['#1a1540','#2a2659','#3b3b78','#525a9c','#7d8cc4','#b4c8ea'],
   brass=['#592033','#a4512f','#d98a35','#ffc04c','#ffe588','#fffbd8'],
   ice=['#1b2a5e','#24508c','#2f86b8','#57c4dd','#a9f5ee','#ffffff']
- const suits=[rose,teal,violet,amber,blue]
- const collars=[teal,cherry,rose,leaf,coral],scarves=[null,teal,cherry,amber,violet,blue]
+ // Slots after the first five came with the photo matcher. Older gifts only
+ // hold the first five, so the order here never changes.
+ const coal=['#15122a','#2a2640','#3f3b57','#5c5876','#8f8ca9','#c9c6dc'],
+  oat=['#6b4636','#a5795a','#cfa67c','#ecd3a8','#fbeccb','#ffffff'],
+  forest=['#12312e','#1f5040','#347a4c','#52a05a','#9bd884','#e4f8b8'],
+  blush=['#5c1f45','#a03a6c','#cf5f92','#f58bb0','#ffbfd2','#ffeaf0']
+ const suits=[rose,teal,violet,amber,blue,coal,oat,forest,blush]
+ const collars=[teal,cherry,rose,leaf,coral,cherry,teal,amber,blue],scarves=[null,teal,cherry,amber,violet,blue]
  const skins=[
   ['#8d3f4c','#dd7c66','#f3a583','#ffd1a6','#ffe7c6','#ff8f8a'],
   ['#7d3541','#c8674f','#e29065','#fabb84','#ffd9a8','#f87468'],
   ['#64283a','#9c4c41','#bd6d4b','#dc9462','#f3b783','#e8655a'],
   ['#4d1f33','#7a3c3b','#975244','#b6704d','#d39266','#d9574f'],
-  ['#361628','#552b34','#6e3c3a','#8a5342','#aa7357','#c44f4d']]
+  ['#361628','#552b34','#6e3c3a','#8a5342','#aa7357','#c44f4d'],
+  ['#96505a','#e2957f','#f7b99c','#ffe3c9','#fff3e2','#ff9aa0'],
+  ['#70303c','#b35d47','#cf8056','#eba873','#fdcb98','#ee7460'],
+  ['#250f20','#3d1f2b','#512a2f','#683b34','#875345','#b04446']]
  const dyes=[
   ['#2b1330','#46243f','#643849','#8a5257','#c88672','#f0b98f'],
   ['#130f2b','#211b40','#322b56','#4a4478','#7f7cb0','#b9bfe2'],
@@ -8868,7 +8882,10 @@ const castSprites=(()=>{
   ['#4e1a28','#8c332f','#c4522f','#f0803a','#ffb657','#ffe59a'],
   ['#6b3527','#a8602f','#d9953f','#f7c55e','#ffe795','#fffbd6'],
   ['#4a4068','#7a7098','#aba2bd','#ddd2dc','#fbf3ea','#ffffff'],
-  ['#4d1546','#852a62','#b84482','#ec6e9c','#ffa7ba','#ffdcd6']]
+  ['#4d1546','#852a62','#b84482','#ec6e9c','#ffa7ba','#ffdcd6'],
+  ['#3a101f','#611b2c','#8a2c30','#b2453a','#dc7450','#ffae7c'],
+  ['#7a5f4a','#b0936c','#d9c094','#f2e2b8','#fff5da','#ffffff'],
+  ['#161f52','#26407f','#3b67b5','#5f97e0','#9cccf8','#dff3ff']]
 
  const md=(v,n)=>((v%n)+n)%n
  const EYE='#2a1238',LASH='#3a1838'
@@ -8970,6 +8987,7 @@ const castSprites=(()=>{
  function backHair(st,hx,hy,sway){
   const h=dyes[st.dye]
   // Long hair reads as a few broad ribbons, lit on the left of each one.
+  if(st.hat===6)return
   const ribbon=(n,shift=0)=>(x,y,u,v)=>{const w=md(x+round(sin((y+shift)*.32)*1.6)+90,n);return v>.78?1:u>.72?1:w===0?1:w===1?4:w<n-1?3:2}
   if(st.cut===1){ // long, loose waves
    poly(hx-13,hy-6,hx+10,hy-6,hx+13,hy+6,hx+12,hy+14,hx+8,hy+17,hx+3,hy+14,hx-4,hy+19,hx-7-sway,hy+17,hx-11-sway,hy+22,hx-16-sway,hy+17,hx-15,hy+8)
@@ -8989,6 +9007,24 @@ const castSprites=(()=>{
     for(let i=0;i<4;i++){oval(X-(q<0?sway*i*.4:0)+(i%2?.8:-.8),hy+7+i*4,3.4,2.8);ink(h,(x,y,u,v)=>u<-.1&&v<.2?4:v>.5?1:3)}
     box(X-2-(q<0?round(sway*1.4):0),hy+21,4,2);ink(suits[st.suit],()=>4)
     oval(X-(q<0?sway*1.6:0),hy+25,2,2.2);ink(h,()=>3)
+   }
+  }else if(st.cut===8){ // long and straight, cut to one length
+   poly(hx-13,hy-6,hx+11,hy-6,hx+14,hy+4,hx+14,hy+18,hx+9,hy+19,hx-8-sway,hy+20,hx-16-sway,hy+20,hx-15,hy+4)
+   ink(h,(x,y,u,v)=>{const w=md(x+90,5);return v>.84?1:u>.76?1:w===0?2:w===1&&v<.4?4:3})
+  }else if(st.cut===9){ // bun: up high, or at the nape under a hat
+   const high=st.hat>=2&&st.hat<5&&st.hat!==4,X=high?hx-5:hx-15,Y=high?hy-20:hy+7
+   oval(X,Y,6.2,5.6);ink(h,(x,y,u,v)=>{const w=md(x-X+(y-Y)*2+60,5);return u+v<-.7?5:v>.55?2:w===0?2:u+v<.1?4:3})
+   box(X-3,Y+(high?4:-1),high?7:1,high?2:4);ink(suits[st.suit],()=>4)
+  }else if(st.cut===12){ // a full round afro behind the face
+   if(st.hat>=2&&st.hat<5){oval(hx,hy-5,19,17.5)}else for(const [x,y,r] of [[-14,3,6.4],[14,3,6],[-12,9,4.6],[13,8,4.2]])oval(hx+x,hy+y,r,r)
+   ink(h,(x,y,u,v)=>{ // small round clumps, brighter toward the lamp
+    const row=floor((y+200)/4),a=md(x+row%2*3+200,6),b=md(y+200,4),q=u*.7+v*.8
+    return b===3||a===5?(q>.3?1:2):a<2&&b<2?(q<-.35?5:q<.25?4:3):q>.62?2:3})
+  }else if(st.cut===13){ // pigtails, tied low over each ear
+   for(const q of [-1,1]){
+    const X=hx+q*15,k=q<0?sway:0
+    poly(X-3*q,hy+1,X+3*q-k,hy,X+7*q-k,hy+7,X+6*q-k*1.5,hy+15,X+1*q-k*1.5,hy+19,X-2*q-k,hy+13,X-3*q,hy+7);ink(h,(x,y,u,v)=>v>.6?2:u<-.1&&v<.3?4:3)
+    box(X-3,hy+1,4,4);ink(suits[st.suit],(x,y,u,v)=>u+v<0?5:3)
    }
   }
  }
@@ -9022,15 +9058,40 @@ const castSprites=(()=>{
    }
   }
   if(mood!==2){const h=dyes[st.dye][st.dye===5?1:0];for(const a of [-3,7]){dab(X+a,Y-3,h);dab(X+a+1,Y-4,h);dab(X+a+2,Y-4,h)}}
+  if(st.face)facial(st,X,Y)
   // Mouth. A grin has teeth and a tongue. A hop is a small round o.
   if(mood===2)stamp(X+1,Y+7,['kkkkk','kwwwk','krrpk','.kkk.'],{k:'#6d1f3a',w:'#fffbe8',r:'#c33a4d',p:'#ff8c86'})
   else if(mood===4)stamp(X+1,Y+7,['.kkk.','.krk.','..k..'],{k:'#6d1f3a',r:'#d9606a'})
   else if(mood===3)stamp(X+2,Y+7,['kkk','krk','kpk','.k.'],{k:'#6d1f3a',r:'#8f2a45',p:'#ff7f7c'})
   else stamp(X+1,Y+7,['k...k','.kkk.'],{k:s[0]})
  }
+ // One small detail on the lower face, drawn before the mouth.
+ function facial(st,X,Y){
+  const s=skins[st.tone],h=dyes[st.dye],kind=st.face
+  if(kind===1){for(const [a,b] of [[-6,4],[-3,5],[-5,6],[7,4],[10,5],[8,6],[1,4]])dab(X+a,Y+b,s[1])}
+  else if(kind===2){
+   for(let b=5;b<12;b++)for(let a=-10;a<12;a++)if((b>8||a<-7||a>10)&&md(a+b*3,2)===0&&((a-1)/11)**2+((b-6)/6)**2<.9)dab(X+a,Y+b,s[2])
+  }else{
+   if(kind===4){
+    pebble(X,Y+1,12,11,2.5);oval(X+1,Y+7,11.6,6.4)
+    list=list.filter(i=>{const a=i%GW-OX-X,b=floor(i/GW)-OY-Y;if(b>8||b>1&&(a<-9||a>11)||b>5&&(a<-6||a>10))return true;M[i]=0;return false})
+    ink(h,(x,y,u,v)=>{const w=md((x-X)*2+(y-Y)*3+90,7);return v>.7?1:w===0?4:w<3?2:3})
+   }
+   if(kind===5){box(X+1,Y+10,5,3);dabOn(X+3,Y+12);ink(h,(x,y,u,v)=>v>.3?2:3)}
+   if(kind>=3){box(X-1,Y+6,4,2);box(X+4,Y+6,4,2);on(X-2,Y+7);on(X+8,Y+7);ink(h,(x,y)=>y===Y+6?3:2,null)}
+   if(kind>=4)for(let a=1;a<6;a++){dab(X+a,Y+8,s[3]);dab(X+a,Y+9,s[2])}
+  }
+ }
  function fringe(st,hx,hy,free){
   const h=dyes[st.dye],X=hx+1,Y=hy
-  if(st.cut===7)return
+  if(st.cut===7||st.hat===6)return
+  if(st.cut===11){ // clipped close: scalp shows through
+   if(free){
+    pebble(X,Y-3,12.6,10.6,2.3);list=list.filter(i=>{if(floor(i/GW)-OY>Y-6){M[i]=0;return false}return true})
+    ink(h,(x,y)=>{const a=x-X,b=y-Y;return md(a+b*2+60,4)===0?skins[st.tone][2]:a>8?2:a<-2&&b<-9?4:3})
+   }
+   box(X-12,Y-6,2,6);ink(h,()=>2,null);return
+  }
   // Bangs: flat base, one lit ridge near the root, darker tips.
   const lip=free?(x,y)=>y>Y-7?h[0]:null:h[0]
   const lock=(x,y,u,v)=>v>.5?2:v>.1&&u>.3?2:y-Y<(free?-6:-5)&&x-X<5?4:3
@@ -9047,10 +9108,16 @@ const castSprites=(()=>{
      if(b===arc&&a>-9&&a<6&&md(a,5)!==2)return 5
      if((b===arc+1||b===arc+2)&&a>-10&&a<7&&md(a,5)!==2)return 4
      if(a===3+round((b+16)*.35)&&b<-7&&(st.cut===1||st.cut===4||st.cut===5))return 1
+     if((st.cut===8||st.cut===13)&&a===1&&b<-8)return 1
      if(a>9)return 2
      return md(a+round((b+9)*(a<0?-.3:.3))+60,6)===0&&b>-9?2:3
     })
    }
+  }
+  if(free&&st.cut===10){
+   poly(X-13,Y-8,X-12,Y-15,X-5,Y-20,X+6,Y-22,X+15,Y-18,X+17,Y-11,X+14,Y-7)
+   // Broad locks that rise from the part and fall to one side.
+   ink(h,(x,y)=>{const a=x-X,b=y-Y,q=b+16+(a-3)**2*.045;return a>13||b>-9&&a>6?2:abs(q-1)<.6&&a>-7&&a<9?5:abs(q-2.2)<.7&&a>-9?4:abs(q-6.2)<.5&&a>-8&&a<12?2:q<0&&a<6?4:3})
   }
   if(st.cut===3){
    // Curls are separate coils, drawn back to front.
@@ -9061,6 +9128,14 @@ const castSprites=(()=>{
   }else if(st.cut===4||st.cut===5||st.cut===1){ // part on the right
    poly(X+4,Y-11,X-13,Y-9,X-13,Y+6,X-11,Y+6,X-10,Y,X-7,Y-3,X-3,Y-5,X+2,Y-8);ink(h,lock,lip)
    poly(X+4,Y-11,X+13,Y-9,X+14,Y+2,X+12,Y,X+10,Y-4,X+6,Y-7);ink(h,(x,y,u,v)=>v>.3?2:3,lip)
+  }else if(st.cut===8||st.cut===13){ // part in the centre
+   poly(X+1,Y-11,X-13,Y-9,X-13,Y+7,X-11,Y+7,X-10,Y,X-6,Y-4,X-1,Y-8);ink(h,lock,lip)
+   poly(X+1,Y-11,X+13,Y-9,X+14,Y+6,X+12,Y+6,X+11,Y-1,X+7,Y-5,X+3,Y-8);ink(h,(x,y,u,v)=>v>.3?2:3,lip)
+  }else if(st.cut===9||st.cut===12){ // off the forehead
+   poly(X-13,Y-9,X+13,Y-9,X+13,Y-3,X+9,Y-7,X,Y-8,X-8,Y-6,X-11,Y-1,X-13,Y+1);ink(h,lock,lip)
+   if(st.cut===12)for(const [x,y] of [[-11,-6],[-6,-9],[0,-10],[6,-9],[11,-6]]){oval(X+x,Y+y,3.2,2.8);ink(h,(a,b,u,v)=>u+v<-.5?4:v>.5?2:3,null)}
+  }else if(st.cut===10){ // swept across to one side
+   poly(X-13,Y-10,X+13,Y-11,X+15,Y-4,X+13,Y+1,X+11,Y-3,X+2,Y-3,X-6,Y-6,X-10,Y-4,X-12,Y+3,X-13,Y+2);ink(h,(x,y)=>{const a=x-X,b=y-Y,q=b+8-(a+4)*.12;return b>-4||a>10?2:abs(q)<.6&&a>-9?4:3},lip)
   }else if(st.cut===2){ // straight bangs
    poly(X-13,Y-10,X+13,Y-10,X+13,Y-4,X-10,Y-4,X-10,Y+8,X-13,Y+7);ink(h,(x,y)=>y-Y>=-5?2:md(x,5)===0?4:3,lip)
    for(let i=-8;i<12;i+=4)dab(X+i,Y-4,h[1])
@@ -9121,6 +9196,19 @@ const castSprites=(()=>{
    poly(bx-1,by,bx-8,by-5,bx-9,by+4);ink(s,(x,y,u,v)=>v<-.2?4:v>.5?2:3)
    poly(bx+1,by,bx+8,by-5,bx+8,by+4);ink(s,(x,y,u,v)=>v<-.2?4:v>.4?2:3)
    box(bx-2,by-2,4,4);ink(s,(x,y,u,v)=>u+v<0?5:4)
+  }else if(st.hat===5){
+   // Six-panel cap with the peak pointing where they look.
+   pebble(X-.5,Y-6,14.2,11,2.3)
+   list=list.filter(i=>{const y=floor(i/GW)-OY;if(y>Y-6){M[i]=0;return false}return true})
+   ink(s,(x,y)=>{const a=x-X,b=y-Y;return a===-4+round((b+17)*-.3)||a===7?2:a>9?2:b<-13&&a>-8&&a<3?5:a<-1&&b<-9?4:3})
+   box(X-2,Y-18,4,2);ink(s,()=>4)
+   poly(X+1,Y-8,X+14,Y-8,X+20,Y-5,X+20,Y-3,X+3,Y-4);ink(s,(x,y,u,v)=>v>.2?1:v>-.4?2:4)
+   stamp(X+1,Y-14,['.w.w.','wwwww','.www.','..w..'],{w:cream[4]})
+  }else if(st.hat===6){
+   // Soft headscarf: one piece around the face, folded under the chin.
+   pebble(X-.5,Y-1,15.4,16,2.2);poly(X-14,Y+6,X+13,Y+6,X+11,Y+16,X-3,Y+19,X-14,Y+15)
+   list=list.filter(i=>{const a=i%GW-OX-X-1,b=floor(i/GW)-OY-Y;if((a/10.6)**2+((b-1.5)/9.4)**2<1){M[i]=0;return false}return true})
+   ink(s,(x,y)=>{const a=x-X,b=y-Y,w=md(a*2+b*3+120,13);return b>15?1:a>11?2:b>10?(w<3?1:w<8?3:4):a<-8&&b<2&&b>-10?4:b<-11&&a<4?5:w===0?2:3},(x,y)=>{const a=x-X-1,b=y-Y;return (a/10.6)**2+((b-1.5)/9.4)**2<1?s[1]:s[0]})
   }else if(st.hat===4){
    for(let a=-14;a<=13;a++){const y=Y-3-round(sqrt(max(0,1-(a/14.6)**2))*15);box(X+a,y,1,3);}
    ink(s,(x,y,u)=>u<-.3?4:u>.5?2:3)
@@ -9130,6 +9218,12 @@ const castSprites=(()=>{
   }
  }
  function specs(kind,hx,hy){
+  if(kind===4){
+   const X=hx+1,Y=hy
+   for(const a of [-5,6]){pebble(X+a+3,Y+1,4,4.2,3);ink(['#120e24','#1d1838','#2b2550','#443c74','#7f79b8','#dfe6ff'],(x,y,u,v)=>u+v<-.9?5:u+v<-.3?4:v>.3?2:3)}
+   for(let i=1;i<6;i++)dab(X+i,Y-1,'#120e24')
+   return
+  }
   const X=hx+1,Y=hy,k=kind===3?'#8d3f3a':kind===1?'#4a1f45':'#242655',hi=kind===3?'#ffd06a':'#e9fbff'
   for(const a of [-5,6]){
    for(let i=1;i<6;i++){dab(X+a+i,Y-3,k);dab(X+a+i,Y+5,k)}
@@ -9141,11 +9235,11 @@ const castSprites=(()=>{
   dab(X+2,Y,k);dab(X+3,Y-1,k);dab(X+4,Y-1,k);dab(X+5,Y,k)
  }
  function drawHead(st,hx,hy,mood,blink,look,bob){
-  const free=st.hat>=2
+  const free=st.hat>=2&&st.hat<5
   face(st,hx,hy,mood,blink,look)
   if(free&&st.cut===7){const s=skins[st.tone];for(let a=-6;a<0;a++)dab(hx+a,hy-8,s[4]);for(let a=-8;a<-3;a++)dab(hx+a,hy-7,s[4])}
   // near ear when nothing covers it
-  if(st.hat!==0&&st.hat!==4&&st.cut!==2&&st.cut!==3){const s=skins[st.tone];oval(hx-11,hy+4,2.4,3);ink(s,(x,y,u)=>u>.3?2:3);dab(hx-11,hy+4,s[5])}
+  if(![0,4,6].includes(st.hat)&&![2,3,8,12].includes(st.cut)){const s=skins[st.tone];oval(hx-11,hy+4,2.4,3);ink(s,(x,y,u)=>u>.3?2:3);dab(hx-11,hy+4,s[5])}
   fringe(st,hx,hy,free)
   hat(st,hx,hy,bob)
   if(st.specs)specs(st.specs,hx,hy)
@@ -9253,7 +9347,7 @@ const castSprites=(()=>{
   if(grip){r.far=1.39+.48*quant(grip.stroke,8);r.over=true}
   return r
  }
- const sheetKey=st=>[st.suit,st.tone,st.hat,st.cut,st.dye,st.specs,st.scarf].join()
+ const sheetKey=st=>[st.suit,st.tone,st.hat,st.cut,st.dye,st.specs,st.scarf,st.face||0].join()
  function fly(x,y,s=1,pose='idle',dir=1,alt=false,dock=null,grip=null,ride=null){
   const st=uniformFor(d,alt),t=instant?0:now*(dock?.6:1)+(alt?.41:0)
   const r=rig(pose,t,dock,ride,grip,s)
@@ -9266,11 +9360,11 @@ const castSprites=(()=>{
   const farArm=()=>sleeve(bx,by,st,1,far,false)
   show(frame('b'+key,()=>{
    scarfTail(bx,by,st,r.phase,r.mode)
-   if(st.cut===4||st.cut===1||st.cut===5&&0)backHair(st,hx,hy,r.sway)
+   if([1,4,8,12].includes(st.cut))backHair(st,hx,hy,r.sway)
    legs.forEach(([fx,fy,a,kx,ky],i)=>leg(bx*.4+(i?3:-3),by+6,kx,ky,fx,fy,a,i===0))
    if(r.arms&&!r.over)farArm()
    coat(bx,by,st,pose==='tuck')
-   if(st.cut!==4&&st.cut!==1)backHair(st,hx,hy,r.sway)
+   if(![1,4,8,12].includes(st.cut))backHair(st,hx,hy,r.sway)
    muffler(bx,by,st)
    drawHead(st,hx,hy,r.mood,blink,r.look,r.bob)
    if(r.arms&&!r.over||r.arms&&!grip&&r.over){if(r.over)farArm();sleeve(bx,by,st,-1,near,true)}
@@ -21794,7 +21888,7 @@ let freq={};for(let m of idx)for(let k of new Set([...m.tags,...m.keys]))freq[k]
 // Read browser drafts after every game has registered. A valid later stop
 // (including games 102–205) must survive a page reload.
 if(!payload)try{savedCopy=localStorage.getItem(storeKey);let x=JSON.parse(savedCopy);
- if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,5,5,6,7][i])){draft=d={...blank(),...x}
+ if(x?.stops?.length===3&&x.stops.every(m=>typeof m.body==='string'&&typeof m.place==='string'&&Number.isInteger(m.id)&&(games[m.id]||m.id===-1))&&['to','from','joke','note'].every(k=>typeof x[k]==='string')&&[x.pet,x.suit,x.tone,x.place,x.item??0].every((n,i)=>Number.isInteger(n)&&n>=0&&n<[4,9,8,6,7][i])){draft=d={...blank(),...x}
  if(!validCrew(draft.crew))delete draft.crew
  for(const owner of [...draft.stops,draft]){
   delete owner.demoPrint
@@ -27325,26 +27419,27 @@ function updateCharmProof(){
  if(mark?.getContext)charmCanvas(mark,charms[i])
 }
 function dressingRoom(){
- const roles=['Them','You']
+ const roles=['Player','At home']
  const swatches={
-  tone:['Skin tone',skins,['Light','Warm','Medium','Brown','Deep']],
-  suit:['Coat',coats,['Cherry','Ocean','Lilac','Honey','Indigo']],
-  dye:['Hair color',['#54334c','#29233d','#874332','#db6535','#eeb756','#b9aabb','#c54b84'],['Cocoa','Ink','Chestnut','Copper','Honey','Silver','Rose']]
+  tone:['Skin tone',skins,['Light','Warm','Medium','Brown','Deep','Fair','Tan','Darkest'],[5,0,1,6,2,3,4,7]],
+  suit:['Coat',coats,['Cherry','Ocean','Lilac','Honey','Indigo','Charcoal','Cream','Forest','Rose']],
+  dye:['Hair color',['#54334c','#29233d','#874332','#db6535','#eeb756','#b9aabb','#c54b84','#96302f','#e9d6ae','#4776c4'],['Cocoa','Black','Chestnut','Copper','Honey','Silver','Rose','Auburn','Platinum','Blue'],[1,0,2,7,3,4,8,5,6,9]]
  }
  const menus={
-  cut:['Hair style',['Short','Waves','Bob','Curls','Ponytail','Braids','Tousled','No hair']],
-  hat:['Headwear',['Aviator','Knit hat','No hat','Bow','Headset']],
-  specs:['Glasses',['None','Round','Square','Gold']],
+  hat:['Headwear',['Aviator','Knit hat','No hat','Bow','Headphones','Cap','Headscarf']],
+  specs:['Glasses',['None','Round','Square','Gold','Sunglasses']],
+  face:['Face',['Clean','Freckles','Stubble','Moustache','Beard','Goatee']],
   scarf:['Scarf',['Auto','Mint','Cherry','Gold','Lilac','Blue']]
  }
  const pencil='<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M8 0h2v1h1v1h1v2h-1v1h-1V4H9V3H8V2H7V1h1zM6 2h1v1h1v1h1v1h1v1H9v1H8v1H7v1H6v1H5v1H3v1H0V9h1V7h1V6h1V5h1V4h1V3h1z"/><path fill="#fff4cd" d="M1 9h1V8h1v1h1v1H3v1H1z"/></svg>'
+ const hair=['Short','Waves','Bob','Curls','Ponytail','Braids','Tousled','No hair','Long','Bun','Side sweep','Buzz cut','Afro','Pigtails'],hairOrder=[0,10,6,11,3,12,2,1,8,4,9,5,13,7]
  let person=-1
  const card=(title,i)=>btn('<canvas width="176" height="188" id="lf-figure'+i+'" aria-hidden="true"></canvas><span><small>'+title+'</small><b id="lf-who'+i+'"></b><em>'+pencil+' Edit</em></span>',()=>open(person===i?-1:i),'look-card','id="lf-person'+i+'" aria-controls="lf-dressing" aria-expanded="false"')
  const menu=([title,options],k)=>'<label>'+title+'<select id="lf-fit-'+k+'">'+options.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select></label>'
- const palette=([title,inks,labels],k)=>'<div class="look-palette" id="lf-palette-'+k+'"><b>'+title+'</b><div role="group" aria-label="'+title+'" style="--n:'+inks.length+'">'+inks.map((ink,i)=>btn('<i aria-hidden="true" style="background:'+ink+'"></i>',()=>change(k,i),'pigment','id="lf-fit-'+k+i+'" aria-pressed="false" title="'+labels[i]+'" aria-label="'+labels[i]+' '+title.toLowerCase()+'"')).join('')+'</div></div>'
+ const palette=([title,inks,labels,order],k)=>'<div class="look-palette" id="lf-palette-'+k+'"><b>'+title+'</b><div role="group" aria-label="'+title+'" style="--n:'+inks.length+'">'+(order||inks.map((_,i)=>i)).map(i=>[inks[i],i]).map(([ink,i])=>btn('<i aria-hidden="true" style="background:'+ink+'"></i>',()=>change(k,i),'pigment','id="lf-fit-'+k+i+'" aria-pressed="false" title="'+labels[i]+'" aria-label="'+labels[i]+' '+title.toLowerCase()+'"')).join('')+'</div></div>'
  const furNames=['Classic','Tuxedo','Silver','Chestnut','Snow','Calico']
  const buddies=['Cat','Pup','Rabbit','Solo']
- const travel='<div class="stack tight"><div class="row spread"><b>Travel buddy</b><div class="mini" role="group" aria-label="Travel buddy">'+buddies.map((s,i)=>btn(s,()=>choose('pet',i,buddies.length),i===d.pet?'selected':'','id="lf-pet'+i+'" aria-pressed="'+(d.pet===i)+'"')).join('')+'</div></div>'+
+ let travel='<div class="stack tight"><div class="row spread"><b>Travel buddy</b><div class="mini" role="group" aria-label="Travel buddy">'+buddies.map((s,i)=>btn(s,()=>choose('pet',i,buddies.length),i===d.pet?'selected':'','id="lf-pet'+i+'" aria-pressed="'+(d.pet===i)+'"')).join('')+'</div></div>'+
   '<div id="lf-fur" class="look-palette"><b>Fur</b><div role="group" aria-label="Fur pattern" style="--n:6">'+furNames.map((s,i)=>btn('<canvas aria-hidden="true" width="92" height="92" id="lf-coat'+i+'"></canvas>',()=>fur(i),'fur-choice','id="lf-fur'+i+'" title="'+s+'" aria-label="'+s+' fur" aria-pressed="false"')).join('')+'</div></div></div>'
  function fur(i){
   if(d.pet===3)return
@@ -27369,14 +27464,20 @@ function dressingRoom(){
   }
  }
  function saveClothes(){
-  if(standardCrew(d).every((v,i)=>v===d.crew[i]))delete d.crew
+  // Only gifts that use a facial detail need the two extra slots.
+  if(d.crew.length===15&&!d.crew[13]&&!d.crew[14])d.crew.length=13
+  if(d.crew.length===13&&standardCrew(d).every((v,i)=>v===d.crew[i]))delete d.crew
   save()
  }
- const html='<div class="look-box" id="lf-looks"><div><b>Dress your characters</b><p class="muted">They fly. You’re waiting at home.</p></div><div class="look-cards">'+roles.map(card).join('')+'</div>'+
-  '<div class="look-editor" id="lf-dressing" role="group" hidden><div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
-  Object.entries(swatches).map(([k,v])=>palette(v,k)).join('')+'<div class="look-actions">'+btn('Reset look',resetLook,'bare')+btn('Done',()=>open(-1),'green')+'</div></div></div>'+
-  travel+
-  '<div class="stack tight"><b>Catch these on the way home</b><div class="mini charms">'+charms.map((item,i)=>btn('<canvas aria-hidden="true" data-catch="'+i+'" width="32" height="32"></canvas>',()=>choose('item',i,charms.length),(d.item||0)===i?'selected':'','id="lf-item'+i+'" aria-label="'+charmLabels[i]+'" aria-pressed="'+((d.item||0)===i)+'"')).join('')+'</div></div>'
+ const picker='<div class="hair-picker"><b>Hair</b><div role="group" aria-label="Hair style">'+hairOrder.map(i=>btn('<canvas width="104" height="104" id="lf-hair'+i+'" aria-hidden="true"></canvas><small>'+hair[i]+'</small>',()=>change('cut',i),'hair-choice','id="lf-fit-cut'+i+'" aria-pressed="false" aria-label="'+hair[i]+' hair"')).join('')+'</div></div>'
+ const html='<div class="look-box" id="lf-looks"><div class="look-lead"><b>Make them look like you two</b><p class="muted">These two appear in every game.</p></div>'+
+  (site?.look?'<div class="selfie" id="lf-selfie"><input type="file" id="lf-selfie-file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" aria-label="Choose a photo to match">'+
+   btn(cameraArt+'<span><strong>Match a photo</strong><small>One photo of you both, or one each</small></span>',()=>selfie(-1),'selfie-main','id="lf-selfie-go"')+
+   '<div id="lf-selfie-say" role="status"></div><p class="muted selfie-note">A small copy goes to an outside service to choose hair, colors and glasses. We don’t save it or add it to the gift.</p></div>':'')+
+  '<div class="look-cards">'+roles.map(card).join('')+'</div>'+
+  '<div class="look-editor" id="lf-dressing" role="group" hidden>'+picker+'<div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
+  Object.entries(swatches).map(([k,v])=>palette(v,k)).join('')+'<div class="look-actions">'+btn('Reset look',resetLook,'bare')+btn('Done',()=>open(-1),'green')+'</div></div></div>'
+ travel+='<div class="stack tight"><b>Catch these on the way home</b><div class="mini charms">'+charms.map((item,i)=>btn('<canvas aria-hidden="true" data-catch="'+i+'" width="32" height="32"></canvas>',()=>choose('item',i,charms.length),(d.item||0)===i?'selected':'','id="lf-item'+i+'" aria-label="'+charmLabels[i]+'" aria-pressed="'+((d.item||0)===i)+'"')).join('')+'</div></div>'
  function choose(field,i,count){
   d[field]=i
   for(let j=0;j<count;j++){
@@ -27393,7 +27494,7 @@ function dressingRoom(){
   for(let i=0;i<2;i++){
    const name=(i?d.from:d.to).trim()||(i?'You':'Them')
    $('who'+i).textContent=name
-   $('person'+i).setAttribute('aria-label','Edit '+name+' · '+(i?'Waiting at home':'Flying the balloon'))
+   $('person'+i).setAttribute('aria-label','Edit '+name+' · '+(i?'Waits at home':'Plays the game'))
    if(i===person)$('dressing').setAttribute('aria-label','Appearance for '+name)
   }
  }
@@ -27423,33 +27524,92 @@ function dressingRoom(){
  function sync(){
   const style=uniformFor(d,person)
   for(const k in menus)$('fit-'+k).value=String(style[k])
+  hair.forEach((_,i)=>{
+   $('fit-cut'+i).setAttribute('aria-pressed',String(style.cut===i))
+   const el=$('hair'+i),prev=c,time=now,gift=d
+   if(!el?.getContext)return
+   try{
+    c=el.getContext('2d')
+    if(!c?.ellipse)return
+    now=.82;c.clearRect(0,0,104,104)
+    // Preview each cut on this person, without a hat in the way.
+    const crew=standardCrew({suit:0,tone:0});crew.splice(0,5,style.hat===3||style.hat===4?style.hat:2,i,style.dye,style.specs,style.scarf);crew.push(style.face,0)
+    d={...gift,pet:3,suit:style.suit,tone:style.tone,crew}
+    pilot(50,146,2.3)
+   }finally{d=gift;c=prev;now=time}
+  })
   for(const [k,[,palette]] of Object.entries(swatches)){
    $('palette-'+k).hidden=k==='dye'&&style.cut===7
    palette.forEach((ink,i)=>$('fit-'+k+i).setAttribute('aria-pressed',String(style[k]===i)))
   }
  }
  function apply(style){
-  const {suit,tone,hat,cut,dye,specs,scarf}=style
+  const {suit,tone,hat,cut,dye,specs,scarf,face=0}=style
   // Copy the old second character before changing the first. Editing one
   // person's skin or coat must never silently recolor the other person.
   d.crew??=standardCrew(d)
   if(person===0){d.suit=suit;d.tone=tone}
   else{d.crew[5]=suit;d.crew[6]=tone}
   d.crew.splice(person===0?0:7,5,hat,cut,dye,specs,scarf)
+  if(face||d.crew.length===15){
+   if(d.crew.length===13)d.crew.push(0,0)
+   d.crew[person===0?13:14]=face
+  }
   saveClothes();sync();paint(person)
  }
+ // One photo can hold both people. Ask which is which only when it does.
+ let matching=false
+ async function selfie(){
+  if(!matching)$('selfie-file').click()
+ }
+ function dress(looks){
+  const before=JSON.stringify([d.suit,d.tone,d.crew??null]),open=person
+  for(const [i,row] of looks){person=i;apply({...uniformFor(d,i),...row})}
+  person=open
+  if(person>=0)sync();else paint(looks[0][0])
+  const say=$('selfie-say'),names=looks.map(([i])=>(i?d.from:d.to).trim()||(i?'You':'Them')).join(' and ')
+  say.innerHTML='<p></p><div class="mini">'+btn('Undo',()=>{
+   const [suit,tone,crew]=JSON.parse(before)
+   d.suit=suit;d.tone=tone;if(crew)d.crew=crew;else delete d.crew
+   save();paint(0);paint(1);if(person>=0)sync();say.textContent='Restored.'
+  },'bare')+'</div>'
+  say.firstElementChild.textContent=names+' updated. Tap a character to adjust anything.'
+ }
+ async function receive(image){
+  if(!image||matching)return
+  const say=$('selfie-say'),go=$('selfie-go'),box=$('selfie')
+  matching=true;go.disabled=true;box.setAttribute('aria-busy','true');say.textContent='Matching your photo…'
+  try{
+   const photo=await preparePrint(image)
+   const result=await site.look(photo)
+   if(!box.isConnected)return
+   if(result.error){say.textContent=result.error;return}
+   const [left,right]=result.people,who=i=>esc((i?d.from:d.to).trim()||(i?'You':'Them'))
+   if(right){
+    say.innerHTML='<p>Who is on the left?</p><div class="mini">'+btn(who(0),()=>dress([[0,left],[1,right]]),'green')+btn(who(1),()=>dress([[1,left],[0,right]]),'green')+'</div>'
+   }else say.innerHTML='<p>Who is this?</p><div class="mini">'+btn(who(0),()=>dress([[0,left]]),'green')+btn(who(1),()=>dress([[1,left]]),'green')+'</div>'
+   say.querySelector('button')?.focus({preventScroll:true})
+  }catch(error){
+   if(box.isConnected)say.textContent=error?.name==='Error'&&error.message?error.message:'That photo couldn’t be read. Try a JPG or PNG.'
+  }finally{matching=false;go.disabled=false;box.removeAttribute('aria-busy')}
+ }
  function change(k,v){
-  const allowed=(menus[k]||swatches[k])[1].length
+  const allowed=k==='cut'?hair.length:(menus[k]||swatches[k])[1].length
   if(person<0||!Number.isInteger(v)||v<0||v>=allowed)return
   const style=uniformFor(d,person)
-  if(style[k]!==v){style[k]=v;apply(style)}
+  // The aviator helmet and knit hat hide most hair. Picking hair takes them off.
+  if((k==='cut'||k==='dye')&&style.hat<2)style.hat=2
+  else if(style[k]===v)return
+  style[k]=v;apply(style)
  }
  function resetLook(){if(person>=0)apply(uniformFor({suit:0,tone:0},person))}
  function mount(){
   for(const k in menus)$('fit-'+k).onchange=e=>change(k,+e.target.value)
   paint(0);paint(1);furOptions()
+  const file=$('selfie-file')
+  if(file)file.onchange=()=>{const image=file.files[0];file.value='';receive(image)}
  }
- return {html,mount,names}
+ return {html,travel,mount,names}
 }
 function field(name,title,value,limit,ph=''){return '<label>'+title+'<input maxlength="'+limit+'" id="lf-'+name+'" value="'+esc(value)+'" placeholder="'+esc(ph)+'"></label>'}
 function formError(s){$('err').textContent=s;if(s&&site)$('err').scrollIntoView({block:'nearest'})}
@@ -27644,7 +27804,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
  if(site)site.editing(step)
  d=draft;let of=step-1,m=d.stops[of]
  const complete=[!!(d.to.trim()&&d.from.trim()),...d.stops.map(s=>!!validMoment(s)&&s.fixed!==false),!!d.note.trim()]
- const labels=['Names','Memory 1','Memory 2','Memory 3','Letter','Review']
+ const labels=['You two','Memory 1','Memory 2','Memory 3','Letter','Send']
  const progress=labels.map((label,i)=>btn(label,()=>edit(i),step===i?'selected':'bare',
    'data-step="'+i+'"'+(i===step?' aria-current="step"':'')+' aria-label="'+label+(complete[i]?', complete':'')+'"'+(complete[i]?' data-ready="yes"':''))).join('')
  const top='<div class="row station ticket-route" role="group" aria-label="Gift steps">'+progress+'</div><div id="lf-local-only" hidden></div><section class="pad stack edit-page">'
@@ -27654,8 +27814,8 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   const destination='<div class="destination">'+btn('‹',()=>cycle(-1),'turn-page','aria-label="Previous destination"')+
    '<select aria-label="Destination" id="lf-place">'+places.map((p,i)=>'<option value="'+i+'" '+(i===d.place?'selected':'')+'>'+p+'</option>').join('')+'</select>'+
    btn('›',()=>cycle(1),'turn-page','aria-label="Next destination"')+'</div>'
-  const option='<details class="tailor"><summary><span>Characters &amp; keepsakes</span><span class="muted">Optional</span><span class="carry-print" id="lf-kept" aria-hidden="true"></span></summary><div class="stack">'+dressing.html+
-   field('joke','Give it a nickname',d.joke,38,'our lucky star')+'</div></details>'
+  const option='<div class="stack cast"><section class="cast-looks">'+dressing.html+'</section><details class="tailor"><summary><span>Pet and keepsake</span><span class="muted">Optional</span><span class="carry-print" id="lf-kept" aria-hidden="true"></span></summary><div class="stack">'+dressing.travel+
+   field('joke','Give it a nickname',d.joke,38,'our lucky star')+'</div></details></div>'
   const proof='<div class="preview-proof"><div class="viewfinder">'+canvas()+'</div>'+destination+'<div class="caption-line"><h3 id="lf-names" dir="auto"></h3><span id="lf-dest" class="muted" dir="auto"></span></div></div>'
   const main='<div class="stack boarding-details"><div><h2>Who’s it for?</h2>'+(site?'<p class="muted" data-price>Free previews · $13.99 USD per gift</p>':'')+'</div>'+
    '<div class="duo">'+field('to','For',d.to,36,'Their name')+field('from','From',d.from,36,'Your name')+'</div></div>'
@@ -27739,15 +27899,24 @@ function edit(step=0,fromReview=false,openFields=fromReview){
  let offer=false,ranking=null
  const handpicked=()=>!!(pick||(games[m.id]&&(m.manual===true||m.manual==null&&m.fixed)))
  const lead='<div class="stack moment-text"><section class="stack entry-fields" id="lf-entry"><div class="label">Memory '+step+' of 3</div><h2>'+asks[of]+'</h2><p class="muted" id="lf-pick-hint">'+(pick?'Your pick · '+esc(pick.title):hints[of])+'</p>'
- const fields=field('loc','Where were you? (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+
-  '<label>Your memory<textarea id="lf-body" dir="auto" rows="4" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'
+ const openers=[['We got lost','We got lost and '],['We couldn’t stop laughing','We couldn’t stop laughing when '],['Something you did for me','You didn’t have to, but you '],['We got in trouble','We nearly got in trouble when '],['A quiet night','We didn’t say much. You '],['Something we ate','We shared ']]
+ const fields='<label>Your memory<textarea id="lf-body" dir="auto" rows="4" class="linepaper" maxlength="1100" placeholder="'+placeholders[of]+'">'+esc(m.body)+'</textarea></label>'+
+  '<div class="openers" id="lf-openers" role="group" aria-label="Ways to start"><span>Stuck? Start with</span>'+openers.map(([t],i)=>btn(esc(t),()=>openWith(i),'opener')).join('')+'</div>'
+ const placeField='<div class="stop-name">'+field('loc','Where were you? (optional)',m.place,48,['The station at midnight','Our favorite café','The walk home'][of])+'</div>'
+ // An opener only fills an empty box. It never touches words already written.
+ function openWith(i){
+  if(area.readOnly||area.value.trim())return
+  area.value=openers[i][1];area.focus();area.setSelectionRange?.(area.value.length,area.value.length)
+  area.dispatchEvent(new Event('input',{bubbles:true}))
+ }
  const receipt='<section id="lf-receipt" tabindex="-1" hidden></section>'
  const tools='</section>'+receipt+'<div class="row spread moment-meta"><span class="muted" id="lf-meter"></span><div id="lf-tools"></div></div><div class="notice" role="alert" id="lf-err"></div><div id="lf-next" class="row spread"></div></div>'
  const scene=()=>'<div class="postcard-scene">'+canvas()+'<div id="lf-draw-label" role="status">A game for '+esc(d.to||'your person')+'</div></div>'
- shell(top+'<div class="studio wide moments">'+lead+fields+printField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your characters waiting for a memory')
+ shell(top+'<div class="studio wide moments">'+lead+fields+printField+placeField+tools+'<div id="lf-panel" class="stack">'+scene()+'</div></div></section>','memory',paintDraw,'Your characters waiting for a memory')
  const box=$('panel'),area=$('body'),place=$('loc')
  function meter(){
   const left=1100-m.body.length
+  if($('openers'))$('openers').hidden=written()
   $('meter').textContent=(notePads.has(m)?'Notes not added':written()||saved||writeProblem?draftLabel():'')+(left<=100&&!active?' · '+left+' characters left':'')
  }
  function scrollPanel(){
@@ -28045,7 +28214,7 @@ function edit(step=0,fromReview=false,openFields=fromReview){
    illustrated(m,i,'<p dir="auto" class="memory-line">'+esc(m.body)+'</p>',true)+
    '<div class="stop-footer"><div class="test-leg">'+gameLabel+(game?btn('Play',test,'','aria-label="Play '+esc(game.title)+'"'):'')+'</div><div class="move-leg">'+order+'</div></div></article>'
  }
- const title='<div class="review-intro">'+letterStamp()+'<div><h2>Review your gift</h2><p class="muted" dir="auto">'+esc(d.from.trim()||'You')+' to '+esc(d.to.trim()||'…')+' · '+esc(places[d.place])+'</p></div>'+btn('Change names &amp; looks',()=>edit(0),'bare')+'</div>'
+ const title='<div class="review-intro">'+letterStamp()+'<div><h2>Check and send</h2><p class="muted" dir="auto">'+esc(d.from.trim()||'You')+' to '+esc(d.to.trim()||'…')+' · '+esc(places[d.place])+'</p></div>'+btn('Change names &amp; looks',()=>edit(0),'bare')+'</div>'
  const pendingNotes=d.stops.findIndex(s=>notePads.has(s))
  const needs=pendingNotes>=0?btn('Review notes for memory '+(pendingNotes+1),()=>{edit(pendingNotes+1,true,true)},'hot'):missing>=0?btn(labelsMissing[missing],()=>edit(missing),'hot'):''
  const reviewLetter='<article class="script-stop last"><div class="row spread"><h3>Your letter</h3>'+btn('Edit',()=>edit(4),'bare','aria-label="Edit letter"')+'</div>'+
@@ -30717,7 +30886,7 @@ function storefront(){
    // previously saved draft vanished when storage cannot be reached.
    if(savedCopy!==null){saved=false;writeProblem='storage';draftNotice();return false}
   }
-  draft=d=blank();saved=dirtyHere=false;writeProblem='';draftNotice()
+  draft=d=fresh();saved=dirtyHere=false;writeProblem='';draftNotice()
   return true
  }
  function named(s,max){return typeof s==='string'?s.slice(0,max):''}
@@ -30751,6 +30920,41 @@ function storefront(){
    if(mail){pilot(116,118,2.02,'throw');swoop(184,69,.91,true)}else{pilot(135,92,1.58,'cheer');pet(196,92,1.58,-1)}
    d=prev;c=old
   },
+  // Two characters on a clear background, for the storefront.
+  duo(node,look,wide=false){
+   const keep=[c,d,now]
+   try{
+    d={...blank(),...look};now=.82
+    c=node.getContext('2d');if(!c?.ellipse)return
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,node.width,node.height)
+    const w=node.width,h=node.height,s=h/(wide?96:88)
+    for(const x of [-1,1])oval(w/2+x*h*(wide?.42:.36),h*.945,h*.17,h*.022,'#2a123566')
+    pilot(w/2-h*(wide?.42:.36),h*.94,s,'cheer');pilot(w/2+h*(wide?.42:.36),h*.94,s,wide?'idle':'cheer',-1,true)
+    if(d.pet!==3)pet(w/2,h*.94,s*.76,-1,'home')
+   }finally{[c,d,now]=keep}
+  },
+  // The two of them in their chosen place, for a printed card. The painting
+  // may still be loading, so wait for it instead of printing a blank sky.
+  async portrait(node,gift){
+   for(let k=0;k<60&&!plate(gift.place);k++)await new Promise(resolve=>setTimeout(resolve,100))
+   const keep=[c,d,view,now]
+   try{
+    d=gift;view=normalBounds;now=.82
+    c=node.getContext('2d');c.setTransform(node.width/600,0,0,node.height/360,0,0)
+    backdrop(gift.place,.8,.5,1)
+    balloon(112,252,.84,false)
+    for(const x of [288,452])oval(x,322,42,6,'#35153266')
+    pilot(288,322,2.5,'cheer');pilot(452,322,2.5,'cheer',-1,true)
+    if(gift.pet!==3)pet(371,322,1.9,-1,'home')
+    pixelCharm(charms[gift.item||0],371,150,48,0)
+   }finally{[c,d,view,now]=keep}
+  },
+  // Reopen a finished gift in the editor. The caller asks before replacing work.
+  reopen(gift){
+   draft=d={...blank(),...gift,stops:gift.stops.map(m=>({...m,fixed:true,manual:true,feel:-1}))}
+   save()
+   return saved
+  },
   decorate(node,id){charmCanvas(node,badgeSymbol(id))},
   resumeStep(){
    const pending=draft.stops.findIndex(m=>notePads.has(m))
@@ -30782,7 +30986,7 @@ function storefront(){
   use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}},
   play(gift,back=home){start(gift||sample(),back)},
   choose(place){draft.place=place;save();site.go('create')},
-  hasDraft(){return !!(unsavedNotes()||draft.from||draft.to||draft.note||draft.photo||draft.crew||draft.joke||draft.suit||draft.tone||draft.pet||draft.item||draft.place||draft.stops.some(s=>s.body.trim()||s.photo||s.pick||s.place?.trim()||s.id>=0))},
+  hasDraft(){return !!(unsavedNotes()||draft.from||draft.to||draft.note||draft.photo||draft.crew||draft.joke||draft.suit||draft.tone||draft.pet||draft.item||draft.place!==homePlace||draft.stops.some(s=>s.body.trim()||s.photo||s.pick||s.place?.trim()||s.id>=0))},
   adopt(gift){
    if(this.hasDraft()&&!confirm('Use this story in place of the current draft? Your names will stay.'))return;
    draft=d={...gift,to:draft.to,from:draft.from,stops:gift.stops.map(m=>({...m}))};

@@ -50,7 +50,7 @@ async function main(){
   assert.equal((await links.decode(long)).note,big.note)
   await assert.rejects(links.decode(long.slice(0,-8)))
   for(const bad of ['','pW10','p💌','wbad',null,'z'])await assert.rejects(links.decode(bad))
-  for(const bad of [{to:''},{stops:[]},{suit:5},{place:-1},{note:'x'.repeat(5001)},{pet:0.5},{item:8}])
+  for(const bad of [{to:''},{stops:[]},{suit:9},{tone:8},{place:-1},{note:'x'.repeat(5001)},{pet:0.5},{item:8}])
     await assert.rejects(links.encode({...sample(),...bad}))
   big.stops[1].id=206
   await assert.rejects(links.encode(big))
