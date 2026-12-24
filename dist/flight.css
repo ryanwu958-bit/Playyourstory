@@ -351,3 +351,10 @@ body #lantern #lf-local-only button{min-height:42px;font-size:15px;padding:4px 8
 body #lantern #lf-local-only textarea{width:100%;font-size:16px;line-height:1.5}
 body #lantern .ticket-route button{white-space:normal;overflow-wrap:anywhere}
 body #lantern .ticket-route button::after{max-width:100%}
+body #lantern #lf-ai[hidden],body #lantern #lf-ai-send[hidden]{display:none!important}
+body #lantern #lf-ai{border-block:1px dashed #dec5ac}
+body #lantern #lf-ai>summary{padding:11px 2px;min-height:44px}
+body #lantern #lf-ai[open]{padding-bottom:12px}
+body #lantern #lf-ai-result:not(:empty){display:grid;gap:9px;overflow-wrap:anywhere;color:#472547}
+body #lantern #lf-ai .muted{margin-bottom:10px}
+body #lantern .moment-text:has(#lf-ai[open] #lf-ai-accept) #lf-lock{display:none}
