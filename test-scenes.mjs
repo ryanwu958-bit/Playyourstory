@@ -11,7 +11,7 @@ const DB={prepare(sql){
  const stmt=db.prepare(sql)
  return {bind(...args){return {first:async()=>stmt.get(...args),run:async()=>stmt.run(...args)}}}
 }}
-const env={DB,STRIPE_MODE:'live',PYS_OPENAI_KEY:'test-credential'}
+const env={DB,STRIPE_MODE:'live',PYS_SCENE_DAILY_LIMIT:'1200',PYS_OPENAI_KEY:'test-credential'}
 const memory='After twenty minutes trying to win the green frog in Kyoto we missed the train.'
 const example={title:'Our Kyoto frog',id:136,mode:'claw',scene:'station',item:'frog',color:'green',actor:'none',place:'Kyoto',name:'Green frog',intro:'Twenty minutes for a frog.',ending:'we missed the train.',count:1}
 const good={...example,evidence:'the green frog'}
@@ -171,6 +171,18 @@ assert.equal(flipped.recovery.helper,'sender')
 assert.equal(flipped.ending,event.reply)
 assert.equal(flipped.intro,'You dropped the chicken barbecue.')
 assert.equal(flipped.illustration.details.length,0)
+// The action belongs to the object in its own clause. The proposed label
+// says chicken and the second draft says skewer, but the corn fell.
+event={...principal,trigger:'You dropped the corn',reply:'I picked it up.'}
+const mixedFood='We grilled chicken. You dropped the corn and I picked it up.'
+const rescueCorn=(await send({consent:true,memory:mixedFood}))[1].plan
+assert.equal(rescueCorn.mode,'recover')
+assert.equal(rescueCorn.item,'corn')
+assert.equal(rescueCorn.name,'corn')
+assert.equal(rescueCorn.recovery.helper,'sender')
+assert(rescueCorn.illustration.details.some(x=>x.item==='chicken'))
+event={...event,trigger:'dropped the corn'}
+assert.notEqual((await send({consent:true,memory:mixedFood.replace('You dropped','You never dropped')}))[1].plan.mode,'recover')
 const took='Our brown dog Pickles stole my chicken at the barbecue while I reached for the lemonade.'
 const lemonade={source:'lemonade',item:'lemonade',motion:'perch',color:'yellow'}
 pictures=[...pictures,lemonade,{...lemonade,source:'the lemonade',item:'cup'}]
@@ -218,6 +230,31 @@ assert.equal(grilled.item,'chicken')
 assert.equal(grilled.challenge.twist,'grill')
 assert.deepEqual(grilled.illustration.details,[pictures[0]])
 assert(!validStory({...grilled,id:68},68))
+// Test claims the art reviewer can get wrong, even when quoted literally.
+const grillTest=async(text,claimed=[])=>{
+ pictures=claimed.map(([source,item])=>({source,item,color:'yellow',motion:'perch'}))
+ const [status,{plan}]=await send({consent:true,memory:'We grilled chicken. '+text})
+ assert.equal(status,200,text)
+ assert.equal(plan.item,'chicken')
+ return plan.illustration.details
+}
+for(const [sentence,src] of [
+ ['You held the popcorn.','corn'],['I brought a unicorn.','unicorn'],
+ ['We had no corn and never bought corn.','corn'],['We forgot to pack corn.','corn'],
+ ['You held the popcorn, not corn.','corn'],['We brought pop corn.','pop corn']
+]){
+ const bits=await grillTest(sentence,[[src,'corn']])
+ assert(!bits.some(x=>x.item==='corn'),sentence)
+ if(/pop ?corn/.test(sentence))assert(bits.some(x=>x.item==='popcorn'),sentence)
+}
+for(const sentence of ['I turned the corn on the grill.','I roasted corn.','We talked about corn but grilled corn later.']){
+ assert((await grillTest(sentence)).some(x=>x.item==='corn'),sentence)
+}
+assert.equal((await grillTest('You forgot the red scarf.',[['red scarf','scarf']])).length,0)
+assert.deepEqual((await grillTest('You wore a red scarf and I wore a blue scarf.',[['red scarf','scarf']])).map(x=>x.color),['red','blue'])
+assert.equal((await grillTest('I carried the green backpack.',[['backpack','backpack']]))[0].color,'green')
+illustration.scorch={source:'burned my finger',item:'chicken'}
+assert(!(await send({consent:true,memory:cooked+' I burned my finger.'}))[1].plan.illustration.scorch)
 illustration.scorch={source:'I burned the first one',item:'chicken'}
 const burnt=(await send({consent:true,memory:cooked+' I burned the first one.'}))[1].plan
 assert.deepEqual(burnt.illustration.scorch,illustration.scorch)
@@ -240,6 +277,18 @@ assert.equal(breakfast.kitchen.method,'flip')
 assert(!validStory({...breakfast,kitchen:{...recipe,ingredients:[recipe.ingredients[1],recipe.ingredients[1]]}},68))
 assert(!validStory({...breakfast,kitchen:{...recipe,finish:'<img>'}},68))
 assert(!validStory({...breakfast,kitchen:null},68))
+// The draft proposes dairy every time. Only a named ingredient can keep
+// that card. The base mix keeps sparse recipes playable with two cards.
+const chocolateParts=['chocolate','milk','butter'].map((item,i)=>({item,name:item,color:['brown','white','yellow'][i]}))
+fixture=[{...fixture[0],evidence:'chocolate pancakes',ending:'chocolate pancakes',kitchen:{...recipe,ingredients:chocolateParts}}]
+for(const [ending,expected] of [
+ ['without milk or butter','flour'],['with buttermilk','flour'],['and drank a milkshake','flour'],
+ ['with strawberries','strawberry'],['with butter','butter'],['with blueberries','fruit'],['without butter but with milk','milk']
+]){
+ const text='We made chocolate pancakes '+ending+'.'
+ const plan=(await send({consent:true,memory:text}))[1].plan
+ assert.deepEqual(plan.kitchen.ingredients.map(x=>x.item),['chocolate',expected],text)
+}
 // Never add an unmentioned errand to the gift. The mid-route action
 // belongs to the object that the helper actually tended.
 const globe='The blue glass snow globe slipped out of my pocket. You picked it up, wiped off the snow and handed it back.'
@@ -254,6 +303,13 @@ assert.equal(gone.item,'memento')
 assert(!validStory({...gone,recovery:{...gone.recovery,care:{...care,act:'other'}}},61))
 care={act:'wrap',source:'You picked it up'}
 assert(!(await send({consent:true,memory:globe}))[1].plan.recovery.care)
+for(const [extra,required] of [['You never wiped it.',false],['You wiped your hands.',false],['You wiped it clean.',true]]){
+ event={...glass,reply:'You picked it up'}
+ care={act:'wipe',source:extra}
+ const memory=globe.split(',')[0]+'. '+extra
+ const plan=(await send({consent:true,memory}))[1].plan
+ assert.equal(!!plan.recovery.care,required,extra)
+}
 care=null;event=null;illustration.icon=null
 const sunday='We made pancakes that Sunday morning with chocolate and strawberries. You called the wonky first one a little moon.'
 fixture=[{...good,id:71,mode:'kitchen',item:'pancake',place:'Kitchen',name:'Moon pancake',title:'Moon pancake morning',intro:'Sunday morning, back to that little moon.',scene:'kitchen',color:'brown',evidence:'pancakes',ending:'You called the wonky first one a little moon.',kitchen:{method:'flip',finish:'little moon pancakes',ingredients:[{item:'chocolate',name:'Chocolate',color:'brown'},{item:'strawberry',name:'Strawberries',color:'red'},{name:'Milk',item:'milk',color:'white'}]}}]
@@ -301,6 +357,7 @@ for(let j=0;j<12;j++)assert.equal((await send(ask,limited))[0],200)
 const prior=requests
 assert.equal((await send(ask,limited))[0],429)
 assert.equal((await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:'1'}}))[0],429)
+assert.equal((await send(ask,{env:{...env,PYS_SCENE_DAILY_LIMIT:undefined}}))[0],429)
 assert.equal(requests,prior)
 assert(!JSON.stringify(db.prepare('SELECT * FROM gift_rate').all()).match(/throttled|Kyoto|green frog|test-credential/))
 assert(validStory(example,136))
