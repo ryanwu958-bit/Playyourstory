@@ -32,6 +32,7 @@
   "assets": {
     "directory": "./.wrangler/story/dist",
     "binding": "ASSETS",
+    "not_found_handling": "404-page",
     "run_worker_first": true
   },
   "d1_databases": [

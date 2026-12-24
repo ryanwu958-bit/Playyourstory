@@ -65,3 +65,17 @@ Run `PYS_OPENAI_KEY=... npm run exam` before and after any change to the prompts
 `action:'paint'` on /api/scene turns one memory into one picture with the Images API. `paintPrompt` in scene-design.mjs holds the rules: nobody and nothing the memory does not mention, no lettering, and never someone who has died. The sender can describe how the two people look. The result is resized by `preparePrint` and, only if the sender keeps it, saved in the memory's photo slot. Checkout, links and offline copies treat it as any other photo. `PYS_PAINT_DAILY_LIMIT` caps pictures per UTC day (60 by default).
 
 The build fails if storefront text names the tools behind it. Keep the privacy page accurate about the outside service.
+
+## Occasion pages, previews and sources
+
+`site-pages.mjs` holds the pages with real addresses: one per occasion (`/christmas-gift`, `/valentines-day-gift` and so on), the not-found page, `sitemap.xml` and `robots.txt`. `build-stories.mjs` writes them and reads the price from `AMOUNT` in `worker.js`. They load no game code. Add an occasion by adding an entry to `pages` with artwork in `dist/pages` (a wide file and a `-s` file for phones). Every claim on a page must stay true of the product, and sample quotes come from `dist/flight-stories.js`. Never add ratings, counts or customer quotes that are not real.
+
+`share.jpg` is the preview for the storefront and the occasion pages. `share-gift.jpg` is what a message app shows for a gift link, so `robots.txt` must never block `/flight`. Both, and the icons, are drawn by `tools/make-share-art.py dist` from the site's own paintings and fonts.
+
+The Worker lets a browser keep a script or stylesheet for a year only when its `?v=` matches this build (`BUILDS`, filled in by the build). Paintings, fonts and icons are checked once a day, so a changed painting can take a day to reach a returning visitor. Pages always revalidate.
+
+`pys_funnel` also counts which kind of link brought a visit (`src_search`, `src_tiktok`, `src_gift`, `src_page`, `src_direct` and others) and a checkout click (`buy_` with the same names). Only the name is sent. Occasion pages link to the editor with `?from=<page>`, and the line under a recipient's letter links with `?from=gift`. Tag a link you post with `?utm_source=tiktok`, `instagram`, `reddit`, `youtube` or `x` to see it in the funnel:
+
+    SELECT day,stage,n FROM pys_funnel WHERE stage LIKE 'src_%' OR stage LIKE 'buy_%' ORDER BY day DESC,n DESC
+
+`node test-site.mjs` checks all of this after a build.

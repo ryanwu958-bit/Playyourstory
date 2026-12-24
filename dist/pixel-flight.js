@@ -30771,6 +30771,9 @@ function readLetter(){
  const farewell=btn('Fly again',restart)+
   btn('Watch landing',()=>{rememberLetter();arrive()},'bare')+
   (site?btn('Make a gift',()=>site.go('create'),'bare'):'')
+ // The person who just opened a gift is the likeliest to give one. One quiet
+ // line under the album, never over the letter. Absolute, so offline copies work.
+ const invite=site?'':'<p class="make-one" style="margin:4px 0 0;text-align:center;font:15px/1.5 DM,system-ui,sans-serif;color:#6f4051">Want to make one for someone? <a href="https://playyourstory.org/?from=gift" target="_blank" rel="noopener" style="color:#932a43;font-weight:700;text-decoration:underline">Make your own gift</a></p>'
  const letter='<article class="letter stack">'+illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>')+(alreadySigned(d)?'':'<h3 dir="auto">'+esc(d.from)+'</h3>')+'</article>'
  const pins=giftPin()+starStrip(true)
  const souvenir=pins?'<div class="souvenir" role="group" aria-label="Keepsakes">'+pins+'</div>':''
@@ -30779,7 +30782,7 @@ function readLetter(){
  const back=mark?.index??-1
  const links='<div class="lamp-links">'+d.stops.map((_,i)=>
   '<button type="button" hidden aria-label="Open memory '+(i+1)+' · '+esc(stopName(i))+'" title="'+esc(stopName(i))+'" aria-controls="lf-memory-'+i+'"></button>').join('')+'</div>'
- shell(titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
+ shell(titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album+invite,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
  const live='.enter:not(.departed) .letterview '
  // Move the original reply card back before the delivery observer runs.
  // This also preserves a pending send, its selected reaction and its status.
