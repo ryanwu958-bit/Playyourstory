@@ -43,6 +43,17 @@ code=code.slice(0,code.indexOf('    const {id,title}='))+`    const plan=JSON.pa
     if(!validStory(plan,plan?.id))return unavailable()
     return reply({id:plan.id,title:plan.title.trim(),plan})
 `+code.slice(code.indexOf('  }catch{return unavailable()}'))
+// Never forward the upstream body, user text or credentials on failure.
+replace("const unavailable = ()=>reply({enabled:false},503)",`const unavailable = (reason='unavailable')=>reply({enabled:false,reason},503)`)
+replace("if(!res.ok)return unavailable()",`if(!res.ok){
+      const code=(await res.json().catch(()=>null))?.error?.code
+      const allowed=['model_not_found','insufficient_quota','rate_limit_exceeded','invalid_api_key','invalid_json_schema','unsupported_parameter','unsupported_value','invalid_request_error']
+      return unavailable(allowed.includes(code)?code:'provider_'+res.status)
+    }`)
+replace("if(result.status!=='completed')return unavailable()","if(result.status!=='completed')return unavailable('incomplete')")
+replace("type!=='output_text')return unavailable()","type!=='output_text')return unavailable('declined')")
+replace("if(!validStory(plan,plan?.id))return unavailable()","if(!validStory(plan,plan?.id))return unavailable('scene_validation')")
+replace("}catch{return unavailable()}","}catch{return unavailable(abort.signal.aborted?'timeout':'connection')}")
 finish()
 start('worker.js')
 code="import {feedback} from './feedback.js'\n"+code
