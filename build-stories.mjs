@@ -16,7 +16,7 @@ function body(fn){
 import {storySchema,validStory} from './scene-design.mjs'
 import {createDesigner,designCSS} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
-const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',local=body(localScenes),director=body(gameScenes)
+const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
 write(out+'dist/reactions.js',body(feedbackUI))
@@ -35,8 +35,12 @@ for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
  if(page==='dist/index.html'){
   replace('Sample stories feature fictional people and AI-generated photos.','The people and photos in these sample stories are fictional.')
-  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. If you choose a custom scene, only the text of that memory goes to an external story service.')
-  replace('This preview won’t change your gift.','Play runs on this device. Your draft won’t change.')
+  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. Designing a game sends the text of that memory to an external story service.')
+  replace('This preview won’t change your gift.','Free preview. Your draft won’t change.')
+  replace('<button type="submit" class="btn"><i class="tri" aria-hidden="true"></i>Play</button>', '<button type="submit" class="btn scene-start">Design my game</button>')
+  replace('Lock your memory. Play the match or change it.','Design a game from each memory. Play it before you send it.')
+  replace('We baked cookies.', 'Our dog stole the last heart-shaped cookie.')
+  replace('Explore 206 games','Play sample games')
  }
  replace('</body>','<script defer src="/reactions.js"></script>\n</body>')
  finish()
@@ -56,20 +60,22 @@ code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
 code=createDesigner.toString()+'\n'+code
+replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
+replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
+replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
 replace('const host={','const host={\n  scenes:createDesigner(),')
 replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.value.trim()',`  const resetCustom=host.scenes.mount({
-    input:field,anchor:note,trial:true,current:()=>form.isConnected,
+    input:field,anchor:note,trial:true,submitButton:form.querySelector('button[type=submit]'),current:()=>form.isConnected,
     show:plan=>studio.isScene(plan)?{accept:()=>openTrial(field.value.trim(),plan)}:null
   })
   form.onsubmit=e=>{
     e.preventDefault()
-    resetCustom?.()
-    openTrial(field.value.trim(),null)
+    resetCustom.request()
   }
   function openTrial(body,plan){`)
 replace('    })\n    if(played===false){','    },plan)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
-replace('<h2>While you write</h2>',`<h2>Optional scene design</h2><p>Custom preview, Design my scene and Try another version send the text in that memory box to an external story service to design the game. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit. For a private alternative, choose Play or lock a game without requesting a design.</p>
+replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Design my game and Design another version send the text in that memory box to an external story service to design the game. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
 replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milestones such as starting a preview or reaching checkout once per tab session (30 minutes of inactivity). These counts contain no story, photos, names or gift keys. We record gift and letter opens by order. A reply is encrypted for anyone with the full gift link. An optional rating and review are shared with PlayYourStory and linked to the order. Public quoting requires separate permission. Please keep reviews free of personal details.</p>
@@ -88,15 +94,28 @@ replace('function sameScene(p,id,looks){',`function sameScene(p,id,looks,candida
  if(candidate?.mode==='sequence')return JSON.stringify(p.plan.sequence)===JSON.stringify(candidate.sequence)
  if(candidate&&candidate.mode!=='catalog')return p.id===id&&p.plan.item===candidate.item&&p.plan.color===candidate.color&&p.plan.actor===candidate.actor`)
 replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel'),area=$('body'),place=$('loc')
+ let designPreview=null,designBusy=false
+ const showPreview=plan=>{
+  designPreview=null
+  const caption=$('draw-label')
+  if(plan&&validStory(plan,plan.id)){
+   const g=storyGame({...m,id:plan.id,plan})
+   plate(directScene(plan)??venues[plan.id])
+   designPreview={game:g,started:performance.now(),render:coach(g,true)}
+   if(caption)caption.textContent=plan.title
+  }else if(caption&&!drawing)caption.textContent='A game for '+(d.to||'your person')
+  if(instant&&cv&&painting===paintDraw&&c)paintDraw(0,0)
+ }
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
- const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:m.plan,current:canDesign,
+ const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:m.plan,current:canDesign,peek:showPreview,
+  progress:on=>{designBusy=on;if(on&&$('draw-label'))$('draw-label').textContent='Fitting the pieces together…'},
   show:plan=>{
    if(!validStory(plan,plan?.id)||!canDesign())return null
    const proposed={...m,id:plan.id,plan}
    if(draft.stops.some((p,j)=>j!==of&&sameScene(p,plan.id,studioRead(proposed),plan)))return null
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:g.goal,limits:storySchema().properties,accept(){
+   return {goal:plan.sequence?g.tip:g.goal,limits:storySchema().properties,accept(){
     if(!canDesign())return
     ranking=null;untouched=false;offer=false
     pick={id:plan.id,title:g.title,plan}
@@ -116,14 +135,14 @@ replace('active=false;drawing=true;tick=-1;thumbs=[]',`if(pick?.plan&&winner.pla
 replace('scrollPanel();plate(venues[winner.id])','scrollPanel();plate(directScene(winner.plan)??venues[winner.id])')
 replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),
   tryMemory(body,back,custom=null){
-   if(custom&&!validStory(custom,custom.id))return false`)
-replace('const match=matchingGames(source,index,stops,rank(source,index,stops))[0]', 'const match=custom||matchingGames(source,index,stops,rank(source,index,stops))[0]')
+   if(!custom||!validStory(custom,custom.id))return false`)
+replace('const match=matchingGames(source,index,stops,rank(source,index,stops))[0]', 'const match=custom')
 replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.stops[slot]={...source,fixed:true,manual:!!custom};d=draft
     if(custom)document.dispatchEvent(new CustomEvent('story-milestone',{detail:'scene_accepted'}))`)
 replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`function win(){if(over)return;over=true;pressed=null;fingers=[];
  if(site?.scenes&&!/^#(create|gifts|return|cancel)/.test(location.hash))document.dispatchEvent(new CustomEvent('story-milestone',{detail:'trial_win'}))`)
 
-replace('function storyGame(m){',schema+'\n'+local+'\n'+director+`
+replace('function storyGame(m){',schema+'\n'+director+`
 function storyGame(m){
  const g=baseStoryGame(m)
  return validStory(m.plan,m.id)?directGame(g,m):g
@@ -145,12 +164,15 @@ replace('?venues[current().id]:','?(directScene(current().plan)??venues[current(
 replace('plate(venues[g.id]);plate(ex.place)','plate(directScene(g.plan)??venues[g.id]);plate(ex.place)')
 replace("const keys=g.id===51?", "const keys=g.directed?'':g.id===51?")
 replace('if(untouched&&m.manual!==false)pick=draftPick(storyGame(m))','if(untouched&&m.manual!==false)pick=m.plan?{id:m.id,title:m.plan.title,plan:m.plan}:draftPick(storyGame(m))')
-replace('}else winner=pick?storyGame({...m,id:pick.id}):choices[0]',`}else {
-   const plan=pick?pick.plan:localStory(m.body)
-   winner=plan?storyGame({...m,id:plan.id,plan}):pick?storyGame({...m,id:pick.id,plan:null}):choices[0]
-  }`)
+replace('}else winner=pick?storyGame({...m,id:pick.id}):choices[0]',`}else winner=pick?storyGame({...m,id:pick.id,plan:pick.plan||null}):choices[0]`)
 replace('m.id=winner.id;m.fixed=true;', 'if(winner.plan)m.plan=winner.plan;else delete m.plan\n   m.id=winner.id;m.fixed=true;')
-replace('if(copy)m.body=g.example','delete m.plan\n  if(copy)m.body=g.example')
+replace('if(copy)m.body=g.example',`delete m.plan
+  if(site?.scenes){
+   if(copy)m.body=g.example
+   delete m.pick;m.id=-1;m.fixed=false;m.manual=false;m.feel=-1
+   save();back();return
+  }
+  if(copy)m.body=g.example`)
 replace('function ticketLabel(){',"function ticketLabel(){\n  if(m.plan)return 'Your scene'")
 replace('notePads.delete(m);m.body=val;', 'notePads.delete(m);delete m.plan;if(pick?.plan){pick=null;delete m.pick}m.body=val;')
 replace('if(untouched){\n   untouched=false',`if(area.value!==m.body)resetDesign?.()
@@ -161,46 +183,59 @@ replace('if(untouched){\n   untouched=false',`if(area.value!==m.body)resetDesign
    untouched=false`)
 replace('const reserve=m=>Object.assign(m,{id:-1','const reserve=m=>Object.assign(m,{plan:undefined,id:-1')
 replace('if(valid){delete m.pick;m.place=name;', 'if(valid){delete m.plan;delete m.pick;m.place=name;')
-replace('source.id=match.id','const plan=custom||localStory(text)\n   source.id=plan?.id??match.id\n   if(plan)source.plan=plan')
+replace('source.id=match.id','source.id=custom.id;source.plan=custom')
+
+// Only service-generated designs can enter new storefront stops. Old links,
+// offline files and purchased drafts retain their saved game and artwork.
+replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':'')")
+
+replace("btn('Change game',change,'bare moment-link')", "btn('Redesign',unlock,'bare moment-link')")
+replace("btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))", "btn('See example',()=>trial(g,()=>{back();$('openExample')?.click()}))")
+replace("m.body.trim()?'Choose a game':'Add a memory'", "m.body.trim()?'Design my game':'Add a memory'")
+replace("trial(g,()=>back(i),()=>choose?choose(g):takeGame(g),source,choose?'Use game':'Use in my gift')","trial(g,()=>back(i),null,source)")
+replace("solo?btn('Use in my gift',()=>takeGame(g))", "solo?btn('Design my own',()=>site?site.go('create'):home())")
+replace("use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}}", "use(i){if(games[i])trial(games[i],home)}")
+replace('if(!another&&!confirmArt())return', 'if(!pick?.plan||another)return')
+replace('const choices=shortlist()\n  if(another)', 'const choices=[pick.plan].map(plan=>storyGame({...m,id:plan.id,plan}))\n  if(another)')
+replace('reel=[...others.slice(0,9).reverse(),winner,others[0]]', 'reel=[winner,winner,winner]')
+replace("if(instant)finish()\n  else setTimeout(finish,1990)", "finish()")
+replace('function paintDraw(t){',`function paintDraw(t,dt=0){
+  if(designPreview&&!drawing){
+   const age=instant?0:max(0,(performance.now()-designPreview.started)/1000)
+   designPreview.render(age,instant?0:min(.06,dt||.016))
+   return
+  }
+  if(designBusy&&!drawing){
+   const age=instant?0:t
+   stage(0,age,d.place)
+   rect(0,0,600,360,'#40164322')
+   const fly=instant?0:age*.86
+   for(const side of [-1,1]){
+    const x=300+side*128,y=292+sin(fly*5+side)*4
+    oval(x,292,40,7,'#34193666');pilot(x,y,1.85,'cheer',-side,side>0)
+   }
+   for(let j=0;j<5;j++){
+    const k=fly+j*PI*.4,x=300+cos(k)*127,y=135+sin(k)*54
+    dot(x,y,28,'#552b42');dot(x,y,25,'#fff0c8')
+    pixelCharm(['✉','♥','⭐','🐸','🍪'][j],x,y,40,age)
+   }
+   stardust(300,135,age,30,194,92)
+   return
+  }`)
+replace("const tag=solo?groups[g.group]", "const tag=solo?(g.plan?'Your game':groups[g.group])")
+replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let offer=false,ranking=null")
+replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(g.plan.challenge?.setup?'</p><p class=\"gold\" dir=\"auto\">'+esc(g.plan.challenge.setup):'')")
+replace("'<p class=\"gold\">'+esc(g.ending)+'</p>'", "((g.plan?.challenge&&!skip)?'<p class=\"gold\" dir=\"auto\">'+esc(g.plan.challenge.payoff)+'</p><p dir=\"auto\">'+esc(g.ending)+'</p>':'<p class=\"gold\" dir=\"auto\">'+esc(g.ending)+'</p>')")
+replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")
+replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
+replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1);g.worldInk?.(instant?0:time);")
+replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1);g.worldInk?.(instant?0:T);")
+replace("g.title,route.solo?groups[g.group]", "g.title,route.solo?(g.plan?'Your game':groups[g.group])")
+replace("g.title+' · '+quickCue(g)+' Tap the board to start.'", "g.title+' · '+quickCue(g)+' Tap the board to start.'")
 finish()
 
 for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-flight.js','dist/pixel-store.js','dist/flight-links.js']){
  execFileSync(process.execPath,['--check',out+part])
-}
-
-function localScenes(){
-// Run before matching only for unambiguous interactions. Local-only Play never
-// sends a story. Saving the exact result makes playback independent of the API.
-function localStory(body){
- const s=body.toLowerCase(),zh=/[\u3400-\u9fff]/.test(s)
- if(/\b(never|not|didn.t|instead of|almost)\b|没有|没能/.test(s))return
- const claw=/claw machine|crane game|抓娃娃|夹娃娃/.test(s)
- const theft=/\b(stole|steals?|stolen|snatched|swiped|ate|grabbed|eats)\b|偷|抢|吃掉/.test(s)
- const pick=(en,cn)=>zh?cn:en
- const scenes=[['station',/train|station|kyoto|火车|地铁|京都/],['beach',/beach|seaside|海边/],['park',/park|picnic|公园/],['cafe',/café|cafe|diner|restaurant|咖啡|餐厅/]]
- const scene=scenes.find(([,r])=>r.test(s))?.[0]||(claw?'arcade':'kitchen')
- const place=/kyoto|京都/.test(s)?pick('Kyoto','京都'):scene[0].toUpperCase()+scene.slice(1)
- const color=(s.match(/\b(green|red|blue|pink|yellow|brown|purple|white|orange)\b/)||[])[1]
- if(claw){
-  const toy=[['frog',/frog|青蛙/,'green','青蛙'],['bear',/bear|熊/,'brown','小熊'],['cat',/cat|kitten|猫/,'orange','猫咪'],['dog',/dog|puppy|狗/,'brown','小狗']].find(([,r])=>r.test(s))
-  if(!toy)return
-  const [item,,hue,cn]=toy,missed=/missed|错过/.test(s)&&scene==='station'
-  return {id:136,title:pick('One more try','再试一次'),mode:'claw',scene,item,color:color||hue,actor:'none',place,name:pick([color,item].filter(Boolean).join(' '),cn),count:1,
-   intro:missed?pick('The last train or the little '+item+'?','末班车，还是那只'+cn+'？'):pick('Just one more try for the '+item+'…','为了'+cn+'，再试一次……'),
-   ending:missed?pick('The train left. Worth it.','车开走了。值得。'):pick('That one was worth the wait.','总算等到这一刻。')}
- }
- if(!theft)return
- const actor=/\b(dog|puppy|pup)\b|狗/.test(s)?'dog':/\b(cat|kitten)\b|猫/.test(s)?'cat':'hand'
- const fries=/\b(fr(y|ies)|chips)\b|薯条/.test(s)
- if(!fries&&!/cookies?|biscuits?|饼干/.test(s))return
- const heart=/heart|心形/.test(s)
- const name=fries?pick('French fries','薯条'):heart?pick('Heart cookie','爱心饼干'):pick('Cookie','饼干')
- const thief=body.match(/\b(?:dog|puppy|cat|kitten)(?: named)? ([A-Z][a-z]{1,14})\b/)?.[1]||({dog:pick('The pup','小狗'),cat:pick('The cat','小猫'),hand:pick('You','你')})[actor]
- return {id:fries?63:68,title:name,mode:'guard',scene,item:fries?'fries':'cookie',color:fries?'yellow':'brown',actor,place,name,count:3,
-  intro:pick(thief+' had eyes on that '+(fries?'plate of fries':name.toLowerCase())+'.',thief+'盯上了那份'+name+'。'),
-  ending:pick(thief+' got it in the end.',thief+'最后还是得手了。')}
-}
-
 }
 
 function feedbackServer(){
