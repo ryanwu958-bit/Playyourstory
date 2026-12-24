@@ -100,6 +100,9 @@ console.log('Passed chases, quiet scenes, honest words, one guided retry, model 
  const tea='你第一次来我家，紧张得把茶倒在了我爸的拖鞋上。'
  ;[code,{plan:p}]=await go(tea,{mishap:'把茶倒在了我爸的拖鞋上'},plan({id:81,mode:'repair',scene:'home',item:'shoes',color:'brown',title:'拖鞋',name:'拖鞋',place:'我家',intro:'还记得吗？',ending:'把茶倒在了我爸的拖鞋上',evidence:'把茶倒在了'}))
  assert.equal(p.mode,'mishap');assert.equal(p.mishap.fate,'spill');assert.notEqual(p.scene,'home')
+ const plates='You swore you could carry nine plates, then dropped every one of them on the patio.'
+ ;[code,{plan:p}]=await go(plates,{mishap:'dropped every one of them on the patio'},plan({mode:'catch',id:15,item:'cup',color:'white',scene:'bbq',place:'The patio',name:'Cup',title:'Nine plates',intro:'Ready to carry them all?',ending:'dropped every one of them on the patio',evidence:'dropped every one of them on the patio'}))
+ assert.equal(code,200);assert.equal(p.mode,'mishap');assert.equal(p.mishap.fate,'fall')
 }
 console.log('Passed mishaps, no empty results, no borrowed film strips and no surprise Christmas tree.')
 
@@ -156,3 +159,17 @@ console.log('Passed thin memories: one question, honest examples and no game unt
  assert.equal(p.rule.struck.item,'shoes')
 }
 console.log('Passed personal rules: quoted, performable, and never staging someone who has died.')
+{ // The painted picture: only the memory leaves, refusals are final, limits hold.
+ const calls=[],jpeg='/9j/'+'A'.repeat(400);let answers=[]
+ globalThis.fetch=async(u,o)=>{calls.push({u,b:JSON.parse(o.body)});const [status,body]=answers.shift();return Response.json(body,{status})}
+ const paint=(body,extra={})=>design(new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'q'+ip++},body:JSON.stringify({consent:true,action:'paint',memory:'You spilled tea on my dad’s slippers.',...body})}),{...env,...extra},origin,r=>r.text())
+ const ok=[200,{data:[{b64_json:jpeg}]}]
+ answers=[ok];let r=await paint({looks:'I have short hair.'});assert.equal(r.status,200);assert.equal((await r.json()).image,jpeg)
+ assert(calls[0].u.endsWith('/v1/images/generations'));assert(calls[0].b.prompt.includes('I have short hair.'));assert(calls[0].b.prompt.includes('slippers'));assert(/never extra family/.test(calls[0].b.prompt))
+ calls.length=0;answers=[[400,{error:{code:'moderation_blocked'}}]];r=await paint({});assert.equal(r.status,422);assert.equal((await r.json()).reason,'declined');assert.equal(calls.length,1)
+ calls.length=0;answers=[[404,{error:{code:'model_not_found'}}],ok];r=await paint({});assert.equal(r.status,200);assert.equal(calls.length,2)
+ answers=[[200,{data:[{b64_json:'<svg>'+'A'.repeat(400)}]}]];assert.equal((await paint({})).status,503)
+ for(const bad of [{looks:'<b>'},{looks:'x'.repeat(141)},{looks:7},{focus:'tea'},{photo:'x'}])assert.equal((await paint(bad)).status,400)
+ calls.length=0;r=await paint({},{PYS_PAINT_DAILY_LIMIT:'1'});assert.equal(r.status,429);assert.equal((await r.json()).reason,'daily');assert.equal(calls.length,0)
+ console.log('Passed paintings: true to the memory, declined once, capped by day and never anything but a JPEG.')
+}

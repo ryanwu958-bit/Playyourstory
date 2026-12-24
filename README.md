@@ -43,3 +43,9 @@ After each preview the sender answers "Is this the two of you?". The counts are 
 Requests use `gpt-6.2-sol`, then `gpt-6.1-terra`, then `gpt-5.4-mini` if one is unavailable. Set `PYS_MODEL` on the Worker to try another first. `PYS_SCENE_DAILY_LIMIT` caps paid requests per UTC day (300 by default, about 60 designs).
 
 Run `PYS_OPENAI_KEY=... npm run exam` before and after any change to the prompts or the model. It makes paid requests. When a customer's game misses the point, add an invented memory of the same kind to `eval-memories.mjs`. Never put an exam memory in a prompt. `eval-holdout.json` is for before and after comparisons only.
+
+## Paint this moment
+
+`action:'paint'` on /api/scene turns one memory into one picture with the Images API. `paintPrompt` in scene-design.mjs holds the rules: nobody and nothing the memory does not mention, no lettering, and never someone who has died. The sender can describe how the two people look. The result is resized by `preparePrint` and, only if the sender keeps it, saved in the memory's photo slot. Checkout, links and offline copies treat it as any other photo. `PYS_PAINT_DAILY_LIMIT` caps pictures per UTC day (60 by default).
+
+The build fails if storefront text names the tools behind it. Keep the privacy page accurate about the outside service.
