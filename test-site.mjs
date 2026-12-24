@@ -110,6 +110,11 @@ for(const path of ['/pixel/village.webp','/pages/bay.webp','/winter.webp','/font
  assert.deepEqual(await cache(path),[200,daily,'"a"'],path)
 assert.deepEqual(await cache('/pixel-flight.js?v='+builds[0],'HEAD'),[200,basic,'"a"'])
 assert.deepEqual(await cache('/nope'),[404,basic,'"a"'])
+// The older players keep working but stay out of search results.
+for(const path of ['/game','/game.html','/Gift-Studio','/Gift-Studio.html'])
+ assert.equal((await worker.fetch(new Request(ORIGIN+path),env)).headers.get('X-Robots-Tag'),'noindex',path)
+for(const path of ['/','/christmas-gift','/flight','/games','/pixel-flight.js'])
+ assert.equal((await worker.fetch(new Request(ORIGIN+path),env)).headers.get('X-Robots-Tag'),null,path)
 // The unbuilt Worker promises nothing.
 const {default:plain}=await import('./worker.js')
 assert.equal((await plain.fetch(new Request(ORIGIN+'/pixel-flight.js?v='+builds[0]),env)).headers.get('Cache-Control'),basic)
