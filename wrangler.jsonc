@@ -27,14 +27,6 @@
         "limit": 60,
         "period": 60
       }
-    },
-    {
-      "name": "PYS_MATCH_LIMIT",
-      "namespace_id": "517329",
-      "simple": {
-        "limit": 30,
-        "period": 60
-      }
     }
   ],
   "assets": {
