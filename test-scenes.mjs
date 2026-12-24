@@ -18,7 +18,7 @@ const good={...example,evidence:'the green frog'}
 const ask={consent:true,memory}
 const challenge={pace:'steady',rounds:3,twist:'drift',setup:'One last chance?',payoff:'Frog delivered!'}
 const illustration={light:'dusk',sky:'stars',details:[],icon:null}
-let firstPass,help,revision,patch
+let firstPass,help,revision,patch,event,pictures
 const jsonAnswer=object=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(object)}]}]})
 let ip=1,bytes=0,requests=0,fixture=[good],seen
 async function send(body=ask,options={}){
@@ -38,7 +38,7 @@ globalThis.fetch=async (url,opts)=>{
   return jsonAnswer(help)
  }
  if(kind==='game_challenger'||kind==='scene_finish'){
-  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory','draft'])
+  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)).filter(k=>k!=='focus'),['memory','draft'])
   if(kind==='game_challenger')return jsonAnswer({replacement:revision||null})
   if(patch==='offline')throw Error('finishing pass offline')
   if(patch==='truncated')return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'}})
@@ -46,12 +46,12 @@ globalThis.fetch=async (url,opts)=>{
  }
  if(kind==='game_brief'){
   const {memory}=JSON.parse(seen.body.input)
-  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)),['memory'])
-  return jsonAnswer({anchors:[memory.slice(0,12),'not in source'],mission:'One prize',play:'Get ready to reach',payoff:'Try it',alternate:'A second chance'})
+  assert.deepEqual(Object.keys(JSON.parse(seen.body.input)).filter(k=>k!=='focus'),['memory'])
+  return jsonAnswer({event,pictures,anchors:[memory.slice(0,12),'not in source'],mission:'One prize',play:'Get ready to reach',payoff:'Try it',alternate:'A second chance'})
  }
  if(seen.body.text.format.name==='playtest'){
   const data=JSON.parse(seen.body.input)
-  assert.deepEqual(Object.keys(data),['memory','draft'])
+  assert.deepEqual(Object.keys(data).filter(k=>k!=='focus'),['memory','draft'])
   assert(!data.draft.evidence)
   assert.equal(seen.body.store,false)
   const stageNotes={place:data.draft.place,targetColor:data.draft.color,objective:data.draft.sequence?.objective||''}
@@ -129,7 +129,7 @@ fixture=[{...quest,evidence:'with seconds to spare'}]
 const [code,answer]=await send({memory:trip,consent:true})
 assert.equal(code,200)
 assert.equal(answer.plan.ending,'with seconds to spare')
-assert.deepEqual(answer.plan.sequence,quest.sequence)
+assert.deepEqual(answer.plan.sequence,{...quest.sequence,version:2})
 for(const invalid of [q=>q.steps.pop()&&q.steps.pop(),q=>q.steps.push(q.steps[2]),q=>q.steps[1].item='umbrella',q=>q.steps[0].gesture='script',q=>q.steps[2].action='<b>tap</b>',q=>q.steps[0].url='example',q=>q.objective='w'.repeat(65)]){
  const plan=structuredClone(quest)
  invalid(plan.sequence)
@@ -139,6 +139,56 @@ assert.equal(validStory({...quest,sequence:null},49),false)
 assert.equal(validStory({...example,sequence:null},136),true)
 assert.equal(validStory({...example,sequence:quest.sequence},136),false)
 fixture=[good]
+// Compare memories with the same nouns but different verbs. The first
+// designer identifies the action and item, the second may try to ignore them.
+const dropMemory='I dropped the chicken barbecue and you picked it up for me.'
+const cooked='We grilled chicken and corn at our barbecue by the lake.'
+const dropped={...good,id:130,mode:'catalog',name:'Skewer',item:'skewer',title:'Barbecue',intro:'One more bite of that chicken?',scene:'park',place:'The barbecue',color:'brown',ending:'chicken barbecue',evidence:'chicken'}
+fixture=[dropped]
+const principal={trigger:'dropped',source:'chicken',reply:'you picked it up for me.',helper:'recipient',setting:'grill',cause:'drop',move:'recover',item:'chicken',name:'Chicken',color:'brown'}
+event=principal
+revision=dropped
+const restored=(await send({consent:true,memory:dropMemory}))[1].plan
+assert.equal(restored.mode,'recover')
+assert.equal(restored.item,'chicken')
+assert.equal(restored.ending,principal.reply)
+assert.deepEqual(restored.recovery,{cause:'drop',helper:'recipient',event:'dropped',reply:principal.reply})
+assert(!validStory({...restored,mode:'catalog'},130))
+assert(!validStory({...restored,recovery:{...restored.recovery,helper:'arbitrary'}},130))
+assert(!validStory({...restored,recovery:null},130))
+event={...principal,reply:'you bought a horse'}
+assert.equal((await send({consent:true,memory:dropMemory}))[1].plan.mode,'catalog')
+event={...principal,move:'grill',trigger:'grilled',reply:''}
+pictures=[{item:'corn',color:'yellow',source:'corn',motion:'perch'},{item:'steak',color:'brown',source:'missing',motion:'perch'}]
+const grilled=(await send({consent:true,memory:cooked}))[1].plan
+assert.equal(grilled.mode,'catalog')
+assert.equal(grilled.item,'chicken')
+assert.equal(grilled.challenge.twist,'grill')
+assert.deepEqual(grilled.illustration.details,[pictures[0]])
+assert(!validStory({...grilled,id:68},68))
+event=revision=pictures=null
+const hike='We ran back with the yellow umbrella through the rain to Kyoto station.'
+const travel={...good,id:18,mode:'journey',item:'umbrella',name:'Yellow umbrella',title:'Back to Kyoto',intro:'Run with the yellow umbrella?',scene:'platform',color:'yellow',evidence:'yellow umbrella',ending:'through the rain to Kyoto station.',journey:{travel:'run',destination:'Kyoto station',beats:['A yellow umbrella','Through the rain','Kyoto station']}}
+fixture=[travel]
+const ran=(await send({consent:true,memory:hike}))[1].plan
+assert.equal(ran.journey.travel,'run')
+assert(!validStory({...ran,journey:{...ran.journey,beats:['A','B']}},18))
+assert(!validStory({...ran,journey:{...ran.journey,travel:'jetpack'}},18))
+assert(!validStory({...ran,mode:'catalog'},18))
+const recipe={method:'flip',finish:'One wonky pancake!',ingredients:[{name:'Flour',item:'flour',color:'white'},{name:'Milk',item:'milk',color:'white'}]}
+fixture=[{...good,id:68,mode:'kitchen',item:'pancake',place:'Kitchen',name:'Pancake',title:'Wonky pancake',intro:'Ready to flip the pancake?',scene:'kitchen',color:'yellow',evidence:'pancake',ending:'the first wonky pancake.',kitchen:recipe}]
+const breakfast=(await send({consent:true,memory:'We made the first wonky pancake.'}))[1].plan
+assert.equal(breakfast.kitchen.method,'flip')
+assert(!validStory({...breakfast,kitchen:{...recipe,ingredients:[recipe.ingredients[1],recipe.ingredients[1]]}},68))
+assert(!validStory({...breakfast,kitchen:{...recipe,finish:'<img>'}},68))
+assert(!validStory({...breakfast,kitchen:null},68))
+fixture=[good]
+assert.equal((await send({...ask,focus:'unrelated story'}))[0],400)
+assert.equal((await send({...ask,focus:'a'.repeat(65)}))[0],400)
+assert.equal((await send({...ask,action:'suggest',focus:'Kyoto'}))[0],400)
+assert.equal((await send({...ask,focus:'green frog'}))[0],200)
+assert.equal(JSON.parse(firstPass.body.input).focus,'green frog')
+
 const polish={consent:true,action:'polish',memory:'the 2 of us waited at the theater.'}
 help={polished:'The 2 of us waited at the theater.'}
 let count=requests
