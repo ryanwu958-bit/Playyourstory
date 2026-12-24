@@ -25,3 +25,13 @@ After merchant activation and sandbox verification, replace the payment link URL
 Run `npm test` on Node 24. The suite uses the distributed player and needs no API keys. The arcade checks drive the games with synthetic taps, releases, drag paths and a simulated clock. Some legacy tests exercise the old alternative timing mode internally. That mode is absent from the player controls. The route tests exercise touch and keyboard input, both balloon flights, the score on the landing and letter, skipping, and replay. The gift tests include the new games and original game IDs, all six destinations, the encrypted order snapshot and self-contained offline player.
 
 Before publishing a player change, try a sample gift on a phone and a desktop. Watch a tutorial before playing. A basketball attempt should be possible at any point while aiming, a missed note should travel below the piano keys, and flying again should start with an empty score. Keep old stop IDs stable when adding games.
+
+## Designing a game from a memory
+
+`scene-design.mjs` turns one memory into a plan. In order: a brief finds the heart (who did what to whom, and how it felt) and compares three concepts; a director picks the interaction; a reviewer hides the captions and asks whether the two people would recognize the moment, and can send it back once with the reason; a last pass edits the captions. Plain code then checks every claim against the sender's words. An unusual memory gets a simpler true scene, never an empty result.
+
+`vigil` is for staying with someone. `mishap` is for things that went wrong. A `journey` can have a `pursuer`. Each needs proof in the sender's own words.
+
+Requests use `gpt-6.2-sol`, then `gpt-6.1-terra`, then `gpt-5.4-mini` if one is unavailable. Set `PYS_MODEL` on the Worker to try another first. `PYS_SCENE_DAILY_LIMIT` caps paid requests per UTC day (300 by default, about 60 designs).
+
+Run `PYS_OPENAI_KEY=... npm run exam` before and after any change to the prompts or the model. It makes paid requests. When a customer's game misses the point, add an invented memory of the same kind to `eval-memories.mjs`. Never put an exam memory in a prompt. `eval-holdout.json` is for before and after comparisons only.

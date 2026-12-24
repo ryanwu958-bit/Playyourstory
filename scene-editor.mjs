@@ -14,7 +14,7 @@ export function createDesigner(){
   </div>
   <div class="priority-detail" aria-live="polite"></div><div class="memory-output"></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
-    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 30 seconds</span></div>
+    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 40 seconds</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
   anchor.after(panel)
   const $=s=>panel.querySelector(s)
@@ -188,10 +188,14 @@ export function createDesigner(){
    add('strong',head,plan.title).dir='auto'
    add('span',head,plan.place+' · '+plan.name).dir='auto'
    const goal=add('p',editor,card.goal,'scene-goal')
-   const detailsUsed=[plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
+   const detailsUsed=[plan.journey?.pursuer?.who,plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
    if(detailsUsed.length){
     const cues=add('div',editor,'','scene-cues')
     for(const word of [...new Set(detailsUsed)])add('span',cues,word).dir='auto'
+   }
+   if(plan.vigil||plan.mishap){
+    const path=add('ol',editor,'','scene-journey')
+    for(const beat of (plan.vigil||plan.mishap).beats)add('li',path,beat).dir='auto'
    }
    if(plan.journey){
     const path=add('ol',editor,'','scene-journey')
@@ -294,7 +298,7 @@ export function createDesigner(){
    const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
    const timers=[]
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
-   const deadline=setTimeout(()=>controller.abort(),design?61000:23000)
+   const deadline=setTimeout(()=>controller.abort(),design?78000:27000)
    const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
    watcher.observe(document.body,{childList:true,subtree:true})
    priority.inert=true
@@ -308,7 +312,8 @@ export function createDesigner(){
     later(6500,'Building the scene and choosing your challenge…')
     later(14500,'Working on the controls and pixel art…')
     later(23000,'Checking the challenge and the ending…')
-    later(34500,'Still designing your game. You can keep waiting or cancel.')
+    later(34500,'Making sure the two of you would recognize it…')
+    later(50000,'Almost there. You can keep waiting or cancel.')
    }else{
     button.disabled=true
     const row=add('div',result,'','memory-options')
@@ -330,7 +335,7 @@ export function createDesigner(){
       :reason==='visitor'?'Too many requests from this network. '+(when?'Try again at '+when+' local time.':'Try again in 10 minutes.')
       :'The AI service is busy. Please try again later.'
      status.textContent=message+' Your words are unchanged.'
-     if(design)event('scene_fallback')
+     if(design){event('scene_fallback');offerSimple(source)}
      return
     }
     if(response.status===422){
@@ -355,7 +360,7 @@ export function createDesigner(){
     drawPlan(data.plan,token,source)
    }catch{
     if(live()){
-     if(design)event('scene_fallback')
+     if(design){event('scene_fallback');offerSimple(source)}
      status.textContent=design?'We couldn’t finish the game. Your words are still here. Please try again.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
@@ -365,6 +370,20 @@ export function createDesigner(){
      flight=null;unlock()
     }
    }
+  }
+  // The workshop can be full. A quiet scene made only of the sender's own
+  // words needs no service, so nobody is stuck on a deadline.
+  function offerSimple(source){
+   const plan=typeof quietPlan==='function'&&quietPlan(source)
+   if(!plan||!show(plan))return
+   const row=add('div',result,'','memory-options')
+   add('span',row,'Need it now?')
+   add('button',row,'Make a simple version','memory-use').onclick=()=>{
+    if(flight||!eligibility()||input.value!==source)return
+    result.replaceChildren();status.textContent=''
+    drawPlan(plan,version,source)
+   }
+   add('small',result,'A calm, hold-to-stay scene using only your own words. You can redesign it later.')
   }
   const requestDesign=()=>request('design')
   if(!submitButton)button.onclick=requestDesign
