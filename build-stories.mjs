@@ -57,7 +57,7 @@ replace("}catch{return unavailable()}","}catch{return unavailable(abort.signal.a
 finish()
 start('worker.js')
 code="import {feedback} from './feedback.js'\n"+code
-replace("if(path==='/api/match')","if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody)\n      if(path==='/api/match')")
+replace("if(path==='/api/match')","if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path==='/api/match')")
 finish()
 for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
@@ -548,9 +548,9 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS pys_delivery(id TEXT PRIMARY KEY,opened TEXT,letter TEXT)',
   'CREATE TABLE IF NOT EXISTS pys_replies(id TEXT PRIMARY KEY,day TEXT,box TEXT NOT NULL,rating INTEGER,review TEXT,allow_quote INTEGER NOT NULL DEFAULT 0)',
   `CREATE VIEW IF NOT EXISTS pys_funnel AS
-    SELECT day,stage,n FROM pys_counts
+    SELECT * FROM (SELECT day,stage,n FROM pys_counts
     UNION ALL SELECT date(paid_at,'unixepoch'),'paid',count(*) FROM gift_orders
-      WHERE mode='live' AND paid_at IS NOT NULL GROUP BY 1
+      WHERE mode='live' AND paid_at IS NOT NULL GROUP BY 1)
     UNION ALL SELECT opened,'gift_open',count(*) FROM pys_delivery WHERE opened IS NOT NULL GROUP BY 1
     UNION ALL SELECT letter,'letter_open',count(*) FROM pys_delivery WHERE letter IS NOT NULL GROUP BY 1
     UNION ALL SELECT day,'reaction',count(*) FROM pys_replies GROUP BY 1
