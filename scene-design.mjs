@@ -926,9 +926,15 @@ export function memoryLines(memory,limit=72){
   let rest=line
   while(rest.length>limit){
    let cut=-1
+   // A comma a few letters later beats a break in the middle of a thought.
+   const reach=limit>=40?Math.max(limit,72):limit
    for(const hit of rest.matchAll(/[,;:，；：、]\s*|\s+(?=(?:and|but|because|so|until|while|when|then|before|after)\b)|(?=(?:然后|但是|可是|因为|所以|直到|后来|结果))/giu)){
     const at=hit.index+hit[0].length
-    if(at>7&&at<=limit&&rest.length-at>3)cut=at
+    if(at>7&&(at<=limit||cut<0&&hit.index<=reach)&&rest.length-at>3)cut=at
+   }
+   if(cut<0)for(const hit of rest.matchAll(/\s+(?=(?:at|in|on|to|with|from|into|for|by|under|over|through|without)\s)/giu)){
+    const at=hit.index+hit[0].length
+    if(at>limit*.4&&at<=limit)cut=at
    }
    if(cut<0){const gap=rest.lastIndexOf(' ',limit);cut=gap>limit/2?gap+1:limit}
    out.push(rest.slice(0,cut).trim().replace(/[,;:，；：、]$/u,''))
