@@ -71,11 +71,12 @@ export function createDesigner(){
    button.textContent=original
    peek(null)
   }
-  function write(s){
+  function write(s,keep){
    input.value=s
    input.dispatchEvent(new Event('input',{bubbles:true}))
    input.focus()
    input.setSelectionRange?.(input.value.length,input.value.length)
+   if(keep&&input.value.includes(keep)){focus=keep;showSelection()}
   }
   function add(tag,parent,words,cls=''){
    const child=document.createElement(tag)
@@ -88,24 +89,45 @@ export function createDesigner(){
   function writing(action,data,source){
    const close=()=>{result.replaceChildren();input.focus()}
    if(action==='polish'){
-    const edit=data.polished
-    if(typeof edit!=='string'||!edit.trim()||edit.length>1100||/[<>]/.test(edit))throw Error()
-    if(edit.trim()===source.trim()){
+    const options=[['Heartfelt',data.polished],['Short & clear',data.concise]]
+     .filter(([,s])=>typeof s==='string'&&s.trim()&&s.length<=1100&&!/[<>]/.test(s))
+    if(!options.length)throw Error()
+    const edits=options.filter(([,s],i)=>s.trim()!==source.trim()&&(!i||s.trim()!==options[0][1].trim()))
+    if(!edits.length){
      status.textContent='Your wording already reads well.'
      return
     }
-    add('strong',result,'Suggested edit')
-    add('p',result,edit).dir='auto'
+    let edit=edits[0][1]
+    add('strong',result,edits.length>1?'Choose an AI rewrite':'Suggested edit')
+    const choices=edits.length>1?add('div',result,'','memory-choices'):null
+    const passage=add('p',result,edit)
+    passage.dir='auto'
+    passage.setAttribute('aria-live','polite')
+    const note=add('small',result)
+    function preview(words){
+     edit=words
+     passage.textContent=words
+     note.hidden=!focus||words.includes(focus)
+     note.textContent=note.hidden?'':'This version changes your focus phrase. Select a new phrase after applying it.'
+     if(choices)Array.from(choices.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(edits[i][1]===edit)))
+    }
+    if(choices){
+     choices.setAttribute('role','group')
+     choices.setAttribute('aria-label','Writing style')
+     for(const [label,words] of edits)add('button',choices,label).onclick=()=>preview(words)
+    }
+    preview(edit)
     if(editor.childElementCount)add('small',result,'Using the edit will clear this version so you can design a game from the new words.')
     const row=add('div',result,'','memory-options')
     add('button',row,'Use edit','memory-use').onclick=()=>{
      if(!eligibility()||input.value!==source)return
-     write(edit)
+     const previousFocus=focus
+     write(edit,previousFocus)
      const applied=input.value
      const undo=add('div',result,'','memory-options')
      add('span',undo,'Edit applied.')
      add('button',undo,'Undo edit','memory-undo').onclick=()=>{
-      if(eligibility()&&input.value===applied)write(source)
+      if(eligibility()&&input.value===applied)write(source,previousFocus)
      }
     }
     add('button',row,'Keep original','memory-dismiss').onclick=close
@@ -116,14 +138,38 @@ export function createDesigner(){
     const row=add('div',result,'','memory-options')
     add('strong',row,'What else do you remember?')
     add('button',row,'Dismiss','memory-dismiss').onclick=close
+    add('small',result,'Pick a question. A few words are enough.')
+    const answers=new Map()
     for(const q of questions){
      const ask=add('button',result,q,'memory-question')
      ask.dir='auto'
      ask.onclick=()=>{
       if(!eligibility()||input.value!==source)return
       for(const el of result.querySelectorAll('.memory-question'))el.classList.toggle('chosen',el===ask)
-      input.focus();input.setSelectionRange?.(source.length,source.length)
-      input.scrollTop=input.scrollHeight
+      result.querySelector('.memory-answer')?.remove()
+      const box=add('div',result,'','memory-answer')
+      ask.after(box)
+      const answer=add('input',box)
+      answer.type='text'
+      answer.dir='auto'
+      answer.setAttribute('aria-label',q)
+      answer.placeholder='Your detail'
+      answer.maxLength=Math.max(0,Math.min(120,1098-source.trim().length))
+      answer.value=answers.get(q)||''
+      const submit=add('button',box,'Preview with AI','memory-use')
+      const refresh=()=>{
+       answers.set(q,answer.value)
+       submit.disabled=!/[\p{L}\p{N}]/u.test(answer.value)||/[<>]/.test(answer.value)
+      }
+      answer.oninput=refresh
+      refresh()
+      add('small',box,answer.maxLength?'Only this answer and question go with your memory.':'Shorten the memory to make space for a detail.')
+      submit.onclick=()=>{
+       if(flight||!eligibility()||input.value!==source||submit.disabled)return
+       request('polish',{question:q,detail:answer.value.trim()})
+      }
+      answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}}
+      answer.focus()
      }
     }
    }
@@ -224,7 +270,7 @@ export function createDesigner(){
    status.textContent='Preview ready. Choose “Use this game” to save it.'
    head.scrollIntoView?.({block:'nearest'})
   }
-  async function request(action){
+  async function request(action,extra){
    if(flight){
     cancel()
     result.replaceChildren()
@@ -241,6 +287,9 @@ export function createDesigner(){
     const used=avoid()
     if(used.length)payload.avoid=used
    }
+   const restore=extra?[...result.childNodes]:[]
+   if(extra)Object.assign(payload,extra)
+   const recover=()=>{result.replaceChildren(...restore);result.querySelector('.memory-answer input')?.focus()}
    const token=version,controller=flight=new AbortController()
    const live=()=>flight===controller&&token===version&&eligibility()&&source===input.value
    const timers=[]
@@ -263,8 +312,8 @@ export function createDesigner(){
    }else{
     button.disabled=true
     const row=add('div',result,'','memory-options')
-    add('span',row,action==='polish'?'Polishing your words…':'Finding details to ask about…')
-    add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live())cancel();result.replaceChildren()}
+    add('span',row,action==='polish'?'Writing with AI…':'Finding details to ask about…')
+    add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live()){cancel();recover()}}
     status.textContent=''
    }
    try{
@@ -272,7 +321,7 @@ export function createDesigner(){
      body:JSON.stringify(payload),signal:controller.signal})
     if(!live())return
     if(response.status===429){
-     status.textContent='The workshop is at capacity. Please try again later. Your words are unchanged.'
+     status.textContent=design?'The workshop is at capacity. Please try again later. Your words are unchanged.':'AI writing is at capacity. Try again later. Your words are unchanged.'
      if(design)event('scene_fallback')
      return
     }
@@ -304,7 +353,7 @@ export function createDesigner(){
    }finally{
     clearTimeout(deadline);timers.forEach(clearTimeout);watcher.disconnect()
     if(flight===controller&&token===version){
-     if(!design&&status.textContent)result.replaceChildren()
+     if(!design&&status.textContent)recover()
      flight=null;unlock()
     }
    }
@@ -368,6 +417,12 @@ body :is(#lantern,#try-one) .scene-studio button:disabled{opacity:.55;cursor:wai
 body :is(#lantern,#try-one) .scene-studio button:focus-visible{outline:3px solid #138675;outline-offset:3px}
 body :is(#lantern,#try-one) .scene-studio .memory-output:not(:empty){padding:11px 14px;margin:0 0 14px;display:grid;gap:6px;background:#fff7e5;border-radius:12px;border:1px solid #dabca1;color:#552a3c;font:500 15px/1.4 DM,system-ui,sans-serif}
 body :is(#lantern,#try-one) .memory-output p{font:500 18px/1.5 Story,Georgia,serif;margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-studio .memory-answer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 0 10px}
+body :is(#lantern,#try-one) .scene-studio .memory-answer input{flex:1 1 175px;width:100%;min-width:0;padding:10px;border:1px solid #bb9685;border-radius:8px;background:#fff;color:#3f2031;font:16px/1.4 DM,system-ui,sans-serif}
+.scene-studio .memory-answer small{flex-basis:100%}
+.scene-studio .memory-choices{display:flex;flex-wrap:wrap;gap:6px}
+body :is(#lantern,#try-one) .scene-studio .memory-output .memory-choices button{min-height:42px;border:1px solid #cba58f;border-radius:18px;padding:6px 12px;text-decoration:none;background:#fffcf6;color:#683148}
+body :is(#lantern,#try-one) .scene-studio .memory-output .memory-choices button[aria-pressed=true]{background:#175749;color:#fff9e9;border-color:#175749}
 body :is(#lantern,#try-one) .scene-studio .memory-output .memory-use{padding:7px 14px;background:#236552;color:#fff9e9;border-radius:8px;text-decoration:none}
 body :is(#lantern,#try-one) .scene-studio .memory-output .memory-question{justify-content:flex-start;text-align:start;width:100%;padding:7px 10px;border-radius:8px;background:#fffcf5;border:1px solid #e6cdb3;font-weight:500;color:#442437;text-decoration:none;white-space:normal}
 body :is(#lantern,#try-one) .scene-studio .memory-output .memory-question:is(.chosen,:hover){background:#ebf1df;border-color:#659585;color:#174f40}
