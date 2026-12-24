@@ -3,7 +3,7 @@ export function createDesigner(){
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[]}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],picture=null}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
@@ -98,7 +98,7 @@ export function createDesigner(){
      return
     }
     let edit=edits[0][1]
-    add('strong',result,edits.length>1?'Choose an AI rewrite':'Suggested edit')
+    add('strong',result,edits.length>1?'Choose a rewrite':'Suggested edit')
     const choices=edits.length>1?add('div',result,'','memory-choices'):null
     const passage=add('p',result,edit)
     passage.dir='auto'
@@ -156,7 +156,7 @@ export function createDesigner(){
       answer.placeholder='Your detail'
       answer.maxLength=Math.max(0,Math.min(120,1098-source.trim().length))
       answer.value=answers.get(q)||''
-      const submit=add('button',box,'Preview with AI','memory-use')
+      const submit=add('button',box,'Preview it','memory-use')
       const refresh=()=>{
        answers.set(q,answer.value)
        submit.disabled=!/[\p{L}\p{N}]/u.test(answer.value)||/[<>]/.test(answer.value)
@@ -299,7 +299,70 @@ export function createDesigner(){
      miss.focus()
     }
    }
+   if(picture)editor.insertBefore(paintBox(isCurrent,source),row)
    head.scrollIntoView?.({block:'nearest'})
+  }
+  // A picture of the same moment, revealed when the game is won. Only made
+  // when the sender asks, and only kept when they choose it.
+  function paintBox(isCurrent,source){
+   const box=add('div',editor,'','scene-fit scene-picture')
+   box.setAttribute('role','group');box.setAttribute('aria-label','Paint this moment')
+   add('strong',box,'Paint this moment')
+   add('small',box,'Turn what happened into a picture. They see it after they win this game.')
+   const line=add('div',box,'','memory-answer'),looks=add('input',line)
+   looks.type='text';looks.dir='auto';looks.maxLength=140
+   looks.placeholder='I have short black hair. You wear glasses.'
+   looks.setAttribute('aria-label','What do you two look like? Optional')
+   try{looks.value=sessionStorage.getItem('pys-looks')||''}catch{}
+   const go=add('button',line,'Paint it','memory-use')
+   add('small',box,'What do you two look like? Optional, but it helps them see themselves.')
+   const say=add('div',box);say.setAttribute('role','status')
+   const frame=add('div',box)
+   go.onclick=async()=>{
+    if(flight){if(go.dataset.busy)cancel();return}
+    if(!isCurrent())return
+    if(/[<>]/.test(looks.value)){say.textContent='Please leave out < and >.';return}
+    const controller=flight=new AbortController(),deadline=setTimeout(()=>controller.abort(),100000)
+    const live=()=>flight===controller&&isCurrent()&&box.isConnected
+    const timers=[[14000,'Drawing the two of you…'],[34000,'Adding the last details…']].map(([ms,x])=>setTimeout(()=>{if(live())say.textContent=x},ms))
+    go.dataset.busy='1';go.textContent='Cancel';say.textContent='Painting. This takes about 40 seconds…'
+    button.disabled=polish.disabled=suggest.disabled=true
+    try{sessionStorage.setItem('pys-looks',looks.value.trim())}catch{}
+    try{
+     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+      body:JSON.stringify({consent:true,action:'paint',memory:source.trim(),...(looks.value.trim()?{looks:looks.value.trim()}:{})})})
+     if(!live())return
+     if(!response.ok){
+      const info=await response.json().catch(()=>null)
+      say.textContent=info?.reason==='daily'?'Today’s pictures are all used. Your game still works without one.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':
+       info?.reason==='declined'?'The painter can’t draw this one. You can add a photo instead.':'The picture didn’t work this time. Please try again.'
+      return
+     }
+     const {image}=await response.json()
+     const raw=atob(image),bytes=new Uint8Array(raw.length)
+     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+     const src=await picture.prepare(new Blob([bytes],{type:'image/jpeg'}))
+     if(!live())return
+     event('paint_ready');say.textContent='';frame.replaceChildren()
+     const img=add('img',frame);img.src=src;img.alt='Picture of this memory'
+     const row=add('div',frame,'','memory-choices')
+     const keep=add('button',row,picture.has()?'Use it instead of my photo':'Put it in the gift','memory-use')
+     keep.onclick=()=>{
+      if(!isCurrent())return
+      picture.use(src);event('paint_kept');row.remove()
+      say.textContent='Saved. They’ll see it after this game. You can remove it under the memory photo.'
+     }
+     add('small',frame,'Check it first. The picture is generated from your words, so a detail can be wrong.')
+    }catch{if(live())say.textContent='The picture didn’t work this time. Please try again.'}
+    finally{
+     clearTimeout(deadline);timers.forEach(clearTimeout)
+     delete go.dataset.busy;go.textContent=frame.childElementCount?'Paint another':'Paint it'
+     if(flight===controller){flight=null;unlock()}
+     else if(box.isConnected&&!frame.childElementCount)say.textContent=''
+    }
+   }
+   looks.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!flight)go.click()}}
+   return box
   }
   async function request(action,extra){
    if(flight){
@@ -346,7 +409,7 @@ export function createDesigner(){
    }else{
     button.disabled=true
     const row=add('div',result,'','memory-options')
-    add('span',row,action==='polish'?'Writing with AI…':'Finding details to ask about…')
+    add('span',row,action==='polish'?'Writing…':'Finding details to ask about…')
     add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live()){cancel();recover()}}
     status.textContent=''
    }
@@ -360,9 +423,9 @@ export function createDesigner(){
      const reason=info?.reason,reset=info?.resetAt
      const when=Number.isFinite(reset)&&reset>Date.now()&&reset-Date.now()<=86500000
       ?new Date(reset).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''
-     const message=reason==='daily'?'Today’s AI limit has been reached. '+(when?'Try again at '+when+' local time.':'Try again after midnight UTC.')
+     const message=reason==='daily'?'Today’s limit has been reached. '+(when?'Try again at '+when+' local time.':'Try again after midnight UTC.')
       :reason==='visitor'?'Too many requests from this network. '+(when?'Try again at '+when+' local time.':'Try again in 10 minutes.')
-      :'The AI service is busy. Please try again later.'
+      :'The workshop is busy. Please try again later.'
      status.textContent=message+' Your words are unchanged.'
      if(design){event('scene_fallback');offerSimple(source)}
      return
@@ -466,6 +529,7 @@ export const designCSS=`
 body :is(#lantern,#try-one) .scene-studio .scene-fit button{min-height:42px;padding:7px 14px;border:1px solid #cba58f;border-radius:18px;background:#fffcf6;color:#683148;font:700 14px/1.3 DM,system-ui,sans-serif;box-shadow:none;cursor:pointer}
 body :is(#lantern,#try-one) .scene-studio .scene-fit button:is([aria-pressed=true],.memory-use){background:#175749;color:#fff9e9;border-color:#175749}
 .scene-studio .scene-fit small{color:#725161}
+.scene-studio .scene-picture img{display:block;width:100%;height:auto;border-radius:9px;margin:2px 0 9px}
 .scene-studio[hidden],.scene-studio .scene-offer[hidden]{display:none!important}
 .scene-studio{box-sizing:border-box;min-width:0;border-radius:14px;border:1px solid #d3bc9c;background:linear-gradient(125deg,#fff3d6,#fff9ee);padding:12px;color:#502839;overflow-wrap:anywhere}
 .scene-studio .scene-offer,.scene-studio .scene-actions,.scene-studio .scene-title{display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}

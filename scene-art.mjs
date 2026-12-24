@@ -4576,7 +4576,28 @@ function illustratedBeat(t,finish){
  // A side-scrolling trip in three legs. All geometry and input stay local.
   // Whoever ran after them. A costume and an expression, never a likeness.
   // Feet at y. The same two-stride run as the pilots, drawn a little taller.
+  // Drawn small, then enlarged on whole pixels like the rest of the cast.
+  let sheet=null
   function figure(who,x,y,t,s=1,near=0,rest=false,shock=false){
+   const W=112,H=124,ox=52,oy=114,main=c
+   sheet??=document.createElement?.('canvas')||false
+   if(sheet&&!sheet.getContext)sheet=false
+   if(!sheet){likeness(who,x,y,t,s,near,rest,shock);effort(who,x,y,t,s,near,rest);return}
+   if(sheet.width!==W){sheet.width=W;sheet.height=H}
+   const pen=sheet.getContext('2d',{willReadFrequently:true})
+   if(!pen?.getImageData){likeness(who,x,y,t,s,near,rest,shock);effort(who,x,y,t,s,near,rest);return}
+   pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,W,H)
+   c=pen
+   try{likeness(who,ox,oy,t,1,near,rest,shock)}finally{c=main}
+   const cel=pen.getImageData(0,0,W,H),d=cel.data
+   // Hard edges. The soft value is the ground shadow.
+   for(let i=3;i<d.length;i+=4)d[i]=d[i]>140?255:d[i]>50?94:0
+   pen.putImageData(cel,0,0)
+   c.save();c.imageSmoothingEnabled=false
+   c.drawImage(sheet,round(x-ox*s),round(y-oy*s),W*s,H*s);c.restore()
+   effort(who,x,y,t,s,near,rest)
+  }
+  function likeness(who,x,y,t,s=1,near=0,rest=false,shock=false){
    const ink='#241e3c',ivory='#fff8e4',gold='#ffcf55',rose='#fc6e67',wrap=(v,n)=>(v%n+n)%n
    const look=who.look,cross=who.mood==='cross',fun=who.mood==='playful'
    const T=instant?0:t*11,leg=rest?0:sin(T),hop=rest?0:abs(cos(T))*3
@@ -4648,6 +4669,9 @@ function illustratedBeat(t,finish){
     oval(-4,-47,3,1.8,'#ff8d80');oval(13,-47,2.4,1.8,'#ff8d80')
    }
    c.restore()
+  }
+  function effort(who,x,y,t,s,near,rest){
+   const gold='#ffcf55',wrap=(v,n)=>(v%n+n)%n,cross=who.mood==='cross'
    if(!rest&&cross&&!instant){
     // Two puffs of steam. They grow when the gap closes.
     for(const d of [-1,1]){const q=wrap(t*1.6+(d>0?.5:0),1);dot(x+d*(17+q*9)*s,y-(74+q*9)*s,(2+3*q)*(1-q*.6)*s*(1+near*.6),'#fff6eccc')}

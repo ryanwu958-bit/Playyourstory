@@ -3,7 +3,7 @@
 // original art engine in dist editable. An ambiguous integration stops the build.
 // D1 dashboard: SELECT * FROM pys_funnel ORDER BY day DESC, stage
 // Quotes: SELECT day,rating,review FROM pys_replies WHERE allow_quote=1
-import {readFileSync as read,writeFileSync as write,cpSync,mkdirSync} from 'node:fs'
+import {readFileSync as read,writeFileSync as write,cpSync,mkdirSync,existsSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 const file=n=>read(n,'utf8')
@@ -76,7 +76,7 @@ replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.valu
   function openTrial(body,plan){`)
 replace('    })\n    if(played===false){','    },plan)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
-replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
+replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. If you choose Paint it, the text from this memory box and your description of how you two look are sent to the same service to make a picture. It is saved with your draft only if you put it in the gift. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
 replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milestones such as starting a preview or reaching checkout once per tab session (30 minutes of inactivity). These counts contain no story, photos, names or gift keys. We record gift and letter opens by order. A reply is encrypted for anyone with the full gift link. An optional rating and review are shared with PlayYourStory and linked to the order. Public quoting requires separate permission. Please keep reviews free of personal details.</p>
@@ -107,6 +107,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
  }
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
  const resetDesign=site?.scenes?.mount({input:area,anchor:area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
+  picture:{has:()=>!!imageSource(m),prepare:preparePrint,use(src){if(!canDesign())return;m.photo=src;save();photoEditor(m,of,meter);meter()}},
   avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
   progress:on=>{
    designBusy=on
@@ -291,6 +292,13 @@ for(const name of ['pixel-flight.js','pixel-store.js','index.html']){
  if(/lf-lock|Lock (?:&amp;|&) match|Lock my pick|That scene is already on your route/i.test(current))
   throw Error('Retired controls found in '+name)
 }
+// The storefront describes the gift, not the tools. The privacy page still says
+// that text goes to an outside service and links to its data policy.
+for(const name of ['index.html','pixel-store.js','pixel-flight.js','reactions.js','checkout.js','gift-vault.js','Gift-Studio.html','flight.html','lantern.js','friends.js','critters.js']){
+ const file=out+'dist/'+name
+ const found=existsSync(file)&&read(file,'utf8').replace(/base64,[A-Za-z0-9+/=]+/g,'').match(/.{0,40}(?:\bAI\b|\bA\.I\.|\bChatGPT\b|人工智能|[Aa]rtificial intelligence).{0,40}/u)
+ if(found)throw Error('Tool wording found in '+name+': '+found[0])
+}
 for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-flight.js','dist/pixel-store.js','dist/flight-links.js']){
  execFileSync(process.execPath,['--check',out+part])
 }
@@ -298,7 +306,7 @@ for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-fli
 function feedbackServer(){
 // D1-only analytics. Never trust the browser for sales or expose a public stats API.
 const stages = new Set(['visit','trial','trial_win','editor','first_stop','three_stops',
-  'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no'])
+  'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'])
 const schema = [
   'CREATE TABLE IF NOT EXISTS pys_counts(day TEXT,stage TEXT,n INTEGER NOT NULL,PRIMARY KEY(day,stage))',
   'CREATE TABLE IF NOT EXISTS pys_delivery(id TEXT PRIMARY KEY,opened TEXT,letter TEXT)',
@@ -551,7 +559,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win'].includes(e.detail))count(e.detail)
+    if(['scene_request','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')
