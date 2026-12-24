@@ -791,7 +791,7 @@ function directGame(g,m){
  const tip=puzzleTip||(find?'Drag the lens. Tap '+name+'.':repair?'Tap two pieces to swap them.':share?'Balance the plates. Tap Split.':
   claw?'Tap to drop the claw over '+name+'.':guard?'Tap the empty plate to dodge the '+thief+'.':basket?'Slide the basket under '+name+'.':'Tap to shoot when the ring lines up.')
  const goal=puzzleTip?(find?'Follow '+p.challenge.rounds+' trails to '+name+'. '+tip+' Use arrows and Enter, or tap.':
-  repair?'Mend '+p.challenge.rounds+' pictures of '+name+'. '+tip+' Match the small picture, left to right. Arrows and Enter also work.':
+  repair?'Mend '+p.challenge.rounds+' pictures of '+name+'. '+tip+' Match the small picture, left to right. Press a piece’s number to select it, or use arrows and Enter.':
   'Share '+name+' for '+p.challenge.rounds+' rounds. '+tip+(instant?' Tap the lit plate or use arrows and Enter.':' Tap when the star crosses each ring. Or use arrows and Enter.')):find?tip+' Follow the clues or move with the arrow keys and press Enter.':
   repair?'Rebuild '+name+' to match the picture on the left. '+tip+' You can also use arrows and Enter.':
   share?'One plate has a head start. Drag across '+name+' to balance the portions, then tap Split. Or use left, right and Enter.':
@@ -4549,15 +4549,35 @@ function sceneShort(t,finish=false){
    rect(-156,-118,312,236,'#ffdbad')
    rect(-150,-112,300,224,'#9e4663')
    rect(-145,-107,290,214,lap%2?grad(-107,107,'#20366d','#3896a2','#fad898'):grad(-107,107,'#563c7c','#db7393','#ffbc84'))
-   dot(97,-66,23,sun)
-   for(let j=0;j<12;j++)star(j%2?118-j:12*j-135,(j*49)%174-86,3+j%4,milk)
+   if(p.scene==='court'&&item==='racket'){
+    // Distinct top, floor and sidelines keep even the thin handle pieces legible.
+    rect(-145,-107,290,155,lap%2?'#9dcfdd':'#acd7d9')
+    rect(-145,-104,290,9,'#395779')
+    for(const x of [-109,-65,65,109]){
+     rect(x-11,-102,22,9,base)
+     rect(x-9,-101,18,5,milk)
+    }
+    for(const y of [-49,35])rect(-145,y,290,6,ruby)
+    rect(-145,47,290,60,'#e8985e')
+    for(let j=0;j<6;j++)rect(-145,51+j*10,290,3,'#ffbc79')
+    for(const side of [-1,1]){
+     line(86*side,49,115*side,106,milk,5)
+     line(99*side,77,145*side,77,milk,5)
+    }
+    rect(-105,-88,210,31,base,6)
+    fitInk(place,0,-72,194,21,milk)
+   }else{
+    dot(97,-66,23,sun)
+    for(let j=0;j<12;j++)star(j%2?118-j:12*j-135,(j*49)%174-86,3+j%4,milk)
+   }
    if(ch&&accents.length){
     // Draw the same corner stamps on the guide and every clipped piece.
     const start=(arrangement+lap)%accents.length
     accents[start].draw(-117,-52,51)
     if(accents.length>1)accents[(start+1)%accents.length].draw(116,70,49)
    }
-   prop(0,0,209)
+   if(p.scene==='court'&&item==='racket')prop(0,22,169)
+   else prop(0,0,209)
   }
   function mend(){
    const cleared=won||rest,gap=cleared?0:5
@@ -4750,6 +4770,11 @@ function sceneShort(t,finish=false){
      else setCut(cut+.05*dx)
     }
     if(repair)focus=cap(focus+dx+cols*dy,0,tiles.length-1)
+   }else if(repair&&ch&&/^[1-6]$/.test(k)){
+    // The number belongs to the illustrated fragment even after a swap.
+    const j=tiles.indexOf(Number(k)-1)
+    if(j<0)return false
+    if(!won&&!rest)swap(focus=j)
    }else if(k==='Enter'||k===' '){
     if(!won&&!rest){if(repair)swap(focus);else if(find)tap(a,b);else tap(300,314)}
    }else return false
