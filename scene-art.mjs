@@ -1767,7 +1767,7 @@ function sugarStamp(original,item,color,pattern){
  return paint
 }
 function directGame(g,m){
- const composed=composeScene(g,m),viewGame=composed?.kit?remaster(composed,composed.kit):composed
+ const composed=composeScene(g,m),viewGame=composed?.kit?remaster(composed,{...composed.kit,memory:m?.body}):composed
  if(!viewGame?.framedScene)return viewGame
  const {cameo,framedScene}=viewGame
  return {...viewGame,cameo(t,finish=false){
@@ -1881,6 +1881,14 @@ function composeScene(g,m){
   }
   if(sky==='stars'||light==='night'&&!night&&sky==='clear'){
    for(let j=0;j<29;j++)star((j*171+46)%592+4,(j*13+38)%162+5,2.5+1.5*sin(t*2+j),'#fff0b5db')
+  }
+  // Fog: a pale wash, then slow banks of it that thin out toward the ground.
+  if(sky==='fog'){
+   rect(0,0,600,360,grad(0,360,'#eee9f296','#f3eef43d'))
+   for(let j=0;j<14;j++){
+    const w=170+(j%4)*74,h=14+(j%3)*8,x=((j*197+t*(5+(j%4)*2.4))%(600+w))-w,y=62+(j*37)%222
+    rect(x,y,w,h,j%2?'#fdfaff3d':'#fdfaff52',h/2)
+   }
   }
   }
   c.restore()

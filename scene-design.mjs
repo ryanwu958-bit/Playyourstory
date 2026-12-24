@@ -66,7 +66,7 @@ export function storySchema(reviewed=false,staged=false){
   properties.illustration=object({
    scorch:{anyOf:[object({source:string(48),item:choice('chicken steak corn hotdog shrimp skewer burger')}),{type:'null'}]},
    culprit:{anyOf:[object({name:{type:'string',minLength:0,maxLength:16},coat:choice('natural black white brown cream gray orange golden blackwhite brownwhite calico tabby'),outcome:choice('stole missed unknown')}),{type:'null'}]},
-   light:choice('natural dawn noon dusk night'),sky:choice('clear rain snow leaves petals stars'),
+   light:choice('natural dawn noon dusk night'),sky:choice('clear rain snow leaves petals stars fog'),
    details:{type:'array',minItems:0,maxItems:6,items:detail},
    echo:{anyOf:[object({act:choice('lean shelter give laugh meet wave toast'),source:string(54)}),{type:'null'}]},
    icon:{anyOf:[icon,{type:'null'}]}
@@ -675,6 +675,8 @@ function concreteDetails(brief,memory){
   const cited=brief.anchors.some(part=>typeof part==='string'&&word.test(part))
   for(const hit of memory.matchAll(new RegExp(pattern,'giu'))){
    const pos=hit.index,stop=pos+hit[0].length
+   // "Off-key" has no key in it, and a "phone-free" weekend has no phone.
+   if(/[\p{L}\p{N}]-$/u.test(memory.slice(0,pos))||/^-[\p{L}\p{N}]/u.test(memory.slice(stop)))continue
    const history=memory.slice(Math.max(pos-110,0),pos).toLowerCase()
    if(item==='corn'&&/\bpop[ -]$/.test(history))continue
    // A sandwich, toy or flavoured drink may contain an animal/fruit word.
@@ -1101,6 +1103,12 @@ export function groundLines(source,memory){
  if(['home','homefire','kitchen'].includes(p.scene)&&!/christmas|xmas|santa|winter|snow|fireplace|holiday|stocking|圣诞|聖誕|冬|雪|壁炉|过年/iu.test(memory))
   p.scene=/\b(?:porch|yard|doorstep|front door|stoop)\b|院子|门口/iu.test(memory)?'parkway':p.scene==='kitchen'||/\b(?:kitchen|cook|bak|stove|dishes)|厨|做饭|锅|包饺/iu.test(memory)?'diner':/\b(?:bed|bedroom|asleep|pillow|attic)\b|床|睡/iu.test(memory)?'bedroom':'readingroom'
  if(['garden','park'].includes(p.scene)&&/\bporch\b/iu.test(memory))p.scene='parkway'
+ // Fog is weather the sender has to name. It never drifts in by itself.
+ if(p.illustration){
+  const misty=/\b(?:fog(?:gy)?|mist(?:y)?|haz[ey]|smog(?:gy)?)\b|雾|霧|霾/iu.test(memory)
+  if(misty&&p.illustration.sky==='clear')p.illustration.sky='fog'
+  else if(!misty&&p.illustration.sky==='fog')p.illustration.sky='clear'
+ }
  // Weather is not an address. Nor is "X and Y".
  if(en&&/ and /iu.test(p.place)&&!memory.toLowerCase().includes(p.place.toLowerCase()))p.place='That day'
  if(/^(?:the )?(?:rain|snow|wind|storm|night|dark)$/iu.test(p.place.trim()))p.place='In the '+p.place.trim().replace(/^the /iu,'').toLowerCase()
@@ -1146,7 +1154,7 @@ export function quietPlan(text){
   sequence:null,journey:null,kitchen:null,recovery:null,sharing:null,
   vigil:{together:phone?'apart':'near',from:night?'night':'dusk',to:dawn?'dawn':'night',beats},
   challenge:{pace:'relaxed',rounds:2,twist:'trail',setup:zh?'按住，陪一会儿。':'Stay a while.',payoff:zh?'一直都在。':'Still here.'},
-  illustration:{light:night?'night':'natural',sky:/\brain|雨/iu.test(memory)?'rain':/\bsnow|雪/iu.test(memory)?'snow':'clear',details:[],icon:null,pose:'auto'}}
+  illustration:{light:night?'night':'natural',sky:/\brain|雨/iu.test(memory)?'rain':/\bsnow|雪/iu.test(memory)?'snow':/\b(?:fog(?:gy)?|mist(?:y)?)\b|雾|霧/iu.test(memory)?'fog':'clear',details:[],icon:null,pose:'auto'}}
  return validStory(plan,105)?plan:null
 }
 
