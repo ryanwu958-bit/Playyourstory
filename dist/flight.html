@@ -26,7 +26,7 @@
 <link rel="preload" as="image" href="pixel/village.webp">
 <style>body.for-recipient,body.for-recipient #lantern:not(:has(.flight)){background:#b0647c url(pixel/village.webp) center/cover}.arrival-note{background:#69233c;border-radius:10px}
 /* While the gift loads: night over the village, one lantern, three lights coming on. */
-body.for-recipient #lantern:has(.waiting){min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#3a1c5a70 0,#0b0728f0 64%),#b0647c url(pixel/village.webp) center/cover}
+body.for-recipient #lantern:has(>.arrival-note){min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#3a1c5a70 0,#0b0728f0 64%),#b0647c url(pixel/village.webp) center/cover}
 .arrival-note.waiting{background:none;display:grid;justify-items:center;gap:20px;margin:0;font:600 19px/1.3 DM,system-ui,sans-serif;letter-spacing:.01em;text-shadow:0 2px 0 #2a1238}
 .wait-lamp{width:98px;height:119px;overflow:visible;filter:drop-shadow(0 0 20px #ff9a3c99)}
 .wait-lamp .flame{transform-box:fill-box;transform-origin:50% 100%;animation:waitFlame .5s steps(2) infinite alternate}

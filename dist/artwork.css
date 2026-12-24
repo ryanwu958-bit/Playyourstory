@@ -23,3 +23,7 @@ footer:has(canvas.horizon) .occasions{border-bottom:1px dashed #5a3560;padding-t
 footer:has(canvas.horizon) .occasions b{color:#ffd98a}
 @media(max-width:899px){footer:has(canvas.horizon) canvas.horizon{height:152px}}
 @media print{footer:has(canvas.horizon) canvas.horizon{display:none}footer:has(canvas.horizon){background:none;color:inherit}}
+
+/* Outside December the two of them stand on the promenade under the buttons.
+   A little smaller and lower, so nobody's head touches the price note. */
+@media(min-width:681px){html:not([data-season=christmas]) .hero-pair{height:min(32%,268px);bottom:2.3vw}}

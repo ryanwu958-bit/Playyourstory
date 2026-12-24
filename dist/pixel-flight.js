@@ -30249,7 +30249,7 @@ let nightCanvas=null
 const bayer4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
 // Darkness with stepped pools of lamplight. Two playfield units per cell, and
 // an ordered dither between six levels, so the falloff is drawn, not blurred.
-let nightInk=null,nightLit=null
+let nightInk=null,nightLit=null,nightBox=null
 // How much lamplight reaches a point. The darkness, the falling snow and the
 // moths all ask the same question, so they always agree about where it is light.
 function lampReach(pools,X,Y){
@@ -30268,7 +30268,7 @@ function gloom(level,pools=[]){
  const {x,y,w,h}=view,W=Math.ceil(w)+2,H=Math.ceil(h)+2,N=10
  try{
   nightCanvas??=document.createElement('canvas')
-  if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H;nightInk=null}
+  if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H;nightInk=null;nightLit=null;nightBox=null}
   const a=nightCanvas.getContext('2d')
   if(a&&a!==c&&a.createImageData){
    nightInk??=a.createImageData(W,H)
@@ -30276,17 +30276,14 @@ function gloom(level,pools=[]){
    if(p&&typeof Uint32Array==='function'&&p.buffer){
     const ink=new Uint32Array(p.buffer),full=round(255*level),dark=(full<<24|40<<16|7<<8|11)>>>0
     ink.fill(dark)
-    if(!nightLit||nightLit.length!==W*H)nightLit=new Float32Array(W*H)
+    if(!nightLit||nightLit.length!==W*H){nightLit=new Float32Array(W*H);nightBox=null}
+    // Wipe whatever the last pass lit, then add this pass's pools.
+    if(nightBox){const [p0,q0,p1,q1]=nightBox;for(let j=q0;j<q1;j++)nightLit.fill(0,j*W+p0,j*W+p1)}
     let x0=W,y0=H,x1=0,y1=0
     for(const [u,v,r,s] of pools){
      if(!(r>0)||!(s>0))continue
      const a0=max(0,floor(u-r-x)),a1=min(W,Math.ceil(u+r-x)+1),b0=max(0,floor(v-r*.82-y)),b1=min(H,Math.ceil(v+r*.82-y)+1)
      if(a0>=a1||b0>=b1)continue
-     if(x0>x1||y0>y1){for(let j=b0;j<b1;j++)nightLit.fill(0,j*W+a0,j*W+a1)}
-     else{
-      // Clear only the newly covered cells before adding this pool.
-      for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++)if(i<x0||i>=x1||j<y0||j>=y1)nightLit[j*W+i]=0
-     }
      x0=min(x0,a0);y0=min(y0,b0);x1=max(x1,a1);y1=max(y1,b1)
      for(let j=b0;j<b1;j++){
       const Y=(y+j-v)/(r*.82),YY=Y*Y
@@ -30294,6 +30291,7 @@ function gloom(level,pools=[]){
       for(let i=a0;i<a1;i++){const X=(x+i-u)/r,q=X*X+YY;if(q<1)nightLit[j*W+i]+=s*(1-q)*(1-q)*1.55}
      }
     }
+    nightBox=x0<x1&&y0<y1?[x0,y0,x1,y1]:null
     for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
      const lit=nightLit[j*W+i]
      if(lit<=0)continue
