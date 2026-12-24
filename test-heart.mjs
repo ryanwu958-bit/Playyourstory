@@ -173,3 +173,5 @@ console.log('Passed personal rules: quoted, performable, and never staging someo
  calls.length=0;r=await paint({},{PYS_PAINT_DAILY_LIMIT:'1'});assert.equal(r.status,429);assert.equal((await r.json()).reason,'daily');assert.equal(calls.length,0)
  console.log('Passed paintings: true to the memory, declined once, capped by day and never anything but a JPEG.')
 }
+assert.deepEqual(memoryLines('You swore you could carry the whole wedding cake up the stairs alone, then dropped it at the last step.',58),['You swore you could carry the whole wedding cake up the stairs alone','then dropped it at the last step.'])
+assert.deepEqual(memoryLines('下大雪那天你走了四十分钟来给我送一碗热汤，到的时候汤都凉了。',20),['下大雪那天你走了四十分钟来给我送一碗热汤','到的时候汤都凉了。'])
