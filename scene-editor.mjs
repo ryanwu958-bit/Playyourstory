@@ -321,7 +321,15 @@ export function createDesigner(){
      body:JSON.stringify(payload),signal:controller.signal})
     if(!live())return
     if(response.status===429){
-     status.textContent=design?'The workshop is at capacity. Please try again later. Your words are unchanged.':'AI writing is at capacity. Try again later. Your words are unchanged.'
+     const info=await response.json().catch(()=>null)
+     if(!live())return
+     const reason=info?.reason,reset=info?.resetAt
+     const when=Number.isFinite(reset)&&reset>Date.now()&&reset-Date.now()<=86500000
+      ?new Date(reset).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''
+     const message=reason==='daily'?'Today’s AI limit has been reached. '+(when?'Try again at '+when+' local time.':'Try again after midnight UTC.')
+      :reason==='visitor'?'Too many requests from this network. '+(when?'Try again at '+when+' local time.':'Try again in 10 minutes.')
+      :'The AI service is busy. Please try again later.'
+     status.textContent=message+' Your words are unchanged.'
      if(design)event('scene_fallback')
      return
     }
