@@ -270,6 +270,14 @@ function cached(request,url,response) {
   copy.headers.set('Cache-Control',lasting?'public, max-age=31536000, immutable':'public, max-age=86400, stale-while-revalidate=604800')
   return copy
 }
+// The older players stay online for links already sent. They are not pages for
+// a search engine to list beside the storefront.
+function unlisted(url,response) {
+  if(!/^\/(?:game|Gift-Studio)(?:\.html)?$/.test(url.pathname))return response
+  const copy=new Response(response.body,response)
+  copy.headers.set('X-Robots-Tag','noindex')
+  return copy
+}
 export default {
   async fetch(request,env) {
     const url=new URL(request.url)
@@ -279,7 +287,7 @@ export default {
     }
     try {
       if(path.startsWith('/api/'))return await api(request,env,path)
-      return cached(request,url,await env.ASSETS.fetch(request))
+      return unlisted(url,cached(request,url,await env.ASSETS.fetch(request)))
     } catch {
       return unavailable()
     }
