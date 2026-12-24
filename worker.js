@@ -1,3 +1,4 @@
+import {matchAI} from './match-ai.js'
 // Server-only checkout. Gift keys never leave the sender's or recipient's browser.
 // Matches the largest base64url envelope in gift-vault.js, including four photos.
 const MAX_BOX = 906704
@@ -207,6 +208,7 @@ export default {
       return Response.redirect(ORIGIN+url.pathname+url.search,308)
     }
     try {
+      if(path==='/api/match')return await matchAI(request,env,ORIGIN,readBody)
       if(path.startsWith('/api/'))return await api(request,env,path)
       return await env.ASSETS.fetch(request)
     } catch {

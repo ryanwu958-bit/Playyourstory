@@ -17,6 +17,9 @@
       "custom_domain": true
     }
   ],
+  "ratelimits": [
+    { "name": "PYS_MATCH_LIMIT", "namespace_id": "517329", "simple": { "limit": 30, "period": 60 } }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
