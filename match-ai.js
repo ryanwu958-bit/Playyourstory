@@ -13,6 +13,24 @@ dialogue, dates, relationships or names. No personal identifiers, URLs or markup
 Example: "Rain cancelled tennis so we split strawberry ice cream." -> 72, "Strawberry ice cream in the rain".
 Menu (number, title, clues)\n`
 
+// A place or food name does not set the language of a memory.
+function narrativeLanguage(memory){
+  if(/[\u3040-\u30ff\uac00-\ud7af]/u.test(memory))return ''
+  const han=memory.match(/\p{Script=Han}/gu)?.length||0
+  const english=memory.match(/\b(i|we|our|you|my|the|was|were|and|because|your|they|she|he|when|had|with|that|at|from|in|last|missed)\b/gi)?.length||0
+  if(han>=4&&english<3)return 'Chinese'
+  return english>=3?'English':''
+}
+function languageFits(plan,language){
+  const lines=[plan.title,plan.intro,plan.ending]
+  if(language==='Chinese')return lines.every(line=>/\p{Script=Han}/u.test(line))
+  if(language!=='English')return true
+  const words=lines.join(' ')
+  return (
+    (words.match(/\b(?:el|los|las|una|última|papa|frita|que|mesa|en|con|por|dans|une|les|avec|des|pour|und|der|die|das)\b/gi)?.length||0)<3&&
+    lines.slice(1).every(line=>/[a-z]{2}/i.test(line)))
+}
+
 const format = {
   type:'json_schema', name:'story_stop', strict:true,
   schema:{type:'object',additionalProperties:false,properties:{
@@ -43,18 +61,29 @@ export async function matchAI(request,env,origin,readBody){
     for(const key of ['visitor:'+ip,'all']){
       if(!(await env.PYS_MATCH_LIMIT.limit({key,delta:key==='all'?1:5})).success)return reply({},429)
     }
-    const res=await fetch('https://api.openai.com/v1/responses',{
-      method:'POST',redirect:'manual',signal:abort.signal,
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.PYS_OPENAI_KEY},
-      body:JSON.stringify({model:'gpt-5.4-mini',store:false,reasoning:{effort:'none'},
-        instructions:rules+menu,input:JSON.stringify({memory:data.memory.trim()}),
-        max_output_tokens:120,text:{format}})
-    })
-    if(!res.ok)return unavailable()
-    const result=await res.json()
-    if(result.status!=='completed')return unavailable()
-    const message=result.output.find(item=>item.type==='message'&&item.role==='assistant')
-    if(message?.content?.length!==1||message.content[0].type!=='output_text')return unavailable()
+    const language=narrativeLanguage(data.memory)
+    const languageRule=language?'\nIMPORTANT: Write title, place, name, intro and ending in '+language+' only. Preserve proper nouns. Do not translate into another language.':'\nWrite all prose in the original language of the memory.'
+    let message
+    for(let pass=0;pass<2;pass++){
+      const res=await fetch('https://api.openai.com/v1/responses',{
+        method:'POST',redirect:'manual',signal:abort.signal,
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.PYS_OPENAI_KEY},
+        body:JSON.stringify({model:'gpt-5.4-mini',store:false,reasoning:{effort:'none'},
+          instructions:rules+menu+languageRule+(pass?' Your last draft used a wrong language. Check every line before returning.':''),input:JSON.stringify({memory:data.memory.trim()}),
+          max_output_tokens:120,text:{format}})
+      })
+      if(!res.ok)return unavailable()
+      const result=await res.json()
+      if(result.status!=='completed')return unavailable()
+      message=result.output.find(item=>item.type==='message'&&item.role==='assistant')
+      if(message?.content?.length!==1||message.content[0].type!=='output_text')return unavailable()
+      const candidate=JSON.parse(message.content[0].text)
+      if(candidate?.id>=0&&typeof candidate?.title==='string'&&candidate.intro&&candidate.ending&&!languageFits(candidate,language)){
+        if(pass)return unavailable()
+        continue
+      }
+      break
+    }
     const {id,title}=JSON.parse(message.content[0].text)
     if(!Number.isInteger(id)||id<0||id>=206||typeof title!=='string'||title.length>48||
       !title.trim()||/[<>\p{Cc}\u202a-\u202e\u2066-\u2069]|https?:|www\./iu.test(title))return unavailable()
