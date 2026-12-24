@@ -100,9 +100,9 @@ function screen(storage=new Map(),offline){
 function journey(ui,expected){
  const {click,images}=ui
  images([])
- click('Start playing')
+ click('Skip intro');click('Start playing')
  for(let i=0;i<3;i++){
-  if(i){click('Take off again');ui.draw();images([]);click('Skip flight')}
+  if(i){click('Fly to the next one');ui.draw();images([]);click('Skip flight')}
   images([])
   click('Story only')
   images(expected[i]?[expected[i]]:[])
@@ -152,7 +152,7 @@ async function main(){
  assert.match(again.status,/25 MB/)
  await again.upload(4)
  again.images([photos[4]])
- again.click('3rd stop')
+ again.click('Memory 3')
  again.images([photos[2]])
  again.click('Edit memory')
  again.click('Remove')
@@ -183,7 +183,7 @@ async function main(){
  offline.images([])
  offline.click('Open my gift')
  journey(offline,expected)
- offline.click('Fly again');offline.click('Read the story')
+ offline.click('Fly again');offline.click('Read without playing')
  for(let i=0;i<3;i++){
   if(i)offline.click('Next memory')
   offline.images(expected[i]?[expected[i]]:[])
