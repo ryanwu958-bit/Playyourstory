@@ -242,6 +242,20 @@ replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instan
 replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1);g.worldInk?.(instant?0:T);")
 replace("g.title,route.solo?groups[g.group]", "g.title,route.solo?(g.plan?'Your game':groups[g.group])")
 
+// Existing games keep their instructions, controls and hit boxes. Score
+// badges replace only reserved art. Court colors do not change target cues.
+replace('pixelCharm(api.look?.badge||badgeSymbol(stamp),36,29,30,t)','pixelCharm(api.storyBadge||api.look?.badge||badgeSymbol(stamp),36,29,30,t)')
+replace('const kit={get n(){return score},get misses()', 'const kit={racketColor:api.racketColor,get n(){return score},get misses()')
+replace('oval(0,0,14,19,I);oval(0,0,11,16,B)','oval(0,0,14,19,I);oval(0,0,11,16,q.racketColor||B)')
+replace('other,null,{sport,stroke})','other,null,{sport,stroke,tint:other?null:g.racketColor})')
+replace("{kind:'bat',key:grip.sport}", "{kind:'bat',key:grip.sport,tint:grip.tint}")
+replace("cache=kind+'_'+k+'_'+f+'_'+index","cache=kind+'_'+k+'_'+f+'_'+index+(v.tint?'_'+v.tint:'')")
+replace("dot(50,35,rx+4, k==='squash'?G:bird?B:R,31,I)","dot(50,35,rx+4,v.tint||(k==='squash'?G:bird?B:R),31,I)")
+replace("box(24,13,51,47,pong?'#ff5665':'#7de5db',24)","box(24,13,51,47,v.tint||(pong?'#ff5665':'#7de5db'),24)")
+replace("const pins=giftPin()+starStrip(true)", "const pins=giftPin()+letterStamps()+starStrip(true)")
+replace("esc(sender)+'</span></div>'+illustrated(m,n-1", "esc(sender)+'</span></div>'+pinForLetter(g,skip)+illustrated(m,n-1")
+replace("function status(s){let el=$('hud');", "function status(s){let el=$('catalog-cue')||$('hud');")
+replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "aria-live=\"polite\">'+(g.pins?token(route.letterPins?.[route.n]||g.pins[0],true).replace('<canvas ','<canvas style=\"display:inline-block;width:27px;height:27px;vertical-align:middle;margin-right:7px\" ')+'<span id=\"lf-catalog-cue\">'+esc(cue)+'</span>':esc(cue))+'</div>'+closeup(instructions(g),")
 finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
