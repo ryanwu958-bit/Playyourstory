@@ -564,6 +564,156 @@ function sceneShort(t,finish=false){
   keepsake(t,finish)
  }
  const card={...g,plan:p,sceneInk,cameo,worldInk,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
+ // Only newly directed cinema memories use the projector. Old gifts keep their original game.
+ if(mode==='catalog'&&(p.id===63||p.id===105)&&p.challenge?.twist==='reels'){
+  const {pace,rounds}=p.challenge
+  const cue=instant?'Choose the strip with arrows on gold.':'Tap when the white arrows meet gold.'
+  const help=instant?'One strip is lined up. Tap it or press 1, 2 or 3. Find three matches to reveal each scene.':
+   'Watch the lit strip. Tap anywhere or press Space or Enter when its arrows reach the gold marks. Lock three strips to play the scene. Missed it? Wait for the next pass.'
+  const seed=Array.from(place+name).reduce((n,s)=>n+s.codePointAt(0),0)
+  function projector(api,auto=false){
+   const night='#211834',gold='#ffcc4c',white='#fffdf0'
+   let lap=0,locks=0,elapsed=0,phase=0,miss=0,wait=0,error=0,complete=false
+   const active=()=>[0,2,1,0][lap]+locks
+   const correct=()=>[0,2,1,2,0,1,0,1,2,1,0,2][(seed+lap*3+locks)%12]
+   const gap=()=>min(46,23-lap*2+miss*7+(api.easy?8:0))
+   const shift=()=>round((locks%2?-1:1)*75*cos(phase))
+   const ready=()=>abs(shift())<=gap()
+   function tap(x){
+    if(wait||complete||error>0&&!instant)return
+    const j=instant?cap(floor((x-75)/150),0,2):active()%3
+    if(instant?j!==correct():!ready()){
+     miss=min(miss+1,4);error=.33
+     api.say(instant?'Look for arrows level with both gold marks.':'Try again. Watch for the gold flash.')
+     return
+    }
+    api.fx(150+150*j,174,gold)
+    locks++;phase=miss=error=0
+    if(locks===3){
+     wait=instant?.75:1.61
+     api.say('Reel '+(lap+1)+' restored!')
+    }else{
+     wait=instant?.2:.39
+     api.say(locks===2?'One more! '+cue:cue)
+    }
+   }
+   function key(k){
+    if(instant&&/^[123]$/.test(k))tap(+k*150)
+    else if(!instant&&(k===' '||k==='Enter'))tap(300)
+    else return false
+    return true
+   }
+   // All three strips share one little animated panorama. Draw it continuously
+   // once the joins lock, so the restored frame holds through the applause.
+   function picture(t){
+    const view=(seed+lap)%4
+    const colors=[['#452576','#e25d88','#ffd786'],['#22396e','#389cb4','#ffefbe'],
+     ['#251b53','#6053a0','#f6a7a6'],['#278aa9','#82d9db','#ffdd96']][view]
+    rect(75,70,450,214,grad(70,284,...colors))
+    for(let k=0;k<28;k++)star(81+k*83%447,82+k*29%91,2+sin(t*3+k),milk)
+    const moon=lap%2?413:185
+    glow(moon,135,69,'#ffe08a');dot(moon,135,29,milk)
+    if(view===2)dot(moon+9,128,25,'#494189')
+    if(view===0||view===2){
+     for(let j=0;j<20;j++){
+      const x=75+j*24,y=198-(j*13%54)
+      rect(x,y,25,250-y,'#422d61')
+      rect(x+6,y-6,11,8,'#422d61')
+      for(let k=0;k<6;k++)rect(x+4+k%2*10,y+7+floor(k/2)*12,5,6,(k+j)%3?sun:'#a35781')
+     }
+     for(let j=0;j<9;j++){
+      const x=100+j*51+6*sin(t+j),y=184-(j*33+t*12)%107
+      glow(x,y,19,'#ff9b49');rect(x-5,y-7,11,15,ruby,4);rect(x-3,y-6,7,11,sun);rect(x-2,y+2,5,5,white)
+     }
+    }else{
+     for(let j=0;j<6;j++){
+      const x=69+j*94,y=150+j*33%48
+      poly('#40557e',x-85,227,x,y,x+89,227)
+      poly('#fff0dd',x-25,y+24,x,y,x+27,y+24,x+10,y+20,x+2,y+27,x-9,y+17)
+     }
+     rect(75,207,450,55,'#367f9b')
+     for(let k=0;k<28;k++)rect(80+k*171%426+6*cos(t*2+k),212+k*7%40,7+k%13,3,k%3?pool:milk)
+    }
+    rect(75,245,450,50,night);rect(75,244,450,6,'#eb7890')
+    for(const side of [-1,1]){
+     const x=300+side*123
+     rect(x-45,219,90,68,'#981f49',18);rect(x-40,222,80,64,'#e44655',14)
+     pilot(x,263-(locks===3?abs(sin(4*t))*11:0),2.05,locks===3?'cheer':'idle',-side,side>0)
+     rect(x-46,252,92,34,'#811e45',12);rect(x-42,254,84,7,ruby,4)
+    }
+    const y=181+4*cos(t*2)
+    glow(300,y,67,'#ffbe52');prop(300,y,74,.09*sin(2*t))
+    for(const side of [-1,1])star(300+side*43,y+side*22,8+3*cos(3*t),milk)
+   }
+   function draw(t,dt){
+    if(instant&&auto)dt=0
+    elapsed+=dt
+    if(wait){
+     wait=max(0,wait-dt)
+     if(!wait&&locks===3&&!complete){
+      if(lap+1===rounds){complete=true;api.win()}
+      else{lap++;locks=0;phase=0;api.say(cue)}
+     }
+    }else if(!complete){
+     error=max(0,error-dt)
+     if(!instant)phase+=dt*({relaxed:.79,steady:.9,brisk:1.08}[pace]||1)*(1+.09*lap+.055*locks)/(1+.16*miss)
+     if(auto&&ready()&&abs(shift())<8)tap(300)
+    }
+    const film=instant?0:floor(elapsed*16)/16,show=locks===3
+    rect(0,0,600,360,'#231333aa')
+    for(const s of [-1,1])for(let j=0;j<4;j++){
+     const x=300+s*(244+j*18)
+     rect(x-10,0,21,360,['#651934','#a32147','#cf3952','#811539'][j])
+     rect(x-9,0,4,360,'#ff76824d')
+    }
+    rect(59,53,482,244,night,14)
+    for(let k=0;k<23;k++)for(const y of [58,284])rect(77+k*20,y,8,7,show?sun:milk,2)
+    const mid=175,hot=active()%3
+    for(let j=0;j<3;j++){
+     const x=75+150*j,lit=instant||j===hot
+     const fixed=show||(!instant&&(j+3-[0,2,1,0][lap])%3<locks)
+     const offset=fixed?0:instant?j===correct()?0:(j%2?-42:52):lit?shift():j%2?-57:49
+     c.save();c.beginPath();c.rect(x,70,150,210);c.clip()
+     rect(x,70,150,210,night)
+     c.save();c.translate(0,offset);picture(film);c.restore()
+     if(offset)for(let k=0;k<7;k++)rect(x+11+20*k,offset>0?56+offset:286+offset,9,8,'#ebe1ff77',2)
+     if(!lit&&!fixed)rect(x,70,150,210,'#24193487')
+     c.restore()
+     if(show)continue
+     if(!instant&&fixed){star(x+75,89,12,night);star(x+75,89,9,gold);continue}
+     if(!lit)continue
+     const aligned=!instant&&ready()
+     const edge=aligned?gold:instant?milk:pool
+     for(const d of [0,1]){
+      rect(x+147*d,70,3,210,edge);rect(x,70+207*d,150,3,edge)
+      const a=d?x+150:x,b=d?-1:1,y=mid+offset
+      const w=instant?13:gap()
+      rect(d?a-13:a,mid-w,13,w*2,night)
+      rect(d?a-10:a,mid-w+3,10,w*2-6,gold)
+      for(const h of [13,9])poly(h===13?night:white,a+b*6,y,a+b*(h+16),y-h,a+b*(h+16),y+h)
+     }
+     if(instant){dot(x+75,90,15,night);fitInk(j+1,x+75,90,24,19,milk)}
+    }
+    rect(67,6,466,42,night,14)
+    fitInk(place,188,27,206,20,milk);fitInk('Reel '+(lap+1)+' / '+rounds,361,27,117,20,sun)
+    for(let j=0;j<3;j++)star(441+j*33,27,10,j<locks?gold:'#70516d')
+    const title=show?'Scene restored!':error?'Try again':instant?cue:ready()?'Tap now!':wait?'Locked!':'Line up the arrows'
+    rect(93,303,414,46,night,14)
+    fitInk(title,300,326,388,23,show||!instant&&ready()?gold:milk)
+   }
+   return {tap,key,draw,solvedView:draw,finished:()=>complete}
+  }
+  function preview(){
+   let demo
+   return (t,dt)=>{
+    if(!demo||demo.finished())demo=projector(gameAPI(),true)
+    stage(g.id,t,i);worldInk(t)
+    demo.draw(t,dt)
+   }
+  }
+  return {...card,tip:cue,goal:help,timed:!instant,directed:true,preview,build:api=>projector(api)}
+ }
+
  // A sequence is a small scripted adventure. Only these five controls
  // interpret model data. Every frame, input and transition runs locally.
  if(mode==='sequence'&&p.sequence){
