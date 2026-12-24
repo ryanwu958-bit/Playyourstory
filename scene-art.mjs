@@ -1767,7 +1767,7 @@ function sugarStamp(original,item,color,pattern){
  return paint
 }
 function directGame(g,m){
- const viewGame=composeScene(g,m)
+ const composed=composeScene(g,m),viewGame=composed?.kit?remaster(composed,composed.kit):composed
  if(!viewGame?.framedScene)return viewGame
  const {cameo,framedScene}=viewGame
  return {...viewGame,cameo(t,finish=false){
@@ -2627,7 +2627,10 @@ function illustratedBeat(t,finish){
   sceneShort(t,finish)
   keepsake(t,finish)
  }
- const card={...g,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
+ // The playable layer receives the finished art. See scene-play.mjs.
+ const roadFor=step=>composeScene(g,{...m,plan:{...p,mode:'journey',item:step.item,color:step.color,name:step.name,sequence:null,challenge:{...p.challenge,rounds:3,twist:'trail'},journey:{travel:['station','platform','trainhall'].includes(p.scene)?'run':'walk',destination:place,beats:[trimLabel(step.name,18),place,trimLabel(step.action,22)],pursuer:null}}})?.kit?.road
+ const kit={roadFor,g,p,i,prop,name,place,bits,arrangement,thief,petTint,petName,animal,fur:furColor}
+ const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
  const supper=guard?guardCast():null
@@ -3329,7 +3332,7 @@ function illustratedBeat(t,finish){
    if(!photo)photo=kitchenGame(gameAPI())
    photo.tableau(t,end);keepsake(instant?0:t,end)
   }
-  return {...card,cameo:kitchenCameo,tip:cue,goal:help,timed:false,directed:true,preview,build:api=>kitchenGame(api)}
+  return {...card,kit:{...kit,food:{list,draws:ingredients,method,batter}},cameo:kitchenCameo,tip:cue,goal:help,timed:false,directed:true,preview,build:api=>kitchenGame(api)}
  }
  // An accident and the other person's response are one story, with a single
  // object that travels from their hands to the ground and back again.
@@ -4827,7 +4830,7 @@ function illustratedBeat(t,finish){
     stage(g.id,t,i,0,paperArt?.sky);worldInk(t);demo.draw(t,dt)
    }
   }
-  return {...card,cameo:postcard,tip,goal,timed:!instant,directed:true,preview,build:api=>hold(api)}
+  return {...card,kit:{...kit,fall:{scenery,figure,witness,struck,talker,speech,nervous}},cameo:postcard,tip,goal,timed:!instant,directed:true,preview,build:api=>hold(api)}
  }
 
   // Staying is the whole game. Press and hold, and the hours go by. Letting
@@ -5012,7 +5015,7 @@ function illustratedBeat(t,finish){
     demo.draw(t,dt)
    }
   }
-  return {...card,cameo:(t,finish=false)=>postcard(t,finish),tip,goal,timed:false,directed:true,preview,build:api=>stay(api)}
+  return {...card,kit:{...kit,night:{air,heavens,beats,apart,words,room,ride}},cameo:(t,finish=false)=>postcard(t,finish),tip,goal,timed:false,directed:true,preview,build:api=>stay(api)}
  }
 
  if(mode==='journey'&&p.journey){
@@ -5579,7 +5582,8 @@ function illustratedBeat(t,finish){
     demo.draw(t,dt)
    }
   }
-  return {...card,cameo:(t,finish=false)=>finish&&paperArt?.echo?cameo(t,true):postcard(t,finish),worldInk:null,tip,goal,timed:!instant,directed:true,preview,build:api=>trip(api)}
+  const road3={Y,panorama,road,travelers,chaser,barrier,ticket,runner,routeItems,beats,destination,friend,gift,giftArt,special:air||boat}
+  return {...card,kit:{...kit,road:road3},cameo:(t,finish=false)=>finish&&paperArt?.echo?cameo(t,true):postcard(t,finish),worldInk:null,tip,goal,timed:!instant,directed:true,preview,build:api=>trip(api)}
  }
 
  // Only newly directed cinema memories use the projector. Old gifts keep their original game.

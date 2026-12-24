@@ -42,6 +42,10 @@ Run `npm test` on Node 24. The suite uses the distributed player and needs no AP
 
 Before publishing a player change, try a sample gift on a phone and a desktop. Watch a tutorial before playing. A basketball attempt should be possible at any point while aiming, a missed note should travel below the piano keys, and flying again should start with an empty score. Keep old stop IDs stable when adding games.
 
+## Playable templates
+
+`scene-play.mjs` holds every game a memory can become: 24 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The ten newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat) are chosen with `play` on a catalog plan. A run below one star restarts a little easier. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing never wins, and that every frame draws.
+
 ## Designing a game from a memory
 
 `scene-design.mjs` turns one memory into a plan. In order: a brief finds the heart (who did what to whom, and how it felt) and compares three concepts; a director picks the interaction; a reviewer hides the captions and asks whether the two people would recognize the moment, and can send it back once with the reason; a last pass edits the captions. Plain code then checks every claim against the sender's words. An unusual memory gets a simpler true scene, never an empty result.

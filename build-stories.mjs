@@ -17,7 +17,8 @@ function body(fn){
 import {storySchema,validStory,memoryLines,quietPlan} from './scene-design.mjs'
 import {createDesigner,designCSS} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
-const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)
+import {arcadeGames} from './scene-play.mjs'
+const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 cpSync('look-design.mjs',out+'look-design.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
@@ -182,6 +183,12 @@ function storyGame(m){
 }
 function baseStoryGame(m){`)
 replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1,0,d.stops[+el.dataset.stop]?.plan?.illustration?.sky);rect(0,0,600,360,'#41113a0a');")
+// The playable layer reports stars and a score, and follows a mouse without
+// a held button where a game asks for it.
+replace("win:opts.win||(()=>{}),easy:!!opts.easy}","win:opts.win||(()=>{}),result:opts.result||(()=>{}),easy:!!opts.easy}")
+replace('win,say:status,easy}))','win,say:status,easy,result:r=>{route.mark=r;route.marks=Object.assign([],route.marks);route.marks[checkpoint]=r}}))')
+replace('  if(e.pointerId!==pressed||over||paused||!handler.move)return',`  if(handler?.hover&&pressed===null&&e.pointerType==='mouse'&&!over&&!paused&&painted){handler.move(...pos(e));return}
+  if(e.pointerId!==pressed||over||paused||!handler.move)return`)
 replace('function coach(g,solo=false){','function coach(g,solo=false){if(g.directed)return g.preview();')
 replace('let words=instructions(g,true)',`let words=(g.plan?'<p dir="auto" class="writing">'+esc(g.story)+'</p>':'')+instructions(g,!g.plan)`)
 replace('if(solo&&route.own){','if(solo&&route.own&&!g.plan){')
@@ -268,10 +275,11 @@ replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p
  const written=exact&&!skip?
   esc(words.slice(0,quoteAt))+'<mark style="color:inherit;background:#ffdf84;padding:0 .04em;border-radius:3px;box-decoration-break:clone">'+esc(line)+'</mark>'+esc(words.slice(quoteAt+line.length)):
   esc(words)
- const ending=g.plan?
+ const mark=!skip&&g.plan&&route.marks?.[route.n]
+ const ending=(mark?'<p class="gold run-mark" role="img" aria-label="'+mark.stars+' of 3 stars, '+mark.score+' points">'+'★'.repeat(mark.stars)+'<span style="opacity:.35">'+'★'.repeat(3-mark.stars)+'</span> &nbsp;'+mark.score+(mark.fresh?' · New best!':mark.best>mark.score?' · Best '+mark.best:'')+'</p>':'')+(g.plan?
   ((g.plan.challenge&&!skip)?'<p class="gold" dir="auto">'+esc(g.plan.challenge.payoff)+'</p>':'')+
   (exact||whole?'':'<p dir="auto">'+esc(g.ending)+'</p>'):
-  skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`)
+  skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>')`)
 replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
 replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")
 replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
