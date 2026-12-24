@@ -14,7 +14,7 @@ export function createDesigner(){
   </div>
   <div class="memory-output"></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
-    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 20–30 seconds</span></div>
+    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 30 seconds</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
   anchor.after(panel)
   const $=s=>panel.querySelector(s)
@@ -211,7 +211,8 @@ export function createDesigner(){
     status.textContent='Finding the details that make this memory yours…'
     later(6500,'Building the scene and choosing your challenge…')
     later(14500,'Working on the controls and pixel art…')
-    later(29500,'Still designing your game. You can keep waiting or cancel.')
+    later(23000,'Checking the challenge and the ending…')
+    later(34500,'Still designing your game. You can keep waiting or cancel.')
    }else{
     button.disabled=true
     const row=add('div',result,'','memory-options')
