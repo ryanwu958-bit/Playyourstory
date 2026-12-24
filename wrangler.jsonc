@@ -1,9 +1,11 @@
 {
   "previews": {
-    "vars": { "STRIPE_MODE": "off" }
+    "vars": {
+      "STRIPE_MODE": "off"
+    }
   },
   "name": "playyourstory",
-  "main": "worker.js",
+  "main": ".wrangler/story/worker.js",
   "compatibility_date": "2026-12-16",
   "workers_dev": true,
   "keep_vars": true,
@@ -18,10 +20,25 @@
     }
   ],
   "ratelimits": [
-    { "name": "PYS_MATCH_LIMIT", "namespace_id": "517329", "simple": { "limit": 30, "period": 60 } }
+    {
+      "name": "PYS_FEEDBACK_LIMIT",
+      "namespace_id": "517330",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "PYS_MATCH_LIMIT",
+      "namespace_id": "517329",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
   ],
   "assets": {
-    "directory": "./dist",
+    "directory": "./.wrangler/story/dist",
     "binding": "ASSETS",
     "run_worker_first": true
   },
@@ -36,5 +53,8 @@
     "STRIPE_MODE": "live",
     "STRIPE_PAYMENT_LINK": "https://buy.stripe.com/4gM7sL9Redh21Qn4fgbMQ00",
     "STRIPE_PAYMENT_LINK_ID": "plink_1UpLj8EtExWkYZm9GsJ4u6Gn"
+  },
+  "build": {
+    "command": "node build-stories.mjs"
   }
 }
