@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="holiday.css">
 <link rel="stylesheet" href="flight.css">
+<link rel="stylesheet" href="artwork.css">
 
 <link rel="preload" as="script" href="pixel-flight.js">
 <link rel="preload" as="image" href="pixel/village.webp">
@@ -79,7 +80,7 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <a class="btn navbtn" href="#create">Create a gift</a>
 <button id="toggle" aria-label="Toggle menu" aria-expanded="false">☰</button></nav></header>
 <main><div id="app"><noscript><section class="wrap"><h1>PlayYourStory</h1><p>Turn three memories into a game. Enable JavaScript to play or create your gift.</p></section></noscript></div><div id="lantern" hidden></div></main>
-<footer><div class="wrap occasions"><b>Gifts for</b><!--occasions--></div><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#refunds">Refunds</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="mailto:support@playyourstory.org">support@playyourstory.org</a></div></footer>
+<footer><canvas class="horizon" data-art="horizon" aria-hidden="true"></canvas><div class="wrap occasions"><b>Gifts for</b><!--occasions--></div><div class="wrap line"><a class="brand" href="#home"><i class="heart"></i>PlayYourStory</a><a href="#games">Games</a><a href="#gifts">My gifts</a><a href="#help">Help</a><a href="#refunds">Refunds</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="mailto:support@playyourstory.org">support@playyourstory.org</a></div></footer>
 <template id="gift-help">
 <section class="wrap gift-privacy gift-help">
   <h1>Help with a <em>gift</em></h1>
@@ -198,9 +199,9 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 </section>
 <section class="wrap gallery"><p class=kicker>✦ &nbsp; PLAY A SAMPLE GIFT &nbsp; ✦</p><h2>Who’s on your <em>mind?</em></h2><div id=occasions class=tabs></div><div id=sampler></div><p class="fiction">Sample stories feature fictional people and AI-generated photos.</p></section>
 <section class="wrap handover"><h2>Give it like a <em>real gift</em></h2><div class="handover-grid">
-<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M4 2h24v28H4z"/><path fill="#fff8e6" d="M6 4h20v24H6z"/><path fill="#5a2038" d="M9 7h6v6H9zM17 7h6v6h-6zM9 15h6v6H9zM17 15h2v2h-2zM21 15h2v4h-2zM17 19h2v2h-2zM19 17h2v2h-2z"/><path fill="#fff8e6" d="M11 9h2v2h-2zM19 9h2v2h-2zM11 17h2v2h-2z"/><path fill="#cf2b44" d="M12 24h8v1h-8z"/></svg><h3>Print the card</h3><p>A card with the two of you on the front and a code to scan. Slip it in an envelope.</p></article>
-<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M10 2h12v2h4v4h2v4h2v8h-2v4h-2v4h-4v2H10v-2H6v-4H4v-4H2v-8h2V8h2V4h4z"/><path fill="#fff8e6" d="M10 5h12v2h3v3h2v12h-2v3h-3v2H10v-2H7v-3H5V10h2V7h3z"/><path fill="#cf2b44" d="M15 8h2v9h7v2h-9z"/></svg><h3>Choose the moment</h3><p>Send the link early. It shows a countdown and opens at the minute you pick.</p></article>
-<article><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5a2038" d="M21 2h5v2h2v2h2v5h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2H4v1H2V20h1v-2h2v-2h2v-2h2v-2h2v-2h2V8h2V6h2V4h2z"/><path fill="#ffd458" d="M21 5h4v2h2v4h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-3v-3H9v-3h2v-2h2v-2h2v-2h2V9h2V7h2z"/><path fill="#fff8e6" d="M5 21h3v3h3v3H5z"/></svg><h3>Fix it for free</h3><p>Found a typo after sending? Change words, photos or games for 30 days. Same link.</p></article>
+<article><canvas data-art="card" width="48" height="36" aria-hidden="true"></canvas><h3>Print the card</h3><p>A card with the two of you on the front and a code to scan. Slip it in an envelope.</p></article>
+<article><canvas data-art="moment" width="48" height="36" aria-hidden="true"></canvas><h3>Choose the moment</h3><p>Send the link early. It shows a countdown and opens at the minute you pick.</p></article>
+<article><canvas data-art="fix" width="48" height="36" aria-hidden="true"></canvas><h3>Fix it for free</h3><p>Found a typo after sending? Change words, photos or games for 30 days. Same link.</p></article>
 </div><p class="promise">Not opened yet? Full refund within 14 days. <a class="gift-access" href="#refunds">Refund policy</a></p></section>
 <section class="wrap pick"><div class="gameInvite"><div><h2>Try a <em>mini-game</em></h2><p>Shoot hoops at dusk, play a piano duet or share an umbrella on the walk home.</p><a class="btn" href="#games">Explore 206 games</a></div><button class="catGame" onclick="demo()" aria-label="Play the demo"><img src="console.webp" alt="A pixel cat perched on a gift-wrapped game console" loading="lazy"></button></div><div id="picks" class="three"></div></section>
 <section id="faq" class="wrap faq"><aside><h2>Good to <em>know</em></h2><p>Three games. One link. No app to install.</p><p><a class="gift-access" href="#help">Payment and gift help</a></p><div class=pilotLetter><canvas width="300" height="124" aria-hidden="true"></canvas></div></aside><div>
@@ -273,4 +274,5 @@ body #lantern #lf-sharing .gift-keep .gift-actions{margin-top:10px}
 <script src="flight-links.js"></script><script src="pixel-flight.js"></script>
 <script src="gift-vault.js"></script><script src="gift-card.js"></script><script src="checkout.js"></script>
 <script src="flight-stories.js"></script><script src="pixel-store.js"></script>
+<script defer src="artwork.js"></script>
 </body></html>

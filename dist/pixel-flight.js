@@ -29760,9 +29760,31 @@ function keepScene(mode,html){
  parent.style.cssText='position:fixed!important;inset:auto!important;left:'+bounds.left+'px!important;top:'+bounds.top+'px!important;width:'+bounds.width+'px!important;height:'+bounds.height+'px!important;pointer-events:none!important;overflow:hidden!important;z-index:22!important;animation:none!important;isolation:isolate!important;'
  parent.classList.add('departed')
  const speed=next==='playing'&&!html.includes('lf-sky-score')?235:route?.reading?330:540
+ // A story beat opens like a lantern being uncovered: the next scene grows
+ // from a point of light through the old one. Clouds already carry the map
+ // and the landing, a game starts at once, and a reader is never kept waiting.
+ const iris=speed===540&&!(cine==='voyage'&&next==='voyage')&&next!=='letterview'&&next!=='arrival'&&cine!=='arrival'
  return ()=>{
   root.appendChild(parent)
-  const fades=parent.animate([{opacity:1,offset:0},{opacity:.99,offset:.06},{opacity:0,offset:1}],{duration:speed,easing:'cubic-bezier(.35,0,.29,1)',fill:'forwards'})
+  let fades=null
+  if(iris)try{
+   const W=bounds.width,H=bounds.height,cx=W/2,cy=H*.56,R=Math.hypot(max(cx,W-cx),max(cy,H-cy))+8,N=28
+   const hole=r=>{
+    let s='polygon(evenodd,0px 0px,'+W+'px 0px,'+W+'px '+H+'px,0px '+H+'px,0px 0px'
+    for(let k=0;k<=N;k++){const a=k/N*PI*2;s+=','+(cx+cos(a)*r).toFixed(1)+'px '+(cy+sin(a)*r).toFixed(1)+'px'}
+    return s+')'
+   }
+   const timing={duration:680,easing:'cubic-bezier(.5,0,.2,1)',fill:'forwards'}
+   fades=parent.animate([{clipPath:hole(0),opacity:1},{clipPath:hole(R),opacity:1}],timing)
+   const ring=document.createElement('i')
+   ring.setAttribute('aria-hidden','true')
+   ring.style.cssText='position:fixed;left:'+(bounds.left+cx-R)+'px;top:'+(bounds.top+cy-R)+'px;width:'+R*2+'px;height:'+R*2+'px;border-radius:50%;pointer-events:none;z-index:23;box-sizing:border-box;border:5px solid #fff3c9;box-shadow:0 0 0 3px #ffb34d,0 0 34px 12px #ff9a3c99,inset 0 0 0 3px #ffcf7a,inset 0 0 46px 10px #ffb45a66;will-change:transform,opacity'
+   root.appendChild(ring)
+   const glint=ring.animate([{transform:'scale(0)',opacity:1},{transform:'scale(.62)',opacity:1,offset:.62},{transform:'scale(1)',opacity:0}],timing)
+   const clear=()=>ring.remove()
+   glint.onfinish=clear;glint.oncancel=clear
+  }catch{fades=null}
+  fades??=parent.animate([{opacity:1,offset:0},{opacity:.99,offset:.06},{opacity:0,offset:1}],{duration:speed,easing:'cubic-bezier(.35,0,.29,1)',fill:'forwards'})
   const remove=()=>parent.remove()
   fades.onfinish=remove;fades.oncancel=remove
  }
@@ -30227,31 +30249,139 @@ let nightCanvas=null
 const bayer4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
 // Darkness with stepped pools of lamplight. Two playfield units per cell, and
 // an ordered dither between six levels, so the falloff is drawn, not blurred.
+let nightInk=null,nightLit=null
+// How much lamplight reaches a point. The darkness, the falling snow and the
+// moths all ask the same question, so they always agree about where it is light.
+function lampReach(pools,X,Y){
+ let lit=0
+ for(const [u,v,r,s] of pools){
+  if(!(r>0))continue
+  const a=(X-u)/r,b=(Y-v)/(r*.82),q=a*a+b*b
+  if(q<1)lit+=s*(1-q)*(1-q)*1.55
+ }
+ return lit
+}
+// One playfield unit per cell and ten stepped levels. The ordered dither only
+// softens the edge between neighbouring bands, so faces stay clean.
 function gloom(level,pools=[]){
  if(level<=.01)return
- const {x,y,w,h}=view,W=Math.ceil(w/2)+2,H=Math.ceil(h/2)+2
+ const {x,y,w,h}=view,W=Math.ceil(w)+2,H=Math.ceil(h)+2,N=10
  try{
   nightCanvas??=document.createElement('canvas')
-  if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H}
-  const a=nightCanvas.getContext('2d'),im=a!==c&&a.createImageData?.(W,H)
-  if(im?.data){
-   const p=im.data
-   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-    let lit=0
+  if(nightCanvas.width!==W||nightCanvas.height!==H){nightCanvas.width=W;nightCanvas.height=H;nightInk=null}
+  const a=nightCanvas.getContext('2d')
+  if(a&&a!==c&&a.createImageData){
+   nightInk??=a.createImageData(W,H)
+   const p=nightInk?.data
+   if(p&&typeof Uint32Array==='function'&&p.buffer){
+    const ink=new Uint32Array(p.buffer),full=round(255*level),dark=(full<<24|40<<16|7<<8|11)>>>0
+    ink.fill(dark)
+    if(!nightLit||nightLit.length!==W*H)nightLit=new Float32Array(W*H)
+    let x0=W,y0=H,x1=0,y1=0
     for(const [u,v,r,s] of pools){
-     const X=(x+i*2-u)/r,Y=(y+j*2-v)/(r*.82),q=X*X+Y*Y
-     if(q<1)lit+=s*(1-q)*(1-q)*1.55
+     if(!(r>0)||!(s>0))continue
+     const a0=max(0,floor(u-r-x)),a1=min(W,Math.ceil(u+r-x)+1),b0=max(0,floor(v-r*.82-y)),b1=min(H,Math.ceil(v+r*.82-y)+1)
+     if(a0>=a1||b0>=b1)continue
+     if(x0>x1||y0>y1){for(let j=b0;j<b1;j++)nightLit.fill(0,j*W+a0,j*W+a1)}
+     else{
+      // Clear only the newly covered cells before adding this pool.
+      for(let j=b0;j<b1;j++)for(let i=a0;i<a1;i++)if(i<x0||i>=x1||j<y0||j>=y1)nightLit[j*W+i]=0
+     }
+     x0=min(x0,a0);y0=min(y0,b0);x1=max(x1,a1);y1=max(y1,b1)
+     for(let j=b0;j<b1;j++){
+      const Y=(y+j-v)/(r*.82),YY=Y*Y
+      if(YY>=1)continue
+      for(let i=a0;i<a1;i++){const X=(x+i-u)/r,q=X*X+YY;if(q<1)nightLit[j*W+i]+=s*(1-q)*(1-q)*1.55}
+     }
     }
-    const k=cap((1-min(1,lit))*6+(bayer4[(j&3)*4+(i&3)]-7.5)/22,0,6),o=(j*W+i)*4
-    p[o]=11;p[o+1]=7;p[o+2]=40;p[o+3]=255*level*round(k)/6
+    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+     const lit=nightLit[j*W+i]
+     if(lit<=0)continue
+     const k=cap((1-min(1,lit))*N+(bayer4[(j&3)*4+(i&3)]-7.5)/17,0,N)
+     ink[j*W+i]=(round(full*round(k)/N)<<24|40<<16|7<<8|11)>>>0
+    }
+    a.putImageData(nightInk,0,0)
+    const keep=c.imageSmoothingEnabled
+    c.imageSmoothingEnabled=false;c.drawImage(nightCanvas,x,y,W,H);c.imageSmoothingEnabled=keep
+    return
    }
-   a.putImageData(im,0,0)
-   const keep=c.imageSmoothingEnabled
-   c.imageSmoothingEnabled=false;c.drawImage(nightCanvas,x,y,W*2,H*2);c.imageSmoothingEnabled=keep
-   return
   }
  }catch{}
  c.save();c.globalAlpha*=level*.7;rect(x,y,w,h,'#0b0728');c.restore()
+}
+// Everything that only exists because there is a light: the warm wash on the
+// boards, snow that flares as it falls through the pool, two moths, fireflies.
+// Drawn above the darkness. Nothing here moves when motion is reduced.
+function nightLife(place,t,pools,lampX,lampY,ground,flick=1,a=1){
+ if(a<=0)return
+ const {x,y,w,h}=view,time=instant?0:t
+ c.save();c.globalAlpha*=a
+ // Warm air around the flame and a long soft pool on the timber.
+ c.save();c.globalCompositeOperation='screen'
+ const wash=c.createRadialGradient(lampX,lampY-8,2,lampX,lampY-8,118*flick)
+ wash.addColorStop(0,'#ffb35c5c');wash.addColorStop(.35,'#ff8a3d2b');wash.addColorStop(1,'#ff7a3000')
+ rect(lampX-124,lampY-132,248,248,wash)
+ oval(lampX,ground+2,74*flick,5,'#ffb86a2e');oval(lampX,ground+1,38*flick,3,'#ffd89a3d')
+ c.restore()
+ // Falling things catch the light for a moment. Outside the pool they are gone.
+ const kind=place===0?0:place===1?1:place===2?2:3
+ const count=kind===0?84:kind===3?40:46
+ for(let j=0;j<count;j++){
+  const u=rnd(j,71+place),v=rnd(j,19+place),z=rnd(j,133)
+  const fall=kind===0?15+16*z:kind===3?-(3+5*z):9+11*z,sway=kind===0?9:kind===3?5:17
+  const X=x-6+((u*(w+12)+sin(time*(.5+z)+v*40)*sway+time*(kind===3?2:7+5*z))%(w+12)+w+12)%(w+12)
+  const Y=y-6+((v*(h+12)+time*fall)%(h+12)+h+12)%(h+12)
+  if(Y>ground+3)continue
+  const lit=lampReach(pools,X,Y)
+  if(lit<.05)continue
+  const near=min(1,lit*1.15)
+  c.globalAlpha=a*near*(kind===3?.75:1)
+  if(kind===0){const r=z>.62?2:1;rect(round(X),round(Y),r,r,z>.62?'#fff8e4':'#ffe9c4')}
+  else if(kind===1){const flip=sin(time*2.2+j)>0;rect(round(X),round(Y),flip?3:2,flip?1:2,'#ffc2d6');rect(round(X)+1,round(Y),1,1,'#fff1e6')}
+  else if(kind===2){const flip=sin(time*1.8+j)>0;rect(round(X),round(Y),flip?3:2,flip?1:2,j%2?'#ffb054':'#f47a3c')}
+  else rect(round(X),round(Y),1,1,'#ffe7b0')
+ }
+ c.globalAlpha=a
+ // Two moths who have nowhere better to be.
+ for(let k=0;k<2;k++){
+  const q=time*(1.9+k*.7)+k*2.4,R=13+5*sin(time*.9+k*3)
+  const X=lampX+cos(q)*R*(k?1:-1),Y=lampY-9+sin(q*2+k)*6-3*k,open=instant?true:floor(time*14+k*3)%2===0
+  rect(round(X),round(Y),1,1,'#5a3b4d')
+  if(open){rect(round(X)-2,round(Y)-1,2,2,'#fff0cf');rect(round(X)+1,round(Y)-1,2,2,'#fff0cf')}
+  else{rect(round(X)-1,round(Y)-2,1,2,'#ffe2b0');rect(round(X)+1,round(Y)-2,1,2,'#ffe2b0')}
+ }
+ // Warm places keep fireflies. They carry their own light into the dark.
+ if(place===5||place===4)for(let k=0;k<(place===5?11:6);k++){
+  const u=rnd(k,311),v=rnd(k,97),q=time*(.22+.2*rnd(k,7))+k*1.7
+  const X=x+w*(.06+.88*u)+24*sin(q*1.3+k)+9*sin(q*3.1),Y=y+h*(.2+.46*v)+15*cos(q*1.1+k*2)+5*sin(q*2.7)
+  const blink=instant?.8:max(0,sin(time*(1.1+rnd(k,5))+k*2.2))
+  if(blink<.08||Y>ground-6)continue
+  c.globalAlpha=a*blink*.55;glow(X,Y,9,'#d9ff78')
+  c.globalAlpha=a*min(1,blink*1.3);rect(round(X),round(Y),2,2,'#f7ffb8');rect(round(X),round(Y),1,1,'#ffffff')
+ }
+ c.restore()
+}
+// The far lamps of the sleeping town. They are painted into each world, so the
+// dark only has to be thinned where they stand.
+function farLamps(place,t){
+ const set=sceneSets[place]
+ if(!set?.lamp||view.w!==600||view.h!==360)return []
+ const out=[],time=instant?0:t
+ for(let j=0;j<set.lamp.length;j+=2){
+  const tw=.5+.5*sin(time*(1.3+.4*rnd(j,3))+j*1.9)
+  out.push([set.lamp[j],set.lamp[j+1],19+5*tw,.3+.16*tw])
+ }
+ return out
+}
+// A small cloud of breath when someone speaks in the cold.
+function breath(x,y,dir,t,a=1){
+ if(instant)return
+ for(let k=0;k<3;k++){
+  const age=(t*1.15+k/3)%1,s=2+3*age
+  c.save();c.globalAlpha*=a*.34*(1-age)*smooth(age/.15)
+  rect(round(x+dir*(3+11*age)),round(y-7*age-s/2),round(s),round(s),'#ffffff',1)
+  c.restore()
+ }
 }
 function script(){
  const place=i=>d.stops[i].place?.trim().replace(/[.。!！]+$/,'')
@@ -30362,7 +30492,9 @@ function prologue(){
   backdrop(d.place,t,.5,1);weather(d.place,instant?0:t,.7)
   // The town sleeps in its own layer of night, whatever stands on the dock.
   const wake0=id==='leave'?mix(.62,.5,smooth(gone/3)):burn?mix(.84,.62,burn):i>=order('town')?mix(.9,.82,id==='town'?smooth(u/1.4):1):.9
-  gloom(wake0,burn?[[L.ship,ground-96,260*burn,.42]]:[[lampX,lampY,120,.16]])
+  const far=farLamps(d.place,t)
+  far.push([view.x+view.w/2,view.y-60,view.w*.72,.25])
+  gloom(wake0,(burn?[[L.ship,ground-96,260*burn,.42]]:[[lampX,lampY,120,.16]]).concat(far))
   boardwalk(ground)
   // The balloon has been standing there in the dark all along.
   const board=gone>1.5,rise=smooth((gone-1.62)/2.1)
@@ -30396,13 +30528,26 @@ function prologue(){
   }
   // Night goes on top of the whole set. Only light removes it.
   const r=(i===0?132+5*sin(t*1.7):176)*flick
-  const pools=[[lampX,lampY-22,r,1]]
+  const pools=[[lampX,lampY-22,r,1],[lampX,lampY-64,r*.8,.62]]
   if(id==='letter')pools.push([L.leo,ground-64*s,74*ease(u/.25),.9])
   if(burn)pools.push([bx,by-92,360*burn,.9],[bx,by-30,210*burn,.8])
   const level=id==='leave'?mix(.34,.22,rise):burn?mix(.62,.34,burn):i>=order('town')?mix(.86,.62,id==='town'?smooth(u/1.4):1):.86
   if(id==='names')for(let j=0;j<3;j++){const z=cap(1-abs(u-.55-j*.78)/.62);if(z>0){const [X,Y]=hook(j);pools.push([X,Y,96,.9*z])}}
+  for(const q of far)pools.push(q)
   gloom(level,pools)
   c.save();c.globalAlpha*=.5;glow(lampX,lampY-4,30*flick,'#ff9c40');c.restore()
+  nightLife(d.place,t,pools,lampX,lampY,ground,flick,1-smooth((gone-1.4)/1.6)*.55)
+  if(d.place===0&&b.say&&typing()){
+   if(b.by==='from')breath(L.leo+9*s,ground-33*s,1,t)
+   else breath(L.mia-9*s,ground-33*s,-1,t)
+  }
+  // Sparks fall away from the burner as the basket leaves the boards.
+  if(board&&!instant)for(let k=0;k<12;k++){
+   const age=(t*.9+rnd(k,61))%1
+   c.save();c.globalAlpha*=(1-age)*(1-rise*.5)
+   rect(round(bx+(rnd(k,9)-.5)*26+6*sin(t*3+k)),round(by-40+age*(46+30*rnd(k,2))),age<.5?2:1,age<.5?2:1,k%2?'#ffe08a':'#ff9b52')
+   c.restore()
+  }
   if(id==='letter'){c.save();c.globalAlpha*=.6;glow(L.leo,ground-64*s,34*ease(u/.25),'#ffd98a');c.restore()}
   if(burn){
    c.save();c.globalAlpha*=.36;glow(bx,by-84,(128+10*sin(t*9))*burn,'#ff9a55');c.restore()
@@ -30427,6 +30572,11 @@ function prologue(){
    c.restore()
   }
   c.restore()
+  {
+   const {x:vx,y:vy,w:vw,h:vh}=view,edge=c.createRadialGradient(vx+vw/2,vy+vh*.55,min(vw,vh)*.42,vx+vw/2,vy+vh*.55,max(vw,vh)*.78)
+   edge.addColorStop(0,'#05021600');edge.addColorStop(1,'#050216a8')
+   c.save();c.globalAlpha*=1-smooth((gone-1.2)/2)*.8;rect(vx,vy,vw,vh,edge);c.restore()
+  }
   if(gone>2.75)fogPass(t,(gone-2.75)/2.8,true)
  }
  function hook(j){return [304+(j-1)*(narrow?95:128),(narrow?96:112)+(j===1?6:-2)]}
