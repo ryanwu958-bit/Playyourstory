@@ -127,13 +127,14 @@ async function main(){
  const edit=screen(ui.storage)
  for(let i=0;i<4;i++){
   edit.app.edit(i+1)
+  if(i<3) edit.click("Edit memory")
   edit.images([])
   edit.click('Add a photo')
   assert.equal(edit.picks,i+1)
   await edit.upload(i,['picker','drop','paste','picker'][i])
   edit.images([photos[i]])
  }
- edit.click('Review the flight')
+ edit.click('Review your gift')
  edit.images(photos.slice(0,4))
  const again=screen(ui.storage)
  again.app.edit(5)
@@ -152,9 +153,12 @@ async function main(){
  await again.upload(4)
  again.images([photos[4]])
  again.click('3rd stop')
+ again.images([photos[2]])
+ again.click('Edit memory')
  again.click('Remove')
  again.images([])
  assert(!('photo' in again.draft().stops[2]))
+ assert(again.draft().stops[2].fixed, "Photo removal keeps the completed match")
  const pending=again.upload(0)
  again.app.edit(4)
  await pending
@@ -164,7 +168,7 @@ async function main(){
  again.images([])
  assert(!('photo' in again.draft()))
  await again.upload(3)
- again.click('Review the flight')
+ again.click('Review your gift')
  const expected=[photos[4],photos[0],null,photos[3]]
  again.images(expected.filter(Boolean))
  again.preview()

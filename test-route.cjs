@@ -25,6 +25,8 @@ function testTrip(reduced,touch,lowFps=false){
  d=payload;`)
  const player=new Function('document','requestAnimationFrame','window','matchMedia','return ('+inspect.slice(inspect.indexOf('function lantern('))+')')(doc,fn=>frame=fn,{scrollTo:noop},()=>({matches:reduced}))
  const sample=player(null,{}).sample();sample.item=touch?6:0;sample.to='Jun'
+ sample.joke=touch?'Twins & tea':''
+ sample.note+='\nP.S. Save me a seat.'
  player(sample)
  function draw(n=1){
   // Simulate a device that drops two of every three frames (150 ms between paints).
@@ -54,12 +56,39 @@ function testTrip(reduced,touch,lowFps=false){
  }
  click('Open the letter')
  assert(markup.includes(sample.note))
- assert.doesNotMatch(markup,/of 10 stars|class="flight-score"/)
+ assert.doesNotMatch(markup,/of 10 stars|class="flight-score"|came home with you|made it home too/)
+ assert.equal((markup.match(/aria-label="Memory [123] · /g)||[]).length,3)
+ const signed=markup.match(/<article [^>]*>(.*?)<\/article>/s)[1]
+ assert(signed.includes('P.S. Save me a seat.'))
+ assert(!signed.includes('data-catch=')&&!signed.includes('Twins &amp; tea'))
+ assert.equal(markup.includes('data-catch="6"'),touch)
+ assert.equal(markup.includes('Twins &amp; tea'),touch)
  click('Fly again');click('Read the story');click('Next memory');click('Play this stop')
  assert.match(markup,/Stop 2 of 3/)
- click('Story only');click('Take off again');click('Skip flight')
- assert.match(markup,/Stop 3 of 3/)
- click('Story only');click('Fly home');click('Open the letter')
+ // A reader can try one stop and still finish reading, with or without a win.
+ click('Story only')
+ assert.doesNotMatch(markup,/Take off again/)
+ click('Play this stop');click('Start game');draw(2)
+ if(!lowFps&&!reduced&&!touch){
+  // Complete both Moonlight Duet phrases with real key events.
+  key('a')
+  let ticks=0
+  for(const [offset,beat,notes,pattern] of [
+   [0,.58,'01213210',[0,1,2,3,4,5,6,7]],
+   [6.25,.48,'23123102',[0,1,2,3.25,4,5,5.8,7]]
+  ]){
+   pattern.forEach((note,i)=>{
+    const next=Math.round((offset+(2.3+note)*beat)*20)
+    draw(next-ticks);ticks=next;key('asdf'[+notes[i]])
+   })
+  }
+  draw(45)
+  assert.match(markup,/>Replay</)
+ }else click('Story only')
+ assert(markup.includes(sample.stops[1].body))
+ assert.doesNotMatch(markup,/Take off again/)
+ click('Next memory');assert(markup.includes(sample.stops[2].body))
+ click('Open the letter');assert(!markup.includes('came home with you'))
  click('Fly again');draw(187)
  assert.match(markup,/Three stops before home/)
  assert.equal((markup.match(/<li class=/g)||[]).length,3)
@@ -68,6 +97,8 @@ function testTrip(reduced,touch,lowFps=false){
  assert(nodes['lf-world'].width>=800,'Adaptive canvas should use a finer grid')
  click('Start playing')
  assert.match(markup,/Stop 1 of 3/)
+ assert(markup.includes('<h2>'+sample.stops[0].place+'</h2>'))
+ assert(!markup.includes(sample.stops[0].body.split('.')[0]),'Memory should be revealed on its own card')
  assert.doesNotMatch(markup,/Gentle pace|Slower/)
  click('Start game');draw(2)
  assert.match(markup,/>Reset</)
