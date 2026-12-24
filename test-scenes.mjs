@@ -92,6 +92,9 @@ for(patch of ['offline','truncated',{...finish,rounds:9},{...finish,setup:'<scri
  assert.deepEqual(await send(),[200,{plan:{...example,challenge,illustration}}])
 }
 patch=revision=null
+const picnic='My dog Pickles took the last cookie from our picnic blanket by the lake while we were playing cards.'
+fixture=[{...good,intro:'Can you save this cookie?',title:'Pickles',id:68,scene:'park',mode:'guard',actor:'dog',name:'Cookie',item:'cookie',ending:picnic.slice(0,90),evidence:'Pickles took the last cookie'}]
+assert.equal((await send({consent:true,memory:picnic}))[1].plan.ending,'Pickles took the last cookie')
 const film='On movie night we cuddled in the dark theater during the second showing.'
 const filmPlan={...good,mode:'catalog',item:'ticket',id:63,scene:'original',name:'Ticket',title:'Second showing',intro:'Back to the dark theater?',ending:'we cuddled',place:'Cinema',evidence:'the second showing'}
 for(const id of [63,105]){
