@@ -187,6 +187,13 @@ assert.match(snack.challenge.setup,/chicken.*plate/i)
 assert(!validStory({...snack,mode:'catch'},130))
 illustration.culprit={name:'Buddy',coat:'brown',outcome:'stole'}
 assert.equal((await send({consent:true,memory:took}))[1].plan.illustration.culprit.name,'')
+pictures=[]
+const sparse=(await send({consent:true,memory:took}))[1].plan
+assert.equal(sparse.illustration.details.length,1)
+assert.equal(sparse.illustration.details[0].item,'lemonade')
+pictures=[lemonade]
+const minus=took.replace('I reached for the lemonade','I never reached for the lemonade')
+assert.equal((await send({consent:true,memory:minus}))[1].plan.illustration.details.length,0)
 delete illustration.culprit
 const split='We split the last pink donut and you saved the bigger half for me.'
 event={...principal,move:'share',trigger:'split',reply:'you saved the bigger half for me.',item:'donut',color:'pink',name:'pink donut',setting:'home',source:'pink donut'}
