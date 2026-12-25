@@ -31115,7 +31115,8 @@ function keepsakeScene(W,H){
   // The sender's preview has no flight behind it. Lend the scene a finished one.
   if(!flown)route={back:null,solo:false,n:3,passes:[],q:null,haul:[0,0]}
   // The reunion, settled: both on the dock, all three lanterns on their hooks.
-  view={x:22,y:34,w:480,h:320};narrow=false;inset=false
+  const tall=480*H/W
+  view={x:22,y:tall>=300?34:round(290-tall),w:480,h:tall};narrow=false;inset=false
   c.setTransform(W/view.w,0,0,H/view.h,-view.x*W/view.w,-view.y*H/view.h);c.imageSmoothingEnabled=false
   c.save();landing(41,true,0,null);c.restore()
   return off
@@ -31132,7 +31133,7 @@ function keepsakeLines(k,text,width){
    if(/^\s+$/.test(word))continue
    // Languages written without spaces, and very long words, break by letter.
    for(const ch of Array.from(word)){
-    if(line&&k.measureText(line+ch).width>width){out.push(line);line=''}
+    if(line&&k.measureText(line+ch).width>width&&!/[，。、！？；：）」』”’》…,.!?;:)\]]/.test(ch)){out.push(line);line=''}
     line+=ch
    }
   }
@@ -31154,7 +31155,18 @@ async function keepsakePrint(){
   k.fillStyle=i%2?'#2f7f79':'#c2364f'
   k.beginPath();k.moveTo(x,y+22);k.lineTo(x+14,y);k.lineTo(x+38,y);k.lineTo(x+24,y+22);k.closePath();k.fill()
  }
- const top=74,sw=W-M*2,sh=round(sw*2/3)
+ const top=74,sw=W-M*2
+ const stops=d.stops.slice(0,3),signed=alreadySigned(d),note=d.note.trim()
+ // A long letter takes room from the picture and from the memory lines, never from itself.
+ let sh=0,foot=0,room=0,size=0,lines=[],row=74
+ for(const [shape,each] of [[2/3,74],[.5,74],[.45,46]]){
+  sh=round(sw*shape);row=each;foot=H-96-stops.length*row-52;room=foot-(top+sh+208)-(signed?0:84)
+  for(size=54;size>=20;size--){
+   k.font=size+'px '+serif;lines=keepsakeLines(k,note,sw-8)
+   if(lines.length*size*1.5<=room)break
+  }
+  if(size>=26)break
+ }
  // Wait for the painting of their place, two seconds at most.
  for(let i=0;i<20&&!plate(d.place);i++)await new Promise(done=>setTimeout(done,100))
  const shot=keepsakeScene(sw,sh)
@@ -31183,14 +31195,6 @@ async function keepsakePrint(){
  k.fillText(day.toUpperCase(),M+6,y+44);k.letterSpacing='0px'
  y+=104
  // The memories keep their place at the foot of the card. The letter gets the rest.
- const stops=d.stops.slice(0,3),foot=H-96-stops.length*74-52
- const signed=alreadySigned(d),room=foot-y-(signed?0:84)
- const note=d.note.trim()
- let size=54,lines=[]
- for(;size>=20;size--){
-  k.font=size+'px '+serif;lines=keepsakeLines(k,note,sw-8)
-  if(lines.length*size*1.5<=room)break
- }
  if(size<20){size=20;k.font=size+'px '+serif;const fit=max(1,floor(room/(size*1.5)));lines=lines.slice(0,fit);lines[fit-1]=lines[fit-1].replace(/.{0,3}$/,'…')}
  y+=min(70,max(0,room-lines.length*size*1.5)*.3)
  k.fillStyle=ink;k.font=size+'px '+serif
@@ -31212,7 +31216,7 @@ async function keepsakePrint(){
  k.font='700 20px '+sans;k.fillStyle=soft;k.letterSpacing='3px'
  k.fillText(stops.length===1?'THE MEMORY WE LIT':'THE MEMORIES WE LIT',M+4,foot+40);k.letterSpacing='0px'
  stops.forEach((m,i)=>{
-  const cy=foot+52+i*74+40
+  const cy=foot+52+i*row+(row>60?40:26)
   const glow=k.createRadialGradient(M+30,cy,4,M+30,cy,34)
   glow.addColorStop(0,'#ffd66bcc');glow.addColorStop(1,'#ffd66b00')
   k.fillStyle=glow;k.beginPath();k.arc(M+30,cy,34,0,7);k.fill()
@@ -31224,7 +31228,8 @@ async function keepsakePrint(){
   let name='';try{name=stopName(i)||''}catch{}
   const fit=(text,font,width)=>{k.font=font;if(k.measureText(text).width<=width)return text;let s=text;while(s.length>2&&k.measureText(s+'…').width>width)s=s.slice(0,-1);return s.trimEnd()+'…'}
   const wide=sw-84
-  if(name&&name!==words){
+  if(row<60){k.fillStyle=ink;k.fillText(fit(name||words||'Memory '+(i+1),name?'700 26px Story,'+serif:'24px '+serif,wide),M+70,cy+9)}
+  else if(name&&name!==words){
    k.fillStyle=ink;k.fillText(fit(name,'700 28px Story,'+serif,wide),M+70,cy-3)
    k.fillStyle=soft;k.fillText(fit(words,'22px '+sans,wide),M+70,cy+27)
   }else{k.fillStyle=ink;k.fillText(fit(words||'Memory '+(i+1),'26px '+serif,wide),M+70,cy+9)}
