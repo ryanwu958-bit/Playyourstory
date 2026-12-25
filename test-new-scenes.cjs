@@ -23,7 +23,7 @@ const plans={
  chase:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'waiter',look:'waiter',mood:'cross',source:'x'}}},
  friend:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'the stray',look:'dog',mood:'playful',source:'x'}},rule:rule({gift:{item:'pizza',color:'yellow',name:'Pizza',source:'pizza'}})},
  trip:{id:8,mode:'journey',journey:{...run,travel:'road',pursuer:null}},
- ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row'.split(' ').map(play=>[play,{play}]))
+ ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak'.split(' ').map(play=>[play,{play}]))
 }
 function play(name,patch,{instant=false,bot=true}={}){
  const plan={...base,...patch};assert(app.validStory(plan,plan.id),name+' is a valid plan')
@@ -47,6 +47,7 @@ assert(!app.validStory({...base,mode:'catch',play:'stack'},17),'A template belon
 let seed=7;const rnd=()=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return (seed>>>8)/16777216}
 for(const [name,patch] of Object.entries(plans)){
  if(['vigil','merge'].includes(name))continue
+ seed=7
  const plan={...base,...patch};app.motion(false)
  const g=app.storyGame({id:plan.id,fixed:true,body:'A memory.',plan});let wins=0
  const h=g.build(app.gameAPI({win:()=>wins++}));h.tap(300,200)

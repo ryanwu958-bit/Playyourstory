@@ -84,7 +84,7 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 
 ## Playable templates
 
-`scene-play.mjs` holds every game a memory can become: 32 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The eighteen newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
+`scene-play.mjs` holds every game a memory can become: 33 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The nineteen newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row, sneak) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
 
 ## How hard the games are
 
@@ -98,13 +98,13 @@ The first try is the real game. Three rules in the shared run keep it that way:
 
 `maze` is for being lost: a tap or swipe chooses a way and the two of them run to the next turning, fog hides unwalked ground from the second wave, and an arrow points to what they are looking for. `playableDraft` sends "we got lost" there when the design chose an older catalog puzzle. `rally` is for anything sent back and forth (tennis, badminton, catch): every return in a row is worth more, the other one never misses, it curves from the second wave and there are two in the third. `glide` is for being in the air: a tap lifts, letting go sinks, and the gaps move and the wind pushes in the later waves.
 
-`snap` is for taking pictures: slide the frame over things that will not sit still, shoot when one sparkles, and each wave has only so many frames. `trace` is for one careful line (a constellation, a signature, icing): drag from the glowing star through each in turn, and drifting off the dotted line breaks it. `dance` is for dancing: arrows reach a ring on the beat, a swipe that way makes the two of them dance it, and a hand means hold still. `row` is for a boat with two oars: left, right, left, right keeps it moving, strokes too close together only splash, and two on one side drift it round the rocks.
+`snap` is for taking pictures: slide the frame over things that will not sit still, shoot when one sparkles, and each wave has only so many frames. `trace` is for one careful line (a constellation, a signature, icing): drag from the glowing star through each in turn, and drifting off the dotted line breaks it. `dance` is for dancing: arrows reach a ring on the beat, a swipe that way makes the two of them dance it, and a hand means hold still. `row` is for a boat with two oars: left, right, left, right keeps it moving, strokes too close together only splash, and two on one side drift it round the rocks. `sneak` is for trying not to laugh or not to be caught: hold to let it out while the cat sleeps, let go when its ears go up, and a laugh held in too long bursts out by itself.
 
 Every run also says the moment a star is earned, and the last six seconds of the last wave pay double.
 
 `node tools/playable.cjs` checks that no game strands a player: it prints the seconds to the first point, the longest stretch with none and the points in each wave. It found ledges out of reach in `climb`, which now puts each ledge within one jump of the last.
 
-The older catalog games (a catalog plan with no `play`) run on their own rules, outside the shared run: no waves, no goals and no way to fall short. `scored` in scene-design.mjs sends about seventy of them to the tested game with the same verb (tennis to `rally`, darts to `aim`, a photo to `snap`, ramen to `simmer`), unless the planner verified a rescue, a theft or a share. Hoops, the duet, the umbrella and the hand-built scenes keep their own games. The rest still play the older game until a tested one fits.
+The older catalog games (a catalog plan with no `play`) run on their own rules, outside the shared run: no waves, no goals and no way to fall short. `scored` in scene-design.mjs sends just over a hundred of the 206 to the tested game with the same verb (tennis to `rally`, darts to `aim`, a photo to `snap`, ramen to `simmer`), unless the planner verified a rescue, a theft or a share. Hoops, the duet, the umbrella and the hand-built scenes keep their own games. The rest still play the older game until a tested one fits.
 
 ## The memory in play
 
