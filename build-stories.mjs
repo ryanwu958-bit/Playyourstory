@@ -145,7 +145,8 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     const parts=cast.parts.filter(part=>['main','thing','decor','bother'].includes(part?.role)&&typeof part.name==='string'&&part.name&&part.name.length<=32&&
       typeof part.art==='string'&&part.art.startsWith('data:image/png;base64,iVBOR')&&part.art.length<=6000&&(part.motion===undefined||['hang','corner','cross','float'].includes(part.motion))).slice(0,12)
      .filter(part=>part.art.length<=room&&(room-=part.art.length,true))
-     .map(part=>({role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art:part.art}))
+     // The painter's brief stays in the draft, so one picture can be painted again. It does not travel with the gift.
+     .map(part=>({role:part.role,name:part.name,...(typeof part.look==='string'&&part.look?{look:part.look.slice(0,120)}:{}),...(part.motion?{motion:part.motion}:{}),art:part.art}))
     m.cast={of:words,way:String(cast.way||'').slice(0,12),object:String(cast.object||'').slice(0,32),air:typeof cast.air==='string'?cast.air.slice(0,12):'',parts};save();return true
    }
   },
@@ -310,6 +311,8 @@ replace('source.id=match.id','source.id=custom.id;source.plan=custom')
 replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':fromReview||locked?'':btn(designBusy&&step<3?'Go on to memory '+(step+1)+' while this is made':written()?'Finish later':'Skip for now',()=>edit(step+1),'bare moment-link','id=\"lf-skip\"'))")
 
 replace("btn('Change game',change,'bare moment-link')", "btn('Redesign',unlock,'bare moment-link')")
+// A saved memory shows the things that were painted for it.
+replace(`'<p class="muted">'+esc(quickCue(g))+'</p>`,`(m.cast&&m.cast.of===m.body.trim()&&Array.isArray(m.cast.parts)?'<p class="cast-strip" aria-label="Painted for this memory">'+m.cast.parts.slice(0,12).filter(part=>typeof part?.art==='string'&&/^data:image\\/png;base64,[A-Za-z0-9+/]+=*$/.test(part.art)&&part.art.length<=6000).map(part=>'<img alt="'+esc(String(part.name||''))+'" title="'+esc(String(part.name||''))+'" src="'+part.art+'">').join('')+'</p>':'')+'<p class="muted">'+esc(quickCue(g))+'</p>`)
 replace("btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))", "btn('See example',()=>trial(g,()=>{back();$('openExample')?.click()}))")
 replace("m.body.trim()?'Choose a game':'Add a memory'", "m.body.trim()?'No game yet':'No memory yet'")
 replace("trial(g,()=>back(i),()=>choose?choose(g):takeGame(g),source,choose?'Use game':'Use in my gift')","trial(g,()=>back(i),null,source)")

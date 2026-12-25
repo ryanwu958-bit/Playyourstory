@@ -144,7 +144,11 @@ const castSpots={
  slice:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[]},
  match:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
  beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
- merge:{hang:[[40,178,32],[560,178,32]]},
+ merge:{hang:[[38,152,30],[100,192,30],[562,152,30],[500,192,30]]},
+ rhythm:{hang:[[24,112,28],[24,178,28],[576,112,28],[576,178,28]]},
+ claw:{hang:[[27,112,28],[27,176,28],[573,112,28],[573,176,28]]},
+ repair:{hang:[[40,102,30],[108,114,30],[560,102,30],[492,114,30]]},
+ guard:{hang:[[36,104,30],[98,122,30],[564,104,30],[502,122,30]]},
  maze:{hang:[[578,150,30]]},
  simmer:{hang:[[230,84,30],[370,84,30]]},
  share:{hang:[]},
@@ -162,9 +166,14 @@ function castDressing(k,seed){
  // A game with no room near the camera hangs those things too, and the other way round.
  const up=[...hang,...(spots.near.length?near.slice(spots.near.length):near)].slice(0,spots.hang.length)
  const low=[...near,...hang.slice(spots.hang.length)].slice(0,spots.near.length)
+ // A game that never draws a ground line has nowhere for a thing to walk,
+ // so after its first frames those things hang with the others.
+ let walked=false,frames=0
+ const hung=()=>walked||frames<3?up:[...up,...cross].slice(0,spots.hang.length)
  // Behind the game: the air, what drifts in it, and what hangs from above.
  function back(t){
-  const T=now(t)
+  const T=now(t),up=hung()
+  frames++
   if(cast.air)airFx(cast.air,t,seed)
   drift.slice(0,2).forEach((d,j)=>{
    const u=instant?170+240*j:(T*(7+3*j)+j*300+seed*31)%760-80,x=j%2?600-u:u
@@ -196,6 +205,7 @@ function castDressing(k,seed){
  }
  function crowd(t,y,joy=0,from=0,to=600,s=.92){
   const T=now(t),span=to-from+120
+  walked=true
   cross.slice(0,3).forEach((d,j)=>{
    const dir=j%2?-1:1,u=instant?(.24+.3*j)*span:(T*(15+8*j)+j*211+seed*17)%span,x=dir>0?from-60+u:to+60-u
    if(x<from+18||x>to-18)return
