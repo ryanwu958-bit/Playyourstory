@@ -1808,6 +1808,11 @@ function castPlate(url){
  if(!im){
   if(castPlates.size>90)castPlates.delete(castPlates.keys().next().value)
   im=new Image();im.decoding='async';im.src=url;castPlates.set(url,im)
+  // A short name for this picture, made from the picture and nothing else,
+  // so it can stand wherever the memory's stamp is shown.
+  let h=2166136261
+  for(let j=0;j<url.length;j++)h=Math.imul(h^url.charCodeAt(j),16777619)
+  im.ink='!cast.'+(h>>>0).toString(36)+url.length.toString(36)
  }
  return im
 }
@@ -1852,6 +1857,11 @@ function composeScene(g,m){
  // The memory's own object, painted for it, plays in place of the library one.
  const painted=castOf(m),lead=painted?.parts.find(part=>part.role==='main')
  const prop=lead?castProp(lead.im,stamp.prop):stamp.prop
+ // The painted object is the memory's stamp too: on its card, on the lantern
+ // above the letter and in the list of memories. Two more painted things
+ // can be chosen as stamps beside it.
+ const stampInk=lead?lead.im.ink:sceneInk
+ if(lead&&!sceneStamps.has(stampInk))sceneStamps.set(stampInk,{prop})
  const base='#381b39',milk='#fff6dc',sun='#ffd064',ruby='#e74e65',pool='#43cfc7',plum='#713556'
  const N=cap(round(+p.count||3),1,5),need=claw||find||share?1:repair?N>=4?6:4:N
  const thief=['cat','dog'].includes(actor)?actor:'hand'
@@ -2644,7 +2654,8 @@ function illustratedBeat(t,finish){
   const height=max(50,bottom-top)
   const scale=min(w*(inset?.454:.904)/630,height/418,1.45)
   const X=inset?x+w*.261:x+w*.5,Y=top+height*.5
-  backdrop(i,t,.5,1)
+  // Behind the framed picture: the painted place, when there is one.
+  if(!(kit.stage&&paintStage(kit.stage,t)))backdrop(i,t,.5,1)
   rect(x,y,w,h,grad(y,y+h,'#311836a6','#44244973','#301434b2'))
   for(let n=1;n<14;n++){
    const u=(rnd(n,1)+.072*t)%1
@@ -2704,7 +2715,7 @@ function illustratedBeat(t,finish){
  const nuisance=painted?.parts.find(part=>part.role==='bother')
  const cast=painted?{air:painted.air,things:castBits.length,bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
  const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
- const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
+ const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
  const supper=guard?guardCast():null
@@ -2954,7 +2965,7 @@ function illustratedBeat(t,finish){
   return {backdrop,stealPose,cameo,tip,goal,status,tr}
  }
  if(p.challenge){
-  const pins=[{id:p.id,name,sceneInk}]
+  const pins=[{id:p.id,name,sceneInk:stampInk}]
   // An optional hand-drawn detail can be kept even when it is not in
   // the built-in library. Its key contains only the approved pixel grid.
   const icon=paperArt?.icon
@@ -2962,6 +2973,12 @@ function illustratedBeat(t,finish){
    const id='!pixel.'+icon.rows.join('')
    if(!sceneStamps.has(id))sceneStamps.set(id,{prop:drawMemento(icon.rows)})
    pins.push({id:p.id,sceneInk:id,name:trimLabel(icon.source,22)})
+  }
+  // Things painted for the memory come before the library's.
+  for(const part of (painted?.parts||[]).filter(part=>part.role==='thing')){
+   if(pins.length>=3)break
+   if(!sceneStamps.has(part.im.ink))sceneStamps.set(part.im.ink,{prop:castProp(part.im)})
+   pins.push({id:p.id,sceneInk:part.im.ink,name:trimLabel(part.name,22)})
   }
   for(const detail of accents){
    if(pins.length>=3)break
@@ -3770,7 +3787,7 @@ function illustratedBeat(t,finish){
      const tile=document.createElement('canvas')
      tile.width=tile.height=80
      const ctx=tile.getContext('2d')
-     if(paintSceneInk(ctx,sceneInk,40,40,68))pixels=ctx.getImageData(0,0,80,80).data
+     if(paintSceneInk(ctx,stampInk,40,40,68))pixels=ctx.getImageData(0,0,80,80).data
     }catch{}
     for(const [dx,dy] of [[0,-65],[-58,-34],[56,-32],[-12,0],[-54,42],[56,36],[7,69]]){
      let x=300+dx,y=177+dy
