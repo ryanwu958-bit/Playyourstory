@@ -23,7 +23,7 @@ const GiftVault = (() => {
   }
   function check(token) {
     if (typeof token !== 'string' || (token[0]==='j'
-      ? token.length > 1199972 || !/^j[pz][A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*){4}(?:(?:\.[A-Za-z0-9_-]*){3})?$/.test(token)
+      ? token.length > 1379972 || !/^j[pz][A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*){4}(?:(?:\.[A-Za-z0-9_-]*){3,4})?$/.test(token)
       : token.length > 90000 || !/^[pz][A-Za-z0-9_-]+$/.test(token)))
       throw Error('Invalid gift')
     return token
@@ -59,7 +59,7 @@ const GiftVault = (() => {
   }
   async function open(id, box, key) {
     // Up to 680,000 ASCII bytes plus 12-byte IV and 16-byte authentication tag.
-    const bytes = decode(box, 40, 1600000)
+    const bytes = decode(box, 40, 1840000)
     const params = options(id, bytes.subarray(0,12))
     const secret = await crypto.subtle.importKey('raw', decode(key, 43, 43), 'AES-GCM', false, ['decrypt'])
     const data = await crypto.subtle.decrypt(params, secret, bytes.subarray(12))
