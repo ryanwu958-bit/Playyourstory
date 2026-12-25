@@ -15,7 +15,7 @@ export function storySchema(reviewed=false,staged=false){
  }
  const object=props=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false})
  // A purpose-built arcade template. Only with mode catalog. See scene-play.mjs.
- properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer'),{type:'null'}]}
+ properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide'),{type:'null'}]}
  const beat=object({item:properties.item,color:properties.color,name:properties.name,
   gesture:choice('collect guide time mend share'),action:string(42)})
  properties.sequence={anyOf:[object({objective:string(64),
@@ -386,7 +386,7 @@ Pursuit: when someone or something really ran after, chased or followed these tw
 journey: When getting somewhere, chasing a last bus, cycling, walking home in rain, detours, missing connections or the route itself is central. Not for a stationary meal in another city. Use three distinct chronological captions (at most 23 characters each, natural phrases grounded in the sender's story). Represent the start, the little incident on the way and the actual outcome. No controls, invented events, invented people or distances. Set travel from the actual action: walk, run, bike, flight, train, boat, road (car, bus or taxi). Destination is the real place when known, otherwise a short descriptive place such as The bus stop. Pick the important thing you carry or see as the main playable object, a different one from the vehicle when possible. E.g. Sharing your yellow umbrella running to the last train in Kyoto => run with umbrella, Kyoto station, rain. The route has three paths; players steer through the pictured items in order. Use journey ONLY for a route and set journey null for every other mode. Set sequence null for journey.
 sequence: Strongly prefer for two or three successive actions on DIFFERENT pictured objects. Write a 2 or 3 step mini-quest in chronological order. Do not use a sequence merely because the scene mentions incidental props, people or colors. Set sequence to null in every other mode.
 For a sequence, write one short objective and a step per object with a short imperative action specific to the event. Distinct item enums. Use different gestures at adjacent steps whenever they make sense. Top-level item, color and name are identical to step one. Gesture collect = pick the right object, guide = deliver or rescue along a path, time = catch a fleeting chance, mend = restore an item, share = split a snack. Example: We found the red umbrella, ran back with the letter and caught the last train with our blue tickets => sequence: collect umbrella red, guide letter, time ticket blue. No unrelated props. Never force a sequence for a single event.
-play: eleven purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
+play: fourteen purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
  stack = building or piling something up: a tower, a tall cake, boxes on moving day, a pillow fort, a sandcastle, a pile of plates. item is the thing piled.
  merge = many small things that added up to something big: collecting shells all day, saving up, rolling a snowball, folding a hundred dumplings, cramming a suitcase. item is what they ended up with.
  slice = fast cutting, chopping or bursting, and any playful food, water balloon, snowball or pillow fight. item is what flew or was cut.
@@ -397,8 +397,11 @@ play: eleven purpose-built arcade games. When the memory's VERB is one of these,
  drive = a road trip, a drive with something funny in the car, a scooter, tractor or bumpy bus ride, when nobody was chasing and no last connection was at stake. item is what came along.
  ski = going fast DOWNHILL or gliding: skiing, sledding, snowboarding, skating, surfing, a water slide. item is what they wore or carried.
  simmer = eating or cooking together from one pot, pan or grill in the middle of the table, or a pot watched on the stove: hotpot, shabu-shabu, fondue, table barbecue, a stew, soup or curry, marshmallows over a fire. item is the food from it they would remember (steak for beef or any meat, shrimp, dumpling, fish, egg, corn, noodles), never a dish nobody mentioned. A pot shared at the table is simmer, not kitchen, and never the stirring activity 75.
+ maze = being lost and finding the way: lost in a city, a mall, a forest, a festival crowd or a car park, a wrong turn, hunting for the right street, door or each other. item is what they were looking for or found.
+ rally = sending one thing back and forth between the two of them: tennis, ping-pong, badminton, volleyball, playing catch, a frisbee, a snowball fight, a pillow fight. item is the thing that flew (ball, shuttlecock, frisbee, snowball).
+ glide = being in the air or floating along: a flight, a hot-air balloon, a kite, a swing, a paraglider, a zip line, a bird or butterfly they followed. item is something from that day to collect on the way.
  beat = getting one instant exactly right: a countdown, a jump rope, a selfie timer, a first photo, clapping games, a surprise reveal. item is the object of that instant.
- Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer.
+ Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer. We got lost in Venice looking for the hotel => maze. We played badminton in the park until dark => rally. Our first flight together => glide.
 catalog: existing rules for the close activity, especially sports, instruments, travel, specific dishes or puzzles. Prefer scene original unless an explicit venue is central. Unsupported objects get a symbolic keepsake (e.g. star) in the intro; do not claim the symbol was present. For a guest sharing a hobby choose that hobby.
 claw: a crane machine and the exact toy the player wanted. Use id 136 and count 1. Use station only if they missed the train, platform for a station without a missed train, otherwise arcade. One prize.
 guard: prevent a theft by moving food between plates. Set actor dog, cat or hand for the actual thief. A person eating or sharing is not stealing. Fries 74, cookies 68.
@@ -1355,6 +1358,9 @@ const playNotes={
  drive:'Hold the pedal to drive over hills, let go in the air to land flat. Jumps and flips score.',
  ski:'Slide left and right downhill through gates, around trees and over ramps.',
  beat:'Tap when a moving light crosses a gold arc. It turns around after every hit.',
+ maze:'Tap or swipe a way and run to the next turning. Reach the object to open a new maze. Fog from the second wave.',
+ rally:'Slide up and down to return it. Every return in a row is worth more. A miss resets the count.',
+ glide:'Tap to rise, stop to sink. Fly through the gaps between posts and collect the object.',
  simmer:'Tap a plate to drop a piece into the shared pot. Each kind cooks at its own speed. Tap it out while its ring is gold: too soon is raw, too late is overcooked. More in the pot at once scores more.'
 }
 const controlNotes={
@@ -1611,6 +1617,7 @@ function recipeParts(plan,memory){
 }
 
 const onePot=/\bhot ?pot|shabu|fondue|sukiyaki|mala ?tang|steamboat|raclette|火锅|火鍋|涮|麻辣烫|麻辣燙|寿喜|壽喜|打边炉|打邊爐|关东煮|關東煮/iu
+const lostWay=/\b(?:got|get|getting|were|was) (?:so |completely |totally |hopelessly |a bit |a little )?lost\b|\blost our way\b|\bwrong turn|迷路|迷了路|走丢|走錯路|走错路/iu
 export function playableDraft(draft,memory,brief,strict=false){
  if(!draft||draft instanceof Response)return
  const {evidence,...plan}=draft
@@ -1650,6 +1657,8 @@ export function playableDraft(draft,memory,brief,strict=false){
  if(plan.mode==='catalog'&&!plan.play&&plan.id===75||onePot.test(memory)&&(plan.mode==='kitchen'||plan.mode==='catalog'&&(!plan.play||['beat','merge','match','stack'].includes(plan.play)))){
   plan.mode='catalog';plan.play='simmer';plan.kitchen=plan.sequence=plan.journey=plan.recovery=null
  }
+ // Lost is a search for the way, and an older catalog puzzle has none.
+ if(plan.mode==='catalog'&&!plan.play&&lostWay.test(memory))plan.play='maze'
  // A template belongs to one kind of verb, and never to a quiet evening.
  if(!plan.play||plan.mode!=='catalog'||heart&&quietFeelings.has(heart.feeling))delete plan.play
  if(plan.play&&(sums[plan.id]||[63,80,105,130].includes(plan.id)))plan.id=17
@@ -1736,7 +1745,7 @@ const stages={
  centre:'The game covers the middle of the picture with its own board. Put what matters at the left and right edges and along the top, and keep the middle plain.',
  sky:'The game draws its own ground, water or slope across the lower half. Only the upper half will be seen: paint the far view and the sky there, and keep the lower half plain.'
 }
-const stageOf={rhythm:'centre',match:'centre',repair:'centre',claw:'centre',ski:'sky',drive:'sky',fish:'sky',climb:'sky'}
+const stageOf={rhythm:'centre',match:'centre',repair:'centre',claw:'centre',maze:'centre',rally:'centre',ski:'sky',drive:'sky',fish:'sky',climb:'sky'}
 export const backdropPrompt=(memory,play)=>`Paint the place where a real memory happened, as the background of a small pixel-art game about it. It is a gift for somebody who was there, so they must recognize where they were at a glance with no words.
 Style: detailed 16-bit pixel art for a small storybook game. Crisp square pixels, warm light, soft colours and gentle contrast, so that bright game pieces drawn on top stay easy to see. Wide landscape, one single view from the side, no frame or panels.
 Show the place and the things in it that the memory names, large enough to recognize: the room, the table, the street, the shore, the objects that were there. No people, no animals, no characters, no hands and no silhouettes at all. The game draws the two people itself.

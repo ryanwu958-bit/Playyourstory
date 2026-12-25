@@ -200,6 +200,10 @@ function arcadeRun(api,k,spec,auto=false){
  let record=0
  try{if(!auto)record=+localStorage.getItem(bestKey)||0}catch{}
  const waves=spec.waves.length
+ // The last six seconds of the last wave pay double: the run ends on its
+ // fastest stretch, and a player just short of a star still has a way there.
+ const rush=()=>!spec.quiet&&s.wave===waves-1&&s.left<=6&&s.left>0
+ let rushed=false,told=0
  const s={score:0,combo:0,top:0,wave:0,left:spec.waves[0],speed:pace,age:0,assist:0,auto,hits:0,misses:0,lost:0,tr,zh,joy:0,
   rnd(){hash=(Math.imul(hash,1103515245)+12345)>>>0;return (hash>>>8)/16777216},
   get mult(){return min(5,1+floor(s.combo/6))},get live(){return phase==='play'},get phase(){return phase},
@@ -207,7 +211,7 @@ function arcadeRun(api,k,spec,auto=false){
    if(phase!=='play')return 0
    const was=s.mult
    s.combo++;s.top=max(s.top,s.combo);s.hits++
-   const got=round(points*s.mult);s.score+=got;s.joy=min(1,s.joy+.34)
+   const got=round(points*s.mult*(rush()?2:1));s.score+=got;s.joy=min(1,s.joy+.34)
    if(!spec.quiet)float({x,y,t:0,label:(label?label+' ':'')+'+'+got,col:label?sun:milk,big:!!label||s.mult>2})
    buzz(s.mult>was?[9,30,14]:7)
    api.fx(x,y,s.mult>2?'#ff9b6a':sun);api.tone(60+[0,2,4,7,9,12,14,16,19,21,24][min(10,s.combo-1)],.22)
@@ -215,7 +219,7 @@ function arcadeRun(api,k,spec,auto=false){
    if(!auto)api.say(cue())
    return got
   },
-  bonus(points,x,y,label){if(phase!=='play')return;s.score+=round(points);s.joy=1;float({x,y,t:0,label:label+' +'+round(points),col:sun,big:true});api.fx(x,y,sun);api.tone(76,.3);api.tone(83,.4,.09)},
+  bonus(points,x,y,label){if(phase!=='play')return;if(rush())points*=2;s.score+=round(points);s.joy=1;float({x,y,t:0,label:label+' +'+round(points),col:sun,big:true});api.fx(x,y,sun);api.tone(76,.3);api.tone(83,.4,.09)},
   slip(x,y,label=''){
    if(phase!=='play')return
    s.misses++;s.joy=0;buzz(34)
@@ -256,7 +260,7 @@ function arcadeRun(api,k,spec,auto=false){
  const shout=m=>{banner=m;bannerAge=0}
  const cue=()=>trimLabel(spec.tip,90)
  function fresh(){
-  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.lost=s.joy=0;s.left=span(0);floats=[];shown=0
+  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.lost=s.joy=0;s.left=span(0);floats=[];shown=0;told=0;rushed=false
   s.speed=pace*(1-.08*min(3,s.assist));world=spec.make(s);world.wave?.(0)
  }
  fresh()
@@ -284,6 +288,11 @@ function arcadeRun(api,k,spec,auto=false){
   else if(phase==='count'){if(clock>lead()+(instant?.5:1.35)){phase='play';clock=0;shout(spec.names[0]);api.tone(76,.3);buzz(12)}}
   else if(phase==='play'){
    s.age+=dt;s.left-=dt
+   if(!spec.quiet&&!auto){
+    // Say so the moment a star is earned, so nobody plays on wondering.
+    const n=s.stars();if(n>told){told=n;shout(['',tr('★ First star!','★ 第一颗星！'),tr('★★ Two stars!','★★ 两颗星！'),tr('★★★ Three stars!','★★★ 三颗星！')][n]);api.tone(84,.3);api.tone(91,.45,.1);buzz([10,40,20])}
+    if(rush()&&!rushed){rushed=true;shout(tr('Double points!','双倍得分！'));api.tone(88,.3)}
+   }
    if(auto)world.bot?.(dt)
    if(s.left<=0){
     s.left=0;clock=0;world.cancel?.()
@@ -762,7 +771,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
     for(const w of won)w.t+=dt;won=won.filter(w=>w.t<.6)
    },
    bot(){
-    if(state==='aim'){const reach=(FLOOR-44-TOP)/(400+45*s.wave),p=prizes.slice().sort((a,z)=>(z.v-abs(z.x-x)*.12)-(a.v-abs(a.x-x)*.12))[0],to=cap(p.x+belt()*reach,L+26,R-26);goal=to;holding=true;if(abs(x-to)<4&&abs(ang)<.035)drop()}
+    if(state==='aim'){const reach=(FLOOR-44-TOP)/(400+45*s.wave),p=prizes.slice().sort((a,z)=>(z.v-abs(z.x-x)*.12)-(a.v-abs(a.x-x)*.12))[0],to=cap(p.x+belt()*reach,L+26,R-26);goal=to;holding=true;if(abs(x-to)<7&&abs(ang)<.06)drop()}
     else if((state==='up'||state==='carry')&&got&&grip<.45)this.tap(0)
    },
    paint(t){
@@ -1548,8 +1557,10 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
  tip:k.tr('You bounce by yourself. Slide left and right to land on the ledges. Grab '+k.name+'!','会自己跳，左右滑动踩到平台上。顺路拿'+k.name+'！'),
  goal:k.tr('Slide left and right, or use the arrow keys, to steer in the air. Land on ledges to bounce higher. Pale ledges crumble. Springs throw you far. Falling only costs you a little height.','左右滑动或用方向键在空中移动，踩到平台会弹起。浅色的会塌，弹簧能飞很高。掉下去只会退一点。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k);let x=300,y=0,vx=0,vy=525,goal=300,cam=0,led=[],items=[],top=0,peak=0,face=1,boost=0,puffs=[]
-  function grow(){while(top<cam+520){top+=52+s.rnd()*(16+9*s.wave);const kind=s.rnd()<.1?'spring':s.rnd()<.12+.12*s.wave?'crumble':s.rnd()<.12+.16*s.wave?'move':'solid',X=66+s.rnd()*468;led.push({x:X,x0:X,y:top,w:kind==='move'?74:84-7*s.wave,kind,ph:s.rnd()*6});if(kind==='crumble')led.push({x:X>300?X-190:X+190,x0:0,y:top+9,w:76,kind:'solid',ph:0});if(s.rnd()<.6)items.push({x:X+(s.rnd()-.5)*40,y:top+44,big:s.rnd()<.13})}}
+  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k);let x=300,y=0,vx=0,vy=525,goal=300,cam=0,led=[],items=[],top=0,peak=0,face=1,boost=0,puffs=[],last=300
+  // Each ledge is within one honest jump of the one below it. A ledge clear
+  // across the screen can only be reached by guessing where it will be.
+  function grow(){while(top<cam+520){top+=52+s.rnd()*(16+9*s.wave);const kind=s.rnd()<.1?'spring':s.rnd()<.12+.12*s.wave?'crumble':s.rnd()<.12+.16*s.wave?'move':'solid',reach=190+25*s.wave,X=cap(last+(s.rnd()<.5?-1:1)*(70+s.rnd()*(reach-70)),66,534);last=X;led.push({x:X,x0:X,y:top,w:kind==='move'?74:84-7*s.wave,kind,ph:s.rnd()*6});if(kind==='crumble')led.push({x:X>300?X-190:X+190,x0:0,y:top+9,w:76,kind:'solid',ph:0});if(s.rnd()<.6)items.push({x:X+(s.rnd()-.5)*40,y:top+44,big:s.rnd()<.13})}}
   led.push({x:300,x0:300,y:-6,w:560,kind:'solid',ph:0});grow()
   return {tap(a){goal=a},move(a){goal=a},aim(a){goal=a},key(q){if(q==='ArrowLeft')goal=cap(x-110,10,590);else if(q==='ArrowRight')goal=cap(x+110,10,590);else if(q==='ArrowUp'||q===' ')return true;else return false;return true},wave(){},
    step(dt){
@@ -1564,7 +1575,10 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
     if(y<cam-88){s.slip(x,300,s.tr('Whoa!','哎呀！'));const l=led.filter(l=>!l.gone&&l.y>cam-10&&l.y<cam+90&&l.kind!=='crumble').sort((a,b)=>a.y-b.y)[0]||{x:300,y:cam};x=goal=l.x;y=l.y+4;vy=525}
     led=led.filter(l=>l.y>cam-130&&!(l.gone>.5));items=items.filter(o=>!o.got&&o.y>cam-130);for(const p of puffs)p.t+=dt;puffs=puffs.filter(p=>p.t<.35)
    },
-   bot(){const reach=vy>0?vy*vy/1680:0,apex=y+reach,l=led.filter(l=>!l.gone&&l.y<apex-4&&l.y>y-120&&l.kind!=='crumble').sort((a,b)=>b.y-a.y).find(l=>{const T=(vy+Math.sqrt(max(0,vy*vy+1680*(y-l.y))))/840;return abs(l.x-x)<340*T});goal=l?l.x:x},
+   bot(){
+    // Choose a ledge at the bounce and stay with it. Changing course in the air misses both.
+    if(vy>470||!this.to||this.to.gone||this.to.y>y+170||this.to.y<y-150){const reach=vy>0?vy*vy/1680:0,apex=y+reach,ok=led.filter(l=>!l.gone&&l.y<apex-10&&l.y>y-140).map(l=>{const T=(vy+Math.sqrt(max(0,vy*vy+1680*(y-l.y))))/840;return {l,slack:300*T-abs(l.x-x)}}).filter(o=>o.slack>0),up=ok.filter(o=>o.l.y>y+20),o=(up.length?up:ok).sort((a,b)=>(b.l.y-a.l.y)*.6+(b.slack-a.slack)*.25+(b.l.kind==='spring'?40:0)-(a.l.kind==='spring'?40:0))[0];this.to=o?o.l:null}
+    goal=this.to?this.to.x:x},
    paint(t){
     const Y=v=>300-v+cam,h=cap(cam/2600)
     rect(0,50,600,310,grad(50,360,'#241a5a'+round(h*170).toString(16).padStart(2,'0'),'#8a4a7a'+round(h*110).toString(16).padStart(2,'0')))
@@ -1842,6 +1856,228 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     kinds[want].draw(511,111+(instant?0:1.5*sin(t*4)),33,0,t)
     for(const f of toss){const u=smooth(f.t/.5),bx=300+(f.to?212:-212);f.draw(mix(f.x,bx,u),mix(f.y,252,u)-64*sin(PI*u),34*(1-.25*u),u*5)}
     look.front(t,true)
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------- maze
+// Lost, and finding the way. A tap chooses a way and the two of them run to
+// the next turning, so every choice is at a junction and none is wasted.
+arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
+ names:k.tr(['Which way?','Fog rolls in','The way out'],['往哪走？','起雾了','找到出口']),
+ tip:k.tr('Tap or swipe the way to go. You run to the next turning. Find '+k.name+'!','点一下或滑动选方向，会一直跑到下个路口。找到'+k.name+'！'),
+ goal:k.tr('Tap beside your character, swipe, or use the arrow keys to choose a way. You run until the next turning. Reach '+k.name+' to open a new maze: the quicker, the bigger the bonus. Stars down side paths are worth a detour. Running into a wall costs your combo. From the second wave, fog hides what you have not walked past, and the arrow in the corner points to '+k.name+'.',
+  '点角色旁边、滑动，或用方向键选方向，会一直跑到下个路口。找到'+k.name+'就换一座新迷宫，越快奖励越多。岔路上的星星值得绕一下。撞墙会断连击。第二关起有雾，没走过的地方看不见，角落的箭头指向'+k.name+'。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),D=[[1,0],[-1,0],[0,1],[0,-1]]
+  let W=7,H=4,Z=62,X0=0,Y0=0,walls=[],cx=0,cy=0,px=0,py=0,dir=null,next=null,exit=[0,0],stars=[],seen=[],trail=[],t0=0,par=9,face=1,bump=0,down=null,found=0
+  const open=(x,y,j)=>!(walls[y*W+x]>>j&1),way=(dx,dy)=>abs(dx)>abs(dy)?(dx>0?0:1):(dy>0?2:3)
+  function flood(x,y){const d=Array(W*H).fill(-1),q=[[x,y]];d[y*W+x]=0;for(let i=0;i<q.length;i++){const [a,b]=q[i];D.forEach(([dx,dy],j)=>{const u=a+dx,v=b+dy;if(open(a,b,j)&&d[v*W+u]<0){d[v*W+u]=d[b*W+a]+1;q.push([u,v])}})}return d}
+  function reveal(){flood(cx,cy).forEach((v,i)=>{if(v>=0&&v<=2)seen[i]=true})}
+  function build(){
+   W=[7,9,11][s.wave];H=[4,5,6][s.wave];Z=[62,54,46][s.wave];X0=300-W*Z/2;Y0=204-H*Z/2
+   walls=Array(W*H).fill(15);cx=0;cy=floor(H/2)
+   const made=Array(W*H).fill(false),path=[[cx,cy]];made[cy*W]=true
+   while(path.length){
+    const [x,y]=path[path.length-1],to=D.map((d,j)=>[x+d[0],y+d[1],j]).filter(([a,b])=>a>=0&&b>=0&&a<W&&b<H&&!made[b*W+a])
+    if(!to.length){path.pop();continue}
+    const [a,b,j]=to[floor(s.rnd()*to.length)];walls[y*W+x]&=~(1<<j);walls[b*W+a]&=~(1<<(j^1));made[b*W+a]=true;path.push([a,b])
+   }
+   // A few more openings, so there is more than one way and a choice to make.
+   for(let n=0;n<W;n++){const x=floor(s.rnd()*(W-1)),y=floor(s.rnd()*H);walls[y*W+x]&=~1;walls[y*W+x+1]&=~2}
+   px=cx;py=cy;dir=next=null;trail=[]
+   const d=flood(cx,cy);let far=0;d.forEach((v,i)=>{if(v>d[far])far=i});exit=[far%W,floor(far/W)]
+   stars=[];for(let n=0;n<12&&stars.length<3+s.wave;n++){const x=floor(s.rnd()*W),y=floor(s.rnd()*H);if(d[y*W+x]>1&&(x!==exit[0]||y!==exit[1])&&!stars.some(o=>o.x===x&&o.y===y))stars.push({x,y})}
+   seen=Array(W*H).fill(false);t0=s.age;par=d[far]*.4+3.5;reveal()
+  }
+  function go(j){
+   if(dir!==null){next=j;return}
+   if(open(cx,cy,j)){dir=j;if(D[j][0])face=D[j][0]}
+   else if(!bump){bump=.3;s.slip(X0+(cx+.5)*Z,Y0+(cy+.5)*Z-22,s.tr('No way through','此路不通'))}
+  }
+  function arrive(){
+   const X=X0+(cx+.5)*Z,Y=Y0+(cy+.5)*Z,n=stars.findIndex(o=>o.x===cx&&o.y===cy)
+   if(n>=0){stars.splice(n,1);s.add(15,X,Y-20,'')}
+   if(cx!==exit[0]||cy!==exit[1])return false
+   const quick=par-(s.age-t0);s.add(45+15*s.wave,X,Y-20,s.tr('Found it!','找到了！'));if(quick>.5)s.bonus(quick*7,300,92,s.tr('Quick!','真快！'));found++;build();return true
+  }
+  build()
+  return {
+   tap(x,y){down={x,y,used:false}},
+   move(x,y){if(down&&!down.used&&Math.hypot(x-down.x,y-down.y)>32){down.used=true;go(way(x-down.x,y-down.y))}},
+   up(){if(down&&!down.used)go(way(down.x-(X0+(px+.5)*Z),down.y-(Y0+(py+.5)*Z)));down=null},cancel(){down=null},
+   key(q){const j=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].indexOf(q);if(j<0)return false;go(j);return true},
+   wave(){build()},
+   step(dt){
+    if(!dt)return
+    bump=max(0,bump-dt)
+    if(dir===null)return
+    const v=7.5*min(1.35,s.speed)*dt,[dx,dy]=D[dir],tx=cx+dx,ty=cy+dy
+    px+=dx*v;py+=dy*v
+    if((px-tx)*dx<0||(py-ty)*dy<0)return
+    trail.push([cx,cy]);if(trail.length>2)trail.shift()
+    cx=tx;cy=ty;px=cx;py=cy;reveal();if(arrive())return
+    const ways=D.map((d,j)=>j).filter(j=>open(cx,cy,j))
+    if(next!==null&&open(cx,cy,next)&&next!==(dir^1)){dir=next;next=null}
+    else if(ways.length===2&&!open(cx,cy,dir)){dir=ways.find(j=>j!==(dir^1));next=null}
+    else if(ways.length>2||!open(cx,cy,dir)){dir=null;next=null}
+    if(dir!==null&&D[dir][0])face=D[dir][0]
+   },
+   bot(){
+    if(dir!==null)return
+    const here=flood(cx,cy),near=stars.filter(o=>here[o.y*W+o.x]<=4).sort((a,b)=>here[a.y*W+a.x]-here[b.y*W+b.x])[0],to=near?[near.x,near.y]:exit,d=flood(to[0],to[1])
+    const j=D.map((v,j)=>j).filter(j=>open(cx,cy,j)).sort((a,b)=>d[(cy+D[a][1])*W+cx+D[a][0]]-d[(cy+D[b][1])*W+cx+D[b][0]])[0]
+    if(j!==undefined)go(j)
+   },
+   paint(t){
+    const hedge='#4f9a63',dark=s.wave>0,X=x=>X0+x*Z,Y=y=>Y0+y*Z
+    look.sky(t)
+    rect(X0-13,Y0-13,W*Z+26,H*Z+26,base,15);rect(X0-9,Y0-9,W*Z+18,H*Z+18,hedge,12);rect(X0-2,Y0-2,W*Z+4,H*Z+4,'#f3e2c0',5)
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const lit=!dark||seen[y*W+x];if(!lit)rect(X(x),Y(y),Z+.6,Z+.6,'#3b2f5c');else if((x+y)%2)rect(X(x),Y(y),Z,Z,'#ecd6ae')}
+    for(const o of stars)if(!dark||seen[o.y*W+o.x]){glow(X(o.x+.5),Y(o.y+.5),Z*.42,'#ffe07a');star(X(o.x+.5),Y(o.y+.5)+(instant?0:1.5*sin(t*4+o.x)),Z*.2,sun)}
+    if(!dark||seen[exit[1]*W+exit[0]]){const a=X(exit[0]+.5),b=Y(exit[1]+.5);glow(a,b,Z*.62,'#ffd23f');k.prop(a,b+(instant?0:2*sin(t*3)),Z*.74,0,t)}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const lit=!dark||seen[y*W+x]
+     if(x<W-1&&!open(x,y,0)&&(lit||seen[y*W+x+1])){line(X(x+1),Y(y)-3,X(x+1),Y(y+1)+3,base,9);line(X(x+1),Y(y)-1,X(x+1),Y(y+1)+1,hedge,5)}
+     if(y<H-1&&!open(x,y,2)&&(lit||seen[(y+1)*W+x])){line(X(x)-3,Y(y+1),X(x+1)+3,Y(y+1),base,9);line(X(x)-1,Y(y+1),X(x+1)+1,Y(y+1),hedge,5)}
+    }
+    const z=Z/74,tr0=trail[trail.length-1]||[cx-face,cy],fx=mix(X(tr0[0]+.5),X(px+.5),.45),fy=mix(Y(tr0[1]+.5),Y(py+.5),.45)
+    c.save();c.globalAlpha=.92;pilot(fx,fy+Z*.34,z*.86,dir!==null?'run':'idle',face,true);c.restore()
+    pilot(X(px+.5),Y(py+.5)+Z*.36,z,dir!==null?'run':s.joy>.6?'cheer':'idle',face)
+    // Which way it lies, for when the fog hides it.
+    const ang=Math.atan2(exit[1]-py,exit[0]-px),ax=40,ay=128
+    dot(ax,ay,19,base);dot(ax,ay,16,milk);poly(ruby,ax+13*cos(ang),ay+13*sin(ang),ax+7*cos(ang+2.5),ay+7*sin(ang+2.5),ax+7*cos(ang-2.5),ay+7*sin(ang-2.5))
+    const quick=par-(s.age-t0);if(quick>.5&&s.live){rect(16,70,74,26,base,10);rect(19,73,68,20,quick<2?ruby:pool,8);fitInk('+'+round(quick*7),53,84,60,14,milk)}
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------ rally
+// Back and forth, and every return is worth more than the last. The other
+// one never misses, so the rally is yours to keep or to lose.
+arcadeBook.rally=k=>({id:'rally',waves:[20,21,22],goals:[800,2000,4200],hover:true,
+ names:k.tr(['Warm up','It curves','Two at once'],['热身','会拐弯','两个一起']),
+ tip:k.tr('Slide up and down to get in front of it. Keep the rally going!','上下滑动挡在它前面，别让它过去！'),
+ goal:k.tr('Slide up and down, or use the arrow keys, to stand where it is coming. Every return is worth more than the last, and a miss starts the count again. Meet it in the middle of your reach for a clean hit. Meet it near the edge to send it back at an angle, through a star if you can. From the second wave it curves, and in the third there are two.',
+  '上下滑动或用方向键，站到它飞来的地方。每接住一次都比上一次更值钱，漏掉就从头数。用正中间接住最漂亮；用边上接，可以斜着打回去，最好穿过星星。第二关开始会拐弯，第三关有两个。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),L=78,R=522,T=80,B=336,REACH=38
+  const own='ball balloon snowball frisbee shuttlecock'.split(' ').includes(k.item)
+  let py=208,goal=208,fy=208,balls=[],rally=0,marks=[],swing=0,fswing=0
+  const pace=()=>min(560,250+15*min(rally,18))*min(1.3,s.speed)
+  function serve(hold){balls.push({x:R-24,y:fy,vx:0,vy:0,spin:0,hold,rot:0,trail:[]})}
+  function mark(){marks.push({x:250+s.rnd()*150,y:T+34+s.rnd()*(B-T-68),t:0})}
+  // Where a ball will cross the player's line, walls and curve included.
+  function meet(b){let x=b.x,y=b.y,vx=b.vx,vy=b.vy,sp=b.spin;for(let n=0;n<400&&x>L+24;n++){vy+=sp/90;x+=vx/90;y+=vy/90;if(y<T+12){y=T+12;vy=abs(vy);sp*=-.5}if(y>B-12){y=B-12;vy=-abs(vy);sp*=-.5}}return y}
+  return {
+   tap(x,y){goal=y},move(x,y){goal=y},aim(x,y){goal=y},
+   key(q){if(q==='ArrowUp')goal=max(T+20,goal-52);else if(q==='ArrowDown')goal=min(B-20,goal+52);else return false;return true},
+   wave(w){balls=[];marks=[];serve(.7);if(w>1)serve(2.6);mark()},
+   step(dt){
+    if(!dt)return
+    py=cap(mix(py,goal,min(1,dt*15)),T+24,B-24);swing=max(0,swing-dt);fswing=max(0,fswing-dt)
+    for(const m of marks)m.t+=dt
+    const coming=balls.filter(b=>b.vx>0).sort((a,b)=>b.x-a.x)[0];if(coming)fy=cap(mix(fy,coming.y,min(1,dt*12)),T+24,B-24)
+    for(const b of balls.slice()){
+     if(b.hold>0){b.hold-=dt;b.x=R-24;b.y=fy;if(b.hold<=0){b.vx=-pace();b.vy=(s.rnd()-.5)*200}continue}
+     b.vy+=b.spin*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.rot+=dt*9;b.trail.push([b.x,b.y]);if(b.trail.length>6)b.trail.shift()
+     if(b.y<T+12){b.y=T+12;b.vy=abs(b.vy);b.spin*=-.5}
+     if(b.y>B-12){b.y=B-12;b.vy=-abs(b.vy);b.spin*=-.5}
+     if(b.vx>0){
+      for(const m of marks.slice())if(Math.hypot(b.x-m.x,b.y-m.y)<24){marks.splice(marks.indexOf(m),1);s.bonus(20+10*s.wave,m.x,m.y-16,s.tr('Through the star','穿过星星'));mark()}
+      if(b.x>=R-24){const sp=pace();b.x=R-24;fy=b.y;b.vx=-sp;b.vy=(s.rnd()-.5)*sp*.85;b.spin=s.wave?(s.rnd()-.5)*(240+130*s.wave):0;fswing=.22}
+     }else if(!b.gone&&b.x<=L+24){
+      const off=b.y-py
+      if(abs(off)<=REACH+8){
+       rally++;const clean=abs(off)<13,sp=abs(b.vx)
+       s.add((8+2*min(rally,15))*(clean?1.5:1),L+46,b.y-24,clean?s.tr('Clean!','漂亮！'):rally>2?s.tr('Rally ','连续 ')+rally:'')
+       b.x=L+24;b.vx=sp;b.vy=cap(off*8+b.vy*.2,-sp,sp);b.spin=0;swing=.22
+      }else b.gone=true
+     }
+     if(b.gone&&b.x<L-34){balls.splice(balls.indexOf(b),1);rally=0;s.slip(L+34,cap(b.y,T+24,B-24),s.tr('Past you!','没接到！'));serve(.9)}
+    }
+   },
+   bot(){const b=balls.filter(b=>b.vx<0&&!b.gone).sort((a,z)=>(a.x-L)/-a.vx-(z.x-L)/-z.vx)[0];if(b)goal=meet(b)},
+   paint(t){
+    look.sky(t);look.crowd(t,T-6,s.joy,0,600,.7)
+    rect(L-52,T-8,R-L+104,B-T+16,base,14);rect(L-48,T-4,R-L+96,B-T+8,'#5fae6e',11);rect(L-18,T+4,R-L+36,B-T-8,'#6dbf7c',6)
+    for(let j=0;j<7;j++)rect(L-18+j*((R-L+36)/7),T+4,(R-L+36)/14,B-T-8,'#ffffff10')
+    line(L-18,T+4,R+18,T+4,milk,3);line(L-18,B-4,R+18,B-4,milk,3);line(L-18,T+4,L-18,B-4,milk,3);line(R+18,T+4,R+18,B-4,milk,3)
+    for(let y=T+8;y<B-8;y+=18)rect(298,y,4,10,milk,2)
+    for(const m of marks){const u=min(1,m.t*3);glow(m.x,m.y,30*u,'#ffe07a');star(m.x,m.y,(13+(instant?0:1.5*sin(t*5)))*u,sun)}
+    // Your reach, and its middle.
+    rect(L+18,py-REACH-8,10,2*REACH+16,base,5);rect(L+20,py-REACH-6,6,2*REACH+12,swing>0?sun:milk,3);rect(L+20,py-13,6,26,pool,3)
+    pilot(L-4,py+30,1.08,swing>0||s.joy>.6?'cheer':'idle',1);pilot(R+6,fy+30,1.08,fswing>0?'cheer':'idle',-1,true)
+    for(const b of balls){
+     b.trail.forEach(([x,y],j)=>{c.save();c.globalAlpha=.08+j*.05;dot(x,y,4+j,'#ffffff');c.restore()})
+     if(own)k.prop(b.x,b.y,34,b.rot,t);else{dot(b.x,b.y,12,base);dot(b.x,b.y,9.6,'#f4ee6a');dot(b.x-3,b.y-3,3,'#ffffffcc')}
+    }
+    if(!own)k.prop(300,T-2,30,0,t)
+    if(rally>1){rect(262,B-30,76,24,base,9);rect(265,B-27,70,18,rally>9?ruby:'#ef7d3f',7);fitInk(s.tr('Rally ','连续 ')+rally,300,B-18,62,13,milk)}
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------ glide
+// One button and the air. A tap lifts, letting go sinks, and the way through
+// is never wide.
+arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
+ names:k.tr(['Lift off','The gaps move','Gusty'],['起飞','缺口会动','起风了']),
+ tip:k.tr('Tap to rise. Stop tapping to sink. Fly through the gaps and grab '+k.name+'.','点一下往上，不点就下落。穿过缺口，拿到'+k.name+'。'),
+ goal:k.tr('Tap, or press Space, to rise a little. Stop and you sink. Fly through each gap: the middle of it scores more. '+k.name+' floats between them. Touching a post or the ground costs your combo. From the second wave the gaps move, and in the third the wind pushes you about.',
+  '点一下或按空格，就往上升一点，不点就下落。穿过每个缺口，从正中间穿过分更高。'+k.name+'飘在它们之间。碰到柱子或地面会断连击。第二关起缺口会动，第三关有风推你。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=150,TOP=62,FLOOR=340
+  let y=190,vy=0,gates=[],items=[],next=120,hurt=0,flap=0,gust=0,push=0,puffs=[]
+  const gap=()=>150-12*s.wave,BODY=-14,mid=g=>g.c+(s.wave?(16+13*s.wave)*sin(s.age*1.5+g.ph):0)
+  function rise(){vy=-285;flap=.2;puffs.push({x:PX-6,y:y+16,t:0})}
+  return {
+   tap(){rise()},key(q){if(q===' '||q==='ArrowUp'||q==='Enter'){rise();return true}return false},
+   wave(){gust=3+s.rnd()*2},
+   step(dt){
+    if(!dt)return
+    const v=165*min(1.4,s.speed)
+    hurt=max(0,hurt-dt);flap=max(0,flap-dt);push*=1-min(1,dt*2.5)
+    if(s.wave>1&&(gust-=dt)<=0){gust=3+s.rnd()*2.5;push=(s.rnd()<.5?-1:1)*520;s.note(PX+60,push<0?TOP+40:FLOOR-40,push<0?s.tr('Updraft!','上升气流！'):s.tr('Downdraft!','下沉气流！'),milk)}
+    vy+=(880+push)*dt;y+=vy*dt
+    if(y<TOP+48){y=TOP+48;vy=max(vy,30)}
+    if(y>FLOOR-22){y=FLOOR-22;vy=-250;if(!hurt){hurt=.9;s.slip(PX,y-26,s.tr('Too low!','太低了！'))}}
+    if((next-=v*dt)<=0){
+     next=238-10*s.wave
+     const g={x:650,c:TOP+gap()/2+34+s.rnd()*(FLOOR-TOP-gap()-68),ph:s.rnd()*6,done:false};gates.push(g)
+     items.push({x:650+next/2,y:cap(g.c+(s.rnd()-.5)*150,TOP+34,FLOOR-34),got:false})
+    }
+    for(const g of gates){
+     g.x-=v*dt
+     const m=mid(g)
+     if(!g.done&&!hurt&&abs(g.x-PX)<34&&abs(y+BODY-m)>gap()/2-30){g.done=true;hurt=1;vy=y+BODY<m?150:-230;s.slip(PX,y-26,s.tr('Bump!','撞到了！'))}
+     else if(!g.done&&g.x<PX-36){g.done=true;const clean=abs(y+BODY-m)<gap()*.18;s.add(clean?18:12,PX+34,y-26,clean?s.tr('Clean!','漂亮！'):'')}
+    }
+    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<28&&abs(o.y-y-BODY)<34){o.got=true;s.add(15,o.x,o.y-18,'')}}
+    gates=gates.filter(g=>g.x>-40);items=items.filter(o=>!o.got&&o.x>-30)
+    for(const p of puffs){p.t+=dt;p.x-=v*dt}puffs=puffs.filter(p=>p.t<.4)
+   },
+   bot(){const g=gates.filter(g=>g.x>PX-30).sort((a,b)=>a.x-b.x)[0],o=items.filter(o=>o.x>PX&&(!g||o.x<g.x-90)).sort((a,b)=>a.x-b.x)[0],to=(o?o.y:g?mid(g)+gap()*.08:200)-BODY;if(y>to&&vy>-70)rise()},
+   paint(t){
+    look.sky(t)
+    for(let j=0;j<6;j++){const x=((j*137-s.age*22)%720+720)%720-60;puffCloud(x,92+(j*53)%150,.9+.3*(j%3),'#fff1e6',.45)}
+    if(abs(push)>60&&!instant)for(let j=0;j<7;j++){const x=(j*97+t*90)%600,y2=TOP+20+(j*41)%240;line(x,y2,x+10,y2+(push>0?26:-26),'#ffffff66',2.5)}
+    for(const g of gates){
+     const m=mid(g),a=m-gap()/2,b=m+gap()/2
+     for(const [y0,y1,up] of [[TOP-12,a,true],[b,FLOOR+4,false]]){
+      rect(g.x-22,y0,44,y1-y0,base,8);rect(g.x-18,y0+3,36,y1-y0-6,milk,6)
+      for(let q=0;q<(y1-y0)/22;q+=2){const a2=max(y0+3,up?y1-3-22*(q+1):y0+3+22*q),b2=min(y1-3,up?y1-3-22*q:y0+3+22*(q+1));if(b2>a2)rect(g.x-18,a2,36,b2-a2,ruby,0)}
+      rect(g.x-28,up?y1-14:y0,56,14,base,6);rect(g.x-25,up?y1-11:y0+3,50,8,sun,4)
+     }
+    }
+    rect(0,FLOOR,600,24,base);rect(0,FLOOR+3,600,20,'#7fc98a');for(let j=0;j<16;j++){const x=((j*40-s.age*165)%640+640)%640-20;rect(x,FLOOR+3,20,20,'#6dbb7a')}
+    for(const o of items){glow(o.x,o.y,26,'#ffe07a');k.prop(o.x,o.y+(instant?0:2*sin(t*4+o.x*.05)),30,0,t)}
+    for(const p of puffs)dot(p.x,p.y+p.t*30,6*(1-p.t*2.2)+1,'#ffffffaa')
+    if(hurt&&!instant&&sin(t*40)>0)return
+    const tilt=cap(vy/700,-.4,.5)
+    line(PX,y-10,PX-2,y-26,base,2);oval(PX-2,y-38,13,15,base);oval(PX-2,y-38,10.8,12.8,ruby);oval(PX-5,y-43,3.4,4.4,'#ffffff88')
+    line(PX-24,y,PX-26,y-14,base,2);oval(PX-26,y-24,10,12,base);oval(PX-26,y-24,8,10,pool)
+    c.save();c.translate(PX,y);c.rotate(tilt*.5);pilot(-24,21,.56,'jump',1,true);pilot(0,20,.72,flap>0?'cheer':'jump',1);c.restore()
    }
   }
  }})
