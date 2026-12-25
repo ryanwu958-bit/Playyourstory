@@ -260,7 +260,9 @@ function baseStoryGame(m){`)
 // The cover of a memory shows the stage painted for it, like its game does.
 replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","if(!game){const own=d.stops[+el.dataset.stop];el.stageArt=own&&own.id===id?storyGame(own).stageArt||null:null}\n stageArt=el.stageArt||null;stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1,0,d.stops[+el.dataset.stop]?.plan?.illustration?.sky);stageArt=null;rect(0,0,600,360,'#41113a0a');")
 // So does the page around the game.
-replace("style=\"--sky:url('+pathFor(bg)+')\">","style=\"--sky:url('+(['memory','intro','playing'].includes(kind)&&current().stageArt?.src||pathFor(bg))+')\">")
+replace("style=\"--sky:url('+pathFor(bg)+')\">","style=\"--sky:url('+(!between&&['memory','intro','playing'].includes(kind)&&current().stageArt?.src||pathFor(bg))+')\">")
+// A gift that arrives with painted pictures gets them ready before they are shown.
+replace('d=payload;warmScenes(d);','d=payload;warmScenes(d);for(const stop of d.stops){castOf(stop);if(stop.stage&&stop.stageOf===String(stop.body??\'\').trim())stagePlate(stop.stage)}')
 // The playable layer reports stars and a score, and follows a mouse without
 // a held button where a game asks for it.
 replace("win:opts.win||(()=>{}),easy:!!opts.easy}","win:opts.win||(()=>{}),result:opts.result||(()=>{}),easy:!!opts.easy}")

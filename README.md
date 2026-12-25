@@ -135,7 +135,7 @@ The pictures are kept on the memory as `cast` (`of` the words, `way`, `object`, 
 
 The picture limit a day is 3,000 and a network may make 240 requests in ten minutes, because one game now asks for up to twelve pictures.
 
-A gift carries at most twelve pictures and 45,000 characters of them for each memory, so the fullest gift there can be still fits its link (`castRoom` in `dist/flight-links.js`, and the same limit in `cast.set`). On a painted place the score bar takes the place's colour (`stageTint` in `scene-play.mjs`).
+A gift carries at most twelve pictures and 45,000 characters of them for each memory, so the fullest gift there can be still fits its link (`castRoom` in `dist/flight-links.js`, and the same limit in `cast.set`). On a painted place the score bar takes the place's colour (`stageTint` in `scene-play.mjs`). The painted object is also the memory's stamp wherever one is shown: on its card, on the lantern above the letter and in the list of memories (`stampInk` in `composeScene`), and the painted place is behind the memory's card after its game.
 
 ### Going on while a game is made
 
