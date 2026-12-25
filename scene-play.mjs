@@ -236,13 +236,13 @@ function arcadeRun(api,k,spec,auto=false){
   finishWave(){if(phase==='play'&&s.left>.01){if(s.left>1)s.bonus(ceilTen(s.left*4),300,150,tr('Time bonus','时间奖励'));s.left=0}}
  }
  const ceilTen=n=>Math.ceil(n/5)*5
- // The first try is the real game. Each retry asks for a quarter less, and
- // from the third it is shorter too. The floor is a quarter of the first
- // goal, which still takes playing: no try is won by tapping at random.
- const ease=()=>[1,.75,.5,.25][min(3,s.assist)]
+ // The first try is the real game. Each retry asks for less, and from the
+ // third it is shorter too. The floor is two fifths of the first goal, which
+ // still takes playing: no try is won by tapping at random.
+ const ease=()=>[1,.75,.55,.4][min(3,s.assist)]
  const span=j=>round(spec.waves[j]*(s.assist>2?.7:s.assist>1?.85:1))
  const goals=()=>spec.goals.map((g,j)=>j?g:max(5,round(g*ease()/5)*5))
- const nextGoal=()=>max(5,round(spec.goals[0]*[1,.75,.5,.25][min(3,s.assist+1)]/5)*5)
+ const nextGoal=()=>max(5,round(spec.goals[0]*[1,.75,.55,.4][min(3,s.assist+1)]/5)*5)
  // What one mistake costs: a fortieth of the first star, in fives.
  const toll=max(5,round(spec.goals[0]/40/5)*5)
  let phase='ready',clock=0,shake=0,banner='',bannerAge=9,shown=0,finished=false,after=0
@@ -802,7 +802,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
 // ---------------------------------------------------------------- journey
 // Three lanes and a crowd of things in the way. Pickups fill a dash. The
 // pursuer is always on screen, and every bump lets them catch up a little.
-arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[2200,4200,6500],
+arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[4000,7000,10000],
  names:k.road.beats,
  tip:k.tr('Tap a lane to dodge. Grab '+k.name+' to fill your dash, then tap your own lane to use it.','点车道躲开障碍。捡'+k.name+'攒冲刺，攒满后点自己的车道冲出去。'),
  goal:k.tr('Tap one of the three lanes, swipe up or down, or press the arrow keys. Pick things up for points and to fill the dash meter. When it is full, tap the lane you are in, or press Space, to smash through everything.'+(k.road.runner?(k.road.friend?' Keep '+k.road.runner.who+' close behind you.':' Bumps let '+k.road.runner.who+' catch up.'):''),
@@ -2078,6 +2078,153 @@ arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
     line(PX,y-10,PX-2,y-26,base,2);oval(PX-2,y-38,13,15,base);oval(PX-2,y-38,10.8,12.8,ruby);oval(PX-5,y-43,3.4,4.4,'#ffffff88')
     line(PX-24,y,PX-26,y-14,base,2);oval(PX-26,y-24,10,12,base);oval(PX-26,y-24,8,10,pool)
     c.save();c.translate(PX,y);c.rotate(tilt*.5);pilot(-24,21,.56,'jump',1,true);pilot(0,20,.72,flap>0?'cheer':'jump',1);c.restore()
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------- snap
+// A camera and a short roll of film. Everything keeps moving, each of them
+// has its moment, and there are fewer frames than moments.
+arcadeBook.snap=k=>({id:'snap',waves:[20,21,22],goals:[500,1400,3000],hover:true,
+ names:k.tr(['First roll','They won’t sit still','Last roll'],['第一卷','它们不肯停','最后一卷']),
+ tip:k.tr('Move the frame over one of them and shoot when it sparkles. Film is short!','把取景框移到它上面，等它闪光再拍。胶卷不多！'),
+ goal:k.tr('Slide to move the frame and let go to take the picture. With a mouse, move and click. Each of them sparkles for a moment now and then: a picture taken then, with it in the middle of the frame, scores most. '+k.name+' is worth double. An empty picture costs your combo, and each wave has only so many frames. On a keyboard, use the arrows and Space.',
+  '滑动移动取景框，松手就拍；用鼠标就移动后点击。它们每隔一会儿会闪一下光：这时拍到，而且在取景框正中，分数最高。'+k.name+'算双倍。拍空会断连击，每一关的胶卷张数有限。用键盘时，方向键移动，空格拍照。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k)
+  const cast=[['balloon','red'],['kite','blue'],['paperplane','white'],['cat','orange'],['dog','brown'],['frog','green']].filter(([a])=>a!==k.item).map(([a,b])=>charmProp(a,b)).filter(Boolean),extra=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
+  let fx=300,fy=200,gx=300,gy=200,film=10,cool=0,flash=0,subs=[],album=[],down=false
+  const hold=()=>.95-.12*s.wave,WIND=.3
+  function sub(star){const all=[...extra,...cast];return {star,draw:star?k.prop:all[floor(s.rnd()*all.length)]||k.prop,cx:130+s.rnd()*340,cy:140+s.rnd()*110,ax:60+s.rnd()*100,ay:26+s.rnd()*50,wx:(.6+s.rnd()*.7)*(s.rnd()<.5?-1:1),wy:.8+s.rnd()*.9,ph:s.rnd()*6,u:s.rnd()*9,wait:1+s.rnd()*2.6,pose:0,x:300,y:200}}
+  const posing=o=>o.pose>0&&o.pose<=hold()
+  function shoot(){
+   if(cool>0||film<=0)return
+   film--;cool=.5;flash=.22
+   const hit=subs.map(o=>({o,d:Math.hypot(o.x-fx,o.y-fy)})).filter(q=>q.d<52).sort((a,b)=>a.d-b.d)[0]
+   if(!hit)s.slip(fx,fy-46,s.tr('Nobody in it','拍空了'))
+   else{
+    const o=hit.o,now=posing(o),mid=hit.d<18
+    s.add((now?30:8)*(mid?1.5:1)*(o.star?2:1),fx,fy-46,now&&mid?s.tr('Perfect shot!','完美一张！'):now?s.tr('Got the moment','抓到了'):mid?'':s.tr('Blurry','糊了'))
+    album.push({draw:o.draw,t:0,x:o.x,y:o.y,good:now});if(album.length>6)album.shift()
+    if(now)subs[subs.indexOf(o)]=sub(o.star)
+   }
+   if(film<=0&&s.left>1.4)s.left=1.4
+  }
+  return {
+   tap(x,y){down=true;gx=fx=x;gy=fy=y},move(x,y){gx=x;gy=y},aim(x,y){gx=x;gy=y},up(){if(down){down=false;shoot()}},cancel(){down=false},
+   key(q){const j=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].indexOf(q);if(j>=0){gx=cap(gx+[40,-40,0,0][j],40,560);gy=cap(gy+[0,0,36,-36][j],90,310)}else if(q===' '||q==='Enter')shoot();else return false;return true},
+   wave(w){film=10+w;subs=[sub(true),sub(false),sub(false)];if(w)subs.push(sub(false));cool=.4},
+   step(dt){
+    if(!dt)return
+    cool=max(0,cool-dt);flash=max(0,flash-dt);fx=mix(fx,cap(gx,30,570),min(1,dt*20));fy=mix(fy,cap(gy,80,320),min(1,dt*20))
+    const sp=min(1.4,s.speed)*(1+.2*s.wave)
+    for(const o of subs){
+     if(o.pose>0){o.pose-=dt;if(o.pose<=0){o.pose=0;o.wait=1.6+s.rnd()*2.6}}
+     else if((o.wait-=dt)<=0)o.pose=hold()+WIND
+     o.u+=dt*sp*(o.pose>0?.3:1);o.x=cap(o.cx+o.ax*sin(o.u*o.wx+o.ph),46,554);o.y=cap(o.cy+o.ay*sin(o.u*o.wy+o.ph*1.7),96,300)
+    }
+    for(const a of album)a.t+=dt
+   },
+   bot(){
+    const o=subs.slice().sort((a,b)=>(posing(b)?9:b.pose>0?5:-b.wait)+(b.star?.5:0)-((posing(a)?9:a.pose>0?5:-a.wait)+(a.star?.5:0)))[0];if(!o)return
+    gx=o.x;gy=o.y
+    const d=Math.hypot(o.x-fx,o.y-fy);if(d<13&&(posing(o)||s.left<film*.6+.6))shoot()
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,306);look.crowd(t,300,s.joy,0,600)
+    pilot(44,340,1.02,s.joy>.5?'cheer':'idle',1);pilot(556,340,1.02,s.joy>.3?'cheer':'idle',-1,true)
+    for(const o of subs){
+     const now=posing(o),wind=o.pose>hold(),z=(o.star?48:40)*(now?1.22:wind?.86:1)
+     if(now){glow(o.x,o.y,z*.95,'#ffe58a');for(let j=0;j<6;j++){const a=t*3+j*1.05;star(o.x+z*.78*cos(a),o.y+z*.6*sin(a),4.5,sun)}}
+     o.draw(o.x,o.y+(instant?0:2*sin(t*5+o.ph)),z,instant?0:.12*sin(t*3+o.ph),t)
+     if(o.star)star(o.x+z*.5,o.y-z*.5,6,sun)
+    }
+    // The frame.
+    const lit=subs.some(o=>posing(o)&&Math.hypot(o.x-fx,o.y-fy)<18),col=lit?sun:milk,W=52,H=40,L=16
+    for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=fx+a*W,y=fy+b*H;line(x,y,x-a*L,y,base,7);line(x,y,x,y-b*L,base,7);line(x,y,x-a*L,y,col,3.4);line(x,y,x,y-b*L,col,3.4)}
+    line(fx-7,fy,fx+7,fy,base,5);line(fx,fy-7,fx,fy+7,base,5);line(fx-6,fy,fx+6,fy,col,2.2);line(fx,fy-6,fx,fy+6,col,2.2)
+    if(flash>0){c.save();c.globalAlpha=flash*3.2;rect(fx-W,fy-H,2*W,2*H,'#ffffff',4);c.restore()}
+    // What is left of the roll, and what is on it so far.
+    rect(88,322,18+film*11,24,base,9);for(let j=0;j<film;j++)rect(98+j*11,328,7,12,j<3&&film<4?ruby:milk,2)
+    album.forEach((a,j)=>{const u=smooth(min(1,a.t/.35)),x=mix(a.x,330+j*30,u),y=mix(a.y,334,u),z=mix(1.6,1,u);rect(x-12*z,y-13*z,24*z,27*z,base,3);rect(x-10*z,y-11*z,20*z,23*z,'#fffaf0',2);rect(x-8*z,y-9*z,16*z,15*z,a.good?'#ffe9a8':'#cfd8e6',1);a.draw(x,y-2*z,15*z)})
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------ trace
+// One line, drawn through each point in turn without leaving the path:
+// a constellation, a signature, icing on a cake, a sparkler in the dark.
+arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
+ names:k.tr(['Join them up','Before it fades','One long line'],['连起来','趁它没暗','一笔画完']),
+ tip:k.tr('Start on the glowing star and drag through each one in turn. Stay on the dotted line.','从发光的星星开始，按顺序一笔连过去，别离开虚线。'),
+ goal:k.tr('Press on the glowing star and drag along the dotted line through each star in turn, all the way to '+k.name+'. Drifting off the line breaks it: start again from the last star you reached. A finished line scores a bonus, and a quick one scores more. From the second wave the line fades if you take too long. On a keyboard, steer with the arrows.',
+  '按住发光的星星，沿虚线依次划过每颗星星，一直连到'+k.name+'。偏离虚线线就断了，要从上一颗连到的星星重新开始。连完有奖励，连得快奖励更多。第二关起太慢线会暗掉。用键盘时，用方向键来画。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k)
+  let pts=[[200,200],[300,160],[400,200]],at=0,pen=null,drawing=false,t0=0,limit=0,done=[]
+  const wide=()=>30-5*s.wave
+  // A line that crosses itself cannot be read at a glance.
+  const side=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]),cross=(p,q,r,z)=>side(p,q,r)*side(p,q,z)<0&&side(r,z,p)*side(r,z,q)<0
+  function figure(){
+   const n=5+2*s.wave+floor(s.rnd()*2)
+   for(let tries=0;tries<40;tries++){
+    const a=[[150+s.rnd()*300,130+s.rnd()*150]];let dir=s.rnd()*6.28
+    while(a.length<n){
+     let ok=false
+     for(let q=0;q<16&&!ok;q++){const d=dir+(s.rnd()<.5?-1:1)*(.7+s.rnd()*1.3),len=72+s.rnd()*58,[u,v]=a[a.length-1],x=u+cos(d)*len,y=v+sin(d)*len;if(x<70||x>530||y<98||y>314||a.some(([e,f])=>Math.hypot(e-x,f-y)<48)||a.some((p,i)=>i&&i<a.length-1&&cross(a[i-1],p,[u,v],[x,y])))continue;a.push([x,y]);dir=d;ok=true}
+     if(!ok)break
+    }
+    if(a.length>=min(n,4)){pts=a;if(a.length===n)break}
+   }
+   at=0;pen=null;drawing=false;t0=s.age;limit=s.wave?pts.length*(1.3-.2*s.wave)+2.5:0
+  }
+  function follow(x,y){
+   if(!drawing||at>=pts.length-1)return
+   pen=[x,y]
+   const [ax,ay]=pts[at],[bx,by]=pts[at+1],dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,u=((x-ax)*dx+(y-ay)*dy)/L2,v=cap(u),off=Math.hypot(x-ax-dx*v,y-ay-dy*v),near=Math.hypot(x-bx,y-by)
+   if(near<22||u>=1&&near<wide()+12){
+    at++;s.add(6,bx,by-18,'')
+    if(at===pts.length-1){const quick=limit?max(0,limit-(s.age-t0)):0;s.bonus(25+10*s.wave+quick*6,bx,by-40,s.tr('Drawn!','画好了！'));done.push({pts,t:0});figure()}
+    return
+   }
+   if(off>wide()||u<-.25&&Math.hypot(x-ax,y-ay)>wide()){drawing=false;pen=null;s.slip(x,y-18,s.tr('Off the line','画歪了'))}
+  }
+  figure()
+  return {
+   tap(x,y){if(Math.hypot(x-pts[at][0],y-pts[at][1])<40){drawing=true;pen=[x,y]}else s.slip(x,y-16,s.tr('Start on the glowing one','从发光的那颗开始'))},
+   move(x,y){follow(x,y)},up(){drawing=false;pen=null},cancel(){drawing=false;pen=null},
+   key(q){const j=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].indexOf(q);if(j<0)return false;if(!drawing||!pen){drawing=true;pen=[...pts[at]]}follow(pen[0]+[16,-16,0,0][j],pen[1]+[0,0,16,-16][j]);return true},
+   wave(){done=[];figure()},
+   step(dt){
+    if(!dt)return
+    for(const d of done)d.t+=dt;done=done.filter(d=>d.t<.7)
+    if(limit&&s.age-t0>limit){s.slip(300,110,s.tr('It faded!','暗掉了！'));figure()}
+   },
+   bot(dt){
+    if(at>=pts.length-1)return
+    if(!drawing||!pen){drawing=true;pen=[...pts[at]]}
+    const [bx,by]=pts[at+1],d=Math.hypot(bx-pen[0],by-pen[1]),step=min(d,(260+40*s.wave)*dt)
+    follow(pen[0]+(bx-pen[0])/max(1,d)*step,pen[1]+(by-pen[1])/max(1,d)*step)
+   },
+   paint(t){
+    look.sky(t)
+    c.save();c.globalAlpha=.62;rect(0,50,600,310,'#1b1440');c.restore()
+    for(let j=0;j<34;j++){const x=(j*97)%600,y=60+(j*53)%280;dot(x,y,1+(j%3)*.5,(j+floor(t*2))%7?'#ffffff66':'#ffffffcc')}
+    for(const d of done){c.save();c.globalAlpha=1-d.t/.7;for(let j=1;j<d.pts.length;j++)line(d.pts[j-1][0],d.pts[j-1][1],d.pts[j][0],d.pts[j][1],sun,6);c.restore()}
+    const fade=limit?cap(1-(s.age-t0)/limit):1
+    // The path still to draw, as a dotted line that dims as time runs out.
+    c.save();c.globalAlpha=.35+.65*fade
+    for(let j=max(1,at+1);j<pts.length;j++){const [ax,ay]=pts[j-1],[bx,by]=pts[j],n=max(2,round(Math.hypot(bx-ax,by-ay)/13));for(let q=1;q<n;q++)dot(mix(ax,bx,q/n),mix(ay,by,q/n),j===at+1?2.8:2,j===at+1?'#fff3c4':'#ffffff99')}
+    c.restore()
+    for(let j=1;j<=at;j++){line(pts[j-1][0],pts[j-1][1],pts[j][0],pts[j][1],base,9);line(pts[j-1][0],pts[j-1][1],pts[j][0],pts[j][1],sun,5)}
+    if(pen&&drawing){line(pts[at][0],pts[at][1],pen[0],pen[1],base,8);line(pts[at][0],pts[at][1],pen[0],pen[1],pool,4.5);dot(pen[0],pen[1],7,base);dot(pen[0],pen[1],5,milk)}
+    pts.forEach(([x,y],j)=>{
+     if(j===pts.length-1){glow(x,y,30,'#ffe07a');k.prop(x,y+(instant?0:1.5*sin(t*3)),34,0,t);return}
+     if(j===at){glow(x,y,26+(instant?0:4*sin(t*6)),'#ffe58a');star(x,y,13+(instant?0:1.5*sin(t*6)),sun)}
+     else star(x,y,j<at?9:8,j<at?sun:milk)
+    })
+    if(limit){rect(240,330,120,12,base,6);rect(243,333,114*fade,6,fade<.3?ruby:pool,3)}
+    pilot(34,346,.95,s.joy>.5?'cheer':'idle',1);pilot(566,346,.95,s.joy>.3?'cheer':'idle',-1,true)
    }
   }
  }})
