@@ -15,7 +15,7 @@ export function storySchema(reviewed=false,staged=false){
  }
  const object=props=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false})
  // A purpose-built arcade template. Only with mode catalog. See scene-play.mjs.
- properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak'),{type:'null'}]}
+ properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo'),{type:'null'}]}
  const beat=object({item:properties.item,color:properties.color,name:properties.name,
   gesture:choice('collect guide time mend share'),action:string(42)})
  properties.sequence={anyOf:[object({objective:string(64),
@@ -386,7 +386,7 @@ Pursuit: when someone or something really ran after, chased or followed these tw
 journey: When getting somewhere, chasing a last bus, cycling, walking home in rain, detours, missing connections or the route itself is central. Not for a stationary meal in another city. Use three distinct chronological captions (at most 23 characters each, natural phrases grounded in the sender's story). Represent the start, the little incident on the way and the actual outcome. No controls, invented events, invented people or distances. Set travel from the actual action: walk, run, bike, flight, train, boat, road (car, bus or taxi). Destination is the real place when known, otherwise a short descriptive place such as The bus stop. Pick the important thing you carry or see as the main playable object, a different one from the vehicle when possible. E.g. Sharing your yellow umbrella running to the last train in Kyoto => run with umbrella, Kyoto station, rain. The route has three paths; players steer through the pictured items in order. Use journey ONLY for a route and set journey null for every other mode. Set sequence null for journey.
 sequence: Strongly prefer for two or three successive actions on DIFFERENT pictured objects. Write a 2 or 3 step mini-quest in chronological order. Do not use a sequence merely because the scene mentions incidental props, people or colors. Set sequence to null in every other mode.
 For a sequence, write one short objective and a step per object with a short imperative action specific to the event. Distinct item enums. Use different gestures at adjacent steps whenever they make sense. Top-level item, color and name are identical to step one. Gesture collect = pick the right object, guide = deliver or rescue along a path, time = catch a fleeting chance, mend = restore an item, share = split a snack. Example: We found the red umbrella, ran back with the letter and caught the last train with our blue tickets => sequence: collect umbrella red, guide letter, time ticket blue. No unrelated props. Never force a sequence for a single event.
-play: nineteen purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
+play: twenty-one purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
  stack = building or piling something up: a tower, a tall cake, boxes on moving day, a pillow fort, a sandcastle, a pile of plates. item is the thing piled.
  merge = many small things that added up to something big: collecting shells all day, saving up, rolling a snowball, folding a hundred dumplings, cramming a suitcase. item is what they ended up with.
  slice = fast cutting, chopping or bursting, and any playful food, water balloon, snowball or pillow fight. item is what flew or was cut.
@@ -405,8 +405,10 @@ play: nineteen purpose-built arcade games. When the memory's VERB is one of thes
  dance = dancing together: in the kitchen, at a wedding, a party, a club or a concert, a routine they learned, figure skating. item is the music or the thing they danced around.
  row = rowing or paddling together: a rowing boat, kayak, canoe, pedalo, raft, punt or gondola. item is something from that day to pick up on the water.
  sneak = trying not to laugh or not to get caught: the giggles in class, church, a library, a meeting or a quiet restaurant, whispering after lights out, sneaking in late, hiding a surprise. item is what set them off or what they were hiding.
+ pour = pouring a drink for each other: bubble tea, coffee, tea, wine, beer, cocktails, lemonade, hot chocolate. item is the drink.
+ echo = something only the two of them know by heart, repeated back: a secret handshake, a knock, a code, their song picked out on a piano, a routine, the order of an inside joke. item is what it belongs to.
  beat = getting one instant exactly right: a countdown, a jump rope, a selfie timer, a first photo, clapping games, a surprise reveal. item is the object of that instant.
- Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer. We got lost in Venice looking for the hotel => maze. We played badminton in the park until dark => rally. Our first flight together => glide. We took a hundred blurry photos of the sunset => snap. You showed me Orion from the roof => trace. We slow-danced in the kitchen to the radio => dance. We rented a rowing boat and went in circles => row. We got the giggles in the library and could not stop => sneak.
+ Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer. We got lost in Venice looking for the hotel => maze. We played badminton in the park until dark => rally. Our first flight together => glide. We took a hundred blurry photos of the sunset => snap. You showed me Orion from the roof => trace. We slow-danced in the kitchen to the radio => dance. We rented a rowing boat and went in circles => row. We got the giggles in the library and could not stop => sneak. You made me bubble tea at home and filled the cup to the brim => pour. We still do our secret handshake => echo.
 catalog: existing rules for the close activity, especially sports, instruments, travel, specific dishes or puzzles. Prefer scene original unless an explicit venue is central. Unsupported objects get a symbolic keepsake (e.g. star) in the intro; do not claim the symbol was present. For a guest sharing a hobby choose that hobby.
 claw: a crane machine and the exact toy the player wanted. Use id 136 and count 1. Use station only if they missed the train, platform for a station without a missed train, otherwise arcade. One prize.
 guard: prevent a theft by moving food between plates. Set actor dog, cat or hand for the actual thief. A person eating or sharing is not stealing. Fries 74, cookies 68.
@@ -1429,6 +1431,8 @@ const playNotes={
  dance:'Swipe the way each arrow points as it reaches the ring. A hand means hold still.',
  row:'Tap left and right in a steady rhythm to row. Twice on one side drifts that way, round the rocks.',
  sneak:'Hold to laugh while the cat sleeps and let go before it wakes. Holding it in too long bursts.',
+ pour:'Hold to pour and let go as the drink reaches the dotted line. One pour per glass.',
+ echo:'Watch four pads light up in order, then tap them in the same order. Each run right makes the next longer.',
  simmer:'Tap a plate to drop a piece into the shared pot. Each kind cooks at its own speed. Tap it out while its ring is gold: too soon is raw, too late is overcooked. More in the pot at once scores more.'
 }
 const controlNotes={
@@ -1690,8 +1694,9 @@ const onePot=/\bhot ?pot|shabu|fondue|sukiyaki|mala ?tang|steamboat|raclette|火
 // their own games. An id that is not here still plays its older game.
 const scored=Object.fromEntries(Object.entries({
  aim:[2,3,5,6,7,13,107,111,115,121],rally:[4,15,108,113,114],ski:[9,25,110],drive:[10,19,22,54,147,158,164],climb:[12,14,161],
- glide:[17,21,28,96,152,156,170,171,182],maze:[18,61,149,160],fish:[85],rhythm:[52,53,55,56,187,188,189,190],beat:[1,112,122,205],snap:[62,77,89],trace:[38,82,93,99,162,173,176,185],dance:[100,123,186],row:[20,23,33,101,148,153],slice:[76,144],
- simmer:[75,126,128,145],catch:[58,94,166,169,196],find:[46,65,90,143,150,159,163,193,197],match:[50,57,200],repair:[35,60,81,137,142,194],stack:[72,74,129,165,184]
+ glide:[17,21,28,96,152,156,170,171,182],maze:[18,61,149,160],fish:[85],rhythm:[52,55,56,187,189],beat:[1,112,122,205],snap:[62,77,89],trace:[38,82,93,99,162,173,176,185],dance:[100,123,186],row:[20,23,33,101,148,153],slice:[76,144],
+ simmer:[75,126,128,145],catch:[58,94,166,169,196],find:[46,65,90,143,150,159,163,193,197],match:[50,57,200],repair:[35,60,81,137,142,194],stack:[72,74,129,165,184],
+ pour:[59,70,84,127,132],echo:[53,188,190]
 }).flatMap(([to,ids])=>ids.map(id=>[id,to])))
 const lostWay=/\b(?:got|get|getting|were|was) (?:so |completely |totally |hopelessly |a bit |a little )?lost\b|\blost our way\b|\bwrong turn|迷路|迷了路|走丢|走錯路|走错路/iu
 export function playableDraft(draft,memory,brief,strict=false){

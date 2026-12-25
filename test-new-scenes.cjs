@@ -23,7 +23,7 @@ const plans={
  chase:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'waiter',look:'waiter',mood:'cross',source:'x'}}},
  friend:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'the stray',look:'dog',mood:'playful',source:'x'}},rule:rule({gift:{item:'pizza',color:'yellow',name:'Pizza',source:'pizza'}})},
  trip:{id:8,mode:'journey',journey:{...run,travel:'road',pursuer:null}},
- ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak'.split(' ').map(play=>[play,{play}]))
+ ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo'.split(' ').map(play=>[play,{play}]))
 }
 function play(name,patch,{instant=false,bot=true}={}){
  const plan={...base,...patch};assert(app.validStory(plan,plan.id),name+' is a valid plan')
@@ -60,8 +60,11 @@ for(const [name,patch] of Object.entries(plans)){
  const h=g.build(app.gameAPI({win:()=>wins++})),s=h.state;h.tap(300,200)
  let t=0;const run=(sec,bot)=>{for(const end=t+sec;t<end;t+=1/30){app.frame(t);if(bot)h.bot(1/30);h.draw(t,1/30)}}
  while(s.phase!=='play')run(.1);run(9,true);assert(s.score>100&&s.misses===0)
- const before=s.score;h.tap(178,318);run(.3);h.tap(300,176);h.tap(212,184);h.tap(388,184);run(.1)
- assert(s.misses>0&&s.score<before&&s.lost>0,'A raw piece costs points')
+ // Empty the pot first, so the one piece dropped next is the only thing in it.
+ const sweep=()=>{for(let y=120;y<=250;y+=26)for(let x=140;x<=460;x+=26)h.tap(x,y)}
+ run(.3);sweep();run(.3);h.tap(178,318);run(.3)
+ const before=s.score,missed=s.misses,paid=s.lost;sweep();run(.1)
+ assert(s.misses>missed&&s.score<before&&s.lost>paid,'A raw piece costs points')
  const need=[];for(let j=0;j<4;j++){while(s.phase!=='tally')run(.2);need.push(s.assist);assert.equal(s.stars(),0);while(s.phase==='tally')run(.2);while(s.phase!=='play')run(.1);for(const k of '123')h.key(k);run(.2);h.key(' ')}
  assert.deepEqual(need,[0,1,2,3]);assert.equal(wins,0,'No try is won by one raw piece')
 }
