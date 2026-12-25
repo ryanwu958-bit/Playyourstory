@@ -23,7 +23,7 @@ const plans={
  chase:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'waiter',look:'waiter',mood:'cross',source:'x'}}},
  friend:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'the stray',look:'dog',mood:'playful',source:'x'}},rule:rule({gift:{item:'pizza',color:'yellow',name:'Pizza',source:'pizza'}})},
  trip:{id:8,mode:'journey',journey:{...run,travel:'road',pursuer:null}},
- ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat'.split(' ').map(play=>[play,{play}]))
+ ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer'.split(' ').map(play=>[play,{play}]))
 }
 function play(name,patch,{instant=false,bot=true}={}){
  const plan={...base,...patch};assert(app.validStory(plan,plan.id),name+' is a valid plan')
@@ -42,4 +42,26 @@ for(const [name,patch] of Object.entries(plans)){
  for(const end of [false,true])for(const t of [0,1.4]){g.cameo(t,end);assert.equal(depth,0)}
 }
 assert(!app.validStory({...base,mode:'catch',play:'stack'},17),'A template belongs to catalog plans only')
+// Tapping at random never earns a star, on the first try or on the easier
+// ones after it. Drop and merge is left out: luck can stack a box.
+let seed=7;const rnd=()=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return (seed>>>8)/16777216}
+for(const [name,patch] of Object.entries(plans)){
+ if(['vigil','merge'].includes(name))continue
+ const plan={...base,...patch};app.motion(false)
+ const g=app.storyGame({id:plan.id,fixed:true,body:'A memory.',plan});let wins=0
+ const h=g.build(app.gameAPI({win:()=>wins++}));h.tap(300,200)
+ for(let t=0,last=0;t<150&&!wins;t+=1/30){app.frame(t);if(h.state.phase==='play'&&t-last>.22){last=t;const x=40+rnd()*520,y=70+rnd()*270;h.tap(x,y);h.move(x+rnd()*80-40,y+rnd()*80-40);h.up(x,y)}h.draw(t,1/30)}
+ assert.equal(wins,0,name+' is not won by tapping at random')
+}
+// A mistake costs points, and each retry asks for a quarter less, never nothing.
+{
+ const plan={...base,play:'simmer'},g=app.storyGame({id:plan.id,fixed:true,body:'Hotpot after finals.',plan});let wins=0
+ const h=g.build(app.gameAPI({win:()=>wins++})),s=h.state;h.tap(300,200)
+ let t=0;const run=(sec,bot)=>{for(const end=t+sec;t<end;t+=1/30){app.frame(t);if(bot)h.bot(1/30);h.draw(t,1/30)}}
+ while(s.phase!=='play')run(.1);run(9,true);assert(s.score>100&&s.misses===0)
+ const before=s.score;h.tap(178,318);run(.3);h.tap(300,176);h.tap(212,184);h.tap(388,184);run(.1)
+ assert(s.misses>0&&s.score<before&&s.lost>0,'A raw piece costs points')
+ const need=[];for(let j=0;j<4;j++){while(s.phase!=='tally')run(.2);need.push(s.assist);assert.equal(s.stars(),0);while(s.phase==='tally')run(.2);while(s.phase!=='play')run(.1);for(const k of '123')h.key(k);run(.2);h.key(' ')}
+ assert.deepEqual(need,[0,1,2,3]);assert.equal(wins,0,'No try is won by one raw piece')
+}
 console.log(Object.keys(plans).length+' templates can be won, need a player, and draw cleanly.')
