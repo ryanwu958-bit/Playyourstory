@@ -88,7 +88,7 @@ html:not([data-season=christmas]) .headline .price-note{color:#fff7e6;text-shado
 /* Saved memory, letter and review: say each thing once */
 #lf-receipt>.label,.script-stop .seal .label,#lf-signoff{display:none}
 .studio.moments{align-items:start!important}
-.letterhead{justify-content:flex-end;min-height:0}
+.letterhead{justify-content:flex-end!important;min-height:0}
 .letterhead label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #lf-readback.letter-toggle,.script-stop .test-leg button{border:0!important;background:none!important;box-shadow:none!important;min-height:0}
 #lf-readback.letter-toggle{padding:6px 2px!important;color:#7a4a5a}
