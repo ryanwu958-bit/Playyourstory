@@ -1,0 +1,86 @@
+/* A quieter surface. One display face without the italic accent word, links
+   without underlines, steps and choices without bubbles, fewer words on the
+   pages where someone is trying to write. Nothing here changes behaviour:
+   every rule only restyles or tucks away what the other sheets drew. */
+
+/* --- type ------------------------------------------------------------------ */
+/* Headings speak in one voice. The accent word keeps its colour, not a slant. */
+h1 em,h2 em,h3 em{font-style:normal}
+.headline h1,.guide h2,.end h2,.gift-help h1{letter-spacing:-.022em}
+/* Links are a colour, not a line. The line returns only under the pointer. */
+a,body #lantern a,body #lantern button.link,body #lantern .bare{text-decoration:none!important}
+.gift-help a,.faq a,#lantern p a{color:#a3263f;font-weight:600}
+@media(hover:hover){.gift-help a:hover,.faq a:hover,#lantern p a:hover{text-decoration:underline!important;text-decoration-thickness:1px!important;text-underline-offset:4px}}
+
+/* --- storefront ------------------------------------------------------------ */
+/* The price sits on the painting as plain words. */
+.headline .price-note{background:none;padding:0;border-radius:0;color:#4a1a35;font-weight:700;text-shadow:0 0 2px #fff8ea,0 0 7px #fff8ea,0 0 14px #fff8ea,0 0 22px #fff8ea}
+/* Who's on your mind: words in a row, a dot under the one that is open. */
+#occasions{gap:4px 22px}
+#occasions button{position:relative;min-height:0;padding:8px 2px 14px;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;color:#8a6a78;font-weight:600}
+#occasions button[aria-pressed=true],#occasions button[aria-selected=true],#occasions button.selected,#occasions button.on{color:#3a1838}
+#occasions button[aria-pressed=true]::after,#occasions button[aria-selected=true]::after,#occasions button.selected::after,#occasions button.on::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;background:#c3304a}
+/* Nothing slides or lifts when it is scrolled to or pointed at. */
+.handover article,.handover article:hover{transform:none;transition:none}
+.brand:hover .heart{animation:none}
+
+/* --- the customization page -------------------------------------------------- */
+/* Steps: a row of words. The current one is dark with a dot; the rest wait. */
+body #lantern .ticket-route{gap:2px}
+body #lantern .ticket-route button,body #lantern .ticket-route button.selected{background:none!important;box-shadow:none!important;border:0!important;border-radius:0;color:#927684;font-weight:600;position:relative}
+body #lantern .ticket-route button.selected{color:#3a1838;font-weight:700;transform:none!important;top:0}
+body #lantern .ticket-route button{transform:none!important}
+body #lantern .ticket-route button.selected::after{content:"";position:absolute;left:50%;bottom:4px;width:6px;height:6px;margin-left:-3px;background:#17624f}
+/* One question, one place to answer it. */
+body #lantern .edit-page h2{font-size:clamp(28px,3.1vw,38px);letter-spacing:-.02em}
+body #lantern #lf-pick-hint{display:none}
+body #lantern .entry-fields>label:has(>#lf-body){font-size:0;gap:0}
+body #lantern #lf-body.linepaper,body #lantern textarea.linepaper{font:400 17px/1.55 DM,system-ui,sans-serif;background:#fffdf8;background-image:none;border:1px solid #e4cdb9;border-radius:14px;padding:16px 18px;min-height:132px;box-shadow:none;color:#3a1838}
+body #lantern textarea.linepaper::placeholder{font:400 17px/1.55 DM,system-ui,sans-serif;color:#b29aa3}
+body #lantern textarea.linepaper:focus{outline:0;border-color:#17624f;box-shadow:0 0 0 3px #17624f1f}
+body #lantern input[type=text],body #lantern input:not([type]){border-color:#e4cdb9;box-shadow:none}
+/* Starters: a single quiet line, gone as soon as there are words on the page. */
+body #lantern .openers{display:block;margin-top:2px;line-height:1.9}
+body #lantern .openers span{display:inline;margin-right:10px;font-size:13px;color:#a08a94}
+body #lantern .openers .opener{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#7a5565;font-size:13.5px;font-weight:500;white-space:nowrap}
+body #lantern .openers .opener:not(:last-child)::after{content:"·";margin:0 8px;color:#cdb7bd}
+@media(hover:hover){body #lantern .openers .opener:hover{color:#3a1838}}
+body #lantern .entry-fields>label:has(#lf-body:not(:placeholder-shown))~#lf-openers{display:none}
+/* Mood: one bar with four parts. */
+body #lantern .scene-mood{display:inline-flex;flex-wrap:nowrap;gap:0;padding:3px;border:1px solid #e4cdb9;border-radius:12px;background:#fffdf8;max-width:100%}
+body #lantern .scene-mood>span{display:none}
+body #lantern .scene-mood button{min-height:36px;padding:6px 14px;border:0!important;border-radius:9px;background:none;box-shadow:none!important;color:#7a5565;font-size:14px;font-weight:600}
+body #lantern .scene-mood button[aria-checked=true],body #lantern .scene-mood button[aria-pressed=true]{background:#3a1838!important;color:#fff7e6!important;border-radius:9px}
+/* The one real action keeps its weight; the note beside it does not shout. */
+body #lantern .scene-offer{gap:14px;align-items:center}
+body #lantern .scene-eta{font-size:13px;color:#a08a94}
+body #lantern .scene-eta svg,body #lantern .scene-eta::before{display:none}
+body #lantern .memory-tools button{min-height:0;padding:4px 0;margin-right:16px;border:0;background:none;box-shadow:none;color:#7a5565;font-size:13.5px;font-weight:600}
+/* A photo is an optional line, not a dashed box. */
+body #lantern .print-slot .attach{border:0!important;background:none!important;box-shadow:none!important;padding:6px 0;border-radius:0}
+body #lantern .print-slot .attach small,body #lantern .print-slot .attach span+span{color:#a08a94}
+/* Side notes and ways out are small plain words. */
+body #lantern .edit-page .muted,body #lantern .edit-page small{color:#9a8590}
+body #lantern .edit-page .moment-link{color:#7a5565;font-weight:600;font-size:14px}
+body #lantern .scene-start{border-radius:12px}
+
+/* "You two": the looks sit on the page instead of inside a box inside a box. */
+body #lantern .cast-looks,body #lantern .look-box{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;border-radius:0}
+body #lantern .look-lead p.muted{display:none}
+body #lantern .look-lead b{font-size:19px}
+body #lantern .selfie-main{background:#fffdf8!important;color:#3a1838!important;border:1px solid #e4cdb9!important;box-shadow:none!important;border-radius:14px}
+body #lantern .selfie-main span,body #lantern .selfie-main small{color:inherit!important}
+body #lantern .selfie-main small,body #lantern .selfie-main span span{color:#9a8590!important}
+body #lantern .selfie-note{font-size:12px;line-height:1.45;color:#a08a94}
+body #lantern .look-card{background:#fffdf8!important;border:1px solid #e4cdb9!important;box-shadow:none!important;border-radius:14px}
+body #lantern details.tailor{border:0!important;background:none!important;box-shadow:none!important;padding-left:0;padding-right:0;border-top:1px solid #efdfcf!important;border-radius:0}
+
+/* Section labels are small capitals on their own, without ornaments either side. */
+.kicker{letter-spacing:.16em;gap:0}
+.kicker span{display:none}
+/* The three games of a sample gift are a line of names, not three bubbles. */
+.sampleRoute{gap:4px 20px}
+.sampleRoute button{padding:4px 0;background:none;border:0;border-radius:0;box-shadow:none;font-weight:600;color:#6b2d45}
+.sampleRoute button:hover{transform:none;color:#3a1838}
+/* Outside December the hero is a dusk harbour, so the price reads light on dark. */
+html:not([data-season=christmas]) .headline .price-note{color:#fff7e6;text-shadow:0 1px 0 #2a1238,0 0 8px #2a1238,0 0 16px #2a1238}
