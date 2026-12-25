@@ -216,6 +216,21 @@
   }
   requestAnimationFrame(frame)
  }
+ // Nothing has been sent from this browser yet: a letterbox with its door open,
+ // its flag down, and one moth looking in.
+ scenes.empty=(k,t)=>{
+  const quiet=still(),bob=quiet?0:round(sin(t*1.7)*1.5)
+  k.box(10,33,28,1,'#e9cfc4');k.box(14,34,20,1,'#f3e2d6')
+  k.box(22,20,4,13,'#8a5338');k.box(22,20,1,13,'#b9774c');k.box(25,20,1,13,'#6a3a2e')
+  k.frame(9,7,30,14,RED);k.box(10,8,28,2,'#f47a86');k.box(10,18,28,2,DEEP);k.box(11,6,26,1,INK);k.box(12,6,24,1,'#f47a86');k.box(11,7,26,1,RED)
+  k.frame(10,9,11,11,'#2a1238',INK);k.box(11,17,9,2,'#3d2148')
+  k.frame(2,17,10,4,'#ffb3bb',INK);k.box(3,18,8,1,'#ffd9dd')
+  k.box(36,14,2,5,INK);k.frame(36,17,9,5,GOLD,INK);k.box(37,18,7,1,'#fff3b8')
+  k.art(24,11,heart,{R:'#f9a8b2',H:'#ffd9dd',D:'#e98a96'})
+  const mx=16+round((quiet?0:3*sin(t*1.1))),my=3+bob,open=quiet||floor(t*10)%2
+  k.dot(mx,my,'#5a3b4d');if(open){k.box(mx-2,my-1,2,2,'#f1d9bd');k.box(mx+1,my-1,2,2,'#f1d9bd')}else{k.box(mx-1,my-2,1,2,'#e3c9a8');k.box(mx+1,my-2,1,2,'#e3c9a8')}
+  k.glint(41,6,quiet?.6:.5+.5*sin(t*2.2),'#ffe9a8')
+ }
  function vignette(el){
   const kind=el.dataset.art
   if(!scenes[kind]||kind==='workshop'||el.dataset.ready)return

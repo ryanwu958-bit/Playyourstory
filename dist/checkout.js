@@ -521,6 +521,8 @@ const GiftCheckout = (() => {
       const list=panel.querySelector('.gift-list')
       if(!saved.length){
         panel.querySelector('p').textContent='No gifts are saved in this browser yet.'
+        // An empty letterbox, drawn by artwork.js where that script is present.
+        panel.querySelector('p').insertAdjacentHTML('beforebegin','<canvas data-art="empty" width="48" height="36" aria-hidden="true"></canvas>')
         list.textContent='If you already paid, check the browser you used at checkout before making another payment.'
       }
       for(const order of saved){

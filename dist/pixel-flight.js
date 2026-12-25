@@ -28753,8 +28753,8 @@ function vignette(g,elapsed,finish=false){
    lamp(a,ground+44-v*348,.18+.22*rnd(j,2),true);c.restore()
   }
   if(narrow||[4,5,14,16,22,23,25,26,27,32,36,37,38,39,42,43,45,50,56,62].includes(i))floatingStep(300,ground,t,[5,7,1][route.n]);oval(cx-28,ground,41,6,'#40234170');oval(cx+53,ground+1,28,5,'#40234170');
-  pilot(cx-28,ground-3-abs(sin(PI*min(t*1.8,2)))*13,1.79,'cheer');
-  pet(cx+53,ground-abs(sin(t*4))*4,1.59,-1);
+  {const py=ground-3-abs(sin(PI*min(t*1.8,2)))*13;rounded(cx-28,py,1.79,()=>pilot(cx-28,py,1.79,'cheer'))}
+  {const qy=ground-abs(sin(t*4))*4;rounded(cx+53,qy,1.59,()=>pet(cx+53,qy,1.59,-1),34,56)}
   if(t>.52)heart(cx+46,ground-78+3*sin(t*2.4),2.3,'#fe6268');
   if(!instant&&t<.53)fogPass(t,.5+t/.53*.5,route.n!==1);
   return
@@ -28828,18 +28828,18 @@ function landing(elapsed,letter=false,carry=0,album=null){
   const right=(narrow?422:441)-((narrow?422:441)-344)*meet
   oval(right,ground,32,4.1,'#371d3966')
   const hello=smooth((t-2.97)/.64)*(1-smooth((t-4.16)/.65))
-  dockPilot(right,feet,1.69,-1,true,meet,hello,touch,rest)
+  rounded(right,feet,1.69,()=>dockPilot(right,feet,1.69,-1,true,meet,hello,touch,rest))
   const start=ax-(d.pet===3?0:7)
   const px=mix(start,215,cross)+49*walk
   const py=mix(ay-7.3,feet,cross)-32*sin(PI*cross)
   // One continuous step out, then two slowing steps toward the letter.
   oval(px,ground,29*cross,4*cross,'#371d3966')
-  overRim(cross,()=>dockPilot(px,py,mix(scale*.92,1.69,cross),1,false,walk,0,touch,rest))
+  {const ps=mix(scale*.92,1.69,cross);overRim(cross,()=>rounded(px,py,ps,()=>dockPilot(px,py,ps,1,false,walk,0,touch,rest)))}
   if(d.pet!==3){
    const run=smooth((t-5.08)/1.42)
    const X=mix(ax+10,146,follow)+43*run,Y=mix(ay-12,feet,follow)-23*sin(PI*follow)
    oval(X,ground,20*follow,3.6*follow,'#371d3966')
-   overRim(follow,()=>pet(X,Y,mix(scale*.944,1.49,follow),1,'home'))
+   {const fs=mix(scale*.944,1.49,follow);overRim(follow,()=>rounded(X,Y,fs,()=>pet(X,Y,fs,1,'home'),34,56))}
   }
   if(reveal>0){
    const Y=ground-109-17*reveal+1.7*sin(t*1.9)
@@ -30440,36 +30440,66 @@ function handwriting(words,x,y,size,reveal,a,t){
 // Whoever stands by the lantern takes its colour: warm on the near side, a
 // cool shade on the far one. The figure is drawn alone on a sheet that shares
 // the screen's pixel grid, tinted there, and set back exactly where it was.
-let lampSheet=null
-function inLamplight(x,y,half,tall,lightX,strength,draw){
- let a=null,m=null
- if(strength>.02)try{
-  m=c.getTransform()
-  lampSheet??=document.createElement('canvas')
-  a=lampSheet.getContext('2d')
-  if(!a||a===c||a.canvas!==lampSheet||!m||!(m.a>0)||m.b||m.c||!a.setTransform)a=null
+let lampSheet=null,fineSheet=null
+// Doubles a small picture the way old consoles were upscaled: a corner is cut
+// only where two neighbours agree, so curves round off and straight edges stay.
+function doubled(src,w,h){
+ const out=new Uint32Array(w*h*4),W=w*2
+ for(let y=0;y<h;y++){
+  const up=y?y-1:y,down=y<h-1?y+1:y
+  for(let x=0;x<w;x++){
+   const P=src[y*w+x],A=src[up*w+x],D=src[down*w+x],C=src[y*w+(x?x-1:x)],B=src[y*w+(x<w-1?x+1:x)],o=y*2*W+x*2
+   out[o]=C===A&&C!==D&&A!==B?A:P
+   out[o+1]=A===B&&A!==C&&B!==D?B:P
+   out[o+W]=D===C&&D!==B&&C!==A?C:P
+   out[o+W+1]=B===D&&B!==A&&D!==C?D:P
+  }
+ }
+ return out
+}
+// Whoever stands by the lantern is drawn alone first, one sprite pixel to one
+// cell, rounded off at four times the size, then given the lantern's colour:
+// warm on the near side, a cool shade on the far one. `unit` is the size of a
+// sprite pixel in playfield units. Anything missing falls back to a plain draw.
+function inLamplight(x,y,half,tall,lightX,strength,draw,unit=1){
+ let a=null,b=null
+ if(strength>.02&&unit>0)try{
+  lampSheet??=document.createElement('canvas');fineSheet??=document.createElement('canvas')
+  a=lampSheet.getContext('2d',{willReadFrequently:true});b=fineSheet.getContext('2d')
+  if(!a||!b||a===c||b===c||a.canvas!==lampSheet||b.canvas!==fineSheet||!a.getImageData||typeof Uint32Array!=='function')a=null
  }catch{a=null}
  if(!a){draw();return}
- const k=m.a,left=m.a*(x-half)+m.e,top=m.d*(y-tall)+m.f,X=floor(left),Y=floor(top)
- const W=Math.ceil(half*2*k)+2,H=Math.ceil((tall+8)*m.d)+2
- if(!(W>2&&H>2)||W*H>2.4e6){draw();return}
- if(lampSheet.width!==W||lampSheet.height!==H){lampSheet.width=W;lampSheet.height=H}
- a.setTransform(1,0,0,1,0,0);a.globalCompositeOperation='source-over';a.globalAlpha=1;a.clearRect(0,0,W,H)
- a.setTransform(m.a,0,0,m.d,m.e-X,m.f-Y)
- a.imageSmoothingEnabled=c.imageSmoothingEnabled
+ const w=Math.ceil(half*2/unit),h=Math.ceil((tall+8*unit)/unit)
+ if(!(w>1&&h>1)||w*h>40000){draw();return}
+ if(lampSheet.width!==w||lampSheet.height!==h){lampSheet.width=w;lampSheet.height=h}
+ a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;a.clearRect(0,0,w,h)
+ a.setTransform(1/unit,0,0,1/unit,-(x-half)/unit,-(y-tall)/unit)
+ a.imageSmoothingEnabled=false
  const keep=c
  c=a
  try{draw()}finally{c=keep}
- const near=lightX>=x?x+half:x-half,far=lightX>=x?x-half:x+half
- const tint=a.createLinearGradient(near,0,far,0),warm=(.36*strength).toFixed(3),soft=(.15*strength).toFixed(3),cool=(.42*strength).toFixed(3)
+ let fine=null
+ try{
+  const im=a.getImageData(0,0,w,h)
+  if(!im?.data?.buffer){draw();return}
+  const big=doubled(doubled(new Uint32Array(im.data.buffer),w,h),w*2,h*2)
+  if(fineSheet.width!==w*4||fineSheet.height!==h*4){fineSheet.width=w*4;fineSheet.height=h*4}
+  fine=b.createImageData(w*4,h*4);new Uint32Array(fine.data.buffer).set(big)
+  b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation='source-over';b.putImageData(fine,0,0)
+ }catch{draw();return}
+ const near=lightX>=x?w*4:0,far=lightX>=x?0:w*4
+ const tint=b.createLinearGradient(near,0,far,0),warm=(.36*strength).toFixed(3),soft=(.15*strength).toFixed(3),cool=(.42*strength).toFixed(3)
  tint.addColorStop(0,'rgba(255,176,84,'+warm+')');tint.addColorStop(.3,'rgba(255,176,84,'+warm+')')
  tint.addColorStop(.3,'rgba(255,176,84,'+soft+')');tint.addColorStop(.47,'rgba(255,176,84,'+soft+')')
  tint.addColorStop(.47,'rgba(40,22,86,0)');tint.addColorStop(.66,'rgba(40,22,86,0)')
  tint.addColorStop(.66,'rgba(40,22,86,'+cool+')');tint.addColorStop(1,'rgba(40,22,86,'+cool+')')
- a.globalCompositeOperation='source-atop';a.fillStyle=tint;a.fillRect(x-half-1,y-tall-1,half*2+2,tall+10)
- a.globalCompositeOperation='source-over'
- c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(lampSheet,X,Y);c.restore()
+ b.globalCompositeOperation='source-atop';b.fillStyle=tint;b.fillRect(0,0,w*4,h*4)
+ b.globalCompositeOperation='source-over'
+ c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+ c.drawImage(fineSheet,x-half,y-tall,w*unit,h*unit);c.restore()
 }
+// The same rounding for a figure that needs no lantern.
+function rounded(x,y,unit,draw,half=34,tall=82){inLamplight(x,y,half*unit,tall*unit,x,.021,draw,unit)}
 // A small cloud of breath when someone speaks in the cold.
 function breath(x,y,dir,t,a=1){
  if(instant)return
@@ -30603,10 +30633,10 @@ function prologue(){
   oval(L.leo,ground,17*s,3,'#2a123880')
   const wave=gone>.5?{stride:0,hello:.62+.34*sin(t*7),touch:0,rest:1}:null
   const glowing=instant?0:cap((.9-wake0)*-4+1)*(1-burn)*(1-smooth(gone/1.2))
-  inLamplight(L.leo,ground-2,34*s,80*s,lampX,glowing,()=>{
+  inLamplight(L.leo,ground-2,34*s,80*s,lampX,max(glowing,.03),()=>{
    if(wave)castSprites.fly(L.leo,ground-2,s,'home',1,true,wave)
    else castSprites.fly(L.leo,ground-2,s,id==='letter'?'lift':id==='town'||id==='names'?'point':talk('from')?'talk':'idle',1,true)
-  })
+  },s)
   const flick=instant?1:1+.05*sin(t*8.3)+.03*sin(t*19)-(id==='dark'?.42*max(0,sin(min(1,u/.9)*PI))*(floor(t*22)%3?1:.3):0)
   lamp(lampX,lampY,.62,true)
   if(id==='letter')swoop(L.leo+1,ground-67*s-7*ease(u/.25)+1.4*sin(t*4),.3*ease(u/.22),false)
@@ -30617,13 +30647,13 @@ function prologue(){
    const looks=gone?1:roar>0&&(id==='whoosh'||id==='joke'&&u<1.15)?1:-1
    if(!board){
     oval(mx,ground,17*s*(1-hop*.5),3,'#2a123880')
-    inLamplight(mx,my,34*s,80*s,lampX,glowing*smooth((arrive-.6)/.4),()=>castSprites.fly(mx,my,s*(1-.3*hop),hop>0?'jump':arrive<.98||gone&&off>.01?'run':talk('to')?'talk':'idle',looks,false))
+    {const ms=s*(1-.3*hop);inLamplight(mx,my,34*ms,80*ms,lampX,max(glowing*smooth((arrive-.6)/.4),.03),()=>castSprites.fly(mx,my,ms,hop>0?'jump':arrive<.98||gone&&off>.01?'run':talk('to')?'talk':'idle',looks,false),ms)}
    }
    const pr=id==='meet'?smooth((u-.18)/1.4):1,po=smooth((gone-.12)/1.3),ph=cap((gone-1.12)/.4)
    const startle=roar>0&&roar<.5&&!instant?9*sin(PI*roar/.5):0
    if(!board){
     const px=mix(mix(L.pet+320,L.pet,pr),L.ship+9,po),py=ground-2-startle-32*sin(PI*ph)-12*ph
-    inLamplight(px,py,30*s,50*s,lampX,glowing*smooth((pr-.6)/.4),()=>pet(px,py,s*.86*(1-.3*ph),gone?1:-1,pr<.98||gone?'run':'sit'))
+    {const ps=s*.86*(1-.3*ph);inLamplight(px,py,34*ps,56*ps,lampX,max(glowing*smooth((pr-.6)/.4),.03),()=>pet(px,py,ps,gone?1:-1,pr<.98||gone?'run':'sit'),ps)}
    }
    if(id==='go')emote(L.mia,ground-62*s,'!',u)
    if(id==='whoosh')emote(L.pet,ground-38*s,'!',u-.2)
@@ -30834,7 +30864,23 @@ function play(easy=false){
 
  const Z=instant?1:smooth(freeze/.74)
  stardust(300,159,instant?0:t,55,186,133)
+ // The lantern takes: two rings of light leave it, and the air around it warms.
+ if(!instant){
+  const lx=300,ly=164-66*Z
+  for(let r=0;r<2;r++){
+   const q=(freeze-.08-r*.24)/.8
+   if(q>0&&q<1){c.save();c.globalAlpha*=(1-q)*.6;c.strokeStyle=r?'#fff3c4':'#ffd98a';c.lineWidth=1+5*(1-q);c.beginPath();c.arc(lx,ly,24+170*ease(q),0,2*PI);c.stroke();c.restore()}
+  }
+  c.save();c.globalAlpha*=.32*Z;glow(lx,ly,78+12*sin(t*3),'#ffb45a');c.restore()
+ }
  storyLight(emblem(g),300,164-66*Z,1.15+.46*Z,checkpoint,instant?0:t)
+ // Sparks climb with it for as long as the scene holds.
+ if(!instant)for(let k=0;k<14;k++){
+  const age=(freeze*.55+rnd(k,5))%1,turn=k*2.4
+  c.save();c.globalAlpha*=(1-age)*Z
+  pin(300+cos(turn)*(34+50*age)+5*sin(t*2+k),150-66*Z-64*age+sin(turn)*16,.8+2.4*(1-age),k%2?'#ffe08a':'#fff6d8')
+  c.restore()
+ }
  // Let the companion answer the pilot's cheer, then settle before the cut.
  const hop=instant?0:sin(PI*cap((freeze-.12)/.44))
  oval(211,272,43,6,'#34163367')
