@@ -28241,7 +28241,9 @@ function edit(step=0,fromReview=false,openFields=fromReview){
   illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>',true)+(d.note.trim()?(alreadySigned(d)?'':'<h3 class="signature" dir="auto">'+esc(d.from)+'</h3>'):'<b class="absent">Write a letter</b>')+'</article>'
  const share=missing>=0||pendingNotes>=0?'':site?'<section id="lf-sharing" class="paper stack"></section>':
   '<div class="row">'+btn('Preview full gift',()=>start(draft,()=>edit(5)),'green')+btn('Save gift as HTML',()=>exportFile(draft),'hot')+'</div><p class="muted">Plays offline. Anyone with the file can see your memories, photos and letter.</p>'
- shell(top+'<div class="itinerary-check">'+title+needs+'<span class="quiet-readout" role="status" id="lf-order"></span>'+d.stops.map(leg).join('')+reviewLetter+share+'<p id="lf-export" role="status"></p></div>'+end,'review')
+ // The sender sees what their person keeps, once the gift is whole.
+ const keeps=missing<0&&pendingNotes<0?'<section class="keep keep-preview" aria-labelledby="lf-keep"><h3 class="label" id="lf-keep">What they keep</h3>'+btn('<span class="keep-thumb" aria-hidden="true"></span><span><strong>See the picture they keep</strong><small>The night you made, with your letter on it.</small></span>',()=>makeKeepsake(true),'keep-go','id="lf-keep-go"')+'<div id="lf-keep-out" role="status" style="display:grid;gap:10px"></div></section>':''
+ shell(keepStyle()+top+'<div class="itinerary-check">'+title+needs+'<span class="quiet-readout" role="status" id="lf-order"></span>'+d.stops.map(leg).join('')+reviewLetter+keeps+share+'<p id="lf-export" role="status"></p></div>'+end,'review')
  signStamp(!!d.note.trim())
  if(site&&missing<0&&pendingNotes<0)site.share($('sharing'),draft,()=>start(draft,()=>edit(5)))
 }
@@ -30229,23 +30231,6 @@ body #lantern .flight:is(.voyage,.memory,.arrival,.letterview) .stack.cap>.row b
  body #lantern .flight.letterview .paper[open] .memory-leaf{animation:lfUnseal .21s ease-out}
  @keyframes lfUnseal{from{opacity:.4;transform:translateY(-5px)}}
 }
-/* Yours to keep, and the letter's moment alone */
-body #lantern .flight .keep{display:grid;gap:10px;border-top:1px dashed #d9bfa2;padding-top:14px;min-width:0}
-body #lantern .flight .keep-go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 12px;border-radius:14px;border:1.5px solid #e5c6ac;background:#fff3dc;color:#4a2036;min-height:68px;box-shadow:0 2px 0 #e9cfae}
-body #lantern .flight .keep-go[hidden]{display:none}
-body #lantern .flight .keep-go strong{display:block;font:700 18px/1.25 Story,Georgia,serif}
-body #lantern .flight .keep-go small{display:block;font:14px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px;text-transform:none;letter-spacing:0}
-body #lantern .flight .keep-thumb{display:block;width:40px;height:56px;border-radius:4px;background:linear-gradient(#34265f 0 44%,#fff8ea 44%);border:2px solid #fff;box-shadow:0 0 0 1px #d9bfa2,0 2px 5px #5a2a3a33;transform:rotate(-5deg);position:relative}
-body #lantern .flight .keep-thumb::after{content:"";position:absolute;left:50%;top:14%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd66b;box-shadow:-11px 3px 0 #ffd66b,11px 3px 0 #ffd66b,0 0 8px 2px #ffd66b99}
-body #lantern .flight .keep-print{display:block;width:min(100%,280px);height:auto;margin:2px auto 0;border-radius:6px;box-shadow:0 0 0 1px #e3c9a8,0 8px 22px #5a2a3a2e;-webkit-touch-callout:default;user-select:auto}
-body #lantern .flight .keep-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}
-body #lantern .flight .keep-save{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:#b3243f;color:#fff;font:700 15px/1 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 #7c1730}
-body #lantern .flight .keep-save.quiet{background:none;color:#6f4051;box-shadow:none;padding:10px 6px}
-body #lantern .flight .keep p.muted{margin:0;text-align:center;font:14px/1.4 DM,system-ui,sans-serif;color:#7a5364}
-body #lantern .flight .keep-file{justify-self:center;font:600 14px/1.3 DM,system-ui,sans-serif;color:#6f4051;padding:8px 6px;min-height:44px}@media(prefers-reduced-motion:no-preference){body #lantern .flight.first-read :is(.souvenir,.keep,.album,.make-one){animation:lfAfter .8s 2.4s both ease-out}
-body #lantern .flight.first-read .stack.cap>.row.spread{animation:lfAfter .8s 3s both ease-out}@keyframes lfAfter{from{opacity:0;transform:translateY(8px)}}}
-body #lantern .flight .keep #lf-export{text-align:center;font:14px/1.4 DM,system-ui,sans-serif}
-body #lantern .flight .keep #lf-export:empty{display:none}
 </style>`
 // The name is a gift detail, independent of the score. Old gifts may have
 // neither a custom collectible nor a nickname.
@@ -31105,17 +31090,19 @@ function memoryTicket(m,i){
 // to print as a 4 x 6 photo. Everything is drawn here, so offline copies work.
 function keepsakeScene(W,H){
  const off=document.createElement('canvas');off.width=W;off.height=H
- const held=[c,view,narrow,inset]
+ const held=[c,view,narrow,inset],flown=route
  try{
   c=off.getContext('2d')
   if(!c?.ellipse)return null
+  // The sender's preview has no flight behind it. Lend the scene a finished one.
+  if(!flown)route={back:null,solo:false,n:3,passes:[],q:null,haul:[0,0]}
   // The reunion, settled: both on the dock, all three lanterns on their hooks.
   view={x:22,y:34,w:480,h:320};narrow=false;inset=false
   c.setTransform(W/view.w,0,0,H/view.h,-view.x*W/view.w,-view.y*H/view.h);c.imageSmoothingEnabled=false
   c.save();landing(41,true,0,null);c.restore()
   return off
  }catch{return null}
- finally{[c,view,narrow,inset]=held}
+ finally{[c,view,narrow,inset]=held;route=flown}
 }
 function keepsakeLines(k,text,width){
  const out=[]
@@ -31150,6 +31137,8 @@ async function keepsakePrint(){
   k.beginPath();k.moveTo(x,y+22);k.lineTo(x+14,y);k.lineTo(x+38,y);k.lineTo(x+24,y+22);k.closePath();k.fill()
  }
  const top=74,sw=W-M*2,sh=round(sw*2/3)
+ // Wait for the painting of their place, two seconds at most.
+ for(let i=0;i<20&&!plate(d.place);i++)await new Promise(done=>setTimeout(done,100))
  const shot=keepsakeScene(sw,sh)
  k.save();k.beginPath();k.roundRect?.(M,top,sw,sh,20);if(!k.roundRect)k.rect(M,top,sw,sh);k.clip()
  if(shot){k.imageSmoothingEnabled=false;k.drawImage(shot,M,top)}else{k.fillStyle='#35275f';k.fillRect(M,top,sw,sh)}
@@ -31212,7 +31201,9 @@ async function keepsakePrint(){
   k.fillStyle='#ffcf5c';k.strokeStyle='#8a2c3f';k.lineWidth=3
   k.beginPath();k.arc(M+30,cy,21,0,7);k.fill();k.stroke()
   k.fillStyle='#6d1f33';k.font='700 24px '+sans;k.textAlign='center';k.fillText(String(i+1),M+30,cy+8.5);k.textAlign='left'
-  const words=m.body.trim().replace(/\s+/g,' '),name=stopName(i)
+  const words=m.body.trim().replace(/\s+/g,' ')
+  // A draft can reach here before every memory has its game.
+  let name='';try{name=stopName(i)||''}catch{}
   const fit=(text,font,width)=>{k.font=font;if(k.measureText(text).width<=width)return text;let s=text;while(s.length>2&&k.measureText(s+'…').width>width)s=s.slice(0,-1);return s.trimEnd()+'…'}
   const wide=sw-84
   if(name&&name!==words){
@@ -31224,7 +31215,7 @@ async function keepsakePrint(){
  k.fillText('playyourstory.org',W/2,H-44)
  return page
 }
-async function makeKeepsake(){
+async function makeKeepsake(preview){
  const out=$('keep-out'),go=$('keep-go')
  if(!out||!go||go.disabled)return
  go.disabled=true;out.textContent='Painting your keepsake…'
@@ -31237,6 +31228,10 @@ async function makeKeepsake(){
   const name='For-'+(d.to.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'')||'you')+'.png'
   let file=null,share=false
   try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})}catch{}
+  if(preview){
+   out.innerHTML='<img class="keep-print" alt="The picture '+esc(d.to.trim()||'they')+' can save: the two of you under the lit lanterns, with your letter" src="'+keepsakeUrl+'"><p class="muted">They can save this after the last game. It carries the date they open it and prints as a 4 × 6 photo.</p>'
+   go.hidden=true;return
+  }
   out.innerHTML='<img class="keep-print" alt="Your keepsake: the two of you under the lit lanterns, with the letter from '+esc(d.from)+'" src="'+keepsakeUrl+'"><div class="keep-actions">'+
    (share?btn('Save to photos',()=>navigator.share({files:[file]}).catch(()=>{}),'hot'):'')+
    '<a class="keep-save'+(share?' quiet':'')+'" href="'+keepsakeUrl+'" download="'+esc(name)+'">'+(share?'Download':'Save the picture')+'</a></div>'+
@@ -31244,9 +31239,14 @@ async function makeKeepsake(){
   go.hidden=true
  }catch{out.textContent='The picture couldn’t be made on this device. A screenshot of your letter works too.';go.disabled=false}
 }
+// One stylesheet for the keepsake, on the letter page and on the sender's review.
+// A function, not a constant: a gift can start before this part of the file has run.
+function keepStyle(){
+ return '<style>body #lantern :is(.flight,.itinerary-check) .keep{display:grid;gap:10px;border-top:1px dashed #d9bfa2;padding-top:14px;min-width:0}body #lantern :is(.flight,.itinerary-check) .keep-go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 12px;border-radius:14px;border:1.5px solid #e5c6ac;background:#fff3dc;color:#4a2036;min-height:68px;box-shadow:0 2px 0 #e9cfae}body #lantern :is(.flight,.itinerary-check) .keep-go[hidden]{display:none}body #lantern :is(.flight,.itinerary-check) .keep-go strong{display:block;font:700 18px/1.25 Story,Georgia,serif}body #lantern :is(.flight,.itinerary-check) .keep-go small{display:block;font:14px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px;text-transform:none;letter-spacing:0}body #lantern :is(.flight,.itinerary-check) .keep-thumb{display:block;width:40px;height:56px;border-radius:4px;background:linear-gradient(#34265f 0 44%,#fff8ea 44%);border:2px solid #fff;box-shadow:0 0 0 1px #d9bfa2,0 2px 5px #5a2a3a33;transform:rotate(-5deg);position:relative}body #lantern :is(.flight,.itinerary-check) .keep-thumb::after{content:"";position:absolute;left:50%;top:14%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd66b;box-shadow:-11px 3px 0 #ffd66b,11px 3px 0 #ffd66b,0 0 8px 2px #ffd66b99}body #lantern :is(.flight,.itinerary-check) .keep-print{display:block;width:min(100%,280px);height:auto;margin:2px auto 0;border-radius:6px;box-shadow:0 0 0 1px #e3c9a8,0 8px 22px #5a2a3a2e;-webkit-touch-callout:default;user-select:auto}body #lantern :is(.flight,.itinerary-check) .keep-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}body #lantern :is(.flight,.itinerary-check) .keep-save{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:#b3243f;color:#fff;font:700 15px/1 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 #7c1730}body #lantern :is(.flight,.itinerary-check) .keep-save.quiet{background:none;color:#6f4051;box-shadow:none;padding:10px 6px}body #lantern :is(.flight,.itinerary-check) .keep p.muted{margin:0;text-align:center;font:14px/1.4 DM,system-ui,sans-serif;color:#7a5364}body #lantern :is(.flight,.itinerary-check) .keep-file{justify-self:center;font:600 14px/1.3 DM,system-ui,sans-serif;color:#6f4051;padding:8px 6px;min-height:44px}@media(prefers-reduced-motion:no-preference){body #lantern .flight.first-read :is(.souvenir,.keep,.album,.make-one){animation:lfAfter .8s 2.4s both ease-out}body #lantern .flight.first-read .stack.cap>.row.spread{animation:lfAfter .8s 3s both ease-out}@keyframes lfAfter{from{opacity:0;transform:translateY(8px)}}}body #lantern :is(.flight,.itinerary-check) .keep #lf-export{text-align:center;font:14px/1.4 DM,system-ui,sans-serif}body #lantern :is(.flight,.itinerary-check) .keep #lf-export:empty{display:none}</style>'
+}
 function keepsakeCard(){
  return '<section class="keep" aria-labelledby="lf-keep"><h3 class="label" id="lf-keep">Yours to keep</h3>'+
-  btn('<span class="keep-thumb" aria-hidden="true"></span><span><strong>Save this night as a picture</strong><small>Your letter and the lights you brought home.</small></span>',makeKeepsake,'keep-go','id="lf-keep-go"')+
+  btn('<span class="keep-thumb" aria-hidden="true"></span><span><strong>Save this night as a picture</strong><small>Your letter and the lights you brought home.</small></span>',()=>makeKeepsake(false),'keep-go','id="lf-keep-go"')+
   '<div id="lf-keep-out" role="status" style="display:grid;gap:10px"></div>'+
   (packed?'':btn('Save the whole gift to play offline',()=>exportFile(d),'bare keep-file')+'<span class="muted" id="lf-export" role="status"></span>')+'</section>'
 }
@@ -31275,7 +31275,7 @@ function readLetter(){
  const back=mark?.index??-1
  const links='<div class="lamp-links">'+d.stops.map((_,i)=>
   '<button type="button" hidden aria-label="Open memory '+(i+1)+' · '+esc(stopName(i))+'" title="'+esc(stopName(i))+'" aria-controls="lf-memory-'+i+'"></button>').join('')+'</div>'
- shell(titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album+invite,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
+ shell(keepStyle()+titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album+invite,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
  const live='.enter:not(.departed) .letterview '
  // First reading only: the letter arrives alone, and the rest follows.
  if(!mark)root.querySelector?.('.enter:not(.departed) .letterview')?.classList?.add('first-read')
