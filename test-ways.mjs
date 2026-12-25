@@ -27,9 +27,26 @@ for(const [from] of ways)for(const [to] of ways){
  made++
 }
 assert(made>=15)
-// A keepsake drawn for one memory stays with the games that can show it.
-const keepsake={...base,item:'memento',illustration:{...base.illustration,icon:{source:'the cup',rows:Array(12).fill('............')}}}
-assert.deepEqual(playAs(keepsake).map(w=>w[0]),['catch','aim','find','repair','claw']);assert.equal(playAs(keepsake,'ski'),null)
+// A keepsake drawn for one memory can be the object of every one of them.
+const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
+const keepsake={...base,item:'memento',name:'Paper lantern',illustration:{...base.illustration,icon:{source:'the fog',rows}}}
+assert.equal(playAs(keepsake).length,15)
+for(const [to] of ways){
+ const plan=playAs(keepsake,to)
+ assert(app.validStory(plan,plan.id),'A drawn keepsake can be played as '+to)
+ const g=app.storyGame({id:plan.id,fixed:true,body:memory,plan}),h=g.build(app.gameAPI({}))
+ assert(h.state&&g.directed,to+' with a keepsake is a real game')
+ h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
+}
+assert(!app.validStory({...keepsake,mode:'catalog',play:null},keepsake.id),'An older catalog game has no place for it')
+// A second object drawn for the memory joins the things the game scatters.
+const extra={...base,illustration:{...base.illustration,icon:{source:'the fog',rows}}}
+const things=plan=>app.storyGame({id:plan.id,fixed:true,body:memory,plan}).kit.bits.map(b=>b.item)
+assert.deepEqual(things(extra),['icon']);assert.deepEqual(things(base),[]);assert.deepEqual(things(keepsake),[])
+for(const to of ['find','catch','match','fish']){
+ const plan=playAs(extra,to),h=app.storyGame({id:plan.id,fixed:true,body:memory,plan}).build(app.gameAPI({}))
+ h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
+}
 // One event games have one way to be played.
 for(const mode of ['journey','vigil','mishap','kitchen','recover','share','guard','sequence'])assert.deepEqual(playAs({...base,mode}),[])
 assert.deepEqual(playAs({...base,mode:'catalog',challenge:{...base.challenge,twist:'reels'}}),[]);assert.equal(playAs(base,'chess'),null)
@@ -48,4 +65,4 @@ let at=0;for(const line of [...told.lines,told.last]){const next=plain(long).ind
 // Trips and quiet nights already speak in the sender's words.
 const road={...base,id:8,mode:'journey',journey:{travel:'run',destination:'The corner',beats:['Out the door','Through puddles','Around the corner'],pursuer:null}}
 assert.equal(app.storyGame({id:8,fixed:true,body:memory,plan:road}).tale??null,null)
-console.log('Fifteen ways to play keep the words and props, and the tale stays in the sender’s own order.')
+console.log('Fifteen ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
