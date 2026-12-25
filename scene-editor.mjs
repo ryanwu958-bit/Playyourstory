@@ -335,7 +335,13 @@ export function createDesigner(){
     }
     fix.onclick=()=>{
      if(!isCurrent())return
-     if(!icon()&&sheet.hidden){rows=blank.slice();undo.length=0;told2.textContent='Draw your '+plan.name+'. The game keeps its own picture until yours is ready.'}
+     if(!icon()&&sheet.hidden){
+      // Start from the library picture when it can be read back, so there is
+      // something to change instead of an empty page.
+      const first=show(copy)?.sketch?.()
+      rows=(first||blank).slice();undo.length=0
+      told2.textContent=first?'Here’s a start. Change any square, and it goes into the game.':'Draw your '+plan.name+'. The game keeps its own picture until yours is ready.'
+     }
      sheet.hidden=!sheet.hidden;if(!sheet.hidden)paint(grid,288,true)
      refresh()
     }
@@ -406,6 +412,32 @@ export function createDesigner(){
     opt.value=value;opt.selected=value===plan.color
    }
    color.onchange=()=>{copy.color=color.value;peek(copy)}
+   // Where and when it happened. The sender was there and the designer
+   // only guessed, so the place, the hour, the weather and the picture of
+   // the object are theirs to set. Nothing here needs a new design.
+   const pick=(caption,options,read,write)=>{
+    const el=add('select',add('label',details,caption))
+    for(const [value,title] of options){const opt=add('option',el,title);opt.value=value;opt.selected=value===read()}
+    el.onchange=()=>{
+     const before=read();write(el.value)
+     const next=show(copy)
+     if(!next){write(before);el.value=before;status.textContent='That one doesn’t suit this game. Try another.';return}
+     goal.textContent=next.goal;peek(copy);status.textContent='';event('setting_changed')
+    }
+   }
+   const said=word=>word[0].toUpperCase()+word.slice(1)
+   if(plan.illustration&&plan.mode!=='vigil'){
+    const places={original:'The game’s own place',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
+     readingroom:'Reading room',snowfield:'Snowy field',parkway:'Park path',court:'Sports court',sky:'Up in the sky',city:'City street',platform:'Train platform',station:'Train station',fair:'Funfair',blossom:'Blossom trees',brook:'Brook',
+     skyline:'City skyline',seaside:'Seaside town',coast:'Coast road',arcade:'Arcade',paris:'Paris',singapore:'Singapore'}
+    pick('Setting',card.limits.scene.enum.map(v=>[v,places[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.scene,v=>{copy.scene=v})
+    pick('Time of day',[['natural','Daylight'],['dawn','Dawn'],['noon','Noon'],['dusk','Dusk'],['night','Night']],()=>copy.illustration.light,v=>{copy.illustration={...copy.illustration,light:v}})
+    pick('Weather',[['clear','Clear'],['rain','Rain'],['snow','Snow'],['fog','Fog'],['leaves','Falling leaves'],['petals','Petals'],['stars','Starry sky']],()=>copy.illustration.sky,v=>{copy.illustration={...copy.illustration,sky:v}})
+   }
+   if(plan.item!=='memento'&&!plan.sequence&&!plan.kitchen){
+    const names={icecream:'Ice cream',paperplane:'Paper plane',hotdog:'Hot dog',boba:'Bubble tea',controller:'Game controller',pine:'Pine tree',skate:'Ice skate',bun:'Steamed bun',bike:'Bicycle',fries:'French fries'}
+    pick('Object picture',[...new Set(card.limits.item.enum)].filter(v=>v!=='memento').map(v=>[v,names[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.item,v=>{copy.item=v})
+   }
    const legacy=plan.challenge&&plan.mode==='catalog'&&!plan.play
    const timing=plan.challenge&&plan.mode!=='vigil'&&plan.mode!=='sequence'&&(!legacy||['reels','grill'].includes(plan.challenge.twist))
    if(timing){

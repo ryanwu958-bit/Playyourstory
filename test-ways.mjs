@@ -47,6 +47,18 @@ for(const to of ['find','catch','match','fish']){
  const plan=playAs(extra,to),h=app.storyGame({id:plan.id,fixed:true,body:memory,plan}).build(app.gameAPI({}))
  h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
 }
+// The sender may set the place, the hour, the weather and the picture. Every
+// choice the editor offers is a valid plan that still draws.
+const {storySchema}=await import('./scene-design.mjs')
+const limits=storySchema(true,true).properties,draws=plan=>{
+ assert(app.validStory(plan,plan.id),JSON.stringify([plan.scene,plan.item,plan.illustration.light,plan.illustration.sky]))
+ const h=app.storyGame({id:plan.id,fixed:true,body:memory,plan}).build(app.gameAPI({}))
+ h.tap(300,200);for(let t=0;t<3;t+=1/10){app.frame(t);h.draw(t,1/10);assert.equal(depth,0)}
+}
+assert(limits.scene.enum.length>50&&limits.illustration.properties.sky.enum.includes('fog'))
+for(const scene of limits.scene.enum)draws({...base,scene})
+for(const light of limits.illustration.properties.light.enum)for(const sky of limits.illustration.properties.sky.enum)draws({...playAs(base,'ski'),illustration:{...base.illustration,light,sky}})
+for(const item of new Set(limits.item.enum))if(item!=='memento')draws({...playAs(base,'match'),item})
 // One event games have one way to be played.
 for(const mode of ['journey','vigil','mishap','kitchen','recover','share','guard','sequence'])assert.deepEqual(playAs({...base,mode}),[])
 assert.deepEqual(playAs({...base,mode:'catalog',challenge:{...base.challenge,twist:'reels'}}),[]);assert.equal(playAs(base,'chess'),null)

@@ -141,7 +141,30 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),limits:storySchema().properties,accept(){
+   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
+   // A first sketch for a sender who wants to draw the object themselves: the
+   // library picture, read back as twelve rows of the sixteen inks.
+   sketch(){
+    try{
+     const page=document.createElement('canvas');page.width=page.height=96
+     const ink=page.getContext('2d',{willReadFrequently:true}),keep=c
+     c=ink;try{g.kit.prop(48,48,94)}finally{c=keep}
+     const px=ink.getImageData(0,0,96,96).data,inks=colors16.slice(1).map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)))
+     // Each square takes the ink most of its pixels are closest to.
+     const rows=Array.from({length:12},(_,j)=>Array.from({length:12},(_,i)=>{
+      const votes=Array(15).fill(0);let n=0
+      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+       const o=((j*8+y)*96+i*8+x)*4;if(px[o+3]<141)continue
+       let best=0,gap=Infinity
+       inks.forEach((q,k)=>{const e=(q[0]-px[o])**2+(q[1]-px[o+1])**2+(q[2]-px[o+2])**2;if(e<gap){gap=e;best=k}})
+       votes[best]++;n++
+      }
+      return n<30?'.':(votes.indexOf(Math.max(...votes))+1).toString(16).toUpperCase()
+     }).join(''))
+     const used=rows.join('').replaceAll('.','')
+     return used.length<18||used.length>126||new Set(used).size<3?null:rows
+    }catch{return null}
+   },limits:storySchema().properties,accept(){
     if(!canDesign())return
     ranking=null;untouched=false;offer=false
     pick={id:plan.id,title:g.title,plan}
@@ -385,6 +408,8 @@ const stages = new Set(['visit','trial','trial_win','editor','first_stop','three
   'way_changed',
   // The sender asked for another drawing of an object, or drew on it.
   'icon_redrawn','icon_drawn',
+  // The sender changed the place, hour, weather or object picture.
+  'setting_changed',
   // Why a design ended without a game.
   'fall_daily','fall_visitor','fall_busy','fall_timeout','fall_provider','fall_error','fall_invalid','fall_network',
   // Which kind of link brought a visit (src_) and a checkout click (buy_). Never an address.
@@ -665,7 +690,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','way_changed','icon_redrawn','icon_drawn','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')
