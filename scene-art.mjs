@@ -2637,7 +2637,10 @@ function illustratedBeat(t,finish){
  }
  // The playable layer receives the finished art. See scene-play.mjs.
  const roadFor=step=>composeScene(g,{...m,plan:{...p,mode:'journey',item:step.item,color:step.color,name:step.name,sequence:null,challenge:{...p.challenge,rounds:3,twist:'trail'},journey:{travel:['station','platform','trainhall'].includes(p.scene)?'run':'walk',destination:place,beats:[trimLabel(step.name,18),place,trimLabel(step.action,22)],pursuer:null}}})?.kit?.road
- const kit={roadFor,g,p,i,prop,name,place,bits,arrangement,thief,petTint,petName,animal,fur:furColor}
+ // An object drawn for this memory is one of its things too, so the games
+ // that scatter, hide or reward the memory's things can use it.
+ const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
+ const kit={roadFor,g,p,i,prop,name,place,bits:[...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.

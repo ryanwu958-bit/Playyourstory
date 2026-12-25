@@ -141,7 +141,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,limits:storySchema().properties,accept(){
+   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),limits:storySchema().properties,accept(){
     if(!canDesign())return
     ranking=null;untouched=false;offer=false
     pick={id:plan.id,title:g.title,plan}
@@ -383,6 +383,8 @@ const stages = new Set(['visit','trial','trial_win','editor','first_stop','three
   'review_screen','preview','checkout_click','scene_request','scene_accepted','scene_ready','scene_detail','scene_fallback','fit_yes','fit_almost','fit_no','paint_ready','paint_kept',
   // The sender switched the designed game to another way of playing it.
   'way_changed',
+  // The sender asked for another drawing of an object, or drew on it.
+  'icon_redrawn','icon_drawn',
   // Why a design ended without a game.
   'fall_daily','fall_visitor','fall_busy','fall_timeout','fall_provider','fall_error','fall_invalid','fall_network',
   // Which kind of link brought a visit (src_) and a checkout click (buy_). Never an address.
@@ -663,7 +665,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','way_changed','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['scene_request','way_changed','icon_redrawn','icon_drawn','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')

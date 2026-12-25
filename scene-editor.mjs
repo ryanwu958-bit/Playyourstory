@@ -8,9 +8,8 @@ export function playAs(plan,kind){
   stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat'}
  const now=plan?.mode==='catalog'?plan.play:plan?.mode
  if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
- const open=k=>plan.item!=='memento'||plain.includes(k)
- if(!kind)return [...plain,...arcade].filter(open).map(k=>[k,titles[k],k===now])
- if(!Object.hasOwn(titles,kind)||!open(kind))return null
+ if(!kind)return [...plain,...arcade].map(k=>[k,titles[k],k===now])
+ if(!Object.hasOwn(titles,kind))return null
  return arcade.includes(kind)?{...plan,mode:'catalog',play:kind}:{...plan,mode:kind,play:null}
 }
 // Storefront-only adapter. No processor calls or associated UI in a gift.
@@ -256,6 +255,115 @@ export function createDesigner(){
     add('small',editor,told.length>1?'Your words appear as they play:':'Your words open the game:','scene-told')
     const path=add('ol',editor,'','scene-journey')
     for(const line of told)add('li',path,line).dir='auto'
+   }
+   // An object drawn for this memory. Only the sender can say whether it
+   // looks like the thing, so they see it, can ask for another drawing, and
+   // can fix it or draw their own, one square at a time.
+   const blank=Array(12).fill('............')
+   const mine=p=>({...p,item:'memento',illustration:{...p.illustration,icon:{source:String(p.name).slice(0,32),rows:blank}}})
+   const art=plan.illustration?.icon
+   if(card.inks&&plan.illustration&&(art||show(mine(plan)))){
+    const original={item:plan.item,illustration:plan.illustration}
+    const box=add('div',editor,'','scene-drawn')
+    const pad=add('canvas',box);pad.width=pad.height=96;pad.setAttribute('role','img')
+    const side=add('div',box)
+    const title=add('strong',side,''),label=add('span',side,'');label.dir='auto'
+    const tools=add('div',side,'','scene-drawn-tools')
+    const again=add('button',tools,'Redraw','bare');again.type='button'
+    const fix=add('button',tools,'','bare');fix.type='button'
+    const told2=add('small',side,'');told2.setAttribute('aria-live','polite')
+    const sheet=add('div',editor,'','scene-pixels');sheet.hidden=true
+    const grid=add('canvas',sheet);grid.width=grid.height=288;grid.setAttribute('role','img');grid.setAttribute('aria-label','Drawing grid, twelve by twelve squares')
+    const pots=add('div',sheet,'','scene-pots')
+    const acts=add('div',sheet,'','scene-drawn-tools')
+    const undoButton=add('button',acts,'Undo','bare'),wipe=add('button',acts,'Clear','bare'),back=add('button',acts,'Use the original','bare'),done=add('button',acts,'Done','green')
+    for(const b of [undoButton,wipe,back,done])b.type='button'
+    let rows=(art?.rows||blank).slice(),pen='1',down=false,drawing=false
+    const undo=[],icon=()=>copy.illustration?.icon
+    const paint=(target,size,lines)=>{
+     const ink=target.getContext('2d'),u=size/12;ink.clearRect(0,0,size,size)
+     if(lines){ink.fillStyle='#fffaf0';ink.fillRect(0,0,size,size);ink.fillStyle='#f1e2cf';for(let j=0;j<12;j++)for(let i=j%2;i<12;i+=2)ink.fillRect(i*u,j*u,u,u)}
+     rows.forEach((row,j)=>Array.from(row).forEach((k,i)=>{if(k!=='.'&&k!=='0'){ink.fillStyle=card.inks[parseInt(k,16)];ink.fillRect(i*u,j*u,u,u)}}))
+    }
+    const refresh=()=>{
+     const has=!!icon()
+     paint(pad,96);pad.hidden=!has;if(has)pad.setAttribute('aria-label','Pixel drawing of '+icon().source)
+     title.textContent=has?copy.item==='memento'&&original.item!=='memento'?'Your own drawing':'Drawn for this memory':'Not quite your '+plan.name+'?'
+     label.textContent=has?icon().source:'';label.hidden=!has
+     fix.textContent=sheet.hidden?has?'Touch it up':'Draw it yourself':'Close'
+     // A redraw quotes the memory's own spelling of the object.
+     const at=has?source.toLowerCase().indexOf(icon().source.toLowerCase()):-1
+     again.hidden=at<0||icon().source.length>32||copy.item!==original.item
+     again.dataset.phrase=at<0?'':source.slice(at,at+icon().source.length)
+     back.hidden=copy.item===original.item
+     undoButton.disabled=!undo.length
+    }
+    // The picture reaches the game only when it can be read as a drawing.
+    const settle=()=>{
+     const ink=rows.join('').replace(/[.0]/g,'')
+     const why=ink.length<18?'Keep going. It needs a little more.':ink.length>126?'Leave some empty squares around it.':new Set(ink).size<3?'Use at least three colours so it reads well.':''
+     if(why){told2.textContent=why;return false}
+     // A first drawing of their own takes the place of the library picture.
+     const from=icon()?copy:mine(copy)
+     const next={...from,illustration:{...from.illustration,icon:{source:from.illustration.icon.source,rows:rows.slice()}}},seen=show(next)
+     if(!seen){told2.textContent='That drawing can’t be used. Undo the last change.';return false}
+     copy.item=next.item;copy.illustration=next.illustration;peek(copy)
+     told2.textContent=seen.drawn===false?'Join it up into one shape and it will show in the game.':'Saved to the game.'
+     return true
+    }
+    const dab=e=>{
+     const r=grid.getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*12),j=Math.floor((e.clientY-r.top)/r.height*12)
+     if(i<0||i>11||j<0||j>11||rows[j][i]===pen)return
+     rows[j]=rows[j].slice(0,i)+pen+rows[j].slice(i+1);paint(grid,288,true);paint(pad,96)
+    }
+    grid.onpointerdown=e=>{if(!isCurrent())return;e.preventDefault();try{grid.setPointerCapture(e.pointerId)}catch{}undo.push(rows.slice());if(undo.length>40)undo.shift();down=true;dab(e)}
+    grid.onpointermove=e=>{if(down)dab(e)}
+    grid.onpointerup=grid.onpointercancel=()=>{if(down){down=false;if(settle())event('icon_drawn');refresh()}}
+    card.inks.forEach((color,k)=>{
+     const pot=add('button',pots,'',k?'':'scene-rubber');pot.type='button';pot.style.background=color||'';pot.setAttribute('aria-label',k?'Colour '+k:'Eraser')
+     pot.setAttribute('aria-pressed',String(k===1))
+     pot.onclick=()=>{pen=k?k.toString(16).toUpperCase():'.';for(const other of pots.children)other.setAttribute('aria-pressed',String(other===pot))}
+    })
+    undoButton.onclick=()=>{if(!undo.length)return;rows=undo.pop();paint(grid,288,true);settle();refresh()}
+    wipe.onclick=()=>{undo.push(rows.slice());rows=blank.slice();paint(grid,288,true);told2.textContent='A clean page. The game keeps the last picture until you draw a new one.';refresh()}
+    done.onclick=()=>{sheet.hidden=true;refresh();fix.focus()}
+    back.onclick=()=>{
+     const next={...copy,item:original.item,illustration:original.illustration}
+     if(!show(next))return
+     copy.item=next.item;copy.illustration=next.illustration;rows=(icon()?.rows||blank).slice();undo.length=0
+     sheet.hidden=true;told2.textContent='';peek(copy);refresh();fix.focus()
+    }
+    fix.onclick=()=>{
+     if(!isCurrent())return
+     if(!icon()&&sheet.hidden){rows=blank.slice();undo.length=0;told2.textContent='Draw your '+plan.name+'. The game keeps its own picture until yours is ready.'}
+     sheet.hidden=!sheet.hidden;if(!sheet.hidden)paint(grid,288,true)
+     refresh()
+    }
+    again.onclick=async()=>{
+     const phrase=again.dataset.phrase
+     if(drawing||flight||!isCurrent()||!phrase)return
+     drawing=true;again.disabled=true;told2.textContent='Drawing it again…'
+     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),30000)
+     try{
+      const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+       body:JSON.stringify({consent:true,action:'draw',memory:source.trim(),focus:phrase,last:icon().rows})})
+      if(!isCurrent()||!box.isConnected)return
+      if(!response.ok){
+       const info=await response.json().catch(()=>null)
+       told2.textContent=info?.reason==='daily'?'Today’s drawings are all used. This one still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':'That didn’t work this time. The first drawing is still here.'
+       return
+      }
+      const fresh=(await response.json())?.icon?.rows
+      const next={...copy,illustration:{...copy.illustration,icon:{source:icon().source,rows:fresh}}}
+      if(!Array.isArray(fresh)||!show(next)){told2.textContent='That didn’t work this time. The first drawing is still here.';return}
+      undo.push(rows.slice());copy.illustration=next.illustration;rows=fresh.slice();peek(copy);event('icon_redrawn')
+      if(!sheet.hidden)paint(grid,288,true)
+      told2.textContent='Here’s another try. Redraw again, or touch it up yourself.'
+     }catch{if(box.isConnected)told2.textContent='That didn’t work this time. The first drawing is still here.'}
+     finally{clearTimeout(deadline);drawing=false;again.disabled=false;if(box.isConnected)refresh()}
+    }
+    if(art)told2.textContent='If it doesn’t look right, redraw it or fix it yourself.'
+    refresh()
    }
    // Another way to play the same moment, without a new design.
    const ways=playAs(plan)
@@ -609,8 +717,23 @@ export const designCSS=`
  body #lantern p.turn-hint{display:flex!important;align-items:center;gap:8px;margin:10px 0 0;color:#725161;font:600 13px/1.35 DM,system-ui,sans-serif}
  body #lantern p.turn-hint:before{content:"";flex:none;width:15px;height:24px;border:2px solid #9a6a7d;border-radius:4px;transform:rotate(-28deg)}
 }
-.scene-studio .scene-way{display:grid;gap:5px}
-.scene-studio .scene-told{display:block;color:#725161;margin:2px 0 -4px}
+body #lantern .scene-studio .scene-way{display:grid;gap:5px}
+body #lantern .scene-studio .scene-drawn{display:flex;gap:12px;align-items:center;padding:10px 12px;border:2px solid #e8cdb9;border-radius:14px;background:#fff8ea}
+body #lantern .scene-studio .scene-drawn canvas{flex:none;width:72px;height:72px;min-width:0;max-width:none;margin:0;image-rendering:pixelated;border:0;border-radius:10px;background:#f6e6d2;box-shadow:none}
+body #lantern .scene-studio .scene-drawn canvas[hidden],body #lantern .scene-studio .scene-pixels[hidden],body #lantern .scene-studio .scene-drawn [hidden],body #lantern .scene-studio .scene-pixels [hidden]{display:none}
+body #lantern .scene-studio .scene-drawn>div{display:grid;gap:3px;justify-items:start;min-width:0;flex:1}
+body #lantern .scene-studio .scene-drawn span{font:600 14px/1.3 DM,system-ui,sans-serif;color:#245349;overflow-wrap:anywhere}
+body #lantern .scene-studio .scene-drawn small{color:#725161}
+body #lantern .scene-studio .scene-drawn-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body #lantern .scene-studio .scene-drawn-tools button{margin:2px 0 0;width:auto;min-height:36px;padding:6px 14px;border-radius:999px}
+body #lantern .scene-studio .scene-drawn-tools button.bare{border:2px solid #d9b9a6;background:#fffaf0;color:#3a1f33;text-decoration:none}
+body #lantern .scene-studio .scene-pixels{display:grid;gap:10px;justify-items:start;padding:12px;border:2px solid #e8cdb9;border-radius:14px;background:#fff8ea}
+body #lantern .scene-studio .scene-pixels canvas{width:min(288px,100%);height:auto;aspect-ratio:1;max-width:none;margin:0;image-rendering:pixelated;border:2px solid #3a1f33;border-radius:8px;touch-action:none;cursor:crosshair;box-shadow:none}
+body #lantern .scene-studio .scene-pots{display:flex;flex-wrap:wrap;gap:6px;max-width:300px}
+body #lantern .scene-studio .scene-pots button{width:30px;height:30px;min-height:0;padding:0;margin:0;border:2px solid #3a1f3355;border-radius:8px}
+body #lantern .scene-studio .scene-pots button[aria-pressed=true]{outline:3px solid #19564c;outline-offset:2px}
+body #lantern .scene-studio .scene-pots button.scene-rubber{background:repeating-conic-gradient(#fffaf0 0 25%,#f1e2cf 0 50%) 0 0/14px 14px}
+body #lantern .scene-studio .scene-told{display:block;color:#725161;margin:2px 0 -4px}
 .scene-studio .scene-fit{display:grid;gap:8px;padding:11px 13px;border-radius:12px;background:#fffaf0;border:1px solid #e3c7a4}
 .scene-studio .scene-fit strong{font:700 17px/1.3 Story,Georgia,serif}
 body :is(#lantern,#try-one) .scene-studio .scene-fit button{min-height:42px;padding:7px 14px;border:1px solid #cba58f;border-radius:18px;background:#fffcf6;color:#683148;font:700 14px/1.3 DM,system-ui,sans-serif;box-shadow:none;cursor:pointer}
