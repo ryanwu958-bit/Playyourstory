@@ -31245,7 +31245,8 @@ async function makeKeepsake(preview){
   const keepsakeUrl=makeKeepsake.url=URL.createObjectURL(blob)
   const name='For-'+(d.to.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'')||'you')+'.png'
   let file=null,share=false
-  try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})}catch{}
+  // The share sheet saves to Photos on a phone. On a computer a download is the plain way.
+  try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})&&matchMedia('(pointer:coarse)').matches}catch{}
   if(preview){
    out.innerHTML='<img class="keep-print" alt="The picture '+esc(d.to.trim()||'they')+' can save: the two of you under the lit lanterns, with your letter" src="'+keepsakeUrl+'"><p class="muted">They can save this after the last game. It carries the date they open it and prints as a 4 × 6 photo.</p><div class="keep-actions"><a class="keep-save quiet" href="'+keepsakeUrl+'" download="'+esc(name)+'">Save a copy for yourself</a></div>'
    go.hidden=true;return

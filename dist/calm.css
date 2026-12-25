@@ -105,3 +105,14 @@ body #lantern .scene-mood button{white-space:nowrap}
 /* Four things to know about giving it */
 @media(min-width:1040px){.handover-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,2.4vw,36px)}}
 @media(min-width:620px) and (max-width:1039px){.handover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* After a design: the game's name, then one decision. The rest is fine-tuning
+   and stays folded until "Edit the details" is opened. */
+body #lantern .scene-draft{display:flex;flex-direction:column;gap:12px}
+body #lantern .scene-draft>*{order:4}
+body #lantern .scene-draft>.scene-title{order:1}
+body #lantern .scene-draft>.scene-actions{order:2;margin:0}
+body #lantern .scene-draft>details{order:3}
+body #lantern .scene-draft:not(:has(>details[open]))>:is(.scene-goal,.scene-cues,.scene-drawn,.scene-pixels,label,.scene-fit:not(.scene-picture)){display:none}
+body #lantern .scene-draft>details:not([open])>summary::after{content:"words, drawing, place and time";margin-left:10px;font-weight:400;font-size:13px;color:#8d7480}
+body #lantern .memory-tools button,body #lantern .scene-offer .scene-start{text-decoration:none!important}
