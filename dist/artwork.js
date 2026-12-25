@@ -362,6 +362,42 @@
   requestAnimationFrame(frame)
  }
 
+ // --- a gift has just been paid for: sky lanterns go up over the page ---------
+ // Once per gift, only on the way back from checkout, and never with motion reduced.
+ const released=new Set()
+ function release(panel){
+  if(calm||!/^#return/.test(location.hash)||released.has(location.hash))return
+  released.add(location.hash)
+  const el=document.createElement('canvas'),S=innerWidth>=900?4:3
+  el.setAttribute('aria-hidden','true')
+  el.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none;image-rendering:pixelated'
+  const W=el.width=ceil(innerWidth/S),H=el.height=ceil(innerHeight/S),a=el.getContext('2d')
+  if(!a)return
+  document.body.append(el)
+  const k=plot(a),n=max(14,min(30,round(W/11))),start=performance.now(),life=6.2
+  const lamp=['.KKK.','KAAAK','KAYAK','KAYAK','KAAAK','.KKK.','..F..'],keys={K:'#5a2038',A:'#ffb45a',Y:'#fff3c4',F:'#ff7a3c'}
+  function frame(ms){
+   const t=(ms-start)/1000
+   if(t>life||!el.isConnected){el.remove();return}
+   a.clearRect(0,0,W,H)
+   const fade=cap(t/.4)*cap((life-t)/1.2)
+   for(let i=0;i<n;i++){
+    const u=rnd(i,11),delay=rnd(i,13)*1.6,speed=.5+.5*rnd(i,17),age=t-delay
+    if(age<0)continue
+    const x=round((.04+.92*u)*W+6*sin(age*(.9+rnd(i,19))+i)),y=round(H+8-age*speed*H*.24)
+    if(y<-12)continue
+    const big=rnd(i,23)>.72
+    a.globalAlpha=fade*.14;k.disc(x+2,y+3,big?13:9,'#ff9a3c');a.globalAlpha=fade*.22;k.disc(x+2,y+3,big?7:5,'#ffb45a')
+    a.globalAlpha=fade
+    if(big){k.frame(x-2,y-2,9,11,'#ffb45a','#5a2038');k.box(x+1,y+1,3,5,'#fff3c4');k.box(x,y+9,5,1,'#5a2038');k.dot(x+2,y+10,'#ff7a3c')}
+    else k.art(x,y,lamp,keys)
+    if(floor(t*8+i)%5===0)k.dot(x+2+round(3*sin(i*7+t*3)),y+12+floor(rnd(i,29)*8),'#ffe9a8')
+   }
+   a.globalAlpha=1
+   requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+ }
  // "This is the place they'll light back up": the six worlds wait in the dark
  // and come on one by one the first time they are scrolled into view.
  function worlds(){
@@ -385,9 +421,14 @@
  function begin(){
   dress(document)
   try{new MutationObserver(list=>{for(const m of list){
-   if(m.type==='attributes'){const p=m.target;if(p.classList?.contains('scene-studio')&&p.getAttribute('aria-busy')==='true')workshop(p);continue}
+   if(m.type==='attributes'){
+    const p=m.target
+    if(m.attributeName==='class'){if(p.classList?.contains('gift-ready'))release(p)}
+    else if(p.classList?.contains('scene-studio')&&p.getAttribute('aria-busy')==='true')workshop(p)
+    continue
+   }
    for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches?.('canvas[data-art]'))dress(n.parentNode);else dress(n)}
-  }}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy']})}catch{}
+  }}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy','class']})}catch{}
  }
  if(document.readyState==='loading')addEventListener('DOMContentLoaded',begin);else begin()
 })()
