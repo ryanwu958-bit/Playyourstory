@@ -36,15 +36,13 @@ The occasion pages and the not-found page carry no scripts, so they use still ex
 
 `calm.css` loads last on the storefront and only removes things: pill chips become plain words with a small dot under the chosen one, links lose their underlines until hovered, heading accents stay upright, and hover lifts are off. In the gift editor it hides helper lines that repeat what the controls already say, turns the letter box into a plain text area, and unboxes the "You two" step. It adds no markup and no script, so deleting the one `<link>` in `index.html` restores the earlier look.
 
-After a game is designed, the same file puts the game's name first, then Use this game, then "Edit the details", and keeps the fine-tuning controls (instructions, drawn object, the two lines, the likeness check) folded until that disclosure is opened. It is CSS `order` and `:has()` on `.scene-draft` only; `scene-editor.mjs` is untouched, so a new control added there shows under the fold unless it is given its own rule.
-
 The gift loading, countdown and help screens in `flight.html` sit on `dist/night-lake.webp`, a painted night lake seen from a dock. It lives outside `dist/pixel/` because the tests count the paintings in that folder.
 
 Figures on the landing boards and in the memory cards are smoothed with the same Scale2x pass as the intro (`rounded()` in `pixel-flight.js`), and a won game sends two light rings and a few climbing sparks out from the lit lantern.
 
 ## What they keep
 
-The letter page ends with "Yours to keep". `keepsakePrint()` in `pixel-flight.js` paints one 1200 × 1800 picture (a 4 × 6 print): the reunion scene from `landing()` drawn off screen with all three lanterns lit, the letter, the letter's photo if there is one, the memories and the day it was opened. `makeKeepsake()` shows it and offers the share sheet on phones (Save Image) or a download. It is drawn in the page, so offline copies make it too. A long letter is never cut: the picture goes from 3:2 to 2:1 to a strip, and the memory rows drop to titles, before the type goes below 26 px. Lines never start with closing punctuation, which matters for Chinese and Japanese letters. The recipient can also save the whole gift as an offline file from the same place.
+The letter page ends with "Yours to keep". `keepsakePrint()` in `pixel-flight.js` paints one 1200 × 1800 picture (a 4 × 6 print): the reunion scene from `landing()` drawn off screen with all three lanterns lit, the letter, the letter's photo if there is one, the memories and the day it was opened. `makeKeepsake()` shows it and offers the share sheet on phones (Save Image) or a download. It is drawn in the page, so offline copies make it too. The recipient can also save the whole gift as an offline file from the same place.
 
 - The same picture is shown to the sender on Check and send once the gift is complete ("What they keep"), from their draft. The preview lends the scene a finished route, because the editor has none.
 - `keepsake()` is already the name of the charm painter in the player. The picture's functions are `keepsakeScene`, `keepsakeLines`, `keepsakePrint`, `makeKeepsake`, `keepsakeCard` and `keepStyle`. None of them uses a top-level `const` or `let`, because a gift can start before the end of the file has run.
@@ -84,7 +82,7 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 
 ## Playable templates
 
-`scene-play.mjs` holds every game a memory can become: 32 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The eighteen newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
+`scene-play.mjs` holds every game a memory can become: 33 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The nineteen newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row, sneak) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
 
 ## How hard the games are
 
@@ -98,13 +96,13 @@ The first try is the real game. Three rules in the shared run keep it that way:
 
 `maze` is for being lost: a tap or swipe chooses a way and the two of them run to the next turning, fog hides unwalked ground from the second wave, and an arrow points to what they are looking for. `playableDraft` sends "we got lost" there when the design chose an older catalog puzzle. `rally` is for anything sent back and forth (tennis, badminton, catch): every return in a row is worth more, the other one never misses, it curves from the second wave and there are two in the third. `glide` is for being in the air: a tap lifts, letting go sinks, and the gaps move and the wind pushes in the later waves.
 
-`snap` is for taking pictures: slide the frame over things that will not sit still, shoot when one sparkles, and each wave has only so many frames. `trace` is for one careful line (a constellation, a signature, icing): drag from the glowing star through each in turn, and drifting off the dotted line breaks it. `dance` is for dancing: arrows reach a ring on the beat, a swipe that way makes the two of them dance it, and a hand means hold still. `row` is for a boat with two oars: left, right, left, right keeps it moving, strokes too close together only splash, and two on one side drift it round the rocks.
+`snap` is for taking pictures: slide the frame over things that will not sit still, shoot when one sparkles, and each wave has only so many frames. `trace` is for one careful line (a constellation, a signature, icing): drag from the glowing star through each in turn, and drifting off the dotted line breaks it. `dance` is for dancing: arrows reach a ring on the beat, a swipe that way makes the two of them dance it, and a hand means hold still. `row` is for a boat with two oars: left, right, left, right keeps it moving, strokes too close together only splash, and two on one side drift it round the rocks. `sneak` is for trying not to laugh or not to be caught: hold to let it out while the cat sleeps, let go when its ears go up, and a laugh held in too long bursts out by itself.
 
 Every run also says the moment a star is earned, and the last six seconds of the last wave pay double.
 
 `node tools/playable.cjs` checks that no game strands a player: it prints the seconds to the first point, the longest stretch with none and the points in each wave. It found ledges out of reach in `climb`, which now puts each ledge within one jump of the last.
 
-The older catalog games (a catalog plan with no `play`) run on their own rules, outside the shared run: no waves, no goals and no way to fall short. `scored` in scene-design.mjs sends about seventy of them to the tested game with the same verb (tennis to `rally`, darts to `aim`, a photo to `snap`, ramen to `simmer`), unless the planner verified a rescue, a theft or a share. Hoops, the duet, the umbrella and the hand-built scenes keep their own games. The rest still play the older game until a tested one fits.
+The older catalog games (a catalog plan with no `play`) run on their own rules, outside the shared run: no waves, no goals and no way to fall short. `scored` in scene-design.mjs sends just over a hundred of the 206 to the tested game with the same verb (tennis to `rally`, darts to `aim`, a photo to `snap`, ramen to `simmer`), unless the planner verified a rescue, a theft or a share. Hoops, the duet, the umbrella and the hand-built scenes keep their own games. The rest still play the older game until a tested one fits.
 
 ## The memory in play
 
