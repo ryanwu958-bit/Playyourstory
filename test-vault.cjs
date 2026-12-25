@@ -49,11 +49,30 @@ async function main() {
   const parts=carried.slice(1).split('.')
   for(const n of [5,6,8,9])await assert.rejects(links.decode('j'+[...parts.slice(0,5),...Array(n-4).fill('')].join('.')),'Not '+n+' pictures')
   await assert.rejects(links.decode('j'+[...parts.slice(0,7),'AAAA'].join('.')))
-  await assert.rejects(vault.seal(id,carried+'.'))
+  await assert.rejects(vault.seal(id,carried+'..'))
+  // The small pictures painted for a memory travel as one last part.
+  const dot='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='
+  const cast={of:gift.stops[0].body.trim(),air:'steam',parts:[{role:'main',name:'hot pot',art:dot},{role:'thing',name:'筷子',art:dot},{role:'decor',name:'cat',motion:'cross',art:dot}]}
+  const painted={...staged,stops:staged.stops.map((m,i)=>i?m:{...m,cast})}
+  const withCast=await links.encode(painted)
+  assert.equal(withCast.slice(1).split('.').length,9,'A token, four photos, three stages and the small pictures')
+  const sealedCast=await vault.seal(id,withCast)
+  assert.deepEqual(await links.decode(await vault.open(id,sealedCast.box,sealedCast.key)),painted)
+  // Without a stage the three stage places stay empty.
+  const onlyCast={...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast})}
+  assert.deepEqual(await links.decode(await links.encode(onlyCast)),onlyCast)
+  // Pictures for other words, an unknown part and an oversized picture stay behind.
+  assert.equal(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,of:'Something else'}})}),token)
+  const trimmed=await links.decode(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,way:'catch',air:'lava',parts:[...cast.parts,{role:'boss',name:'x',art:dot},{role:'thing',name:'big',art:dot+'A'.repeat(6000)},{role:'thing',name:'jpeg',art:photos[0]},...Array(12).fill({role:'thing',name:'more',art:dot})]}})}))
+  assert.equal(trimmed.stops[0].cast.parts.length,10);assert.equal(trimmed.stops[0].cast.air,'');assert(trimmed.stops[0].cast.parts.every(part=>['hot pot','筷子','cat','more'].includes(part.name)))
+  // A changed last part is refused whole.
+  const pieces=withCast.split('.'),bad=value=>links.decode([...pieces.slice(0,8),Buffer.from(JSON.stringify(value)).toString('base64url')].join('.'))
+  for(const value of [[0,0],[0,0,0,0],[['fog',[]],0,0],[['',[['m','x','',dot.slice(22)]]],0,0].map((row,i)=>i?row:['',[['q','x','','iVBOR']]]),[['',[['m','','','iVBOR']]],0,0],[['',[['m','x','z','iVBOR']]],0,0],[['',[['m','x','','/9j/AAAA']]],0,0],{}])await assert.rejects(bad(value),JSON.stringify(value).slice(0,60))
+  await assert.rejects(links.decode([...pieces.slice(0,8),''].join('.')))
   // The largest gift still fits the database value it is stored in.
-  const full=await vault.seal(id,'jp'+'X'.repeat(1199966)+'....')
-  assert.equal(full.box.length,1600000);assert(full.box.length<2000000)
-  await assert.rejects(vault.seal(id,'jp'+'X'.repeat(1199967)+'....'))
-  console.log('Passed gift encryption, round trips, painted stages, order binding and invalid input checks.')
+  const full=await vault.seal(id,'jp'+'X'.repeat(1379966)+'....')
+  assert.equal(full.box.length,1840000);assert(full.box.length<2000000)
+  await assert.rejects(vault.seal(id,'jp'+'X'.repeat(1379967)+'....'))
+  console.log('Passed gift encryption, round trips, painted stages and pictures, order binding and invalid input checks.')
 }
 main().catch(error => { console.error(error); process.exitCode=1 })

@@ -1798,6 +1798,34 @@ function paintStage(im,t){
  c.restore()
  return true
 }
+// Pictures painted for one memory: its own things, and the small things that
+// belong around them. Each is a little PNG with a clear background. A picture
+// that has not loaded yet lets the library drawing stand in.
+const castPlates=new Map()
+function castPlate(url){
+ if(typeof url!=='string'||!url.startsWith('data:image/png;base64,')||url.length>24000||typeof Image==='undefined')return null
+ let im=castPlates.get(url)
+ if(!im){
+  if(castPlates.size>90)castPlates.delete(castPlates.keys().next().value)
+  im=new Image();im.decoding='async';im.src=url;castPlates.set(url,im)
+ }
+ return im
+}
+function castProp(im,spare=null){
+ return function(x,y,size,angle=0,time,flip=false){
+  if(!im.complete||!im.naturalWidth){spare?.(x,y,size,angle,time);return}
+  const w=im.naturalWidth,h=im.naturalHeight,s=size*1.14/max(w,h)
+  c.save();c.translate(round(x),round(y));if(angle)c.rotate(angle);if(flip)c.scale(-1,1)
+  c.imageSmoothingEnabled=false;c.drawImage(im,-w*s/2,-h*s/2,w*s,h*s);c.restore()
+ }
+}
+// What was painted belongs to the words it was painted for.
+function castOf(m){
+ const cast=m?.cast
+ if(!cast||cast.of!==String(m.body??'').trim()||!Array.isArray(cast.parts))return null
+ const parts=cast.parts.slice(0,14).map(part=>({role:part?.role,name:String(part?.name??'').slice(0,32),motion:part?.motion,im:castPlate(part?.art)})).filter(part=>part.im)
+ return parts.length||cast.air?{parts,air:typeof cast.air==='string'?cast.air:''}:null
+}
 function composeScene(g,m){
  const p=m?.plan,i=directScene(p)
  if(!g||i==null||p.id!=null&&p.id!==g.id)return g
@@ -1820,7 +1848,10 @@ function composeScene(g,m){
   if(!stamp)return g
   sceneStamps.set(sceneInk,stamp)
  }
- const {prop,animal,symbol}=stamp
+ const {animal,symbol}=stamp
+ // The memory's own object, painted for it, plays in place of the library one.
+ const painted=castOf(m),lead=painted?.parts.find(part=>part.role==='main')
+ const prop=lead?castProp(lead.im,stamp.prop):stamp.prop
  const base='#381b39',milk='#fff6dc',sun='#ffd064',ruby='#e74e65',pool='#43cfc7',plum='#713556'
  const N=cap(round(+p.count||3),1,5),need=claw||find||share?1:repair?N>=4?6:4:N
  const thief=['cat','dog'].includes(actor)?actor:'hand'
@@ -2666,8 +2697,12 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat'].includes(p.mode==='catalog'?p.play:p.mode)
- const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,roadFor,g,p,i,prop,name,place,bits:[...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide'].includes(p.mode==='catalog'?p.play:p.mode)
+ // Painted things come first, so a game that shows a few of the memory's
+ // things shows these before any library picture.
+ const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
+ const cast=painted?{air:painted.air,things:castBits.length,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
+ const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
