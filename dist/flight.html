@@ -38,6 +38,8 @@ body.for-recipient #lantern:has(>.arrival-note){min-height:100vh;min-height:100d
 @keyframes waitHalo{50%{opacity:.5;transform:scale(1.14)}}
 @keyframes waitDot{0%{background:#5a3560;box-shadow:0 0 0 2px #2a1238}22%,100%{background:#ffd98a;box-shadow:0 0 0 2px #2a1238,0 0 14px 4px #ff9a3c99}}
 @media(prefers-reduced-motion:reduce){.wait-lamp *,.wait-dots b{animation:none}.wait-dots b{background:#ffd98a}}
+.wait-lamp.out{display:block;margin:0 auto 14px;width:66px;height:80px;filter:saturate(.2) brightness(.72)}
+.wait-lamp.out .flame,.wait-lamp.out .halo{display:none}
 .sealed-note svg{animation:sealedHop 2.8s cubic-bezier(.3,0,.3,1) infinite}
 @keyframes sealedHop{0%,62%,100%{transform:none}70%{transform:translateY(-7px) rotate(-3deg)}78%{transform:translateY(0) rotate(2deg)}86%{transform:translateY(-3px) rotate(-1deg)}}
 @media(prefers-reduced-motion:reduce){.sealed-note svg{animation:none}}.sealed-note{display:grid;justify-items:center;gap:14px;text-align:center;max-width:520px;padding:34px 26px}.sealed-note h1{margin:0}.sealed-note p{margin:0}.sealed-note .count{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.sealed-note .count span{display:grid;min-width:78px;padding:10px 8px;border-radius:10px;background:#fff4dd;color:#5a2038;font:600 14px/1.3 DM,system-ui,sans-serif}.sealed-note .count b{font:700 32px/1.1 Story,Georgia,serif}.sealed-note .hint{font-size:15px;opacity:.86}.sealed-note button{font:700 16px DM,system-ui,sans-serif;color:#5a2038;background:#ffd77b;border:0;border-radius:22px;padding:12px 22px;min-height:44px;cursor:pointer;box-shadow:0 3px #3f1224}</style></head>
@@ -48,6 +50,8 @@ body.for-recipient #lantern:has(>.arrival-note){min-height:100vh;min-height:100d
 <script src="pixel-flight.js"></script>
 <script>
 window.addEventListener('hashchange',()=>location.reload())
+// The waiting lantern, kept so a flight that needs help can show it unlit.
+const waitLamp=(document.querySelector('.wait-lamp')?.outerHTML||'').replace('class="wait-lamp"','class="wait-lamp out"')
 async function openFlight(){
   const old=location.hash.match(/^#gift=(.+)$/)
   if(old)return FlightLinks.decode(old[1])
@@ -95,7 +99,7 @@ function sealed({opensAt,skew}){
 openFlight().then(gift=>lantern(gift)).catch(error=>{
  if(error.message==='Sealed')return sealed(error)
  const el=document.querySelector('#lantern')
- el.innerHTML='<div class="arrival-note" role="alert"><h1>This flight needs a little help</h1><p></p><a href="./">Visit PlayYourStory</a></div>'
+ el.innerHTML='<div class="arrival-note" role="alert">'+waitLamp+'<h1>This flight needs a little help</h1><p></p><a href="./">Visit PlayYourStory</a></div>'
  const copy={
    'Update browser':'Open this gift in an up-to-date browser or ask the sender for the offline copy.',
    Offline:'We couldn’t reach your gift. Check your connection and reload this page.',

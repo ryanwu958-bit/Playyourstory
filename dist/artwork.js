@@ -250,7 +250,7 @@
    S=w>=900?3:2
    const next=ceil(w/S)
    if(next===W)return
-   W=next;el.width=W;el.height=H;el.style.height=H*S+'px';back=null;last=-1
+   W=next;seat=round(W*(W<260?.3:.36));el.width=W;el.height=H;el.style.height=H*S+'px';back=null;last=-1
   }
   const ridge=(x,seed,base,amp)=>base-amp*(.5+.5*sin(x*.021+seed))-amp*.45*(.5+.5*sin(x*.057+seed*2.3))-amp*.2*sin(x*.13+seed*5)
   const farY=x=>round(ridge(x,1.7,50,15)),midY=x=>round(ridge(x,4.2,60,9)),nearY=x=>round(62+4*sin(x*.03+2)+2*sin(x*.083))
@@ -273,7 +273,7 @@
    for(let i=0;i<W/9;i++){const x=round(rnd(i,3)*W),y=midY(x);if(rnd(i,8)>.3)pine(x,y+1,4+floor(rnd(i,5)*4),'#2a163f')}
    // near ground, the colour of the footer below it
    for(let x=0;x<W;x++){const y=nearY(x);p.box(x,y,1,H-y,NIGHT);p.dot(x,y,'#3a1c46')}
-   for(let i=0;i<W/14;i++){const x=round(rnd(i,21)*W),y=nearY(x);pine(x,y+1,6+floor(rnd(i,25)*6),'#1f0e28')}
+   for(let i=0;i<W/14;i++){const x=round(rnd(i,21)*W),y=nearY(x);if(abs(x-seat)>12)pine(x,y+1,6+floor(rnd(i,25)*6),'#1f0e28')}
    return e
   }
   const houses=()=>{
@@ -281,7 +281,7 @@
    for(let i=0;i<n;i++){const x=round((i+.5+(rnd(i,41)-.5)*.6)*W/n);out.push({x,y:midY(x+4)+2,w:9+floor(rnd(i,44)*4),tall:rnd(i,47)>.6})}
    return out
   }
-  let town=[]
+  let town=[],seat=0
   const snowy=document.documentElement.dataset.season==='christmas'
   function paint(t){
    back??=(town=houses(),still_layer())
@@ -332,6 +332,13 @@
     if(lit){k.dot(x,y,'#fff3c4');k.dot(x,y+1,f>.5?'#fff3c4':'#ffd98a')
      a.globalAlpha=.1+.05*f;k.disc(x,y+1,6,'#ff9a3c');a.globalAlpha=.16+.07*f;k.disc(x,y+1,3.6,'#ffae52');a.globalAlpha=1
      k.box(x-1,y-1,3,4,'#ffb45a');k.dot(x,y,'#fff3c4');k.dot(x,y+1,f>.5?'#fff3c4':'#ffd98a')}
+   }
+   // two people and a cat on a bench, with a lantern of their own to see by
+   {
+    const by=nearY(seat)-8,lx=seat+11,lit=woke>.5,f=motion?.5+.5*sin(t*2.1+1):.8
+    k.box(lx,by-4,1,13,'#150919');k.box(lx-1,by-8,3,1,'#150919');k.box(lx-1,by-7,3,4,lit?'#ffb45a':'#4a2c58')
+    if(lit){a.globalAlpha=.13+.05*f;k.disc(lx,by-4,12,'#ff9a3c');a.globalAlpha=.2+.06*f;k.disc(lx,by-5,6.5,'#ffae52');a.globalAlpha=1;k.box(lx-1,by-7,3,4,'#ffb45a');k.dot(lx,by-6,'#fff3c4');k.dot(lx,by-5,f>.5?'#fff3c4':'#ffd98a')}
+    k.art(seat-8,by,['..SS...SS......','.SSSW.SSSW.....','.SSSW.SSSW.S.S.','..SS...SS..SSS.','.SSSSSSSSW.SSW.','SSSSSSSSSSSSSS.','BBBBBBBBBBBBBBB','.B...........B.','.B...........B.'],{S:'#150919',W:lit?'#e89a52':'#3a2148',B:lit?'#5a2f3c':'#2a1530'})
    }
    // the page ends in a snowy edge, like every other section
    for(let x=0;x<W;x++){
