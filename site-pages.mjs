@@ -230,7 +230,95 @@ export const pages=[
   ['How is a game made from a memory?','You write what happened. The editor picks the heart of it, chooses a game that fits, and stages it with your characters. You can ask for another design or pick a game by hand.'],
   ['How many games are there?','There are more than 200 built-in games and two dozen playable templates that are redrawn around your memory.'],
   ['Can I see an example first?','Yes. Play a full sample gift on the site, or type one memory on the home page and get a free preview game.'],
-  ['What does it cost?','$PRICE USD plus any tax, once, when you send it. Making and previewing are free.']]}
+  ['What does it cost?','$PRICE USD plus any tax, once, when you send it. Making and previewing are free.']]},
+
+{slug:'gift-for-wife',nav:'For your wife',art:'paris',sample:2,
+ title:'A gift for your wife that took thought · PlayYourStory',
+ description:'Turn three memories from your marriage into a small pixel game starring you both, with a letter she opens at the end. $PRICE to send.',
+ kicker:'A gift for your wife',
+ h1:['A gift for your wife','made from the years you share.'],
+ lede:'Choose three moments from your life together. Each becomes a mini-game with the two of you in it. When she wins the third, your letter opens.',
+ why:['Why it works after years together',[
+  ['She has heard “I love you”','She has not heard which Tuesday you still think about. Three specific memories say more than a card ever does.'],
+  ['You have the material','A first flat, a wrong turn on a road trip, the night a child finally slept. A long marriage is full of scenes worth staging.'],
+  ['It gets you to write the letter','Most people mean to write one and never do. Here the letter is the prize at the end, so it gets written.']]],
+ ideas:['Memories worth choosing','One from the early days, one from the hard middle, one from this year.',[
+  'The day you moved in together, and what broke.',
+  'Something she did that held the family together.',
+  'A holiday that went wrong in a way you still laugh about.',
+  'An ordinary evening you would not trade.',
+  'What you noticed about her the first time you met.']],
+ faqs:[
+  ['Can I include the children or a pet?','The two characters are you and her. You can add a pet companion, and you can mention anyone you like in the memories and the letter.'],
+  ['Will she manage the games?','Yes. They are short and forgiving, and Story only lets her read each memory and go straight on to the letter.'],
+  ['Can it open on our anniversary?','Yes. After you buy, choose the minute it opens. Before then the link shows a countdown.'],
+  ['What does it cost?','Making and previewing are free. Sending it is a one-time $PRICE USD plus any tax.']]},
+
+{slug:'gift-for-husband',nav:'For your husband',art:'a0-1',sample:2,
+ title:'A gift for your husband he has not got already · PlayYourStory',
+ description:'He buys what he wants. Give him what he cannot buy: a little game made from three memories of you two, with your letter at the end. $PRICE.',
+ kicker:'A gift for your husband',
+ h1:['A gift for your husband','that he could not buy himself.'],
+ lede:'Three memories from your marriage become three mini-games with both of you as the characters. He plays them, and then he reads your letter.',
+ why:['Why it works for him',[
+  ['He is hard to shop for','Anything he wanted he already ordered. A game about the two of you is not in any shop.'],
+  ['He gets to play','Three quick games with a score and stars. It is a gift he does something with, on his phone, in five minutes.'],
+  ['The letter says what goes unsaid','After years together the big things get said less often. The last screen is where you say them.']]],
+ ideas:['Memories that make good games','Pick the ones he tells differently from you.',[
+  'The trip where the car, the tent or the map let you down.',
+  'A project around the house that took three times as long.',
+  'The first meal he cooked for you.',
+  'A game or a bet he still claims he won.',
+  'The night you both stayed up with a new baby or a new puppy.']],
+ faqs:[
+  ['He is not sentimental. Will he like it?','The games come first and they are fun on their own. The sentiment is in the letter, which he opens after he has won.'],
+  ['Does he need to install anything?','No. One link opens it in the browser on his phone or computer.'],
+  ['Can I make the characters look like us?','Yes. Add a photo and the two characters are dressed to match, or set hair, beard, glasses and coat by hand.'],
+  ['Can I fix something after sending it?','For 30 days you can change words, photos or games for free, on the same link.']]},
+
+{slug:'gift-for-mom',nav:'For Mom',art:'kitten-loft',sample:1,
+ title:'A gift for Mom made from your memories of her · PlayYourStory',
+ description:'A gift for your mom that is not flowers: three memories of the two of you become a small game, and your letter opens at the end. $PRICE to send.',
+ kicker:'A gift for your mom',
+ h1:['A gift for Mom','made from what she did for you.'],
+ lede:'Write three things you remember doing with her. Each becomes a mini-game with the two of you in it. When she finishes, she reads your letter.',
+ why:['Why it works for a mother',[
+  ['She kept everything you made','The drawings, the cards, the clay bowl. This is the grown-up version, and it is still made by you.'],
+  ['It tells her what you remember','She may not know which afternoons stayed with you. Naming three of them is the gift.'],
+  ['It is easy for her to open','A link or a printed card to scan. It opens in her phone’s browser, and Story only skips the games if she prefers.']]],
+ ideas:['Memories worth choosing','The small routines often mean the most.',[
+  'What she cooked when you were ill.',
+  'A drive to school, practice or lessons, and what you talked about.',
+  'The time she covered for you.',
+  'Something she taught you that you now do without thinking.',
+  'A holiday morning in the house you grew up in.']],
+ faqs:[
+  ['Is this only for couples?','No. The two characters can be any two people. Here they are you and your mom.'],
+  ['My mom is not good with technology. Will it work?','It opens from one link with nothing to install. If a game is too fiddly she can choose Story only and read the memories and the letter.'],
+  ['Can my siblings and I make one together?','One person builds it, but the memories can come from all of you. Sign the letter from everyone.'],
+  ['Can it arrive on Mother’s Day or her birthday?','Yes. After you buy, set the minute it opens, or print the card and hand it to her.']]},
+
+{slug:'gift-for-dad',nav:'For Dad',art:'set-0',sample:0,
+ title:'A gift for Dad that is not another tie · PlayYourStory',
+ description:'Turn three memories of you and your dad into a small game he can play, with a letter from you at the end. Free to preview, $PRICE to send.',
+ kicker:'A gift for your dad',
+ h1:['A gift for Dad','about the time he spent with you.'],
+ lede:'Three memories of the two of you become three mini-games. He plays as himself, you are in it, and your letter opens when he wins.',
+ why:['Why it works for a father',[
+  ['He says he needs nothing','So give him a memory instead: the last shot after the court lights went out, and the rematch he is still owed.'],
+  ['It says thank you without a speech','Some things are easier to write than to say across a table. The letter waits until he has finished playing.'],
+  ['He will show it to people','It is a game with him in it. Expect it to be passed around at the next family dinner.']]],
+ ideas:['Memories worth choosing','Think of what he taught you by doing it next to you.',[
+  'Learning to ride a bike, drive a car or cast a line.',
+  'A match you watched together, and how it ended.',
+  'A repair you “helped” with.',
+  'The longest drive you ever took together.',
+  'The advice you ignored and later used.']],
+ faqs:[
+  ['Is there a sample made for a dad?','Yes. The sample gift on this page was written for a dad. Play it to see how it reads.'],
+  ['Can it be ready for Father’s Day or his birthday?','Yes. Nothing is shipped. Send the link, or print the card, and choose the minute it opens.'],
+  ['Does he need an account or an app?','No. He opens one link in a browser.'],
+  ['What does it cost?','Free to make and preview. A one-time $PRICE USD plus any tax to send it.']]}
 ]
 
 const steps=[

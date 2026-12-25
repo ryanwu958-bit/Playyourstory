@@ -55,6 +55,12 @@ const lost=read('404.html')
 assert.ok(lost.includes('noindex')&&lost.includes('#open=')&&lost.includes('href="/"'))
 assert.match(readFileSync('wrangler.jsonc','utf8'),/"not_found_handling": "404-page"/)
 
+// The key that lets the site tell Bing and other IndexNow engines about new pages.
+import {readdirSync} from 'node:fs'
+const keys=readdirSync(out+'dist').filter(name=>/^[a-f0-9]{32}\.txt$/.test(name))
+assert.equal(keys.length,1)
+assert.equal(read(keys[0]),keys[0].slice(0,-4))
+
 // Storefront and gift page previews
 const home=read('index.html'),gift=read('flight.html')
 assert.equal(meta(home,'og:image'),ORIGIN+'/share.jpg')
