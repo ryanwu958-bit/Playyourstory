@@ -30565,14 +30565,15 @@ function prologue(){
  let i=0,since=0,clock=0,zoom=0,face='',shown=-1,flown=false
  const set=narrow=>narrow?{leo:158,mia:240,pet:282,ship:412,s:1.6}:{leo:196,mia:292,pet:344,ship:476,s:1.92}
  const speech='<div class="talk" id="lf-talk" hidden><canvas id="lf-face" width="104" height="104" aria-hidden="true"></canvas><div class="talk-words"><b id="lf-who" dir="auto"></b><p dir="auto" aria-hidden="true"><span id="lf-said"></span><span id="lf-unsaid"></span></p><span class="talk-live" id="lf-live" aria-live="polite"></span></div></div>'
- const opening='<p class="writing talk-open" id="lf-opening"><b dir="auto">For '+esc(d.to)+', from '+esc(d.from)+'</b>Three memories, three little games, and a letter at the end.</p>'
- shell(titlebar('For '+d.to,'A game from '+d.from,0)+closeup('<div id="lf-stagecard">'+opening+speech+'</div>','<div class="row talk-row" id="lf-choices">'+btn('Begin',next,'hot','id="lf-turn"')+btn('Skip intro',toMap,'bare','id="lf-touchdown"')+'</div>'),'flight',paint,d.from+' waits on a dark dock with one small lantern')
+ const again=readBefore()
+ const opening='<p class="writing talk-open" id="lf-opening"><b dir="auto">For '+esc(d.to)+', from '+esc(d.from)+'</b>'+(again?'Welcome back. Your letter is still here.':'Three memories, three little games, and a letter at the end.')+'</p>'
+ shell(titlebar('For '+d.to,'A game from '+d.from,0)+closeup('<div id="lf-stagecard">'+opening+speech+'</div>','<div class="row talk-row'+(again?' back':'')+'" id="lf-choices">'+(again?btn('Open your letter',backToTheLetter,'hot','id="lf-reopen"'):'')+btn(again?'Play again':'Begin',next,again?'bare':'hot','id="lf-turn"')+btn('Skip intro',toMap,'bare','id="lf-touchdown"')+'</div>'),'flight',paint,d.from+' waits on a dark dock with one small lantern')
  const scene=turn
  const typing=()=>!instant&&beats[i].say&&shown<beats[i].say.length
  function next(){
   if(scene!==turn||flown)return
   if(typing()){shown=beats[i].say.length;letters();return}
-  if(i===0){wake();$('opening').hidden=true;$('talk').hidden=false;$('turn').textContent='Next'}
+  if(i===0){wake();$('opening').hidden=true;$('talk').hidden=false;$('turn').textContent='Next';const way=$('reopen');if(way){way.hidden=true;$('turn').className='hot'}}
   enter(i+1)
  }
  function enter(n){
@@ -30758,6 +30759,7 @@ body #lantern .flight.voyage .stack.cap:has(.talk-row){width:min(780px,calc(100v
 body #lantern .flight.voyage .stack.cap:has(.talk-row)>.row:last-child{padding:0;border:0;margin:0}
 body #lantern .talk-row{display:flex;flex-direction:column;gap:6px;align-items:stretch}
 body #lantern .talk-row button{min-width:128px;min-height:42px}
+@media(max-width:600px){body #lantern .talk-row.back{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%}body #lantern .talk-row.back #lf-reopen{grid-column:1/-1}body #lantern .talk-row.back button{min-width:0}}
 body #lantern :is(.talk,.talk-open)[hidden],body #lantern .talk-row [hidden]{display:none!important}
 body #lantern .talk{display:grid;grid-template-columns:88px minmax(0,1fr);gap:18px;align-items:center;min-height:92px}
 body #lantern .talk canvas{width:88px;height:88px;image-rendering:pixelated;background:linear-gradient(#5b3a7d,#2c1c50);border-radius:10px;box-shadow:0 0 0 2px #fff0c4,0 0 0 4px #6b2745}
@@ -30780,6 +30782,22 @@ body #lantern .flight.voyage p.writing.talk-open{margin:0;font:600 clamp(18px,1.
  body #lantern .talk-row button{flex:1 1 0;min-width:0;white-space:nowrap}
 }
 </style>`
+// A gift that has been read remembers that on this device, so a later visit
+// can go straight back to the letter. Only a fingerprint is kept, never a word.
+function giftMark(){
+ let h=5381
+ const s=d.to+'\n'+d.from+'\n'+d.note
+ for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0
+ return 'pys.read.'+h.toString(36)
+}
+function readBefore(){
+ try{return !site&&!route?.solo&&localStorage.getItem(giftMark())==='1'}catch{return false}
+}
+function backToTheLetter(){
+ wake()
+ route.reading=true;route.n=2;route.q=null;route.passes=[true,true,true]
+ readLetter()
+}
 function playclip(){
  if(introSeen.has(d)){chart();return}
  prologue()
@@ -31229,7 +31247,7 @@ async function makeKeepsake(preview){
   let file=null,share=false
   try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})}catch{}
   if(preview){
-   out.innerHTML='<img class="keep-print" alt="The picture '+esc(d.to.trim()||'they')+' can save: the two of you under the lit lanterns, with your letter" src="'+keepsakeUrl+'"><p class="muted">They can save this after the last game. It carries the date they open it and prints as a 4 × 6 photo.</p>'
+   out.innerHTML='<img class="keep-print" alt="The picture '+esc(d.to.trim()||'they')+' can save: the two of you under the lit lanterns, with your letter" src="'+keepsakeUrl+'"><p class="muted">They can save this after the last game. It carries the date they open it and prints as a 4 × 6 photo.</p><div class="keep-actions"><a class="keep-save quiet" href="'+keepsakeUrl+'" download="'+esc(name)+'">Save a copy for yourself</a></div>'
    go.hidden=true;return
   }
   out.innerHTML='<img class="keep-print" alt="Your keepsake: the two of you under the lit lanterns, with the letter from '+esc(d.from)+'" src="'+keepsakeUrl+'"><div class="keep-actions">'+
@@ -31277,6 +31295,7 @@ function readLetter(){
   '<button type="button" hidden aria-label="Open memory '+(i+1)+' · '+esc(stopName(i))+'" title="'+esc(stopName(i))+'" aria-controls="lf-memory-'+i+'"></button>').join('')+'</div>'
  shell(keepStyle()+titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album+invite,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
  const live='.enter:not(.departed) .letterview '
+ if(!site&&!route.solo)try{localStorage.setItem(giftMark(),'1')}catch{}
  // First reading only: the letter arrives alone, and the rest follows.
  if(!mark)root.querySelector?.('.enter:not(.departed) .letterview')?.classList?.add('first-read')
  // Move the original reply card back before the delivery observer runs.
