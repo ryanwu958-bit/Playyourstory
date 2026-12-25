@@ -84,6 +84,12 @@ The shared run also taps the phone on a score, a miss, a new wave and each star 
 
 `playAs` in scene-editor.mjs lets the sender switch a designed game to another way of playing it (Way to play). Only the template changes. The title, lines, place and props stay, so no new design request is made. Games built around one event (a chase, a recipe, a rescue, a quiet night, a mishap) offer no switch. `node test-ways.mjs` checks every pair. Pace now applies to every template. Rounds is only shown for the older catalog games that still use it.
 
+## A stage painted for the memory (in progress)
+
+The aim is the same care for every game that the hand-built scenes get: the templates stay fixed and tested, and the place, the things in play and the small moving details are made for the memory. The first piece is the painter. `action: "backdrop"` on `/api/scene` takes the memory and, optionally, the way the game is played, and returns one JPEG of the place with nobody in it, laid out so the template's own floor, board or slope has room (`backdropPrompt`, three layouts). It uses the same image models, moderation handling and daily count as Paint this moment. Nothing in the storefront calls it yet. Next: keep the picture in the gift, draw it behind the game, paint the memory's objects, and let the sender move on to the next memory while it is made.
+
+`wrangler.jsonc` now sets the daily request, picture and visitor limits (`PYS_SCENE_DAILY_LIMIT`, `PYS_PAINT_DAILY_LIMIT`, `PYS_VISITOR_LIMIT`).
+
 ## Drawn objects
 
 When the library has no picture for the thing a memory is about, the designer draws it as a 12 by 12 grid (`item: memento` with `illustration.icon`). The ten arcade templates accept it now, as well as the event games that already did, so Way to play offers all fifteen. A second drawn object (the supplementary icon of a game whose main thing is in the library) joins `kit.bits`, so the templates that scatter, hide or reward the memory's things use it.

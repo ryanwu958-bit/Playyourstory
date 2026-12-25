@@ -47,6 +47,11 @@
   ],
   "vars": {
     "STRIPE_MODE": "live",
+    // How many model requests and pictures the site may make in a day.
+    "PYS_SCENE_DAILY_LIMIT": "3000",
+    "PYS_PAINT_DAILY_LIMIT": "600",
+    // How many requests one visitor may make in ten minutes.
+    "PYS_VISITOR_LIMIT": "60",
     "STRIPE_PAYMENT_LINK": "https://buy.stripe.com/4gM7sL9Redh21Qn4fgbMQ00",
     "STRIPE_PAYMENT_LINK_ID": "plink_1UpLj8EtExWkYZm9GsJ4u6Gn"
   },
