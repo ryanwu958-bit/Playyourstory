@@ -112,7 +112,7 @@ console.log('Twenty-four ways to play keep the words, props and drawn objects, a
  ctx.drawImage=()=>{pictures++}
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',jpeg='data:image/jpeg;base64,/9j/AAAA'
  const airs=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust','']
- const parts=[{role:'main',name:'lantern',art:png},...['map','flask','boots','scarf','compass'].map(name=>({role:'thing',name,art:png})),
+ const parts=[{role:'main',name:'lantern',art:png},{role:'bother',name:'gust of wind',art:png},...['map','flask','boots','scarf','compass'].map(name=>({role:'thing',name,art:png})),
   ...['hang','corner','cross','float','hang','corner','cross',undefined].map((motion,j)=>({role:'decor',name:'thing '+j,...(motion?{motion}:{}),art:png}))]
  let played=0
  for(const [j,[to]] of ways.entries()){
@@ -121,6 +121,7 @@ console.log('Twenty-four ways to play keep the words, props and drawn objects, a
    app.motion(still);pictures=0
    const g=app.storyGame({id:plan.id,fixed:true,body:memory,plan,stage:jpeg,stageOf:memory,cast}),h=g.build(app.gameAPI({}))
    assert(h.state&&g.directed,to+' with painted things is a real game')
+   if(to==='catch'||to==='slice')assert.match(g.tip,/gust of wind/,to+' names the thing to dodge that was painted for the memory')
    h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0,to)}
    assert(pictures>0,to+' draws what was painted')
   }

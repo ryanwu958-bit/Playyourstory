@@ -17,10 +17,10 @@ export function createDesigner(){
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
- const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb'],stageJobs=new Map()
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','share','kitchen','vigil','mishap'],stageJobs=new Map()
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
- const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
+ const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','sneak','share','kitchen','recover','vigil','mishap','journey'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
  let trayTimer=0
  // Painted things are being tried out. They are on for a browser that opened
  // the site once with ?paint=all, and off again with ?paint=off.
@@ -33,7 +33,7 @@ export function createDesigner(){
   }catch{return false}
  }
  // Board games keep the middle of the picture open. The others keep the floor.
- const layout=kind=>['rhythm','match','repair','claw','maze','rally'].includes(kind)?'centre':'floor'
+ const layout=kind=>['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
@@ -645,11 +645,12 @@ export function createDesigner(){
     try{
      const brief=(await ask({action:'cast',play:kind,object:plan.name},30000))?.cast
      if(!brief?.main?.name)throw Error('empty')
-     // Ten pictures travel with a memory: its object, four more things, and
-     // five decorations, one of each kind of motion before a second of any.
+     // Twelve pictures travel with a memory: its object, four more things, the
+     // thing to dodge, and six decorations, one of each kind of motion before
+     // a second of any.
      const all=brief.decor||[],firsts=['hang','corner','cross','float'].map(motion=>all.find(part=>part.motion===motion)).filter(Boolean)
-     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,5)
-     const list=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...decor.map(part=>({role:'decor',...part}))]
+     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,brief.bother?6:7)
+     const list=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),...decor.map(part=>({role:'decor',...part}))]
      job.total=list.length;tell()
      let why=''
      const made=await Promise.all(list.map(async(part,j)=>{
@@ -657,7 +658,7 @@ export function createDesigner(){
       try{
        for(let attempt=0;attempt<2;attempt++){
         try{
-         const art=await cutOut((await ask({action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image)
+         const art=await cutOut((await ask({action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image,part.role==='main')
          if(art)return job.parts[j]={role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art}
         }catch(error){
          why=error.reason||why
@@ -681,7 +682,7 @@ export function createDesigner(){
   // away from the edges inwards, check that what is left is one object and
   // not a scene, and keep it as a small pixel picture with a dark outline.
   // Anything else is thrown out, and the library picture stays.
-  async function cutOut(image){
+  async function cutOut(image,large=false){
    if(typeof image!=='string'||!/^(?:iVBOR|\/9j\/)/.test(image))return ''
    const im=new Image();im.src='data:image/'+(image.startsWith('iVBOR')?'png':'jpeg')+';base64,'+image
    try{await im.decode()}catch{return ''}
@@ -725,7 +726,8 @@ export function createDesigner(){
    if(area<N*N*.03||area>N*N*.88||w<N*.12||h<N*.12)return ''
    for(let i=0;i<N*N;i++)px[i*4+3]=gone[i]?0:255
    ink.putImageData(shot,0,0)
-   for(const size of [48,40,32]){
+   // The memory's own object is drawn largest in the games, so it keeps more pixels.
+   for(const size of large?[64,56,48,40,32]:[48,40,32]){
     const small=document.createElement('canvas');small.width=small.height=size
     const pen=small.getContext('2d',{willReadFrequently:true});pen.imageSmoothingQuality='high'
     const inner=size-2,k=inner/Math.max(w,h)

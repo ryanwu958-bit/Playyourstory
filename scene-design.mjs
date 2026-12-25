@@ -1222,15 +1222,17 @@ const castFormat=output('cast_memory',{
  main:castPart,
  things:{type:'array',maxItems:5,items:castPart},
  decor:{type:'array',maxItems:7,items:{type:'object',additionalProperties:false,required:['name','look','motion'],properties:{name:prose(24),look:prose(110),motion:{type:'string',enum:['hang','corner','cross','float']}}}},
- air:{type:'string',enum:['none',...airs]}
+ air:{type:'string',enum:['none',...airs]},
+ bother:castPart
 })
 const castWays={catch:'things fall and the two players catch them in a basket',aim:'the players toss the main object into baskets',find:'the player spots the memory’s things on crowded shelves',repair:'the player puts a picture of the main object back together',
  claw:'a claw machine full of prizes',guard:'the players guard a plate of the main object on a table',rhythm:'notes fall to a beat',match:'the player turns over cards to find pairs',stack:'the players stack rows of the main object',
- climb:'the player hops up from ledge to ledge',slice:'things fly up and the player slices them',merge:'small things drop into a jar and merge into bigger ones',fish:'the players fish from the water',ski:'the player skis downhill past things',drive:'the players drive along a road',beat:'the player taps in time around the main object',maze:'the two players find their way through a maze to the main object',rally:'the two players hit a ball back and forth across a court',glide:'the player glides through the air between posts and collects the main object'}
+ climb:'the player hops up from ledge to ledge',slice:'things fly up and the player slices them',merge:'small things drop into a jar and merge into bigger ones',fish:'the players fish from the water',ski:'the player skis downhill past things',drive:'the players drive along a road',beat:'the player taps in time around the main object',maze:'the two players find their way through a maze to the main object',rally:'the two players hit a ball back and forth across a court',glide:'the player glides through the air between posts and collects the main object',simmer:'the two players cook things together in one shared pot',snap:'the player photographs the memory’s things with a camera',trace:'the player joins stars into the shape of the main object',dance:'the two players dance to falling arrows',row:'the two players row a boat down a river past things',sneak:'the two players sneak past someone without being caught',share:'the two players share the main object between two plates',kitchen:'the two players cook the main object from its ingredients',recover:'the players cross a busy road to bring the main object back',vigil:'a quiet evening in which one of them waits for the other',mishap:'a nervous moment in which something tips over',journey:'the two players travel along a road to a place'}
 const director=`You are the art director of a small pixel-art game made from one person's real memory, as a gift for somebody who was there. The game is already chosen and you cannot change it. Decide what the painters draw so the game is full of this memory and of nothing else. Every line you write goes to one painter who draws one small sprite and sees nothing but that line.
 main: the memory's central object, named in object. Keep its name. Describe how it looked in this memory.
 things: up to 5 OTHER physical objects for the player to catch, find, match or win. Take them from the memory first, in the memory's own words. If the memory names fewer than 3, add objects that were certainly part of that moment (for hotpot in a dorm: chopsticks, a bowl, a textbook). Never repeat the main object.
 decor: up to 7 small things that belong in that place and fill the scene around the game. Give each a motion: "hang" for something that could hang on a string or a hook (a lantern, a photo, a mitten, a string of garlic), "corner" for something that stands on the ground near the camera (a backpack, a plant, a stool, a kettle), "cross" for something that moves along the ground by itself (a cat, a robot vacuum, a rolling ball), at most 2, and "float" for something that drifts through the air (a balloon, a paper plane, a butterfly), at most 2. Use at least three different motions when the memory allows.
+bother: ONE small thing that got in the way in that moment, or easily could have, for the player to dodge in the games that have something to dodge: foam boiling over, a pigeon, a puddle, a gust of wind, a ringing alarm clock, a wet sock. A little funny and completely harmless. Never a person, an injury, a danger or anything sad. If nothing fits, leave its name and look empty.
 air: what moves in the air of that moment: steam for hot food and drinks, snow, rain, petals, leaves, sparkles, fireflies, bubbles, notes for music, hearts, dust for a quiet sunny room. Use none when nothing fits. Weather must come from the memory.
 Each name is 1 to 3 words in the language of the memory, lower case unless it is a proper noun. Each look is one short English phrase of colours and shape that a painter can draw as ONE object, for example "small red enamel pot with two handles and a glass lid". Every object must read as a tiny picture: one solid thing, no scenes, no groups, no rooms.
 Never list people, body parts, faces, real or copyrighted characters, brands, logos, text, screens showing text, weapons, alcohol, nudity, or anything sad, medical or frightening. An animal is allowed only as a "cross" or "float" decoration, and only when the memory names it or it is a common pet or bird; never invent a pet for the two people. Stay true: do not add a season, holiday, landmark or event that the memory does not give.
@@ -1257,7 +1259,8 @@ export function castResult(result){
   if(motion in count)count[motion]++
   decor.push({...made,motion})
  }
- return {main,things,decor,air:airs.includes(result.air)?result.air:''}
+ const bother=part(result.bother)
+ return {main,things,decor,air:airs.includes(result.air)?result.air:'',...(bother?{bother}:{})}
 }
 // One object, alone on a flat colour that the browser can take away. The
 // colour is magenta because almost nothing in a memory is: leaves, food and
@@ -1879,7 +1882,7 @@ export async function design(request,env,origin,readBody){
  if(casting&&(!Object.hasOwn(castWays,data.play)||!line(data.object,32)))return failed('invalid',400)
  if(spriting&&(!line(data.name,32)||!line(data.look,120)||data.motion!==undefined&&!['hang','corner','cross','float'].includes(data.motion)))return failed('invalid',400)
  // A backdrop may name the way the game is played, and nothing else.
- if(staging&&data.play!==undefined&&!['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide'].includes(data.play))return failed('invalid',400)
+ if(staging&&data.play!==undefined&&!['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','sneak','share','kitchen','vigil','mishap'].includes(data.play))return failed('invalid',400)
  const keys=casting?['memory','consent','action','play','object']:spriting?['memory','consent','action','name','look','motion']:staging?['memory','consent','action','play']:drawing?['memory','consent','action','focus','last']:painted?['memory','consent','action','looks']:writing?['memory','consent','action']:['memory','consent','avoid','focus','mood','asked','note']
  // A redraw names its object with the exact words the first drawing used.
  const last=data.last===undefined?null:drawnRows(data.last)

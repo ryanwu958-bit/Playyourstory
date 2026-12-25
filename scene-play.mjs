@@ -146,6 +146,10 @@ const castSpots={
  beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
  merge:{hang:[[40,178,32],[560,178,32]]},
  maze:{hang:[[578,150,30]]},
+ simmer:{hang:[[230,84,30],[370,84,30]]},
+ share:{hang:[]},
+ kitchen:{hang:[]},
+ mishap:{hang:[[574,118,32]]},
 }
 function castDressing(k,seed){
  const cast=k.cast
@@ -549,12 +553,13 @@ const arcadeBook={}
 // Things rain down in patterns. Stack them as high as you dare: a tall stack
 // is worth far more at the cart, but it is slow, and one knock spills half.
 arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[2000,3600,5400],hover:true,
- names:k.tr(['Here they come','Watch the prickles','Everything at once'],['来了来了','小心带刺的','全都掉下来了']),
- tip:k.tr('Catch '+k.name+'. A taller stack is worth more at the cart. Dodge the cactus!','接住'+k.name+'。叠得越高，送到推车越值钱。躲开仙人掌！'),
- goal:k.tr('Move the basket with your finger, the mouse or the arrow keys. Catch the falling things, then take them to the cart on the right to bank them. Tall stacks pay more but move slowly. A cactus knocks half of them out.',
+ names:k.tr(['Here they come',k.cast?.bother?'Watch out':'Watch the prickles','Everything at once'],['来了来了',k.cast?.bother?'小心':'小心带刺的','全都掉下来了']),
+ // A memory with its own nuisance painted for it dodges that, not the cactus.
+ tip:k.tr('Catch '+k.name+'. A taller stack is worth more at the cart. Dodge the '+(k.cast?.bother?.name||'cactus')+'!','接住'+k.name+'。叠得越高，送到推车越值钱。躲开'+(k.cast?.bother?.name||'仙人掌')+'！'),
+ goal:k.tr('Move the basket with your finger, the mouse or the arrow keys. Catch the falling things, then take them to the cart on the right to bank them. Tall stacks pay more but move slowly. '+(k.cast?.bother?'The '+k.cast.bother.name:'A cactus')+' knocks half of them out.',
   '用手指、鼠标或方向键移动篮子。接住掉下来的东西，再送到右边的推车。叠得越高越值钱，但也越慢。碰到仙人掌会掉一半。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,bad=charmProp(k.item==='cactus'?'pinecone':'cactus','green')||charmProp('star','red'),look=dressing(k)
+  const {base,milk,sun,ruby,pool}=playInk,bad=k.cast?.bother?.draw||charmProp(k.item==='cactus'?'pinecone':'cactus','green')||charmProp('star','red'),look=dressing(k)
   const treats=k.bits.filter(b=>b.draw&&b.item!==k.item)
   let x=300,goal=300,falling=[],queue=[],stack=[],next=.2,hurt=0,sent=[],lean=0,bird=null,birdIn=6,full=0
   const CART=548,rim=()=>284
@@ -597,7 +602,7 @@ arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[2000,3600,5400],hover:t
       f.gone=true
       if(f.kind==='bad'){
        const lost=Math.ceil(stack.length/2);for(let j=0;j<lost;j++){const v=stack.pop();falling.push({kind:'lost',v,x,y:rim()-30,v0:0,v:-160-60*s.rnd(),turn:0,swing:0,push:(s.rnd()-.5)*260})}
-       hurt=.55;s.slip(x,250,s.tr('Ouch!','扎到了！'))
+       hurt=.55;s.slip(x,250,k.cast?.bother?s.tr('Oops!','哎呀！'):s.tr('Ouch!','扎到了！'))
       }else{
        const treat=f.kind==='treat'
        if(stack.length<14)stack.push(f.kind==='gold'?'gold':treat?f.pick??0:'main')
@@ -1657,17 +1662,17 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[1600,3200,5000],hover:t
 // Swipe what flies up. Leave the cactus alone.
 arcadeBook.slice=k=>({id:'slice',waves:[17,18,20],goals:[1600,3400,5400],
  names:k.tr(['Sharpen up','Two at a time','Frenzy'],['热热身','一刀两个','狂切模式']),
- tip:k.tr('Swipe through '+k.name+' as it flies. One swipe through several is worth more. Not the cactus!','划开飞起来的'+k.name+'，一刀多个分更高。别碰仙人掌！'),
- goal:k.tr('Drag quickly across the flying things to slice them. Slice several in one stroke for a bonus. A cactus costs your combo. On a keyboard, the arrows aim and Space slices.','快速划过飞起来的东西把它切开，一刀切多个有额外分。切到仙人掌连击会断。用键盘时，方向键瞄准，空格切。'),
+ tip:k.tr('Swipe through '+k.name+' as it flies. One swipe through several is worth more. Not the '+(k.cast?.bother?.name||'cactus')+'!','划开飞起来的'+k.name+'，一刀多个分更高。别碰'+(k.cast?.bother?.name||'仙人掌')+'！'),
+ goal:k.tr('Drag quickly across the flying things to slice them. Slice several in one stroke for a bonus. '+(k.cast?.bother?'The '+k.cast.bother.name:'A cactus')+' costs your combo. On a keyboard, the arrows aim and Space slices.','快速划过飞起来的东西把它切开，一刀切多个有额外分。切到仙人掌连击会断。用键盘时，方向键瞄准，空格切。'),
  make(s){
-  const {base,milk,sun,ruby}=playInk,look=dressing(k),bad=charmProp('cactus','green'),treats=k.bits.filter(b=>b.draw&&b.item!==k.item),others=[charmProp('strawberry','red'),charmProp('ball','orange'),charmProp('leaf','green')]
+  const {base,milk,sun,ruby}=playInk,look=dressing(k),bad=k.cast?.bother?.draw||charmProp('cactus','green'),treats=k.bits.filter(b=>b.draw&&b.item!==k.item),others=[charmProp('strawberry','red'),charmProp('ball','orange'),charmProp('leaf','green')]
   let air2=[],cuts=[],blade=[],stroke=0,next=.4,aimX=300,aimY=190,splats=[]
   function toss(kind,x){const v=505+s.rnd()*95;air2.push({x,y:372,vx:(300-x)*(.35+s.rnd()*.3)+(s.rnd()-.5)*60,vy:-v,kind,draw:kind==='main'?k.prop:kind==='bad'?bad:kind==='gold'?k.prop:treats.length?treats[floor(s.rnd()*treats.length)].draw:others[floor(s.rnd()*3)],turn:s.rnd()*6,spin:(s.rnd()-.5)*7})}
   function volley(){const n=1+floor(s.rnd()*(2+s.wave*1.3)),mid=150+s.rnd()*300;for(let j=0;j<n;j++)toss(s.rnd()<.62?'main':'other',mid+(j-(n-1)/2)*(60+s.rnd()*30));if(s.rnd()<.24+.17*s.wave)toss('bad',90+s.rnd()*420);if(s.rnd()<.09)toss('gold',mid);next=(1.12-.18*s.wave)/min(1.4,s.speed)}
   function through(a,b){
    const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy);if(n<3)return
    for(const o of air2){if(o.cut)continue;const u=cap(((o.x-a[0])*dx+(o.y-a[1])*dy)/n/n);if(Math.hypot(a[0]+dx*u-o.x,a[1]+dy*u-o.y)>30)continue
-    o.cut=true;if(o.kind==='bad'){s.slip(o.x,o.y,s.tr('Prickly!','扎手！'));s.score=max(0,s.score-20);continue}
+    o.cut=true;if(o.kind==='bad'){s.slip(o.x,o.y,k.cast?.bother?s.tr('Oops!','哎呀！'):s.tr('Prickly!','扎手！'));s.score=max(0,s.score-20);continue}
     stroke++;const p=o.kind==='gold'?40:o.kind==='main'?12:8;s.add(p+(stroke>1?6*(stroke-1):0),o.x,o.y-22,stroke>1?stroke+' ×':o.kind==='gold'?s.tr('Golden','金色的'):'')
     cuts.push({...o,a:Math.atan2(dy,dx),t:0});splats.push({x:o.x,y:o.y,t:0,c:o.kind==='gold'?'#ffd84a':['#ff8a7a','#ffc36b','#9fe0c8'][floor(s.rnd()*3)]})}
   }

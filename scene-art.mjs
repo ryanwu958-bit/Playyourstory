@@ -2697,11 +2697,12 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb'].includes(p.mode==='catalog'?p.play:p.mode)
+ const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','share','kitchen','vigil','mishap'].includes(p.mode==='catalog'?p.play:p.mode)
  // Painted things come first, so a game that shows a few of the memory's
  // things shows these before any library picture.
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
- const cast=painted?{air:painted.air,things:castBits.length,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
+ const nuisance=painted?.parts.find(part=>part.role==='bother')
+ const cast=painted?{air:painted.air,things:castBits.length,bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
  const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
