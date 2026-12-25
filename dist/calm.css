@@ -84,3 +84,14 @@ body #lantern details.tailor{border:0!important;background:none!important;box-sh
 .sampleRoute button:hover{transform:none;color:#3a1838}
 /* Outside December the hero is a dusk harbour, so the price reads light on dark. */
 html:not([data-season=christmas]) .headline .price-note{color:#fff7e6;text-shadow:0 1px 0 #2a1238,0 0 8px #2a1238,0 0 16px #2a1238}
+
+/* Saved memory, letter and review: say each thing once */
+#lf-receipt>.label,.script-stop .seal .label,#lf-signoff{display:none}
+.studio.moments{align-items:start!important}
+.letterhead{justify-content:flex-end;min-height:0}
+.letterhead label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#lf-readback.letter-toggle,.script-stop .test-leg button{border:0!important;background:none!important;box-shadow:none!important;min-height:0}
+#lf-readback.letter-toggle{padding:6px 2px!important;color:#7a4a5a}
+#lf-readback.letter-toggle:hover{color:#3a1c2a}
+.script-stop .test-leg button{padding:4px 2px!important}
+.script-stop .test-leg button::before{content:"▸ "}
