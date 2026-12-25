@@ -32,6 +32,14 @@ The gift page waits under a dark sky with one lantern (`.waiting` in flight.html
 
 The occasion pages and the not-found page carry no scripts, so they use still exports of the same pictures: `pages/night-village.png` behind the footer, `pages/gift-card.png`, `gift-moment.png` and `gift-fix.png` in the gift cards, and `pages/balloon.png` adrift above the not-found heading. When a scene in `artwork.js` changes, open a page holding its canvas with reduced motion on, save the canvas as a PNG and replace the file.
 
+### Quiet layer (`dist/calm.css`)
+
+`calm.css` loads last on the storefront and only removes things: pill chips become plain words with a small dot under the chosen one, links lose their underlines until hovered, heading accents stay upright, and hover lifts are off. In the gift editor it hides helper lines that repeat what the controls already say, turns the letter box into a plain text area, and unboxes the "You two" step. It adds no markup and no script, so deleting the one `<link>` in `index.html` restores the earlier look.
+
+The gift loading, countdown and help screens in `flight.html` sit on `dist/night-lake.webp`, a painted night lake seen from a dock. It lives outside `dist/pixel/` because the tests count the paintings in that folder.
+
+Figures on the landing boards and in the memory cards are smoothed with the same Scale2x pass as the intro (`rounded()` in `pixel-flight.js`), and a won game sends two light rings and a few climbing sparks out from the lit lantern.
+
 ## Checkout
 
 One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
@@ -83,12 +91,6 @@ About 150 older catalog games (a catalog plan with no `play`) still run on their
 The shared run also taps the phone on a score, a miss, a new wave and each star where the device supports it. Reduced motion turns this off.
 
 `playAs` in scene-editor.mjs lets the sender switch a designed game to another way of playing it (Way to play). Only the template changes. The title, lines, place and props stay, so no new design request is made. Games built around one event (a chase, a recipe, a rescue, a quiet night, a mishap) offer no switch. `node test-ways.mjs` checks every pair. Pace now applies to every template. Rounds is only shown for the older catalog games that still use it.
-
-## A stage painted for the memory (in progress)
-
-The aim is the same care for every game that the hand-built scenes get: the templates stay fixed and tested, and the place, the things in play and the small moving details are made for the memory. The first piece is the painter. `action: "backdrop"` on `/api/scene` takes the memory and, optionally, the way the game is played, and returns one JPEG of the place with nobody in it, laid out so the template's own floor, board or slope has room (`backdropPrompt`, three layouts). It uses the same image models, moderation handling and daily count as Paint this moment. Nothing in the storefront calls it yet. Next: keep the picture in the gift, draw it behind the game, paint the memory's objects, and let the sender move on to the next memory while it is made.
-
-`wrangler.jsonc` now sets the daily request, picture and visitor limits (`PYS_SCENE_DAILY_LIMIT`, `PYS_PAINT_DAILY_LIMIT`, `PYS_VISITOR_LIMIT`).
 
 ## Drawn objects
 
