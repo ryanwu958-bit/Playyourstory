@@ -106,9 +106,9 @@ The Worker lets a browser keep a script or stylesheet for a year only when its `
 
     SELECT day,stage,n FROM pys_funnel WHERE stage LIKE 'src_%' OR stage LIKE 'buy_%' ORDER BY day DESC,n DESC
 
-Google Search Console has the domain verified by a TXT record in Cloudflare DNS, and `sitemap.xml` is submitted there. Do not remove that record. `dist/ca091de6629907ace3ed3dcfe8883674.txt` is the IndexNow key for Bing and the engines that share its index. After adding pages, open this address once to tell them:
+Google Search Console has the domain verified by a TXT record in Cloudflare DNS, and `sitemap.xml` is submitted there. Do not remove that record. `dist/ca091de6629907ace3ed3dcfe8883674.txt` is the IndexNow key for Bing and the engines that share its index. IndexNow takes page addresses, not a sitemap. After adding or changing a page, open this address once for that page, with the page's own address after `url=`. An empty reply with status 200 means it was accepted:
 
-    https://api.indexnow.org/indexnow?url=https://playyourstory.org/sitemap.xml&key=ca091de6629907ace3ed3dcfe8883674
+    https://api.indexnow.org/indexnow?url=https://playyourstory.org/gift-for-dad&key=ca091de6629907ace3ed3dcfe8883674
 
 `node test-site.mjs` checks all of this after a build.
 
