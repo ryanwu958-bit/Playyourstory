@@ -55,3 +55,8 @@ body #lantern .ticket-route button:is([data-step="1"],[data-step="2"],[data-step
 /* The empty letterbox on My gifts, and three lit lanterns under the title of each help and policy page. */
 body #lantern canvas[data-art="empty"],canvas[data-art="empty"]{display:block;width:144px!important;height:108px!important;max-width:none;aspect-ratio:auto;image-rendering:pixelated;margin:2px 0 10px;background:none;border:0;border-radius:0;box-shadow:none}
 .gift-help h1::after{content:"";display:block;width:99px;height:30px;margin-top:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10' shape-rendering='crispEdges'%3E%3Cpath fill='%234a2a48' d='M3 0h1v1H3zM2 1h3v1H2zM1 2h5v1H1zM0 3h7v5H0zM1 8h5v1H1zM2 9h3v1H2z'/%3E%3Cpath fill='%23ffd458' d='M1 4h5v3H1z'/%3E%3Cpath fill='%23fff6d2' d='M3 4h1v3H3zM2 5h3v1H2z'/%3E%3Cpath fill='%23e9a23b' d='M2 2h3v1H2zM2 8h3v1H2z'/%3E%3C/svg%3E") 0 0/33px 30px repeat-x;image-rendering:pixelated;filter:drop-shadow(0 0 5px #ffb45a99)}
+
+/* The sample keepsake, shown as the print it is */
+.keep-sample{margin:clamp(26px,4vw,48px) auto 6px;display:grid;justify-items:center;gap:12px}
+.keep-sample img{width:min(72vw,270px);height:auto;border-radius:6px;transform:rotate(-2deg);box-shadow:0 0 0 1px #e8d2bb,0 14px 30px #6a2f4226}
+.keep-sample figcaption{font:600 14px/1.4 DM,system-ui,sans-serif;color:#7a5565}
