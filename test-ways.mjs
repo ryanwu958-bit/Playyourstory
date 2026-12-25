@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {playAs} from './scene-editor.mjs'
+import {playableDraft} from './scene-design.mjs'
 const src=readFileSync('.wrangler/story/dist/pixel-flight.js','utf8')
 const noop=()=>{},gradient=()=>({addColorStop:noop});let depth=0
 const ctx=new Proxy({canvas:{width:600,height:360},createLinearGradient:gradient,createRadialGradient:gradient,measureText:t=>({width:10*String(t).length}),save(){depth++},restore(){assert(--depth>=0)}},{get(o,k){return k in o?o[k]:(...args)=>{for(const x of args)if(typeof x==='number')assert(Number.isFinite(x),'Bad coordinate in '+String(k))}}})
@@ -13,7 +14,7 @@ const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(
 const base={id:17,mode:'catch',play:null,count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'fog',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
 const memory='We got lost hiking in the fog and you sang off-key until we found the trail.'
 const ways=playAs(base)
-assert.equal(ways.length,15);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
+assert.equal(ways.length,16);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
 let made=0
 for(const [from] of ways)for(const [to] of ways){
  const start=playAs(base,from),plan=playAs(start,to)
@@ -26,11 +27,11 @@ for(const [from] of ways)for(const [to] of ways){
  h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
  made++
 }
-assert(made>=15)
+assert(made>=16)
 // A keepsake drawn for one memory can be the object of every one of them.
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const keepsake={...base,item:'memento',name:'Paper lantern',illustration:{...base.illustration,icon:{source:'the fog',rows}}}
-assert.equal(playAs(keepsake).length,15)
+assert.equal(playAs(keepsake).length,16)
 for(const [to] of ways){
  const plan=playAs(keepsake,to)
  assert(app.validStory(plan,plan.id),'A drawn keepsake can be played as '+to)
@@ -77,4 +78,13 @@ let at=0;for(const line of [...told.lines,told.last]){const next=plain(long).ind
 // Trips and quiet nights already speak in the sender's words.
 const road={...base,id:8,mode:'journey',journey:{travel:'run',destination:'The corner',beats:['Out the door','Through puddles','Around the corner'],pursuer:null}}
 assert.equal(app.storyGame({id:8,fixed:true,body:memory,plan:road}).tale??null,null)
-console.log('Fifteen ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
+// A pot shared at the table gets its own game. A thief at that table keeps theirs.
+const pot={id:75,mode:'catalog',play:null,count:3,color:'red',actor:'none',scene:'diner',title:'Hotpot after finals',place:'Chengdu',name:'Hotpot',item:'noodles',intro:'Remember our first hotpot?',ending:'We ordered way too much',evidence:'hotpot',sequence:null,journey:null,kitchen:null,recovery:null,vigil:null,mishap:null}
+const finals='Our first hotpot together after finals. We ordered way too much and stayed until the restaurant closed.'
+const routed=(draft,m)=>{const r=playableDraft(draft,m,null).plan;return r.mode+' '+(r.play||'')}
+assert.equal(routed(pot,finals),'catalog simmer');assert.equal(routed({...pot,id:17,play:'beat'},finals),'catalog simmer');assert.equal(routed({...pot,id:17,play:'merge'},finals),'catalog simmer')
+assert.equal(routed({...pot,title:'Curry night',name:'Curry',evidence:'curry'},'We made curry together and nearly burnt the pot.'),'catalog simmer')
+assert.equal(routed({...pot,id:74,title:'火锅',place:'成都',name:'火锅',intro:'还记得那顿火锅吗？',ending:'我们点了太多',evidence:'火锅'},'期末考完我们第一次一起吃火锅，点了太多，一直坐到店打烊。'),'catalog simmer')
+assert.equal(routed({...pot,id:74,mode:'guard',actor:'hand',item:'steak',name:'Beef',evidence:'stealing the beef'},'We had hotpot in Chengdu and you kept stealing the beef from my side of the pot.'),'guard ')
+assert.equal(routed({...pot,id:0,item:'ball',name:'Ball',evidence:'basketball'},'We played basketball until the lights went out.'),'catalog ')
+console.log('Sixteen ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')

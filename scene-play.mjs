@@ -196,7 +196,7 @@ function arcadeRun(api,k,spec,auto=false){
  let record=0
  try{if(!auto)record=+localStorage.getItem(bestKey)||0}catch{}
  const waves=spec.waves.length
- const s={score:0,combo:0,top:0,wave:0,left:spec.waves[0],speed:pace,age:0,assist:0,auto,hits:0,misses:0,tr,zh,joy:0,
+ const s={score:0,combo:0,top:0,wave:0,left:spec.waves[0],speed:pace,age:0,assist:0,auto,hits:0,misses:0,lost:0,tr,zh,joy:0,
   rnd(){hash=(Math.imul(hash,1103515245)+12345)>>>0;return (hash>>>8)/16777216},
   get mult(){return min(5,1+floor(s.combo/6))},get live(){return phase==='play'},get phase(){return phase},
   add(points,x,y,label=''){
@@ -216,7 +216,11 @@ function arcadeRun(api,k,spec,auto=false){
    if(phase!=='play')return
    s.misses++;s.joy=0;buzz(34)
    if(s.combo>3)shout(tr('Combo lost','连击断了'))
-   s.combo=spec.soft?floor(s.combo/2):0;shake=.3;float({x,y,t:0,label:label||tr('Missed','哎呀'),col:'#ffb1a6',big:false});api.tone(45,.3)
+   // A mistake costs a little of what was earned, so tapping at random
+   // loses ground. A throw that falls short costs nothing.
+   const fee=spec.soft||spec.quiet?0:min(s.score,toll)
+   s.score-=fee;s.lost+=fee
+   s.combo=spec.soft?floor(s.combo/2):0;shake=.3;float({x,y,t:0,label:(label||tr('Missed','哎呀'))+(fee?' −'+fee:''),col:'#ffb1a6',big:false});api.tone(45,.3)
   },
   note(x,y,label,col=milk){float({x,y,t:0,label,col,big:false})},
   shout(m){shout(m)},
@@ -224,11 +228,15 @@ function arcadeRun(api,k,spec,auto=false){
   finishWave(){if(phase==='play'&&s.left>.01){if(s.left>1)s.bonus(ceilTen(s.left*4),300,150,tr('Time bonus','时间奖励'));s.left=0}}
  }
  const ceilTen=n=>Math.ceil(n/5)*5
- // A retry is shorter as well as easier.
- const span=j=>round(spec.waves[j]*(s.assist>1?.65:s.assist?.8:1))
- // Nobody replays a gift four times. The second try needs about half, and
- // from the third any real score opens the next page.
- const goals=()=>spec.goals.map((g,j)=>j?g:s.assist>1?5:round(g*(s.assist?.55:1)/5)*5)
+ // The first try is the real game. Each retry asks for a quarter less, and
+ // from the third it is shorter too. The floor is a quarter of the first
+ // goal, which still takes playing: no try is won by tapping at random.
+ const ease=()=>[1,.75,.5,.25][min(3,s.assist)]
+ const span=j=>round(spec.waves[j]*(s.assist>2?.7:s.assist>1?.85:1))
+ const goals=()=>spec.goals.map((g,j)=>j?g:max(5,round(g*ease()/5)*5))
+ const nextGoal=()=>max(5,round(spec.goals[0]*[1,.75,.5,.25][min(3,s.assist+1)]/5)*5)
+ // What one mistake costs: a fortieth of the first star, in fives.
+ const toll=max(5,round(spec.goals[0]/40/5)*5)
  let phase='ready',clock=0,shake=0,banner='',bannerAge=9,shown=0,finished=false,after=0
  let floats=[],world=null
  // A line of the memory before each wave. The demo stays wordless.
@@ -244,7 +252,7 @@ function arcadeRun(api,k,spec,auto=false){
  const shout=m=>{banner=m;bannerAge=0}
  const cue=()=>trimLabel(spec.tip,90)
  function fresh(){
-  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.joy=0;s.left=span(0);floats=[];shown=0
+  s.score=s.combo=s.top=s.wave=s.age=s.hits=s.misses=s.lost=s.joy=0;s.left=span(0);floats=[];shown=0
   s.speed=pace*(1-.08*min(3,s.assist));world=spec.make(s);world.wave?.(0)
  }
  fresh()
@@ -334,7 +342,7 @@ function arcadeRun(api,k,spec,auto=false){
    rect(0,52,600,308,'#24153670')
    c.save();c.translate(300,196);c.scale(u,u);c.translate(-300,-196)
    rect(128,92,344,204,base,22);rect(133,97,334,194,'#fff3dc',18);rect(133,97,334,40,'#ffe1a8',18)
-   fitInk(spec.quiet?tr('Still here','一直都在'):n===3?tr('Perfect run!','完美！'):n===2?tr('So good!','太棒了！'):n?tr('You did it!','过关！'):tr('So close!','差一点！'),300,118,300,24,'#a22b49')
+   fitInk(spec.quiet?tr('Still here','一直都在'):n===3?tr('Perfect run!','完美！'):n===2?tr('So good!','太棒了！'):n?tr('You did it!','过关！'):s.score>=goals()[0]*.7?tr('So close!','差一点！'):tr('Not yet!','还没到！'),300,118,300,24,'#a22b49')
    for(let j=0;j<3;j++){
     const on=n>j&&clock>.45+.36*j,z=on&&!instant?1+.5*max(0,1-(clock-.45-.36*j)/.22):1,x=214+86*j,y=j===1?168:174
     dot(x,y,31,base);dot(x,y,27,on?'#fff0b4':'#e6c9b8');star(x,y,25*z,base);star(x,y,20.5*z,on?sun:'#c9a2a0')
@@ -346,7 +354,7 @@ function arcadeRun(api,k,spec,auto=false){
     c.save();c.globalAlpha*=a;rect(96,302+(1-a)*10,408,h+6,base,14);rect(100,306+(1-a)*10,400,h-2,'#fff3dc',11)
     m.forEach((l,j)=>fitInk(l,300,305+(1-a)*10+h/2+(j-(m.length-1)/2)*20,384,17,'#a22b49'));c.restore()
    }
-   fitInk(spec.quiet?tr('lights gathered','收集到的光'):n?beat?tr('New best!','新纪录！'):record?tr('Best ','最高 ')+record:tr('Best combo ','最高连击 ')+s.top:s.assist?tr('One more. Any score wins now.','再来一次，得分就算过关。'):tr('Once more, shorter and easier…','再来一次，更短也更简单……'),300,262,300,18,beat?'#c9425a':'#81506a')
+   fitInk(spec.quiet?tr('lights gathered','收集到的光'):n?beat?tr('New best!','新纪录！'):record?tr('Best ','最高 ')+record:tr('Best combo ','最高连击 ')+s.top:tr('First star at '+goals()[0]+'. ','一颗星要 '+goals()[0]+' 分。')+(s.assist>2?tr('Once more.','再来一次。'):tr('Next try: '+nextGoal()+'.','下次只要 '+nextGoal()+' 分。')),300,262,300,18,beat?'#c9425a':'#81506a')
    c.restore()
   }
  }
@@ -389,7 +397,7 @@ const arcadeBook={}
 // ------------------------------------------------------------------ catch
 // Things rain down in patterns. Stack them as high as you dare: a tall stack
 // is worth far more at the cart, but it is slow, and one knock spills half.
-arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[1300,2900,5200],hover:true,
+arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[2000,3600,5400],hover:true,
  names:k.tr(['Here they come','Watch the prickles','Everything at once'],['来了来了','小心带刺的','全都掉下来了']),
  tip:k.tr('Catch '+k.name+'. A taller stack is worth more at the cart. Dodge the cactus!','接住'+k.name+'。叠得越高，送到推车越值钱。躲开仙人掌！'),
  goal:k.tr('Move the basket with your finger, the mouse or the arrow keys. Catch the falling things, then take them to the cart on the right to bank them. Tall stacks pay more but move slowly. A cactus knocks half of them out.',
@@ -498,7 +506,7 @@ arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[1300,2900,5200],hover:t
 // ------------------------------------------------------------------- toss
 // Pull back and let go, anywhere on the screen. Near baskets are safe, far
 // ones pay more, and the best one never stops moving.
-arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[170,440,850],
+arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
  names:k.tr(['Find your arm','They’re moving','Into the wind'],['先找手感','篮子动起来了','起风了']),
  tip:k.tr('Pull back, then let go to throw '+k.name+'. Far baskets pay more.','往后拉再松手，把'+k.name+'扔出去。越远分越高。'),
  goal:k.tr('Press anywhere, pull back like a slingshot and release. Longer pulls throw harder. Dead center counts as a swish. With a keyboard, use the arrows to aim and Space to throw.',
@@ -600,7 +608,7 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[170,440,850],
 // ------------------------------------------------------------------ guard
 // The thief comes from everywhere. Boop the nose before it reaches the food,
 // but keep your hands off your friend.
-arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[450,1500,3000],
+arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
  names:k.tr(['Here comes trouble','Sneakier','A full raid'],['小偷来了','越来越贼','全面偷袭']),
  tip:k.tr('Boop '+k.who+' before '+k.name+' gets taken. Don’t boop your friend!','在'+k.name+'被拿走前，点'+k.who+'一下。别点到自己人！'),
  goal:k.tr('Tap '+k.who+' as soon as it pops up. Faster boops score more. If it gets away with food, tap it as it runs to win the food back. On a keyboard, press the number shown at each spot.',
@@ -698,7 +706,7 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[450,1500,3000],
 // ------------------------------------------------------------------- claw
 // A real grab: the claw swings when you hurry, an edge grip starts to slip,
 // and tapping fast is how you hang on.
-arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[170,430,800],
+arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
  names:k.tr(['Fresh coins','The belt moves','Last coins'],['投币开始','传送带动了','最后几枚币']),
  tip:k.tr('Hold to slide the claw. Let go to drop it. If it slips, tap fast!','按住移动爪子，松手落下。要滑掉时快速连点！'),
  goal:k.tr('Hold and drag to move the claw, then release over a prize. A centered grip holds. An off-center one slips, so tap quickly to hang on. '+k.name+' is worth the most. On a keyboard, use the arrows, then Space.',
@@ -781,7 +789,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[170,430,800],
 // ---------------------------------------------------------------- journey
 // Three lanes and a crowd of things in the way. Pickups fill a dash. The
 // pursuer is always on screen, and every bump lets them catch up a little.
-arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[1100,2800,5200],
+arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[2200,4200,6500],
  names:k.road.beats,
  tip:k.tr('Tap a lane to dodge. Grab '+k.name+' to fill your dash, then tap your own lane to use it.','点车道躲开障碍。捡'+k.name+'攒冲刺，攒满后点自己的车道冲出去。'),
  goal:k.tr('Tap one of the three lanes, swipe up or down, or press the arrow keys. Pick things up for points and to fill the dash meter. When it is full, tap the lane you are in, or press Space, to smash through everything.'+(k.road.runner?(k.road.friend?' Keep '+k.road.runner.who+' close behind you.':' Bumps let '+k.road.runner.who+' catch up.'):''),
@@ -889,7 +897,7 @@ arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[1100,2800,5200],
 // ------------------------------------------------------------------- find
 // A scene that is properly full. Three things to spot at a time, each one
 // replaced as you find it, and the lights go out for the last round.
-arcadeBook.find=k=>({id:'find',waves:[21,22,25],goals:[260,650,1300],hover:true,
+arcadeBook.find=k=>({id:'find',waves:[21,22,25],goals:[450,1000,1900],hover:true,
  names:k.tr(['Eyes open','Everything moves','Lights out'],['睁大眼睛','东西会动','熄灯了']),
  tip:k.tr('Find the pictures shown at the bottom. Quick finds build a combo.','找出下面显示的东西。找得快有连击。'),
  goal:k.tr('Tap the things pictured along the bottom, in any order. Finding '+k.name+' is worth double. A wrong tap costs a little time. In the last round, move the light around. With a keyboard, use the arrows and Enter.',
@@ -959,7 +967,7 @@ arcadeBook.find=k=>({id:'find',waves:[21,22,25],goals:[260,650,1300],hover:true,
 
 // ------------------------------------------------------------------ share
 // Cut the actual shape. It turns, it moves, and the scale is unforgiving.
-arcadeBook.share=k=>({id:'share',waves:[18,20,20],goals:[300,900,1900],
+arcadeBook.share=k=>({id:'share',waves:[18,20,20],goals:[600,1500,3000],
  names:k.tr(['Steady hands','It’s turning','The last piece'],['手要稳','它在转','最后一块']),
  tip:k.tr('Swipe across '+k.name+' to cut it. Match the order as closely as you can.','划过'+k.name+'切开它，尽量切成要求的比例。'),
  goal:k.tr('Swipe a straight line through '+k.name+'. Each order asks for a different split, and closer cuts score more. On a keyboard, use left and right to move the knife, up and down to tilt it, and Enter to cut.',
@@ -1032,7 +1040,7 @@ arcadeBook.share=k=>({id:'share',waves:[18,20,20],goals:[300,900,1900],
 
 // ---------------------------------------------------------------- kitchen
 // Orders on the rail, a belt that will not stop, and a hot finish to time.
-arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[400,1100,2200],
+arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[700,1800,3400],
  names:k.tr(['First orders','Double belt','Rush hour'],['第一批订单','两条传送带','用餐高峰']),
  tip:k.tr('Tap what the order needs as it goes by, then hit the gold to finish.','点传送带上订单要的材料，最后在金色处点一下完成。'),
  goal:k.tr('Watch the order at the top. Tap the ingredients it asks for on the moving belt and leave the rest. When the bowl is ready, tap as the marker crosses gold. On a keyboard, press the number of an ingredient, then Space to finish.',
@@ -1097,7 +1105,7 @@ arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[400,1100,2200],
 
 // ------------------------------------------------------------------- beat
 // One moving light, one gold arc, and it turns around every time you hit it.
-arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[260,800,1700],
+arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[400,950,1700],
  names:k.tr(['Find the beat','Faster','Don’t blink'],['跟上节奏','快一点','别眨眼']),
  tip:k.tr('Tap when the light crosses the gold. It turns back every time.','光点经过金色时点一下。每次点中它都会掉头。'),
  goal:k.tr('Tap anywhere, or press Space, while the moving light is inside the gold arc. The light changes direction after every hit and speeds up as your combo grows.','光点进入金色弧线时，点一下屏幕或按空格。每次点中光点会掉头，连击越高越快。'),
@@ -1128,7 +1136,7 @@ arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[260,800,1700],
 
 // ---------------------------------------------------------------- recover
 // Cross the busy bit, pick up what fell, and get back to the person waiting.
-arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[180,480,950],
+arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[350,800,1500],
  names:k.tr(['Mind the traffic','Rush hour','One more trip'],['小心来往的','高峰来了','再跑一趟']),
  tip:k.tr('Tap the way you want to hop. Bring '+k.name+' back to '+k.waiting+'!','点哪边就往哪边跳。把'+k.name+'带回给'+k.waiting+'！'),
  goal:k.tr('Tap above, below or beside your pilot to hop one step, or use the arrow keys. Cross the lanes without getting bumped, pick up '+k.name+' at the top and carry it back down to '+k.waiting+'. Grab stars along the way.',
@@ -1214,7 +1222,7 @@ arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[180,480,950],
 // ----------------------------------------------------------------- mishap
 // It goes wrong in the end, because it did. Until then it is a balancing act
 // with a reason to lean too far.
-arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[320,850,1700],
+arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[600,1300,2100],
  names:k.tr(['Easy does it','Here comes the wind','Uh oh'],['慢慢来','起风了','完了完了']),
  tip:k.tr('Slide left and right to balance '+k.name+'. Grab the stars near the edge if you dare!','左右滑动保持平衡，别让'+k.name+'掉下去。敢的话去抢边上的星星！'),
  goal:k.tr('Drag left or right, or use the arrow keys, to tilt. '+k.name+' rolls toward the low side. Roll it over the stars for points and catch it before the edge. It cannot last forever, and that is the point.',
@@ -1336,7 +1344,7 @@ arcadeBook.vigil=k=>({id:'vigil',quiet:true,waves:[15,15,15],goals:[5,850,2000],
 
 // ----------------------------------------------------------------- repair
 // A real jigsaw with knobs, dropped on the table in pieces.
-arcadeBook.repair=k=>({id:'repair',waves:[22,28,32],goals:[90,330,680],
+arcadeBook.repair=k=>({id:'repair',waves:[22,28,32],goals:[200,500,900],
  names:k.tr(['Pick up the pieces','Some are upside down','They won’t sit still'],['捡起碎片','有的倒过来了','碎片在乱跑']),
  tip:k.tr('Drag each piece to its place. Tap a piece to turn it the right way up.','把碎片拖到对的位置。倒着的点一下就转正。'),
  goal:k.tr('Drag the pieces onto the board to rebuild '+k.name+'. A piece snaps in when it is close and the right way up. Tap a piece to turn it. Finishing early earns a bonus. On a keyboard, left and right pick a piece, up and down pick a gap, R turns it and Enter places it.',
@@ -1414,7 +1422,7 @@ arcadeBook.repair=k=>({id:'repair',waves:[22,28,32],goals:[90,330,680],
 
 // ------------------------------------------------------------------ stack
 // Drop each one on the last. Whatever hangs over the edge is lost.
-arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[190,560,1150],
+arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[300,750,1500],
  names:k.tr(['Steady base','Windy up here','Touch the sky'],['先打底','上面风大','直冲云霄']),
  tip:k.tr('Tap to drop '+k.name+' on the tower. Line it up. Perfect drops keep it wide!','点一下放下'+k.name+'，对齐叠上去。放得正就不会变窄！'),
  goal:k.tr('Tap or press Space to drop the moving piece. The part that misses falls off, so the tower gets narrower. A perfect drop scores more, and three in a row make it wider again.','点一下或按空格放下来回移动的一层。没对齐的部分会掉下去，塔会变窄。放得正分更高，连续三次正会变宽。'),
@@ -1446,12 +1454,12 @@ arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[190,560,1150],
 
 // ------------------------------------------------------------------ merge
 // Drop, bump, and watch two of a kind become something bigger.
-arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[500,1500,3000],hover:true,
+arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[1600,3200,5000],hover:true,
  names:k.tr(['Drop and match','It’s getting full','Make the big one'],['两个变一个','快装满了','合成最大的']),
  tip:k.tr('Drop things in the box. Two of the same merge into a bigger one. Make '+k.name+'!','往盒子里放东西，两个一样的会合成更大的。最后合成'+k.name+'！'),
- goal:k.tr('Move to choose where to drop, then tap. Two matching things that touch turn into the next, bigger thing. The biggest is '+k.name+'. Do not let the pile cross the line. On a keyboard, use the arrows and Space.','移动选位置，点一下放下。两个一样的碰到一起会变成更大的，最大的是'+k.name+'。别让它们堆过线。用键盘时，方向键移动，空格放下。'),
+ goal:k.tr('Move to choose where to drop, then tap. Two matching things that touch turn into the next, bigger thing. The biggest is '+k.name+' and it is worth the most by far. If the pile crosses the line it spills and takes a fifth of your score with it. On a keyboard, use the arrows and Space.','移动选位置，点一下放下。两个一样的碰到一起会变成更大的，最大的是'+k.name+'，也最值钱。堆过线就会满出来，扣掉五分之一的分数。用键盘时，方向键移动，空格放下。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),L=166,R=434,F=346,TOP=112,own=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
+  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),L=178,R=422,F=346,TOP=124,own=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
   const chain=[charmProp('candy','pink'),charmProp('strawberry','red'),charmProp('star','yellow'),own[0]||charmProp('flower','pink'),own[1]||charmProp('cup','blue'),own[2]||charmProp('gift','purple'),k.prop],rad=[13,18,24,31,39,48,58],tint=['#ffb9cf','#ff9a9a','#ffe08a','#ffc9dc','#a9d4f7','#d9bdf2','#ffe9ad']
   let balls=[],x=300,cur=0,nxt=1,cool=0,over=0,big=0,chain2=0
   const pickNext=()=>floor(s.rnd()*(3.7+.6*s.wave))
@@ -1468,7 +1476,7 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[500,1500,3000],hover:tr
       const dx=b.x-a.x,dy=b.y-a.y,D=Math.hypot(dx,dy)||.01,min2=rad[a.n]+rad[b.n];if(D>=min2)continue
       if(a.n===b.n&&a.t>.08&&b.t>.08){
        a.gone=b.gone=true;const X=(a.x+b.x)/2,Y=(a.y+b.y)/2
-       if(a.n<6){balls.push({x:X,y:Y,vx:0,vy:-70,n:a.n+1,t:0});big=max(big,a.n+1);chain2=1.15;s.add([3,6,12,24,55,130][a.n],X,Y-rad[a.n],a.n===5?k.name+'!':'')}else s.add(120,X,Y,s.tr('Double!','双份！'))
+       if(a.n<6){balls.push({x:X,y:Y,vx:0,vy:-70,n:a.n+1,t:0});big=max(big,a.n+1);chain2=1.15;s.add([2,4,8,20,60,400][a.n],X,Y-rad[a.n],a.n===5?k.name+'!':'')}else s.add(500,X,Y,s.tr('Double!','双份！'))
        continue
       }
       const nx=dx/D,ny=dy/D,p=(min2-D)/2,ma=rad[a.n]**2,mb=rad[b.n]**2,T=ma+mb;a.x-=nx*p*2*mb/T;a.y-=ny*p*2*mb/T;b.x+=nx*p*2*ma/T;b.y+=ny*p*2*ma/T
@@ -1477,7 +1485,7 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[500,1500,3000],hover:tr
      balls=balls.filter(b=>!b.gone)
     }
     if(balls.some(b=>b.t>1.2&&b.y-rad[b.n]<TOP))over+=dt;else over=max(0,over-dt*2)
-    if(over>2){over=0;s.slip(300,150,s.tr('Too full! Cleared a few','太满了！清掉几个'));balls.sort((a,b)=>a.y-b.y).splice(0,max(3,floor(balls.length*.4)))}
+    if(over>1.5){over=0;const gone=round(s.score*.2);s.score-=gone;s.lost+=gone;s.slip(300,150,s.tr('Spilled over!','满出来了！')+(gone?' −'+gone:''));balls.sort((a,b)=>a.y-b.y).splice(0,max(3,floor(balls.length*.4)))}
    },
    bot(dt){this.w=(this.w||.4)-dt;if(this.w>0||cool>0)return;const m=balls.filter(b=>b.n===cur&&!balls.some(o=>o!==b&&abs(o.x-b.x)<rad[o.n]*.8&&o.y<b.y-8)).sort((a,b)=>a.y-b.y)[0];x=m?m.x:cur<2?L+30+s.rnd()*80:R-40-s.rnd()*90;drop();this.w=.52},
    paint(t){
@@ -1496,7 +1504,7 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[500,1500,3000],hover:tr
 
 // ------------------------------------------------------------------ slice
 // Swipe what flies up. Leave the cactus alone.
-arcadeBook.slice=k=>({id:'slice',waves:[17,18,20],goals:[900,2500,4800],
+arcadeBook.slice=k=>({id:'slice',waves:[17,18,20],goals:[1600,3400,5400],
  names:k.tr(['Sharpen up','Two at a time','Frenzy'],['热热身','一刀两个','狂切模式']),
  tip:k.tr('Swipe through '+k.name+' as it flies. One swipe through several is worth more. Not the cactus!','划开飞起来的'+k.name+'，一刀多个分更高。别碰仙人掌！'),
  goal:k.tr('Drag quickly across the flying things to slice them. Slice several in one stroke for a bonus. A cactus costs your combo. On a keyboard, the arrows aim and Space slices.','快速划过飞起来的东西把它切开，一刀切多个有额外分。切到仙人掌连击会断。用键盘时，方向键瞄准，空格切。'),
@@ -1531,7 +1539,7 @@ arcadeBook.slice=k=>({id:'slice',waves:[17,18,20],goals:[900,2500,4800],
 
 // ------------------------------------------------------------------ climb
 // Bounce from ledge to ledge. Some move, some crumble, springs send you up.
-arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[260,760,1500],hover:true,
+arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:true,
  names:k.tr(['Up we go','Loose footing','Nearly there'],['出发，往上','有的会塌','快到顶了']),
  tip:k.tr('You bounce by yourself. Slide left and right to land on the ledges. Grab '+k.name+'!','会自己跳，左右滑动踩到平台上。顺路拿'+k.name+'！'),
  goal:k.tr('Slide left and right, or use the arrow keys, to steer in the air. Land on ledges to bounce higher. Pale ledges crumble. Springs throw you far. Falling only costs you a little height.','左右滑动或用方向键在空中移动，踩到平台会弹起。浅色的会塌，弹簧能飞很高。掉下去只会退一点。'),
@@ -1570,7 +1578,7 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[260,760,1500],hover:tru
 
 // ----------------------------------------------------------------- rhythm
 // Four lanes, falling notes, and a tune that fills in as you keep up.
-arcadeBook.rhythm=k=>({id:'rhythm',waves:[17,18,20],goals:[750,2300,4600],
+arcadeBook.rhythm=k=>({id:'rhythm',waves:[17,18,20],goals:[1600,3600,6500],
  names:k.tr(['First verse','Chorus','Encore'],['第一段','副歌','返场']),
  tip:k.tr('Tap each lane as the note reaches the glowing line. Keep the song going!','音符落到发光的线上时，点那一道。别让歌断了！'),
  goal:k.tr('Tap a lane when its note crosses the line. Right on time counts as perfect. Two notes together need two taps. On a keyboard, use A S D F or 1 to 4.','音符到线上的时候点那一道，越准分越高。两个一起来就点两下。用键盘时，按 A S D F 或 1 到 4。'),
@@ -1605,7 +1613,7 @@ arcadeBook.rhythm=k=>({id:'rhythm',waves:[17,18,20],goals:[750,2300,4600],
 
 // ------------------------------------------------------------------ match
 // Pairs, face down. The board gets bigger and then it starts to shuffle.
-arcadeBook.match=k=>({id:'match',waves:[22,30,34],goals:[90,330,680],
+arcadeBook.match=k=>({id:'match',waves:[22,30,34],goals:[200,450,750],
  names:k.tr(['Six cards','Twelve cards','They’re moving!'],['六张牌','十二张牌','牌在换位置！']),
  tip:k.tr('Turn over two cards. Find the pairs from your story.','每次翻两张，把故事里的东西配成对。'),
  goal:k.tr('Tap two cards to turn them over. Matching pairs stay open. Remembering quickly builds a combo. In the last round two cards swap places now and then, so watch closely. On a keyboard, use the arrows and Enter.','点两张牌翻开，一样的就留下。记得快有连击。最后一轮牌会偷偷换位置，看仔细。用键盘时，方向键选，回车翻。'),
@@ -1646,7 +1654,7 @@ arcadeBook.match=k=>({id:'match',waves:[22,30,34],goals:[90,330,680],
 
 // ------------------------------------------------------------------- fish
 // Wait for the bite, then fight it. Too much pull and the line snaps.
-arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[90,260,520],
+arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[180,380,600],
  names:k.tr(['Cast off','Deeper water','The big one'],['下竿','往深处去','大家伙来了']),
  tip:k.tr('Tap when the float dips. Then hold to reel in, and ease off before the line turns red.','浮标下沉时点一下。然后按住收线，线变红前松一松。'),
  goal:k.tr('When the float goes under, tap to hook it. Hold to reel in, let go to rest the line. If the line stays red it snaps. Bigger shadows are worth more. On a keyboard, tap Space.','浮标沉下去时点一下上钩。按住收线，松开让线歇一歇，线一直红会断。影子越大越值钱。用键盘时，点空格。'),
@@ -1691,9 +1699,152 @@ arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[90,260,520],
    }}
  }})
 
+// ----------------------------------------------------------------- simmer
+// One pot on the table and everything in it cooking at its own speed. The
+// skill is keeping several going at once, and the greed is in the pot: the
+// more there is cooking, the more each piece is worth and the easier it is
+// to leave one in too long.
+arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
+ names:k.tr(['First plates','Rolling boil','Last round'],['第一盘','汤滚了','最后一轮']),
+ tip:k.tr('Tap a plate to drop a piece in. Lift it out while its ring is in the gold.','点盘子下锅。圈转到金色时，点它捞起来。'),
+ goal:k.tr('Tap a plate to drop a piece into the pot. Each kind cooks at its own speed. Tap a piece to lift it out while its ring is in the gold: too soon is raw, too late is overcooked. The fuller the pot, the more each piece scores. When the flame flares, everything cooks faster. On a keyboard, press 1, 2 or 3 to add and Space to lift the one that is ready.',
+  '点盘子把食材下锅，每种熟得快慢不一样。圈转到金色时点它捞起来：太早没熟，太晚就老了。锅里同时煮得越多，每块分数越高。火一旺，全都熟得更快。用键盘时，按 1、2、3 下锅，按空格捞起熟了的那块。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),said=String(k.memory||'')+' '+k.name
+  const sweet=/fondue|chocolate|巧克力/iu.test(said),split=!sweet&&/hot ?pot|shabu|malatang|steamboat|火锅|火鍋|涮|麻辣|打边炉|打邊爐/iu.test(said)
+  const table='steak chicken shrimp dumpling fish egg bun sushi corn noodles skewer hotdog strawberry bread cookie donut tart croissant candy macaron cake waffle'.split(' ')
+  const quick='steak chicken strawberry candy macaron'.split(' '),slow='corn noodles bread egg bun cake waffle croissant'.split(' ')
+  const plain=(x,y,z)=>{dot(x,y,z*.42,base);dot(x,y,z*.36,sun)}
+  // Three plates: quick, middling and slow. What the memory names goes first.
+  const kinds=(sweet?[['strawberry','red'],['donut','pink'],['bread','brown']]:[['steak','red'],['shrimp','orange'],['corn','yellow']]).map(([item,col])=>({item,draw:charmProp(item,col)||plain}))
+  const mine=[...(table.includes(k.item)?[{item:k.item,draw:k.prop}]:[]),...k.bits.filter(b=>b.draw&&table.includes(b.item)&&b.item!==k.item).map(b=>({item:b.item,draw:b.draw}))]
+  for(const m of mine){let j=kinds.findIndex(q=>q.item===m.item);if(j<0){j=quick.includes(m.item)?0:slow.includes(m.item)?2:1;if(kinds[j].own)j=kinds.findIndex(q=>!q.own)}if(j>=0)kinds[j]={...m,own:true}}
+  // Seconds to the gold, seconds of gold, and what a piece is worth.
+  const COOK=[[1.6,.95,14],[3.1,1.15,22],[4.9,1.4,32]],LATE=.9
+  const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318
+  let pot=SP.map(()=>null),want=0,wantT=0,flare={state:'idle',t:6},goldPile=-1,goldT=5,toss=[],smoke=[],cool=0,side=0,served=0
+  const open=()=>3+min(2,s.wave)
+  const span=o=>{const [a,w]=COOK[o.j];return [a,w*(1-.12*s.wave)*(o.gold?.6:1)]}
+  const cooking=()=>pot.filter(Boolean).length
+  function crave(){want=(want+1+floor(s.rnd()*2))%3;wantT=7+s.rnd()*3}
+  function add(j){
+   if(cool>0)return
+   const i=pot.findIndex((o,n)=>!o&&n<open())
+   if(i<0){s.note(300,128,s.tr('The pot is full','锅满了'));return}
+   pot[i]={j,p:0,gold:goldPile===j,age:0};cool=.16;if(goldPile===j){goldPile=-1;goldT=4+s.rnd()*3}
+   api_plop(SP[i][0],SP[i][1])
+  }
+  function api_plop(x,y){smoke.push({x,y,t:0,splash:true})}
+  function lift(i){
+   const o=pot[i];if(!o)return
+   const [a,w]=span(o),e=o.p-a,[x,y]=SP[i],others=cooking()-1
+   pot[i]=null
+   if(e<-.1){s.slip(x,98,s.tr('Still raw','还没熟'));return}
+   if(e>w+.1){s.slip(x,98,s.tr('Overcooked','煮老了'));return}
+   const best=e>w*.2&&e<w*.8,mult=1+.25*others
+   s.add(COOK[o.j][2]*(best?1:.6)*mult*(o.gold?3:1),x,y-34,o.gold?s.tr('Golden!','金色！'):best?s.tr('Perfect','完美'):'')
+   served++;side=1-side
+   const treat=o.j===want
+   toss.push({draw:kinds[o.j].draw,x,y,to:treat?1:side,t:0})
+   if(treat){s.bonus(10+10*s.wave,506,150,s.tr('Yum!','好吃！'));crave()}
+  }
+  const ripest=()=>{let at=-1,most=-9;pot.forEach((o,i)=>{if(!o)return;const [a,w]=span(o),e=o.p-a,v=e>=-.1&&e<=w+.1?100+e:o.p-a-w>0?50:o.p/a;if(v>most){most=v;at=i}});return at}
+  return {
+   tap(x,y){
+    const hit=pot.map((o,i)=>o?{i,d:Math.hypot(x-SP[i][0],y-SP[i][1])}:null).filter(Boolean).sort((a,b)=>a.d-b.d)[0]
+    if(hit&&hit.d<37){lift(hit.i);return}
+    const j=PX.findIndex(X=>Math.hypot(x-X,(y-PY)*.9)<48);if(j>=0)add(j)
+   },
+   key(q){if(/^[1-3]$/.test(q)){add(+q-1);return true}if(q===' '||q==='Enter'){const i=ripest();if(i>=0)lift(i);return true}return false},
+   wave(){pot=SP.map(()=>null);toss=[];crave();flare={state:'idle',t:5+s.rnd()*2};goldPile=-1;goldT=3+s.rnd()*2},
+   step(dt){
+    if(!dt)return
+    cool=max(0,cool-dt)
+    for(const f of toss)f.t+=dt;toss=toss.filter(f=>f.t<.5)
+    for(const f of smoke)f.t+=dt;smoke=smoke.filter(f=>f.t<(f.splash?.35:.9))
+    if((wantT-=dt)<=0)crave()
+    if(s.wave>0){
+     flare.t-=dt
+     if(flare.t<=0){
+      if(flare.state==='idle'){flare={state:'warn',t:.9};s.note(300,128,s.tr('The flame is rising!','火要旺了！'),sun)}
+      else if(flare.state==='warn')flare={state:'hot',t:2.4}
+      else flare={state:'idle',t:6.5-s.wave+s.rnd()*3}
+     }
+    }
+    if(s.wave>1&&(goldT-=dt)<=0){if(goldPile<0){goldPile=floor(s.rnd()*3);goldT=3.2}else{goldPile=-1;goldT=4+s.rnd()*3}}
+    const rate=min(1.45,s.speed)*(flare.state==='hot'?1.9:1)
+    pot.forEach((o,i)=>{
+     if(!o)return
+     o.p+=dt*rate;o.age+=dt
+     const [a,w]=span(o)
+     if(o.p>a+w+LATE){pot[i]=null;smoke.push({x:SP[i][0],y:SP[i][1],t:0});s.slip(SP[i][0],98,s.tr('Boiled away!','煮烂了！'))}
+    })
+   },
+   bot(dt){
+    this.w=(this.w||.3)-dt
+    pot.forEach((o,i)=>{if(!o)return;const [a,w]=span(o);if(o.p-a>w*.3)lift(i)})
+    if(this.w>0||cooking()>=open())return
+    add(s.rnd()<.5?want:floor(s.rnd()*3));this.w=.42
+   },
+   paint(t){
+    const hot=flare.state==='hot',warn=flare.state==='warn',n=cooking()
+    look.sky(t);look.garland(t);look.crowd(t,150,s.joy,0,600,.72)
+    // The table, two people, and a bowl each.
+    rect(0,228,600,132,base);rect(0,232,600,128,'#ffe7c4');for(let j=0;j<15;j++)rect(j*40,232,20,128,'#cf505544');for(let j=0;j<4;j++)rect(0,240+j*34,600,17,'#cf505538');rect(0,232,600,4,'#ffffffaa')
+    pilot(58,238,1.7,s.joy>.5?'cheer':'idle',1);pilot(542,238,1.7,s.joy>.3?'cheer':'idle',-1,true)
+    for(const d of [-1,1]){const x=300+d*212;oval(x,277,34,9,'#6c1e4044');poly(base,x-31,256,x+31,256,x+21,280,x-21,280);poly(d<0?'#8ee6d8':'#ffc3c0',x-27,259,x+27,259,x+19,277,x-19,277);oval(x,257,31,7,base);oval(x,256.5,27,5,milk)}
+    // The burner. Its flame says what is coming.
+    rect(226,268,148,16,base,6);rect(230,271,140,10,'#5a4263',4)
+    for(let j=0;j<8;j++){const x=244+j*16,h=(hot?25:warn?(instant||sin(t*30)>0?19:9):8)+(instant?0:3*sin(t*11+j*1.9));poly(hot||warn?'#ff6a3c':'#ff9a4c',x-7,272,x+7,272,x,272-h);poly('#ffe08a',x-3.4,272,x+3.4,272,x,272-h*.55)}
+    if(hot||warn)glow(300,262,150,'#ff8a3c')
+    // The pot.
+    const body=sweet?'#d9584a':'#9aa1b6',lip=sweet?'#f0a79a':'#d9dde9'
+    poly(base,118,198,482,198,450,268,150,268);poly(body,124,200,476,200,446,264,154,264);poly('#ffffff33',132,204,178,204,196,260,160,260)
+    for(const d of [-1,1]){rect(300+d*186-14,190,28,13,base,5);rect(300+d*186-10,193,20,7,lip,3)}
+    oval(300,197,184,61,base);oval(300,196,178,56,lip);oval(300,198,165,50,base)
+    c.save();c.beginPath();c.ellipse?.(300,199,160,46,0,0,2*PI);c.clip?.()
+    if(split){rect(138,150,162,100,'#d8452f');rect(300,150,162,100,'#f4e2b6');for(let j=0;j<9;j++){const x=156+(j*37)%132,y=166+(j*23)%66;oval(x,y,5,2.4,'#8f2018');dot(x+9,y+7,1.8,'#ffd98a')}for(let j=0;j<6;j++)oval(318+(j*41)%128,168+(j*29)%62,4,2.6,'#8fbf6a')}
+    else rect(138,150,324,100,sweet?'#7a4a32':'#eda94a')
+    for(let j=0;j<(hot?26:14);j++){const x=150+(j*83)%300,y=162+(j*47)%76,u=instant?.5:((t*(hot?2.6:1.1)+j*.37)%1);c.globalAlpha=1-u;dot(x,y-5*u,2+4*u,'#ffffffaa');c.globalAlpha=1}
+    c.restore()
+    if(split){line(300,154,300,246,base,9);line(300,155,300,245,lip,4)}
+    for(let j=0;j<3&&!instant;j++){const x=236+j*64,u=(t*.5+j*.33)%1;c.save();c.globalAlpha=.3*(1-u);oval(x+8*sin(t*1.4+j*2),150-46*u,10+9*u,7+5*u,'#ffffff');c.restore()}
+    // What is cooking, each with its own ring.
+    pot.forEach((o,i)=>{
+     if(!o)return
+     const [a,w]=span(o),T=a+w+LATE,[x,Y]=SP[i],y=Y+(instant?0:1.6*sin(t*3+i*2)),e=o.p-a,on=e>=0&&e<=w,over=e>w,R=26,at=u=>-PI/2+2*PI*u
+     if(on)glow(x,y,46,'#ffe28a')
+     const arc=(from,to,col,wide)=>{c.beginPath();c.arc(x,y,R,at(from),at(to));c.lineWidth=wide;c.strokeStyle=col;c.stroke()}
+     arc(0,1,base,11);arc(0,1,'#5a3350',7);arc(a/T,(a+w)/T,sun,7);arc((a+w)/T,1,ruby,7);arc(0,min(1,o.p/T),'#fff6dccc',2.4)
+     const z=instant?1:min(1,.6+o.age*5);kinds[o.j].draw(x,y,37*z,instant?0:.14*sin(t*2.3+i),t)
+     if(over){c.save();c.globalAlpha=.42*cap((e-w)/LATE*1.4+.3);dot(x,y,17,'#2b1533');c.restore()}
+     if(o.gold)star(x+18,y-18,8,sun)
+     const u=at(min(1,o.p/T)),hx=x+R*cos(u),hy=y+R*sin(u);dot(hx,hy,7.5,base);dot(hx,hy,5.4,on?pool:over?ruby:milk);dot(hx-1.6,hy-1.6,1.6,'#ffffff')
+    })
+    for(const f of smoke){const u=f.t/(f.splash?.35:.9);c.save();c.globalAlpha=1-u;if(f.splash)for(let j=0;j<6;j++)dot(f.x+(14+16*u)*cos(j*1.05),f.y-8*sin(PI*u)+(8+8*u)*sin(j*1.05)*.5,3.2*(1-u)+1,'#fffbe8');else for(let j=0;j<3;j++)dot(f.x+(j-1)*9,f.y-40*u-j*6,9+8*u,'#4a3550');c.restore()}
+    // The fuller the pot, the more the next piece is worth.
+    if(n>1){rect(264,236,72,22,base,9);rect(267,239,66,16,n>3?ruby:'#ef7d3f',7);fitInk(s.tr('Pot ×','满锅 ×')+(1+.25*(n-1)),300,248,60,13,milk)}
+    // Three plates, slower to the right, and a gold one now and then.
+    PX.forEach((X,j)=>{
+     if(goldPile===j){glow(X,PY-4,58,'#ffd23f');star(X-30,PY-22,7,sun)}
+     else if(!j&&!served&&!n&&s.live&&(instant||sin(t*7)>-.2))glow(X,PY-2,54,'#fff3b0')
+     oval(X,PY+15,45,11,'#6c1e4044');oval(X,PY+10,43,13,base);oval(X,PY+9,39,10.5,milk);oval(X,PY+8,30,7,'#f1dfc6')
+     const d=kinds[j].draw;d(X-11,PY-1,27);d(X+11,PY,27);d(X,PY-9,33,0,t)
+     dot(X+34,PY-18,9.5,base);fitInk(j+1,X+34,PY-17,12,13,milk)
+     for(let q=0;q<=j;q++){const x=X+(q-j/2)*14;dot(x,PY+31,4.6,base);dot(x,PY+31,3.1,sun)}
+    })
+    // Somebody across the table has their eye on one of them.
+    rect(480,84,62,54,base,15);rect(484,88,54,46,milk,12);poly(base,512,134,528,134,530,150);poly(milk,515,132,525,132,528,144)
+    kinds[want].draw(511,111+(instant?0:1.5*sin(t*4)),33,0,t)
+    for(const f of toss){const u=smooth(f.t/.5),bx=300+(f.to?212:-212);f.draw(mix(f.x,bx,u),mix(f.y,252,u)-64*sin(PI*u),34*(1-.25*u),u*5)}
+    look.front(t,true)
+   }
+  }
+ }})
+
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
-arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[270,760,1450],
+arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
  names:k.road?.beats||k.tr(['Open road','Big hills','Full send'],['上路了','大坡来了','油门到底']),
  tip:k.tr('Hold to drive. Let go in the air to land flat. Jumps and flips pay!','按住踩油门，空中松手才能平稳落地。飞跃和翻转有加分！'),
  goal:k.tr('Hold to accelerate and lean back, let go to coast and lean forward. Fly off the hills for air time, land on your wheels, and pick up '+k.name+' on the way. On a keyboard, press the right arrow for gas and the left arrow to ease off.','按住加速并后仰，松开滑行并前倾。从坡上飞起来有滞空分，用轮子落地，沿路捡'+k.name+'。用键盘时，右键加油，左键松开。'),
@@ -1743,7 +1894,7 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[270,760,1450],
 
 // -------------------------------------------------------------------- ski
 // Downhill, always faster. Gates are worth more when you cut them close.
-arcadeBook.ski=k=>({id:'ski',waves:[17,18,20],goals:[900,2700,5200],hover:true,
+arcadeBook.ski=k=>({id:'ski',waves:[17,18,20],goals:[1800,3800,6200],hover:true,
  names:k.tr(['Fresh run','Tighter gates','Black slope'],['新雪开滑','门变窄了','黑道']),
  tip:k.tr('Slide left and right to go through the gates. Dodge the trees, hit the ramps!','左右滑动穿过旗门。躲开树，冲上跳台！'),
  goal:k.tr('Move left and right with your finger, mouse or arrow keys. Pass between the flags, avoid trees and rocks, and grab '+k.name+'. Ramps launch you over everything.','用手指、鼠标或方向键左右移动。从两面旗中间穿过，躲开树和石头，拿到'+k.name+'。跳台能让你飞过所有东西。'),
@@ -1833,7 +1984,7 @@ function remaster(card,kit){
    const kind=step.gesture==='collect'&&/^(?:find|look|spot|search)|找/iu.test(step.action)?'find':game[step.gesture];if(kind==='journey')own.road=kit.roadFor(step)
    if(!prop||kind==='journey'&&!own.road)return null
    const full=arcadeBook[kind](own),short=steps.length>2
-   return {k:own,spec:{...full,id:'step'+j+full.id,waves:full.waves.slice(0,2).map(w=>round(w*(short?.55:.68))),goals:full.goals.map(g=>g*(short?.2:.27)),names:[trimLabel(step.name,18),full.names[1]]}}
+   return {k:own,spec:{...full,id:'step'+j+full.id,waves:full.waves.slice(0,2).map(w=>round(w*(short?.55:.68))),goals:full.goals.map(g=>g*(short?.15:.2)),names:[trimLabel(step.name,18),full.names[1]]}}
   })
   if(parts.some(q=>!q))return card
   return {...card,tip:p.sequence.objective,goal:parts.map((q,j)=>(j+1)+'. '+q.k.action+' · '+q.spec.tip).join(' '),timed:true,directed:true,preview:demo((api,auto)=>arcadeStory(api,parts,auto)),build:api=>arcadeStory(api,parts,false)}
