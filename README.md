@@ -40,6 +40,18 @@ The gift loading, countdown and help screens in `flight.html` sit on `dist/night
 
 Figures on the landing boards and in the memory cards are smoothed with the same Scale2x pass as the intro (`rounded()` in `pixel-flight.js`), and a won game sends two light rings and a few climbing sparks out from the lit lantern.
 
+## What they keep
+
+The letter page ends with "Yours to keep". `keepsakePrint()` in `pixel-flight.js` paints one 1200 × 1800 picture (a 4 × 6 print): the reunion scene from `landing()` drawn off screen with all three lanterns lit, the letter, the letter's photo if there is one, the memories and the day it was opened. `makeKeepsake()` shows it and offers the share sheet on phones (Save Image) or a download. It is drawn in the page, so offline copies make it too. The recipient can also save the whole gift as an offline file from the same place.
+
+- The same picture is shown to the sender on Check and send once the gift is complete ("What they keep"), from their draft. The preview lends the scene a finished route, because the editor has none.
+- `keepsake()` is already the name of the charm painter in the player. The picture's functions are `keepsakeScene`, `keepsakeLines`, `keepsakePrint`, `makeKeepsake`, `keepsakeCard` and `keepStyle`. None of them uses a top-level `const` or `let`, because a gift can start before the end of the file has run.
+- Its styles come from `keepStyle()`, placed at the start of the page's markup. The tests read everything after the last `</style>` as content, so no style block may sit inside the content.
+- The first time the letter opens, the letter stands alone for about two seconds before the keepsake, the album and the buttons arrive (`.first-read`, skipped with reduced motion).
+- A gift that has been read leaves a fingerprint in `localStorage` (`pys.read.<hash>`, no words). On a later visit the opening card says "Welcome back" and offers "Open your letter" beside "Play again". The storefront demo and the sender's preview never set or read it.
+
+Other small things from the same pass: the look editor keeps a mirror of the whole character in view while you scroll its options (`#lf-mirror`), hair choices show the full figure, the flight between memories says how many lights are home, and "Give it like a real gift" has a fourth drawn scene (`scenes.keep` in `artwork.js`).
+
 ## Checkout
 
 One game costs $13.99 USD before applicable taxes. Managed Payments is configured on the Stripe Payment Link. Checkout sends the random order ID as client_reference_id. A signed event marks a matching order paid once. The redirect alone cannot unlock a gift. Buyer names from the game, memories, and letters never go into Stripe metadata.
