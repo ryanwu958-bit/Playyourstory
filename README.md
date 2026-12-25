@@ -36,13 +36,15 @@ The occasion pages and the not-found page carry no scripts, so they use still ex
 
 `calm.css` loads last on the storefront and only removes things: pill chips become plain words with a small dot under the chosen one, links lose their underlines until hovered, heading accents stay upright, and hover lifts are off. In the gift editor it hides helper lines that repeat what the controls already say, turns the letter box into a plain text area, and unboxes the "You two" step. It adds no markup and no script, so deleting the one `<link>` in `index.html` restores the earlier look.
 
+After a game is designed, the same file puts the game's name first, then Use this game, then "Edit the details", and keeps the fine-tuning controls (instructions, drawn object, the two lines, the likeness check) folded until that disclosure is opened. It is CSS `order` and `:has()` on `.scene-draft` only; `scene-editor.mjs` is untouched, so a new control added there shows under the fold unless it is given its own rule.
+
 The gift loading, countdown and help screens in `flight.html` sit on `dist/night-lake.webp`, a painted night lake seen from a dock. It lives outside `dist/pixel/` because the tests count the paintings in that folder.
 
 Figures on the landing boards and in the memory cards are smoothed with the same Scale2x pass as the intro (`rounded()` in `pixel-flight.js`), and a won game sends two light rings and a few climbing sparks out from the lit lantern.
 
 ## What they keep
 
-The letter page ends with "Yours to keep". `keepsakePrint()` in `pixel-flight.js` paints one 1200 × 1800 picture (a 4 × 6 print): the reunion scene from `landing()` drawn off screen with all three lanterns lit, the letter, the letter's photo if there is one, the memories and the day it was opened. `makeKeepsake()` shows it and offers the share sheet on phones (Save Image) or a download. It is drawn in the page, so offline copies make it too. The recipient can also save the whole gift as an offline file from the same place.
+The letter page ends with "Yours to keep". `keepsakePrint()` in `pixel-flight.js` paints one 1200 × 1800 picture (a 4 × 6 print): the reunion scene from `landing()` drawn off screen with all three lanterns lit, the letter, the letter's photo if there is one, the memories and the day it was opened. `makeKeepsake()` shows it and offers the share sheet on phones (Save Image) or a download. It is drawn in the page, so offline copies make it too. A long letter is never cut: the picture goes from 3:2 to 2:1 to a strip, and the memory rows drop to titles, before the type goes below 26 px. Lines never start with closing punctuation, which matters for Chinese and Japanese letters. The recipient can also save the whole gift as an offline file from the same place.
 
 - The same picture is shown to the sender on Check and send once the gift is complete ("What they keep"), from their draft. The preview lends the scene a finished route, because the editor has none.
 - `keepsake()` is already the name of the charm painter in the player. The picture's functions are `keepsakeScene`, `keepsakeLines`, `keepsakePrint`, `makeKeepsake`, `keepsakeCard` and `keepStyle`. None of them uses a top-level `const` or `let`, because a gift can start before the end of the file has run.
