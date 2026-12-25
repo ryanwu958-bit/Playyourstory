@@ -62,6 +62,23 @@
    const s=still()?.6:.5+.5*sin(t*2.3)
    k.glint(x+21,y-1,s);k.glint(5,9,1-s,'#ffe9a8')
   },
+  // The print they keep: the night they lit above, the letter below.
+  keep(k,t){
+   k.box(9,33,32,1,'#e9cfc4');k.box(12,34,26,1,'#f3e2d6')
+   const lift=still()?0:round(1.1*sin(t*1.4)),x=12,y=4+lift
+   k.box(x+3,y+28-lift,20,1,'#d8b9b0')
+   k.frame(x,y,24,28,PAPER);k.box(x+1,y+25,22,2,SHADE)
+   k.box(x+2,y+2,20,12,'#34265f');k.box(x+2,y+10,20,2,'#56408c');k.box(x+2,y+12,20,2,'#f1e4f0')
+   const lit=still()?3:1+floor(t*.8)%3
+   ;[x+6,x+12,x+18].forEach((lx,i)=>{k.dot(lx,y+2,INK);k.box(lx-1,y+3,3,3,i<lit?GOLD:'#8a79b5');if(i<lit){k.dot(lx,y+4,'#fff6c9');k.dot(lx,y+6,AMBER)}})
+   k.box(x+8,y+9,3,4,MINT);k.box(x+8,y+7,3,2,'#ffd1a6');k.box(x+8,y+7,3,1,'#7a4030')
+   k.box(x+13,y+9,3,4,RED);k.box(x+13,y+7,3,2,'#f6c39a');k.box(x+13,y+7,3,1,'#2a1238')
+   k.dot(x+11,y+8,'#ff8f9b')
+   k.box(x+3,y+16,10,1,DEEP);k.box(x+3,y+19,18,1,'#c9a38f');k.box(x+3,y+21,16,1,'#dcc0ad');k.box(x+3,y+23,9,1,'#dcc0ad');k.box(x+16,y+23,5,1,DEEP)
+   k.box(x+8,y-2,8,3,'#ffe3a1');k.box(x+8,y-2,8,1,'#fff1c9')
+   const s=still()?.6:.5+.5*sin(t*2.3)
+   k.glint(x+27,y+2,s);k.glint(6,12,1-s,'#ffe9a8')
+  },
   // A wrapped box waiting beside a clock. It hops when the hand reaches twelve.
   moment(k,t){
    const step=still()?10:floor(t*1.6)%12,pop=!still()&&step===0?1:0

@@ -404,7 +404,7 @@ const GiftCheckout = (() => {
   }
   function offer(panel,view,token,state,entry,expired=false){
     view.title.textContent=state==='off'?'Preview your gift':expired?'This checkout has expired':entry?'Finish your gift':'Ready to send?'
-    view.info.textContent='Pay '+price+' USD once, plus any applicable tax. You get a private link, a card to print and an offline copy. Your recipient plays for free.'
+    view.info.textContent='Pay '+price+' USD once, plus any applicable tax. You get a private link, a card to print and an offline copy. Your recipient plays for free and can save a picture of your letter.'
     view.hint.textContent=state==='off'?notice.off:'You can fix typos, photos and games free for 30 days after you buy. Same link. You’ll also get a printable card and can choose when the gift opens. Keep this browser’s data until you save the link.'
     if(state==='test')view.status.textContent=notice.test
     if(state==='off')action(view.row,'Check availability',render)

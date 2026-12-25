@@ -376,7 +376,7 @@ body #lantern .hair-picker{display:grid;gap:7px;min-width:0}
 body #lantern .hair-picker b{font-size:14px}
 body #lantern .hair-picker>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
 body #lantern .hair-choice{display:grid;justify-items:center;gap:1px;padding:4px 2px 6px;min-height:0;border-radius:12px;border:2px solid #f0dcc6;background:#fffdf7;color:#50283e}
-body #lantern .hair-choice canvas{width:52px;height:52px}
+body #lantern .hair-choice canvas{width:min(100%,60px);height:auto;aspect-ratio:104/124}
 body #lantern .hair-choice small{font:600 12px/1.2 DM,system-ui,sans-serif}
 body #lantern .hair-choice[aria-pressed=true]{border-color:#155952;background:#e5f3ea}
 @media(max-width:680px){body #lantern .cast-looks{padding:12px}body #lantern .selfie-main{padding:10px 12px}}

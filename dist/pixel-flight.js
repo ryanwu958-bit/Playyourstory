@@ -27379,6 +27379,11 @@ const dressingCSS=`
  #lantern .look-card em{margin-top:6px;color:var(--rose);font:700 13px/1.3 DM,system-ui,sans-serif}
  #lantern .look-card svg{vertical-align:-1px;margin-right:2px}
  #lantern .look-editor{background:#fffdf7;display:grid;gap:10px;border:1px solid #e2cdba;border-radius:16px;padding:14px}
+ #lantern .look-mirror{position:sticky;top:calc(var(--site-bar,66px) + 5px);z-index:4;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:-6px -6px 0;padding:4px 12px 4px 6px;background:#fffdf7f5;border-bottom:1px solid #ecdcca;border-radius:12px 12px 0 0}
+ #lantern .look-mirror canvas{width:78px;height:auto;display:block}
+ #lantern .look-mirror small{display:block;font:600 12px/1.2 DM,system-ui,sans-serif;color:#7a5364}
+ #lantern .look-mirror b{display:block;font:700 19px/1.25 Story,Georgia,serif;color:#4a2036;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #lantern .look-mirror .bare{min-height:44px;padding:6px 10px;font-size:14px;color:#155952;font-weight:700}
  #lantern .look-box [hidden],#lantern #lf-fur[hidden]{display:none!important}
  #lantern .look-menus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  #lantern .look-menus label,#lantern .look-palette b{font-size:14px}
@@ -27469,13 +27474,13 @@ function dressingRoom(){
   if(d.crew.length===13&&standardCrew(d).every((v,i)=>v===d.crew[i]))delete d.crew
   save()
  }
- const picker='<div class="hair-picker"><b>Hair</b><div role="group" aria-label="Hair style">'+hairOrder.map(i=>btn('<canvas width="104" height="104" id="lf-hair'+i+'" aria-hidden="true"></canvas><small>'+hair[i]+'</small>',()=>change('cut',i),'hair-choice','id="lf-fit-cut'+i+'" aria-pressed="false" aria-label="'+hair[i]+' hair"')).join('')+'</div></div>'
+ const picker='<div class="hair-picker"><b>Hair</b><div role="group" aria-label="Hair style">'+hairOrder.map(i=>btn('<canvas width="104" height="124" id="lf-hair'+i+'" aria-hidden="true"></canvas><small>'+hair[i]+'</small>',()=>change('cut',i),'hair-choice','id="lf-fit-cut'+i+'" aria-pressed="false" aria-label="'+hair[i]+' hair"')).join('')+'</div></div>'
  const html='<div class="look-box" id="lf-looks"><div class="look-lead"><b>Make them look like you two</b><p class="muted">These two appear in every game.</p></div>'+
   (site?.look?'<div class="selfie" id="lf-selfie"><input type="file" id="lf-selfie-file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" aria-label="Choose a photo to match">'+
    btn(cameraArt+'<span><strong>Match a photo</strong><small>One photo of you both, or one each</small></span>',()=>selfie(-1),'selfie-main','id="lf-selfie-go"')+
    '<div id="lf-selfie-say" role="status"></div><p class="muted selfie-note">A small copy goes to an outside service to choose hair, colors and glasses. We don’t save it or add it to the gift.</p></div>':'')+
   '<div class="look-cards">'+roles.map(card).join('')+'</div>'+
-  '<div class="look-editor" id="lf-dressing" role="group" hidden>'+picker+'<div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
+  '<div class="look-editor" id="lf-dressing" role="group" hidden><div class="look-mirror"><canvas width="176" height="188" id="lf-mirror" aria-hidden="true"></canvas><span><small>Editing</small><b id="lf-mirror-name"></b></span>'+btn('Done',()=>open(-1),'bare','id="lf-mirror-done"')+'</div>'+picker+'<div class="look-menus">'+Object.entries(menus).map(([k,v])=>menu(v,k)).join('')+'</div>'+
   Object.entries(swatches).map(([k,v])=>palette(v,k)).join('')+'<div class="look-actions">'+btn('Reset look',resetLook,'bare')+btn('Done',()=>open(-1),'green')+'</div></div></div>'
  travel+='<div class="stack tight"><b>Catch these on the way home</b><div class="mini charms">'+charms.map((item,i)=>btn('<canvas aria-hidden="true" data-catch="'+i+'" width="32" height="32"></canvas>',()=>choose('item',i,charms.length),(d.item||0)===i?'selected':'','id="lf-item'+i+'" aria-label="'+charmLabels[i]+'" aria-pressed="'+((d.item||0)===i)+'"')).join('')+'</div></div>'
  function choose(field,i,count){
@@ -27495,12 +27500,25 @@ function dressingRoom(){
    const name=(i?d.from:d.to).trim()||(i?'You':'Them')
    $('who'+i).textContent=name
    $('person'+i).setAttribute('aria-label','Edit '+name+' · '+(i?'Waits at home':'Plays the game'))
-   if(i===person)$('dressing').setAttribute('aria-label','Appearance for '+name)
+   if(i===person){$('dressing').setAttribute('aria-label','Appearance for '+name);if($('mirror-name'))$('mirror-name').textContent=name}
   }
  }
  function paint(i){
   const el=$('figure'+i),prev=c,time=now
   if(!el?.getContext)return
+  try{
+   c=el.getContext('2d')
+   if(!c?.ellipse)return
+   now=.82
+   c.clearRect(0,0,el.width,el.height)
+   oval(88,172,48,7,i?'#7e61a12b':'#ae583632')
+   pilot(i?72:104,172,2.61,'idle',i?-1:1,!!i)
+  }finally{c=prev;now=time}
+ }
+ // On a phone the big scene scrolls away. Keep the whole person in view.
+ function paintMirror(){
+  const el=$('mirror'),prev=c,time=now,i=person
+  if(i<0||!el?.getContext)return
   try{
    c=el.getContext('2d')
    if(!c?.ellipse)return
@@ -27531,13 +27549,15 @@ function dressingRoom(){
    try{
     c=el.getContext('2d')
     if(!c?.ellipse)return
-    now=.82;c.clearRect(0,0,104,104)
-    // Preview each cut on this person, without a hat in the way.
+    now=.82;c.clearRect(0,0,104,124)
+    // Preview each cut on this person from head to boots, without a hat in the way.
     const crew=standardCrew({suit:0,tone:0});crew.splice(0,5,style.hat===3||style.hat===4?style.hat:2,i,style.dye,style.specs,style.scarf);crew.push(style.face,0)
     d={...gift,pet:3,suit:style.suit,tone:style.tone,crew}
-    pilot(50,146,2.3)
+    oval(52,119,27,4,'#ae583624')
+    pilot(person?44:60,119,1.9,'idle',person?-1:1,!!person)
    }finally{d=gift;c=prev;now=time}
   })
+  paintMirror()
   for(const [k,[,palette]] of Object.entries(swatches)){
    $('palette-'+k).hidden=k==='dye'&&style.cut===7
    palette.forEach((ink,i)=>$('fit-'+k+i).setAttribute('aria-pressed',String(style[k]===i)))
@@ -28989,7 +29009,7 @@ function crossing(n,retry=false){
  }
  const bar='<div class="mini" id="lf-piloting">'+controls()+'</div>'+btn('Skip flight',proceed,'bare','id="lf-flyon" disabled')
  const sky=titlebar(title,'Flying to memory '+(n+1)+' of 3',n,'playing',true).replace('--sky:url('+pathFor(venues[current().id])+')','--sky:url('+pathFor(night?27:26)+')')
- shell(sky+'<div class="hud" role="status" id="lf-sky-score">'+esc(ready?steerHint:approach)+'</div>'+closeup('',bar),'flight',paint,title+' · '+goal+'. Tap or drag to steer, or use the arrow keys.')
+ shell(sky+'<div class="hud" role="status" id="lf-sky-score">'+esc(ready?steerHint:approach)+'</div>'+closeup('<p class="flight-note" style="margin:0;font:600 15px/1.4 DM,system-ui,sans-serif;color:#6f4051"><span aria-hidden="true" style="color:#c98a2b">✦ </span>'+(n===1?'One light is home. Two to go.':'Two lights are home. One to go.')+'</p>',bar),'flight',paint,title+' · '+goal+'. Tap or drag to steer, or use the arrow keys.')
  offer('skip')
  if(!ready)$('piloting').style.visibility='hidden'
  cv.style.touchAction='none';cv.style.cursor='ns-resize';onBackground=()=>{held=null;boardingY=null;if(!paused&&!done&&f.started)pause()};cv.style.userSelect='none';cv.tabIndex=0
@@ -30209,6 +30229,23 @@ body #lantern .flight:is(.voyage,.memory,.arrival,.letterview) .stack.cap>.row b
  body #lantern .flight.letterview .paper[open] .memory-leaf{animation:lfUnseal .21s ease-out}
  @keyframes lfUnseal{from{opacity:.4;transform:translateY(-5px)}}
 }
+/* Yours to keep, and the letter's moment alone */
+body #lantern .flight .keep{display:grid;gap:10px;border-top:1px dashed #d9bfa2;padding-top:14px;min-width:0}
+body #lantern .flight .keep-go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 12px;border-radius:14px;border:1.5px solid #e5c6ac;background:#fff3dc;color:#4a2036;min-height:68px;box-shadow:0 2px 0 #e9cfae}
+body #lantern .flight .keep-go[hidden]{display:none}
+body #lantern .flight .keep-go strong{display:block;font:700 18px/1.25 Story,Georgia,serif}
+body #lantern .flight .keep-go small{display:block;font:14px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px;text-transform:none;letter-spacing:0}
+body #lantern .flight .keep-thumb{display:block;width:40px;height:56px;border-radius:4px;background:linear-gradient(#34265f 0 44%,#fff8ea 44%);border:2px solid #fff;box-shadow:0 0 0 1px #d9bfa2,0 2px 5px #5a2a3a33;transform:rotate(-5deg);position:relative}
+body #lantern .flight .keep-thumb::after{content:"";position:absolute;left:50%;top:14%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd66b;box-shadow:-11px 3px 0 #ffd66b,11px 3px 0 #ffd66b,0 0 8px 2px #ffd66b99}
+body #lantern .flight .keep-print{display:block;width:min(100%,280px);height:auto;margin:2px auto 0;border-radius:6px;box-shadow:0 0 0 1px #e3c9a8,0 8px 22px #5a2a3a2e;-webkit-touch-callout:default;user-select:auto}
+body #lantern .flight .keep-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}
+body #lantern .flight .keep-save{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:#b3243f;color:#fff;font:700 15px/1 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 #7c1730}
+body #lantern .flight .keep-save.quiet{background:none;color:#6f4051;box-shadow:none;padding:10px 6px}
+body #lantern .flight .keep p.muted{margin:0;text-align:center;font:14px/1.4 DM,system-ui,sans-serif;color:#7a5364}
+body #lantern .flight .keep-file{justify-self:center;font:600 14px/1.3 DM,system-ui,sans-serif;color:#6f4051;padding:8px 6px;min-height:44px}@media(prefers-reduced-motion:no-preference){body #lantern .flight.first-read :is(.souvenir,.keep,.album,.make-one){animation:lfAfter .8s 2.4s both ease-out}
+body #lantern .flight.first-read .stack.cap>.row.spread{animation:lfAfter .8s 3s both ease-out}@keyframes lfAfter{from{opacity:0;transform:translateY(8px)}}}
+body #lantern .flight .keep #lf-export{text-align:center;font:14px/1.4 DM,system-ui,sans-serif}
+body #lantern .flight .keep #lf-export:empty{display:none}
 </style>`
 // The name is a gift detail, independent of the score. Old gifts may have
 // neither a custom collectible nor a nickname.
@@ -31062,6 +31099,157 @@ function memoryTicket(m,i){
  return '<details class="paper" id="lf-memory-'+i+'"><summary aria-label="'+esc(label)+'"><b aria-hidden="true">'+(i+1)+'</b>'+token(game,true)+
   '<bdi>'+esc(caption)+'</bdi></summary><div class="memory-leaf">'+illustrated(m,i,'<p class="writing" dir="auto">'+esc(m.body)+'</p>')+play+'</div></details>'
 }
+// --- Keepsake ---------------------------------------------------------------
+// A link can stop working one day. A picture in someone's photos does not.
+// The night they lit together, the letter and the memories, on one card sized
+// to print as a 4 x 6 photo. Everything is drawn here, so offline copies work.
+function keepsakeScene(W,H){
+ const off=document.createElement('canvas');off.width=W;off.height=H
+ const held=[c,view,narrow,inset]
+ try{
+  c=off.getContext('2d')
+  if(!c?.ellipse)return null
+  // The reunion, settled: both on the dock, all three lanterns on their hooks.
+  view={x:22,y:34,w:480,h:320};narrow=false;inset=false
+  c.setTransform(W/view.w,0,0,H/view.h,-view.x*W/view.w,-view.y*H/view.h);c.imageSmoothingEnabled=false
+  c.save();landing(41,true,0,null);c.restore()
+  return off
+ }catch{return null}
+ finally{[c,view,narrow,inset]=held}
+}
+function keepsakeLines(k,text,width){
+ const out=[]
+ for(const para of String(text).replace(/\r\n?/g,'\n').split('\n')){
+  let line=''
+  for(const word of para.split(/(\s+)/)){
+   if(k.measureText(line+word).width<=width){line+=word;continue}
+   if(line.trim()){out.push(line.trimEnd());line=''}
+   if(/^\s+$/.test(word))continue
+   // Languages written without spaces, and very long words, break by letter.
+   for(const ch of Array.from(word)){
+    if(line&&k.measureText(line+ch).width>width){out.push(line);line=''}
+    line+=ch
+   }
+  }
+  out.push(line.trimEnd())
+ }
+ while(out.length&&!out[out.length-1])out.pop()
+ return out
+}
+async function keepsakePrint(){
+ const W=1200,H=1800,page=document.createElement('canvas');page.width=W;page.height=H
+ const k=page.getContext('2d')
+ if(!k?.measureText)throw Error('No canvas')
+ try{await Promise.all(['700 60px Postscript','700 40px Story','700 24px DM','24px DM'].map(f=>document.fonts.load(f)))}catch{}
+ const hand='Postscript,"Segoe Script","Bradley Hand",cursive',serif='Georgia,"Times New Roman",serif',sans='DM,system-ui,sans-serif'
+ const ink='#4a2036',rose='#b3243f',soft='#8a6470',M=64
+ k.fillStyle='#fff8ea';k.fillRect(0,0,W,H)
+ // Airmail edge, top and bottom.
+ for(const y of [0,H-22])for(let x=-40,i=0;x<W+40;x+=46,i++){
+  k.fillStyle=i%2?'#2f7f79':'#c2364f'
+  k.beginPath();k.moveTo(x,y+22);k.lineTo(x+14,y);k.lineTo(x+38,y);k.lineTo(x+24,y+22);k.closePath();k.fill()
+ }
+ const top=74,sw=W-M*2,sh=round(sw*2/3)
+ const shot=keepsakeScene(sw,sh)
+ k.save();k.beginPath();k.roundRect?.(M,top,sw,sh,20);if(!k.roundRect)k.rect(M,top,sw,sh);k.clip()
+ if(shot){k.imageSmoothingEnabled=false;k.drawImage(shot,M,top)}else{k.fillStyle='#35275f';k.fillRect(M,top,sw,sh)}
+ k.restore()
+ k.lineWidth=3;k.strokeStyle='#e3c9a8';k.beginPath();k.roundRect?.(M,top,sw,sh,20);if(!k.roundRect)k.rect(M,top,sw,sh);k.stroke()
+ // Their own photo, pinned to the corner like a print.
+ const src=imageSource(d)
+ if(src)try{
+  const img=new Image();img.src=src;await img.decode()
+  const pw=236,ph=round(pw*cap(img.naturalHeight/img.naturalWidth,.6,1.4))
+  k.save();k.translate(W-M-pw/2-18,top+sh-ph/2+34);k.rotate(.07)
+  k.shadowColor='#3a14244d';k.shadowBlur=18;k.shadowOffsetY=6
+  k.fillStyle='#fffdf8';k.fillRect(-pw/2-12,-ph/2-12,pw+24,ph+46)
+  k.shadowColor='transparent';k.imageSmoothingEnabled=true;k.imageSmoothingQuality='high'
+  k.drawImage(img,-pw/2,-ph/2,pw,ph);k.restore()
+ }catch{}
+ let y=top+sh+104
+ k.textBaseline='alphabetic';k.fillStyle=rose;k.font='700 92px '+hand;k.textAlign='left'
+ let title='For '+d.to.trim()
+ while(title.length>4&&k.measureText(title).width>sw-(src?290:0))title=title.slice(0,-2).trimEnd()+'…'
+ k.fillText(title,M+4,y)
+ const day=new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})
+ k.font='700 22px '+sans;k.fillStyle=soft;k.letterSpacing='2px'
+ k.fillText(day.toUpperCase(),M+6,y+44);k.letterSpacing='0px'
+ y+=104
+ // The memories keep their place at the foot of the card. The letter gets the rest.
+ const stops=d.stops.slice(0,3),foot=H-96-stops.length*74-52
+ const signed=alreadySigned(d),room=foot-y-(signed?0:84)
+ const note=d.note.trim()
+ let size=54,lines=[]
+ for(;size>=20;size--){
+  k.font=size+'px '+serif;lines=keepsakeLines(k,note,sw-8)
+  if(lines.length*size*1.5<=room)break
+ }
+ if(size<20){size=20;k.font=size+'px '+serif;const fit=max(1,floor(room/(size*1.5)));lines=lines.slice(0,fit);lines[fit-1]=lines[fit-1].replace(/.{0,3}$/,'…')}
+ y+=min(70,max(0,room-lines.length*size*1.5)*.3)
+ k.fillStyle=ink;k.font=size+'px '+serif
+ // dir=auto in the page. Here the first strong letter decides the side.
+ const rtl=/^[^A-Za-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff]*[\u0590-\u08ff]/.test(note)
+ k.direction=rtl?'rtl':'ltr';k.textAlign=rtl?'right':'left'
+ lines.forEach((line,i)=>k.fillText(line,rtl?W-M-4:M+4,y+size+i*size*1.5))
+ k.direction='ltr'
+ y+=lines.length*size*1.5+size*.5
+ if(!signed){
+  k.font='700 68px '+hand;k.fillStyle=rose;k.textAlign='right'
+  let name=d.from.trim()
+  while(name.length>3&&k.measureText(name).width>sw*.7)name=name.slice(0,-2).trimEnd()+'…'
+  k.fillText(name,W-M-8,min(y+58,foot-18))
+ }
+ // Three lights and what each one was.
+ k.textAlign='left'
+ k.strokeStyle='#d9bfa2';k.lineWidth=2;k.setLineDash([8,8]);k.beginPath();k.moveTo(M,foot);k.lineTo(W-M,foot);k.stroke();k.setLineDash([])
+ k.font='700 20px '+sans;k.fillStyle=soft;k.letterSpacing='3px'
+ k.fillText(stops.length===1?'THE MEMORY WE LIT':'THE MEMORIES WE LIT',M+4,foot+40);k.letterSpacing='0px'
+ stops.forEach((m,i)=>{
+  const cy=foot+52+i*74+40
+  const glow=k.createRadialGradient(M+30,cy,4,M+30,cy,34)
+  glow.addColorStop(0,'#ffd66bcc');glow.addColorStop(1,'#ffd66b00')
+  k.fillStyle=glow;k.beginPath();k.arc(M+30,cy,34,0,7);k.fill()
+  k.fillStyle='#ffcf5c';k.strokeStyle='#8a2c3f';k.lineWidth=3
+  k.beginPath();k.arc(M+30,cy,21,0,7);k.fill();k.stroke()
+  k.fillStyle='#6d1f33';k.font='700 24px '+sans;k.textAlign='center';k.fillText(String(i+1),M+30,cy+8.5);k.textAlign='left'
+  const words=m.body.trim().replace(/\s+/g,' '),name=stopName(i)
+  const fit=(text,font,width)=>{k.font=font;if(k.measureText(text).width<=width)return text;let s=text;while(s.length>2&&k.measureText(s+'…').width>width)s=s.slice(0,-1);return s.trimEnd()+'…'}
+  const wide=sw-84
+  if(name&&name!==words){
+   k.fillStyle=ink;k.fillText(fit(name,'700 28px Story,'+serif,wide),M+70,cy-3)
+   k.fillStyle=soft;k.fillText(fit(words,'22px '+sans,wide),M+70,cy+27)
+  }else{k.fillStyle=ink;k.fillText(fit(words||'Memory '+(i+1),'26px '+serif,wide),M+70,cy+9)}
+ })
+ k.font='20px '+sans;k.fillStyle='#b79c8c';k.textAlign='center'
+ k.fillText('playyourstory.org',W/2,H-44)
+ return page
+}
+async function makeKeepsake(){
+ const out=$('keep-out'),go=$('keep-go')
+ if(!out||!go||go.disabled)return
+ go.disabled=true;out.textContent='Painting your keepsake…'
+ try{
+  const page=await keepsakePrint()
+  const blob=await new Promise((res,rej)=>page.toBlob(b=>b?res(b):rej(Error('No picture')),'image/png'))
+  if(!out.isConnected)return
+  if(makeKeepsake.url)URL.revokeObjectURL(makeKeepsake.url)
+  const keepsakeUrl=makeKeepsake.url=URL.createObjectURL(blob)
+  const name='For-'+(d.to.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'')||'you')+'.png'
+  let file=null,share=false
+  try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})}catch{}
+  out.innerHTML='<img class="keep-print" alt="Your keepsake: the two of you under the lit lanterns, with the letter from '+esc(d.from)+'" src="'+keepsakeUrl+'"><div class="keep-actions">'+
+   (share?btn('Save to photos',()=>navigator.share({files:[file]}).catch(()=>{}),'hot'):'')+
+   '<a class="keep-save'+(share?' quiet':'')+'" href="'+keepsakeUrl+'" download="'+esc(name)+'">'+(share?'Download':'Save the picture')+'</a></div>'+
+   '<p class="muted">'+(share?'Choose Save Image to keep it with your photos.':'It prints as a 4 × 6 photo.')+'</p>'
+  go.hidden=true
+ }catch{out.textContent='The picture couldn’t be made on this device. A screenshot of your letter works too.';go.disabled=false}
+}
+function keepsakeCard(){
+ return '<section class="keep" aria-labelledby="lf-keep"><h3 class="label" id="lf-keep">Yours to keep</h3>'+
+  btn('<span class="keep-thumb" aria-hidden="true"></span><span><strong>Save this night as a picture</strong><small>Your letter and the lights you brought home.</small></span>',makeKeepsake,'keep-go','id="lf-keep-go"')+
+  '<div id="lf-keep-out" role="status" style="display:grid;gap:10px"></div>'+
+  (packed?'':btn('Save the whole gift to play offline',()=>exportFile(d),'bare keep-file')+'<span class="muted" id="lf-export" role="status"></span>')+'</section>'
+}
 function readLetter(){
  const carry=cine==='arrival'?showAt:0
  const mark=route.bookmark
@@ -31081,13 +31269,16 @@ function readLetter(){
  const letter='<article class="letter stack">'+illustrated(d,3,'<p class="writing" dir="auto">'+esc(d.note)+'</p>')+(alreadySigned(d)?'':'<h3 dir="auto">'+esc(d.from)+'</h3>')+'</article>'
  const pins=giftPin()+starStrip(true)
  const souvenir=pins?'<div class="souvenir" role="group" aria-label="Keepsakes">'+pins+'</div>':''
- const album='<section class="album" aria-labelledby="lf-album"><h3 class="label" id="lf-album">Revisit a memory</h3>'+d.stops.map(memoryTicket).join('')+'</section>'
+ // What they keep comes before what they can replay.
+ const album=keepsakeCard()+'<section class="album" aria-labelledby="lf-album"><h3 class="label" id="lf-album">Revisit a memory</h3>'+d.stops.map(memoryTicket).join('')+'</section>'
  const lights={links:[],focus:null,hover:null,selected:null,at:0}
  const back=mark?.index??-1
  const links='<div class="lamp-links">'+d.stops.map((_,i)=>
   '<button type="button" hidden aria-label="Open memory '+(i+1)+' · '+esc(stopName(i))+'" title="'+esc(stopName(i))+'" aria-controls="lf-memory-'+i+'"></button>').join('')+'</div>'
  shell(titlebar('For '+d.to,places[d.place],3,'letterview')+links+closeup(letter+souvenir+album+invite,farewell),'flight',t=>landing(t,true,carry,lights),'Three memory lanterns above your destination')
  const live='.enter:not(.departed) .letterview '
+ // First reading only: the letter arrives alone, and the rest follows.
+ if(!mark)root.querySelector?.('.enter:not(.departed) .letterview')?.classList?.add('first-read')
  // Move the original reply card back before the delivery observer runs.
  // This also preserves a pending send, its selected reaction and its status.
  if(mark?.reply)root.querySelector(live+'article.letter')?.after(mark.reply)
