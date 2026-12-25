@@ -1775,6 +1775,29 @@ function directGame(g,m){
   return cameo(t,finish)
  }}
 }
+// A stage painted for one memory: the place where it happened, with nobody
+// in it. While a game that owns one is drawing, stage() shows the painting in
+// place of a library backdrop, and the game leaves its own floor, crowd and
+// garlands off. The picture travels with the memory as a data URL.
+let stageArt=null
+const stagePlates=new Map()
+function stagePlate(url){
+ if(typeof url!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/.test(url)||typeof Image==='undefined')return null
+ let im=stagePlates.get(url)
+ if(!im){
+  if(stagePlates.size>7)stagePlates.delete(stagePlates.keys().next().value)
+  im=new Image();im.decoding='async';im.src=url;stagePlates.set(url,im)
+ }
+ return im
+}
+function paintStage(im,t){
+ if(!im.complete||!im.naturalWidth)return false
+ const {x,y,w,h}=view,s=max(w/im.naturalWidth,h/im.naturalHeight)*1.02,W=im.naturalWidth*s,H=im.naturalHeight*s
+ c.save();c.imageSmoothingEnabled=true
+ c.drawImage(im,x-(W-w)*(.5+(instant?0:.4*sin(t*.12))),y-(H-h)*.5,W,H)
+ c.restore()
+ return true
+}
 function composeScene(g,m){
  const p=m?.plan,i=directScene(p)
  if(!g||i==null||p.id!=null&&p.id!==g.id)return g
@@ -2630,7 +2653,8 @@ function illustratedBeat(t,finish){
  function cameo(t,finish=false){
   if(guard)return supper.cameo(t,finish)
   if(instant)t=0
-  stage(g.id,t,i,0,paperArt?.sky)
+  // The still of the memory stands in its painted place too.
+  stageArt=kit.stage||null;stage(g.id,t,i,0,paperArt?.sky);stageArt=null
   worldInk(t,true)
   sceneShort(t,finish)
   keepsake(t,finish)
@@ -2640,7 +2664,10 @@ function illustratedBeat(t,finish){
  // An object drawn for this memory is one of its things too, so the games
  // that scatter, hide or reward the memory's things can use it.
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
- const kit={roadFor,g,p,i,prop,name,place,bits:[...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ // A painted stage is used by the games that play on an open floor or
+ // around a board. Keep this list in step with stageWays in scene-editor.mjs.
+ const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat'].includes(p.mode==='catalog'?p.play:p.mode)
+ const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,roadFor,g,p,i,prop,name,place,bits:[...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.

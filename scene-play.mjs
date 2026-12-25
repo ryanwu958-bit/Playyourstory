@@ -80,6 +80,10 @@ const setPieces={
 }
 function dressing(k){
  const kind=sceneKind(k.p.scene),seed=k.arrangement%97,{base,milk,sun}=playInk
+ // A stage painted for this memory has its own floor, walls and things, so
+ // the library dressing stays off it. A soft shade under the players is all
+ // the game adds, to keep them and the pieces easy to read.
+ if(k.staged)return {kind,garland(){},sky(){},crowd(){},front(){},ground(t,y){rect(0,y-6,600,366-y,grad(y-6,360,'#2a173800','#2a173838'))}}
  const winter=k.p.illustration?.sky==='snow'
  const keep=k.bits.filter(b=>b.draw&&b.item!==k.item).slice(0,4)
  // A line of lights or paper flags, hung on two hooks and moving a little.
@@ -1972,6 +1976,7 @@ function remaster(card,kit){
  const to=trimLabel(String(d.to||'').trim()||tr('you','你'),9),from=trimLabel(String(d.from||'').trim()||tr('me','我'),9)
  const k={...kit,item:p.item,zh,tr,friend:from,friendOf:[to,from],who:kit.petName||tr(kit.thief==='cat'?'the cat':kit.thief==='dog'?'the dog':'the hand',kit.thief==='cat'?'小猫':kit.thief==='dog'?'小狗':'小手')}
  k.helperAlt=p.recovery?.helper==='sender';k.waiting=k.helperAlt?to:from
+ k.staged=!!kit.stage
  // Trips and quiet nights already speak in the sender's words.
  k.tale=['sequence','journey','vigil','drive'].includes(mode)&&(mode!=='drive'||k.road?.beats)?null:taleOf(kit.memory)
  let spec
@@ -1996,14 +2001,14 @@ function remaster(card,kit){
   // capital only when the sender wrote it that way in the middle of a sentence.
   const said=String(kit.memory||''),named=w=>{for(let at=said.indexOf(w);at>=0;at=said.indexOf(w,at+1)){const lead=said.slice(0,at).trimEnd();if(lead&&!/[.!?…:"“‘(\n]$/u.test(lead)&&!/[\p{L}\p{N}]/u.test(said[at-1]||'')&&!/[\p{L}\p{N}]/u.test(said[at+w.length]||''))return true}return false}
   const own='the '+name.split(' ').map(w=>/^\p{Lu}\p{Ll}/u.test(w)&&!named(w)&&![d.to,d.from].some(n=>n&&String(n).trim().toLowerCase()===w.toLowerCase())?w[0].toLowerCase()+w.slice(1):w).join(' ');spec={...spec,tip:spec.tip.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The '),goal:spec.goal.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The ')}}
- return {...card,tale:k.tale,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
+ return {...card,stageArt:kit.stage||null,tale:k.tale,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
  function demo(make){
   return ()=>{
    let run,age=0
    return (t,dt)=>{
     if(t<2.35&&!instant)return card.cameo(t)
     if(!run||age>26){run=make(gameAPI(),true);age=0}
-    age+=dt;if(!k.road){stage(kit.g.id,instant?0:t,kit.i,0,p.illustration?.sky);card.worldInk?.(instant?0:t)}
+    age+=dt;if(!k.road){stageArt=kit.stage||null;stage(kit.g.id,instant?0:t,kit.i,0,p.illustration?.sky);stageArt=null;card.worldInk?.(instant?0:t)}
     c.save();run.draw(t,dt);c.restore()
    }
   }
