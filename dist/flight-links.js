@@ -12,10 +12,10 @@ const FlightLinks = (() => {
   // part: the small pictures of all three memories, as JSON.
   const photoTokenLimit = 1379972
   const airs = ['','steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
-  const roles = {m:'main',t:'thing',d:'decor'}, motions = {'':undefined,h:'hang',c:'corner',x:'cross',f:'float'}
+  const roles = {m:'main',t:'thing',d:'decor',b:'bother'}, motions = {'':undefined,h:'hang',c:'corner',x:'cross',f:'float'}
   const code = (table,value) => Object.keys(table).find(k=>table[k]===value)
   const art = 'data:image/png;base64,'
-  // What was painted belongs to the words it was painted for. At most ten
+  // What was painted belongs to the words it was painted for. At most twelve
   // small pictures a memory travel with the gift, and no more than 45,000
   // characters of them, so that three memories always fit the last part.
   const castRoom = 45000
@@ -26,7 +26,7 @@ const FlightLinks = (() => {
     let room = castRoom
     for (const part of cast.parts) {
       const role = code(roles,part?.role), motion = code(motions,part?.motion)
-      if (parts.length>=10 || !role || motion===undefined || typeof part.art!=='string' || part.art.length>room || typeof part.name!=='string' || !part.name || part.name.length>32 ||
+      if (parts.length>=12 || !role || motion===undefined || typeof part.art!=='string' || part.art.length>room || typeof part.name!=='string' || !part.name || part.name.length>32 ||
           typeof part.art!=='string' || !part.art.startsWith(art+'iVBOR') || part.art.length>6000 || !/^[A-Za-z0-9+/]+=*$/.test(part.art.slice(art.length))) continue
       parts.push([role,part.name,motion,part.art.slice(art.length)])
       room -= part.art.length
@@ -36,7 +36,7 @@ const FlightLinks = (() => {
   }
   function unpackCast(row, body) {
     if (row===0) return null
-    if (!Array.isArray(row) || row.length!==2 || !airs.includes(row[0]) || !Array.isArray(row[1]) || row[1].length>10) throw Error('Invalid pictures')
+    if (!Array.isArray(row) || row.length!==2 || !airs.includes(row[0]) || !Array.isArray(row[1]) || row[1].length>12) throw Error('Invalid pictures')
     const parts = row[1].map(part => {
       if (!Array.isArray(part) || part.length!==4 || !Object.hasOwn(roles,part[0]) || typeof part[1]!=='string' || !part[1] || part[1].length>32 ||
           !Object.hasOwn(motions,part[2]) || typeof part[3]!=='string' || part[3].length>6000-art.length || !/^iVBOR[A-Za-z0-9+/]+=*$/.test(part[3])) throw Error('Invalid pictures')

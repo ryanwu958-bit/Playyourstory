@@ -130,7 +130,7 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
  const hotpot='We ate hotpot in your tiny dorm room and the pot boiled over onto your textbooks.'
  const reply={main:{name:'hot pot',look:'small red enamel pot with two handles, steaming'},
   things:[{name:'textbooks',look:'stack of three thick books, blue and tan'},{name:'chopsticks',look:'pair of wooden chopsticks'},{name:'Hot Pot',look:'the same pot again'},{name:'  ',look:'nameless'},{name:'bowl<script>',look:'white bowl'}],
-  decor:[{name:'desk lamp',look:'bendy yellow desk lamp',motion:'corner'},{name:'cat',look:'orange cat walking',motion:'cross'},{name:'dog',look:'brown dog',motion:'cross'},{name:'bird',look:'small bird',motion:'cross'},{name:'photo',look:'polaroid photo',motion:'sideways'}],air:'steam'}
+  decor:[{name:'desk lamp',look:'bendy yellow desk lamp',motion:'corner'},{name:'cat',look:'orange cat walking',motion:'cross'},{name:'dog',look:'brown dog',motion:'cross'},{name:'bird',look:'small bird',motion:'cross'},{name:'photo',look:'polaroid photo',motion:'sideways'}],air:'steam',bother:{name:'foam',look:'white foam spilling over'}}
  let asked,sprite,sprites=0
  globalThis.fetch=async(url,opts)=>{
   const sent=JSON.parse(opts.body)
@@ -147,7 +147,8 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
  assert.deepEqual(body.cast.main,reply.main)
  assert.deepEqual(body.cast.things.map(t=>t.name),['textbooks','chopsticks','bowl script'],'no repeat of the main object, no empty name, no markup')
  assert.deepEqual(body.cast.decor.map(d=>d.name+':'+d.motion),['desk lamp:corner','cat:cross','dog:cross','photo:hang'],'two movers at most, and an unknown motion hangs')
- assert.equal(body.cast.air,'steam');assert(airs.includes('steam'))
+ assert.equal(body.cast.air,'steam');assert(airs.includes('steam'));assert.deepEqual(body.cast.bother,{name:'foam',look:'white foam spilling over'})
+ assert.equal(castResult({main:reply.main,bother:{name:'',look:''}}).bother,undefined);assert.match(asked.instructions,/completely harmless/)
  assert.equal(castResult({main:{name:'',look:'x'}}),null);assert.equal(castResult(null),null);assert.equal(castResult({main:reply.main,air:'lava'}).air,'')
  for(const bad of [{...want,play:'chess'},{...want,play:undefined},{...want,object:''},{...want,object:'x'.repeat(33)},{...want,object:'<b>'},{...want,focus:'hotpot'},{...want,look:'red'},{...want,consent:false}]){
   ;[status]=await send(bad);assert.equal(status,400,JSON.stringify(bad).slice(0,90))
