@@ -14,10 +14,16 @@ export function playAs(plan,kind){
 }
 // Storefront-only adapter. No processor calls or associated UI in a gift.
 export function createDesigner(){
+ // The games that play on an open floor or around a board. Their stage can
+ // be painted for the memory. Slopes, water and climbs still draw their own.
+ // Keep this list in step with the one in composeScene in scene-art.mjs.
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat'],stageJobs=new Map()
+ // Board games keep the middle of the picture open. The others keep the floor.
+ const layout=kind=>['rhythm','match','repair','claw'].includes(kind)?'centre':'floor'
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
@@ -255,6 +261,36 @@ export function createDesigner(){
     add('small',editor,told.length>1?'Your words appear as they play:':'Your words open the game:','scene-told')
     const path=add('ol',editor,'','scene-journey')
     for(const line of told)add('li',path,line).dir='auto'
+   }
+   // The place of the memory, painted as the stage of this game. A new
+   // design starts one by itself. It is kept with the memory, so it can
+   // finish after the sender has moved on to the next one.
+   const way=p=>p.mode==='catalog'?p.play:p.mode
+   if(stage&&stageWays.includes(way(plan))){
+    const words=source.trim()
+    const box=add('div',editor,'','scene-drawn scene-stage')
+    const shot=add('img',box);shot.alt='';shot.hidden=true
+    const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
+    const again=add('button',tools,'','bare'),plain=add('button',tools,'Use a library scene','bare');again.type=plain.type='button'
+    const said=add('small',side,'');said.setAttribute('role','status')
+    const refresh=()=>{
+     const src=stage.get(),job=stageJobs.get(words)
+     shot.hidden=!src;if(src&&shot.src!==src)shot.src=src
+     title.textContent=job?.busy?'Painting the place of this memory…':src?'Painted for this memory':'The place of this memory'
+     again.textContent=src?'Repaint':'Paint it';again.disabled=!!job?.busy;plain.hidden=!src||!!job?.busy
+     said.textContent=job?.busy?'About 20 seconds. You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
+    }
+    const start=()=>{
+     const job=paintStage(words,way(copy),stage)
+     refresh();job.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&stage.get())peek(copy)}})
+    }
+    again.onclick=()=>{if(isCurrent()&&!stageJobs.get(words)?.busy)start()}
+    plain.onclick=()=>{if(!isCurrent())return;stage.set('');stageJobs.delete(words);refresh();peek(copy)}
+    const running=stageJobs.get(words)
+    if(running?.busy)running.done.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&stage.get())peek(copy)}})
+    // token 0 is a game opened from the draft. Only a new design paints by itself.
+    // So does one whose new game needs a different layout than the old painting.
+    if(token&&!running&&(!stage.get()||stage.way?.()&&layout(stage.way())!==layout(way(plan))))start();else refresh()
    }
    // An object drawn for this memory. Only the sender can say whether it
    // looks like the thing, so they see it, can ask for another drawing, and
@@ -512,6 +548,42 @@ export function createDesigner(){
   }
   // A picture of the same moment, revealed when the game is won. Only made
   // when the sender asks, and only kept when they choose it.
+  // One painter per memory. It belongs to the words, so leaving this
+  // page does not stop it, and the same words never paint twice at once.
+  function paintStage(words,kind,keeper){
+   const job={busy:true,note:''}
+   job.done=(async()=>{
+    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
+    try{
+     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+      body:JSON.stringify({consent:true,action:'backdrop',memory:words,...(stageWays.includes(kind)?{play:kind}:{})})})
+     if(!response.ok){
+      const info=await response.json().catch(()=>null)
+      job.note=info?.reason==='daily'?'Today’s paintings are all used. The library scene still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. The library scene still works.':'The painting didn’t work this time. Try again.'
+     }else{
+      const src=await fitStage((await response.json())?.image)
+      // A false answer means the words changed meanwhile, which needs no message.
+      if(!src)job.note='The painting didn’t work this time. Try again.'
+      else if(keeper.set(src,words,kind))event('stage_painted')
+     }
+    }catch{job.note='The painting didn’t work this time. Try again.'}
+    finally{clearTimeout(deadline);job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words)}
+   })()
+   stageJobs.set(words,job)
+   return job.done
+  }
+  // The painter returns a large picture. The gift keeps it at the size the
+  // game is drawn, as a JPEG small enough to travel like a photo.
+  async function fitStage(image){
+   if(typeof image!=='string'||!image.startsWith('/9j/'))return ''
+   const im=new Image();im.src='data:image/jpeg;base64,'+image
+   try{await im.decode()}catch{return ''}
+   const tall=Math.min(im.naturalHeight,Math.round(im.naturalWidth*.6)),top=Math.round((im.naturalHeight-tall)/2)
+   const page=document.createElement('canvas');page.width=900;page.height=540
+   const ink=page.getContext('2d');ink.imageSmoothingQuality='high';ink.drawImage(im,0,top,im.naturalWidth,tall,0,0,900,540)
+   for(const q of [.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691)return url}
+   return ''
+  }
   function paintBox(isCurrent,source){
    const box=add('div',editor,'','scene-fit scene-picture')
    box.setAttribute('role','group');box.setAttribute('aria-label','Paint this moment')
@@ -756,6 +828,8 @@ body #lantern .scene-studio .scene-drawn canvas[hidden],body #lantern .scene-stu
 body #lantern .scene-studio .scene-drawn>div{display:grid;gap:3px;justify-items:start;min-width:0;flex:1}
 body #lantern .scene-studio .scene-drawn span{font:600 14px/1.3 DM,system-ui,sans-serif;color:#245349;overflow-wrap:anywhere}
 body #lantern .scene-studio .scene-drawn small{color:#725161}
+body #lantern .scene-studio .scene-stage img{flex:none;width:120px;height:72px;margin:0;border-radius:10px;object-fit:cover;border:2px solid #3a1f3322}
+body #lantern .scene-studio .scene-stage img[hidden]{display:none}
 body #lantern .scene-studio .scene-drawn-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 body #lantern .scene-studio .scene-drawn-tools button{margin:2px 0 0;width:auto;min-height:36px;padding:6px 14px;border-radius:999px}
 body #lantern .scene-studio .scene-drawn-tools button.bare{border:2px solid #d9b9a6;background:#fffaf0;color:#3a1f33;text-decoration:none}

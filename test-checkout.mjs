@@ -72,7 +72,7 @@ assert.equal((await invoke('config',undefined,env)).mode,'test')
 const first=newOrder()
 assert.equal((await invoke('checkout',first,{DB})).status,503)
 assert.equal((await invoke('checkout',first,env,{Origin:'https://unrelated.example'})).status,403)
-for(const bad of [{},{...first,id:'bad'},{...first,box:'a'},{...first,box:'x'.repeat(906705)}]){
+for(const bad of [{},{...first,id:'bad'},{...first,box:'a'},{...first,box:'x'.repeat(1600001)}]){
   assert.equal((await invoke('checkout',bad)).status,400)
 }
 assert.equal(requests,0)

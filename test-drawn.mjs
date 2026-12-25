@@ -106,3 +106,13 @@ const tight={...env,PYS_PAINT_DAILY_LIMIT:'1'};db.exec("DELETE FROM gift_rate WH
 ;[status,body]=await send({consent:true,action:'paint',memory},{env:tight});assert.equal(status,429);assert.equal(body.reason,'daily')
 ;[status]=await send(stage,{env:{...env,STRIPE_MODE:'off'}});assert.equal(status,503)
 console.log('A redraw names the sender’s own words, returns only a grid, and never repeats the last drawing. A backdrop is one picture of the place with nobody in it.')
+
+// A painted stage is offered by the editor for exactly the games that draw on
+// it, and the painter knows how to lay out every one of them.
+{
+ const list=(file,mark)=>{const text=readFileSync(file,'utf8'),at=text.indexOf(mark);assert.ok(at>=0,file);return JSON.parse(text.slice(text.indexOf('[',at),text.indexOf(']',at)+1).replaceAll("'",'"'))}
+ const offered=list('scene-editor.mjs','const stageWays='),drawn=list('scene-art.mjs','const staged='),known=list('scene-design.mjs',"if(staging&&data.play!==undefined&&!")
+ assert.deepEqual(offered,drawn)
+ for(const kind of offered)assert.ok(known.includes(kind),kind)
+ console.log('The editor paints a stage for the '+offered.length+' games that play on one.')
+}

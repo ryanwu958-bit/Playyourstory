@@ -90,7 +90,7 @@ replace('function emblem(g){return ',"function emblem(g){return g.sceneInk?'@'+g
 replace("(g.look?.code||'')+'\" data-token=", "(g.sceneInk||g.look?.code||'')+'\" data-token=")
 replace('function paintCharm(ctx,symbol,x,y,size,t){',"function paintCharm(ctx,symbol,x,y,size,t){\n if(typeof symbol==='string'&&symbol.startsWith('@!'))return paintSceneInk(ctx,symbol.slice(1),x,y,size)")
 
-replace('stage(g.id,0);rect','stage(g.id,0,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(0);rect')
+replace('stage(g.id,0);rect','stageArt=g.stageArt||null;stage(g.id,0,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);stageArt=null;g.worldInk?.(0);rect')
 replace('if(venues[+el.dataset.cover]===i)','if((directScene(d.stops?.[+el.dataset.stop]?.plan)??venues[+el.dataset.cover])===i)')
 replace('!plate(venues[id])','!plate(d.stops?.[+el.dataset.stop]?.plan?directScene(d.stops[+el.dataset.stop].plan):venues[id])')
 // The same activity can represent two different memories. Prior game types
@@ -118,6 +118,20 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
  const resetDesign=site?.scenes?.mount({input:area,anchor:$('openers')||area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
   picture:{has:()=>!!imageSource(m),prepare:preparePrint,use(src){if(!canDesign())return;m.photo=src;save();photoEditor(m,of,meter);meter()}},
+  // The stage painted for this memory. It can arrive after the sender has
+  // moved on to the next memory, so it is kept as long as the memory is still
+  // in the draft and its words have not changed.
+  stage:{
+   get:()=>m.stage&&m.stageOf===m.body.trim()?m.stage:'',
+   // The kind of game it was painted for: a board game needs an open middle.
+   way:()=>m.stage&&m.stageOf===m.body.trim()?m.stageWay||'':'',
+   set(src,words,way=''){
+    if(payload||!draft.stops.includes(m))return false
+    if(!src){delete m.stage;delete m.stageOf;delete m.stageWay;save();return true}
+    if(m.body.trim()!==words||typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(src))return false
+    m.stage=src;m.stageOf=words;m.stageWay=String(way).slice(0,12);save();return true
+   }
+  },
   mood:{get:()=>m.mood||'',set(value){if(value)m.mood=value;else delete m.mood;save()}},
   // A local match from the built-in games keeps the gift moving.
   fallback(){
@@ -190,8 +204,13 @@ replace('active=false;drawing=true;tick=-1;thumbs=[]',`if(pick?.plan&&winner.pla
   active=false;drawing=true;tick=-1;thumbs=[]`)
 replace('scrollPanel();plate(venues[winner.id])','scrollPanel();plate(directScene(winner.plan)??venues[winner.id])')
 replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),
-  tryMemory(body,back,custom=null){
+  tryMemory(body,back,custom=null,stage=null){
    if(!custom||!validStory(custom,custom.id))return false`)
+// A trial may bring the stage painted for its memory.
+replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text}:{})}')
+// stage() shows a painted stage in place of a library backdrop while the game
+// that owns it is drawing.
+replace("function stage(id,t,home=-1,scroll=0,sky='auto'){","function stage(id,t,home=-1,scroll=0,sky='auto'){\n if(stageArt&&paintStage(stageArt,t))return")
 replace('const match=matchingGames(source,index,stops,rank(source,index,stops))[0]', 'const match=custom')
 replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.stops[slot]={...source,fixed:true,manual:!!custom};d=draft
     if(custom)document.dispatchEvent(new CustomEvent('story-milestone',{detail:'scene_accepted'}))`)
@@ -206,7 +225,10 @@ function storyGame(m){
  return validStory(m.plan,m.id)?directGame(g,m):g
 }
 function baseStoryGame(m){`)
-replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1,0,d.stops[+el.dataset.stop]?.plan?.illustration?.sky);rect(0,0,600,360,'#41113a0a');")
+// The cover of a memory shows the stage painted for it, like its game does.
+replace("stage(id,instant?0:t);rect(0,0,600,360,'#41113a22');","if(!game){const own=d.stops[+el.dataset.stop];el.stageArt=own&&own.id===id?storyGame(own).stageArt||null:null}\n stageArt=el.stageArt||null;stage(id,instant?0:t,directScene(d.stops[+el.dataset.stop]?.plan)??-1,0,d.stops[+el.dataset.stop]?.plan?.illustration?.sky);stageArt=null;rect(0,0,600,360,'#41113a0a');")
+// So does the page around the game.
+replace("style=\"--sky:url('+pathFor(bg)+')\">","style=\"--sky:url('+(['memory','intro','playing'].includes(kind)&&current().stageArt?.src||pathFor(bg))+')\">")
 // The playable layer reports stars and a score, and follows a mouse without
 // a held button where a game asks for it.
 replace("win:opts.win||(()=>{}),easy:!!opts.easy}","win:opts.win||(()=>{}),result:opts.result||(()=>{}),easy:!!opts.easy}")
@@ -307,8 +329,8 @@ replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p
 replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
 replace("if(g.plan&&!finish)return g.cameo(elapsed);","if(g.plan)return g.cameo(elapsed,finish);")
 replace("const lead=g.plan?1.7:solo?0:1.15","const lead=g.plan?2.7:solo?0:1.15")
-replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stage(g.id,instant?0:time,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(instant?0:time);")
-replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stage(g.id,instant?0:T,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);g.worldInk?.(instant?0:T);")
+replace("stage(g.id,instant?0:time,directScene(g.plan)??-1);","stageArt=g.stageArt||null;stage(g.id,instant?0:time,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);stageArt=null;g.worldInk?.(instant?0:time);")
+replace("stage(g.id,instant?0:T,directScene(g.plan)??-1);","stageArt=g.stageArt||null;stage(g.id,instant?0:T,directScene(g.plan)??-1,0,g.plan?.illustration?.sky);stageArt=null;g.worldInk?.(instant?0:T);")
 replace("g.title,route.solo?groups[g.group]", "g.title,route.solo?(g.plan?'Your game':groups[g.group])")
 
 // Existing games keep their instructions, controls and hit boxes. Score
@@ -328,6 +350,8 @@ replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "ar
 // A phone held upright shows the playfield small. Say that turning it helps.
 // The line is hidden unless the stylesheet finds a narrow touch screen.
 replace(`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'`,`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details><p class="turn-hint" style="display:none">Turn your phone sideways for a bigger game.</p>'`)
+// A trial keeps the stage painted for its memory when play starts.
+replace('photo:source?.photo,plan:source?.plan};','photo:source?.photo,plan:source?.plan,stage:source?.stage,stageOf:source?.stageOf};')
 finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
@@ -408,6 +432,8 @@ const stages = new Set(['visit','trial','trial_win','editor','first_stop','three
   'way_changed',
   // The sender asked for another drawing of an object, or drew on it.
   'icon_redrawn','icon_drawn',
+  // A stage was painted for a memory.
+  'stage_painted',
   // The sender changed the place, hour, weather or object picture.
   'setting_changed',
   // Why a design ended without a game.
@@ -690,7 +716,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','stage_painted','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')

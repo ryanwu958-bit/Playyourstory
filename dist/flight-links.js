@@ -6,7 +6,9 @@ const FlightLinks = (() => {
   const photoBytes = 110000
   // The compact envelope holds a story token and four JPEGs, in
   // stop order followed by the letter. Don't deflate or JSON-wrap JPEG bytes.
-  const photoTokenLimit = 680000
+  // A gift whose games play on a stage painted for the memory adds three
+  // more, in stop order. Older links have four and stay valid.
+  const photoTokenLimit = 1199972
   function validPhoto(url) {
     if (typeof url !== 'string' || !url.startsWith(prefix) ||
         url.length > prefix.length + 4*Math.ceil(photoBytes/3)) return false
@@ -121,6 +123,8 @@ const FlightLinks = (() => {
     if (d.crew!=null) { data[0]=2; data.push(d.crew) }
     unpack(data)
     const photos = [...d.stops,d].map(m=>packPhoto(m.photo))
+    // A stage belongs to the words it was painted for.
+    const stages = d.stops.map(m=>m.stage&&m.stageOf===String(m.body??'').trim()?packPhoto(m.stage):'')
     let bytes = new TextEncoder().encode(JSON.stringify(data)), tag='p'
     if (bytes.length > 850 && typeof CompressionStream === 'function') {
       try {
@@ -129,15 +133,15 @@ const FlightLinks = (() => {
       } catch {}
     }
     const token = tag+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
-    return photos.some(Boolean) ? 'j'+[token,...photos].join('.') : token
+    return stages.some(Boolean) ? 'j'+[token,...photos,...stages].join('.') : photos.some(Boolean) ? 'j'+[token,...photos].join('.') : token
   }
   async function decode(token) {
     let photos
     if (typeof token==='string' && token[0]==='j') {
       if (token.length > photoTokenLimit) throw Error('Excess data')
-      const parts = token.slice(1).split('.',6)
+      const parts = token.slice(1).split('.',9)
       token=parts.shift()
-      if (parts.length!==4 || !parts.some(Boolean)) throw Error('Invalid photos')
+      if ((parts.length!==4 && parts.length!==7) || !parts.some(Boolean)) throw Error('Invalid photos')
       photos=parts
     }
     if (typeof token !== 'string' || token.length > 90000 || !/^[pz][A-Za-z0-9_-]+$/.test(token)) throw Error('Invalid link')
@@ -149,7 +153,8 @@ const FlightLinks = (() => {
     const gift = unpack(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)))
     if (photos) {
       const slots = [...gift.stops,gift]
-      photos.forEach((value,i)=>{if(value)slots[i].photo=unpackPhoto(value)})
+      photos.slice(0,4).forEach((value,i)=>{if(value)slots[i].photo=unpackPhoto(value)})
+      photos.slice(4).forEach((value,i)=>{if(value){gift.stops[i].stage=unpackPhoto(value);gift.stops[i].stageOf=String(gift.stops[i].body??'').trim()}})
     }
     return gift
   }
