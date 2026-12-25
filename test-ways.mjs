@@ -14,7 +14,7 @@ const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(
 const base={id:17,mode:'catch',play:null,count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'fog',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
 const memory='We got lost hiking in the fog and you sang off-key until we found the trail.'
 const ways=playAs(base)
-assert.equal(ways.length,19);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
+assert.equal(ways.length,21);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
 let made=0
 for(const [from] of ways)for(const [to] of ways){
  const start=playAs(base,from),plan=playAs(start,to)
@@ -27,11 +27,11 @@ for(const [from] of ways)for(const [to] of ways){
  h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
  made++
 }
-assert(made>=19)
+assert(made>=21)
 // A keepsake drawn for one memory can be the object of every one of them.
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const keepsake={...base,item:'memento',name:'Paper lantern',illustration:{...base.illustration,icon:{source:'the fog',rows}}}
-assert.equal(playAs(keepsake).length,19)
+assert.equal(playAs(keepsake).length,21)
 for(const [to] of ways){
  const plan=playAs(keepsake,to)
  assert(app.validStory(plan,plan.id),'A drawn keepsake can be played as '+to)
@@ -87,7 +87,14 @@ assert.equal(routed({...pot,title:'Curry night',name:'Curry',evidence:'curry'},'
 assert.equal(routed({...pot,id:74,title:'火锅',place:'成都',name:'火锅',intro:'还记得那顿火锅吗？',ending:'我们点了太多',evidence:'火锅'},'期末考完我们第一次一起吃火锅，点了太多，一直坐到店打烊。'),'catalog simmer')
 assert.equal(routed({...pot,id:74,mode:'guard',actor:'hand',item:'steak',name:'Beef',evidence:'stealing the beef'},'We had hotpot in Chengdu and you kept stealing the beef from my side of the pot.'),'guard ')
 assert.equal(routed({...pot,id:0,item:'ball',name:'Ball',evidence:'basketball'},'We played basketball until the lights went out.'),'catalog ')
+// An older catalog puzzle gives way to the tested game with the same verb. Hoops keeps its own.
+const old=(id,item,name,m)=>routed({...pot,id,item,name,title:name,intro:'Remember?',ending:'We laughed',evidence:name.toLowerCase()},m)
+assert.equal(old(4,'racket','Racket','We played tennis badly all summer with one racket between us.'),'catalog rally')
+assert.equal(old(3,'ball','Ball','You scored the penalty with my ball and ran a lap of the garden.'),'aim ')
+assert.equal(old(93,'star','Star','You showed me Orion from the roof with a star map.'),'catalog trace')
+assert.equal(old(62,'camera','Camera','We took a hundred photos with your old camera.'),'catalog snap')
+assert.equal(old(51,'guitar','Guitar','We played the old guitar together.'),'catalog ')
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
 assert.equal(routed({...pot,id:26,title:'The keys',place:'Home',name:'Key',item:'key',intro:'Remember the keys?',ending:'You found them',evidence:'lost my keys'},'I lost my keys and you found them in the fridge.'),'catalog ')
-console.log('Nineteen ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
+console.log('Twenty-one ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')

@@ -3,9 +3,9 @@
 // built around one event (a chase, a recipe, a rescue, a quiet night) have
 // no other way to be played, so they offer none.
 export function playAs(plan,kind){
- const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide'.split(' '),plain='catch aim find repair claw'.split(' ')
+ const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace'.split(' '),plain='catch aim find repair claw'.split(' ')
  const titles={catch:'Catch and carry',aim:'Slingshot toss',find:'Seek and find',repair:'Jigsaw',claw:'Claw machine',rhythm:'Rhythm lanes',match:'Memory cards',
-  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly'}
+  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars'}
  const now=plan?.mode==='catalog'?plan.play:plan?.mode
  if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
  if(!kind)return [...plain,...arcade].map(k=>[k,titles[k],k===now])
