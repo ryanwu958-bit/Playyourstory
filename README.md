@@ -70,7 +70,7 @@ Before publishing a player change, try a sample gift on a phone and a desktop. W
 
 ## Playable templates
 
-`scene-play.mjs` holds every game a memory can become: 25 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The eleven newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
+`scene-play.mjs` holds every game a memory can become: 28 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The fourteen newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
 
 ## How hard the games are
 
@@ -81,6 +81,12 @@ The first try is the real game. Three rules in the shared run keep it that way:
 - **A retry is easier, never free.** A run below one star starts again needing three quarters of the first star, then half, then a quarter, and it is shorter from the third try. The card says what the first star needs and what the next try will ask. No try is won by one lucky tap.
 
 `simmer` is the game for a pot shared at the table (hotpot, shabu-shabu, fondue, a stew or curry on the stove). Pieces go in from three plates that cook at different speeds, each with its own ring, and come out while the ring is in the gold. Each piece is worth more for every other piece cooking beside it, the flame flares from the second wave and a plate turns gold now and then in the third. The pot is split red and white when the memory says hotpot and holds chocolate when it says fondue. `playableDraft` in scene-design.mjs sends such a memory there when the design chose the old stirring puzzle (75), a recipe or a borrowed template. A theft at that table stays `guard`.
+
+`maze` is for being lost: a tap or swipe chooses a way and the two of them run to the next turning, fog hides unwalked ground from the second wave, and an arrow points to what they are looking for. `playableDraft` sends "we got lost" there when the design chose an older catalog puzzle. `rally` is for anything sent back and forth (tennis, badminton, catch): every return in a row is worth more, the other one never misses, it curves from the second wave and there are two in the third. `glide` is for being in the air: a tap lifts, letting go sinks, and the gaps move and the wind pushes in the later waves.
+
+Every run also says the moment a star is earned, and the last six seconds of the last wave pay double.
+
+`node tools/playable.cjs` checks that no game strands a player: it prints the seconds to the first point, the longest stretch with none and the points in each wave. It found ledges out of reach in `climb`, which now puts each ledge within one jump of the last.
 
 About 150 older catalog games (a catalog plan with no `play`) still run on their own rules, outside the shared run: no waves, no goals and no way to fall short. They are the next thing to move over.
 
