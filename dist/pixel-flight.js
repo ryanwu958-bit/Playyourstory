@@ -31238,6 +31238,53 @@ async function keepsakePrint(){
  k.fillText('playyourstory.org',W/2,H-44)
  return page
 }
+// The same night for a lock screen: the two of them and the lights, nothing
+// private. The letter stays off it, because other people see a phone.
+async function keepsakeWallpaper(){
+ const W=1170,H=2532,page=document.createElement('canvas');page.width=W;page.height=H
+ const k=page.getContext('2d')
+ if(!k?.measureText)throw Error('No canvas')
+ const sh=780,top=1010,shot=keepsakeScene(W,sh)
+ if(!shot)throw Error('No scene')
+ // Carry the sky up and the water down in the picture's own colours.
+ const tone=y=>{
+  try{
+   const px=shot.getContext('2d').getImageData(0,y,W,3).data
+   let r=0,g=0,b=0,n=0
+   for(let i=0;i<px.length;i+=4*13){r+=px[i];g+=px[i+1];b+=px[i+2];n++}
+   return [round(r/n*.62),round(g/n*.58),round(b/n*.7)]
+  }catch{return [30,20,62]}
+ }
+ const sky=tone(4),low=tone(sh-8),rgb=(q,a=1)=>'rgba('+q[0]+','+q[1]+','+q[2]+','+a+')'
+ k.fillStyle=rgb(sky);k.fillRect(0,0,W,top+6)
+ k.fillStyle=rgb(low);k.fillRect(0,top+sh-6,W,H-top-sh+6)
+ k.imageSmoothingEnabled=false;k.drawImage(shot,0,top)
+ for(const [y0,y1,q] of [[top,top+190,sky],[top+sh,top+sh-190,low]]){
+  const fade=k.createLinearGradient(0,y0,0,y1)
+  fade.addColorStop(0,rgb(q));fade.addColorStop(1,rgb(q,0))
+  k.fillStyle=fade;k.fillRect(0,min(y0,y1),W,190)
+ }
+ // Deeper night toward both ends, where the clock and the buttons sit.
+ const night=k.createLinearGradient(0,0,0,H)
+ night.addColorStop(0,'#0b0522e6');night.addColorStop(.36,'#0b052200');night.addColorStop(.76,'#0b052200');night.addColorStop(1,'#0b0522d9')
+ k.fillStyle=night;k.fillRect(0,0,W,H)
+ for(let i=0;i<90;i++){
+  const x=round(rnd(i,71)*W/6)*6,y=round(rnd(i,72)**1.4*(top+60)/6)*6,s=rnd(i,73)
+  k.fillStyle=s>.86?'#fff3c4':s>.5?'#d9cdf7b3':'#a99bd680'
+  k.fillRect(x,y,s>.86?6:3,s>.86?6:3)
+  if(s>.94){k.fillRect(x-6,y,18,6);k.fillRect(x,y-6,6,18)}
+ }
+ try{await document.fonts.load('700 60px Postscript')}catch{}
+ k.textAlign='center';k.textBaseline='alphabetic'
+ k.font='700 132px Postscript,"Segoe Script","Bradley Hand",cursive'
+ let title='For '+d.to.trim()
+ while(title.length>4&&k.measureText(title).width>W-160)title=title.slice(0,-2).trimEnd()+'…'
+ k.shadowColor='#ffb347aa';k.shadowBlur=34;k.fillStyle='#ffe9b8';k.fillText(title,W/2,top+sh+150)
+ k.shadowColor='transparent';k.shadowBlur=0
+ k.font='700 30px DM,system-ui,sans-serif';k.fillStyle='#e7d9f5b3';k.letterSpacing='5px'
+ k.fillText(new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}).toUpperCase(),W/2,top+sh+214);k.letterSpacing='0px'
+ return page
+}
 async function makeKeepsake(preview){
  const out=$('keep-out'),go=$('keep-go')
  if(!out||!go||go.disabled)return
@@ -31249,6 +31296,16 @@ async function makeKeepsake(preview){
   if(makeKeepsake.url)URL.revokeObjectURL(makeKeepsake.url)
   const keepsakeUrl=makeKeepsake.url=URL.createObjectURL(blob)
   const name='For-'+(d.to.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'')||'you')+'.png'
+  // The wallpaper is ready before it is offered, so saving it is one tap.
+  let wall='',wallFile=null
+  if(!preview)try{
+   const paper=await keepsakeWallpaper()
+   const bits=await new Promise((res,rej)=>paper.toBlob(b=>b?res(b):rej(Error('No picture')),'image/png'))
+   if(makeKeepsake.wall)URL.revokeObjectURL(makeKeepsake.wall)
+   wall=makeKeepsake.wall=URL.createObjectURL(bits)
+   try{wallFile=new File([bits],name.replace(/\.png$/,'-wallpaper.png'),{type:'image/png'})}catch{}
+  }catch{}
+  if(!out.isConnected)return
   let file=null,share=false
   // The share sheet saves to Photos on a phone. On a computer a download is the plain way.
   try{file=new File([blob],name,{type:'image/png'});share=!!navigator.canShare?.({files:[file]})&&matchMedia('(pointer:coarse)').matches}catch{}
@@ -31259,14 +31316,16 @@ async function makeKeepsake(preview){
   out.innerHTML='<img class="keep-print" alt="Your keepsake: the two of you under the lit lanterns, with the letter from '+esc(d.from)+'" src="'+keepsakeUrl+'"><div class="keep-actions">'+
    (share?btn('Save to photos',()=>navigator.share({files:[file]}).catch(()=>{}),'hot'):'')+
    '<a class="keep-save'+(share?' quiet':'')+'" href="'+keepsakeUrl+'" download="'+esc(name)+'">'+(share?'Download':'Save the picture')+'</a></div>'+
-   '<p class="muted">'+(share?'Choose Save Image to keep it with your photos.':'It prints as a 4 × 6 photo.')+'</p>'
+   '<p class="muted">'+(share?'Choose Save Image to keep it with your photos.':'It prints as a 4 × 6 photo.')+'</p>'+
+   (wall?'<div class="keep-wall"><img class="keep-phone" alt="" src="'+wall+'"><span><strong>And a wallpaper for your phone</strong><small>The two of you and the lights. Your letter stays off it.</small></span>'+
+    (share&&wallFile?btn('Save',()=>navigator.share({files:[wallFile]}).catch(()=>{}),'bare keep-wall-save','aria-label="Save the phone wallpaper"'):'<a class="keep-save quiet" href="'+wall+'" download="'+esc(name.replace(/\.png$/,'-wallpaper.png'))+'" aria-label="Save the phone wallpaper">Save</a>')+'</div>':'')
   go.hidden=true
  }catch{out.textContent='The picture couldn’t be made on this device. A screenshot of your letter works too.';go.disabled=false}
 }
 // One stylesheet for the keepsake, on the letter page and on the sender's review.
 // A function, not a constant: a gift can start before this part of the file has run.
 function keepStyle(){
- return '<style>body #lantern :is(.flight,.itinerary-check) .keep{display:grid;gap:10px;border-top:1px dashed #d9bfa2;padding-top:14px;min-width:0}body #lantern :is(.flight,.itinerary-check) .keep-go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 12px;border-radius:14px;border:1.5px solid #e5c6ac;background:#fff3dc;color:#4a2036;min-height:68px;box-shadow:0 2px 0 #e9cfae}body #lantern :is(.flight,.itinerary-check) .keep-go[hidden]{display:none}body #lantern :is(.flight,.itinerary-check) .keep-go strong{display:block;font:700 18px/1.25 Story,Georgia,serif}body #lantern :is(.flight,.itinerary-check) .keep-go small{display:block;font:14px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px;text-transform:none;letter-spacing:0}body #lantern :is(.flight,.itinerary-check) .keep-thumb{display:block;width:40px;height:56px;border-radius:4px;background:linear-gradient(#34265f 0 44%,#fff8ea 44%);border:2px solid #fff;box-shadow:0 0 0 1px #d9bfa2,0 2px 5px #5a2a3a33;transform:rotate(-5deg);position:relative}body #lantern :is(.flight,.itinerary-check) .keep-thumb::after{content:"";position:absolute;left:50%;top:14%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd66b;box-shadow:-11px 3px 0 #ffd66b,11px 3px 0 #ffd66b,0 0 8px 2px #ffd66b99}body #lantern :is(.flight,.itinerary-check) .keep-print{display:block;width:min(100%,280px);height:auto;margin:2px auto 0;border-radius:6px;box-shadow:0 0 0 1px #e3c9a8,0 8px 22px #5a2a3a2e;-webkit-touch-callout:default;user-select:auto}body #lantern :is(.flight,.itinerary-check) .keep-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}body #lantern :is(.flight,.itinerary-check) .keep-save{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:#b3243f;color:#fff;font:700 15px/1 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 #7c1730}body #lantern :is(.flight,.itinerary-check) .keep-save.quiet{background:none;color:#6f4051;box-shadow:none;padding:10px 6px}body #lantern :is(.flight,.itinerary-check) .keep p.muted{margin:0;text-align:center;font:14px/1.4 DM,system-ui,sans-serif;color:#7a5364}body #lantern :is(.flight,.itinerary-check) .keep-file{justify-self:center;font:600 14px/1.3 DM,system-ui,sans-serif;color:#6f4051;padding:8px 6px;min-height:44px}@media(prefers-reduced-motion:no-preference){body #lantern .flight.first-read :is(.souvenir,.keep,.album,.make-one){animation:lfAfter .8s 2.4s both ease-out}body #lantern .flight.first-read .stack.cap>.row.spread{animation:lfAfter .8s 3s both ease-out}@keyframes lfAfter{from{opacity:0;transform:translateY(8px)}}}body #lantern :is(.flight,.itinerary-check) .keep #lf-export{text-align:center;font:14px/1.4 DM,system-ui,sans-serif}body #lantern :is(.flight,.itinerary-check) .keep #lf-export:empty{display:none}</style>'
+ return '<style>body #lantern :is(.flight,.itinerary-check) .keep{display:grid;gap:10px;border-top:1px dashed #d9bfa2;padding-top:14px;min-width:0}body #lantern :is(.flight,.itinerary-check) .keep-go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 12px;border-radius:14px;border:1.5px solid #e5c6ac;background:#fff3dc;color:#4a2036;min-height:68px;box-shadow:0 2px 0 #e9cfae}body #lantern :is(.flight,.itinerary-check) .keep-go[hidden]{display:none}body #lantern :is(.flight,.itinerary-check) .keep-go strong{display:block;font:700 18px/1.25 Story,Georgia,serif}body #lantern :is(.flight,.itinerary-check) .keep-go small{display:block;font:14px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px;text-transform:none;letter-spacing:0}body #lantern :is(.flight,.itinerary-check) .keep-thumb{display:block;width:40px;height:56px;border-radius:4px;background:linear-gradient(#34265f 0 44%,#fff8ea 44%);border:2px solid #fff;box-shadow:0 0 0 1px #d9bfa2,0 2px 5px #5a2a3a33;transform:rotate(-5deg);position:relative}body #lantern :is(.flight,.itinerary-check) .keep-thumb::after{content:"";position:absolute;left:50%;top:14%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ffd66b;box-shadow:-11px 3px 0 #ffd66b,11px 3px 0 #ffd66b,0 0 8px 2px #ffd66b99}body #lantern :is(.flight,.itinerary-check) .keep-print{display:block;width:min(100%,280px);height:auto;margin:2px auto 0;border-radius:6px;box-shadow:0 0 0 1px #e3c9a8,0 8px 22px #5a2a3a2e;-webkit-touch-callout:default;user-select:auto}body #lantern :is(.flight,.itinerary-check) .keep-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}body #lantern :is(.flight,.itinerary-check) .keep-save{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:999px;background:#b3243f;color:#fff;font:700 15px/1 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 #7c1730}body #lantern :is(.flight,.itinerary-check) .keep-save.quiet{background:none;color:#6f4051;box-shadow:none;padding:10px 6px}body #lantern :is(.flight,.itinerary-check) .keep-wall{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-top:1px dashed #e3cdb4}body #lantern :is(.flight,.itinerary-check) .keep-phone{display:block;width:46px;height:auto;border-radius:8px;box-shadow:0 0 0 2px #3a1838,0 3px 8px #3a183833}body #lantern :is(.flight,.itinerary-check) .keep-wall strong{display:block;font:700 16px/1.25 Story,Georgia,serif;color:#4a2036}body #lantern :is(.flight,.itinerary-check) .keep-wall small{display:block;font:13.5px/1.35 DM,system-ui,sans-serif;color:#6f4051;margin-top:2px}body #lantern :is(.flight,.itinerary-check) .keep-wall-save{min-height:44px;padding:8px 10px;font:700 15px/1 DM,system-ui,sans-serif;color:#932a43}body #lantern :is(.flight,.itinerary-check) .keep p.muted{margin:0;text-align:center;font:14px/1.4 DM,system-ui,sans-serif;color:#7a5364}body #lantern :is(.flight,.itinerary-check) .keep-file{justify-self:center;font:600 14px/1.3 DM,system-ui,sans-serif;color:#6f4051;padding:8px 6px;min-height:44px}@media(prefers-reduced-motion:no-preference){body #lantern .flight.first-read :is(.souvenir,.keep,.album,.make-one){animation:lfAfter .8s 2.4s both ease-out}body #lantern .flight.first-read .stack.cap>.row.spread{animation:lfAfter .8s 3s both ease-out}@keyframes lfAfter{from{opacity:0;transform:translateY(8px)}}}body #lantern :is(.flight,.itinerary-check) .keep #lf-export{text-align:center;font:14px/1.4 DM,system-ui,sans-serif}body #lantern :is(.flight,.itinerary-check) .keep #lf-export:empty{display:none}</style>'
 }
 function keepsakeCard(){
  return '<section class="keep" aria-labelledby="lf-keep"><h3 class="label" id="lf-keep">Yours to keep</h3>'+
