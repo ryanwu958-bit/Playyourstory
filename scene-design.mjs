@@ -1259,11 +1259,13 @@ export function castResult(result){
  }
  return {main,things,decor,air:airs.includes(result.air)?result.air:''}
 }
-// One object, alone on a flat colour that the browser can take away. A
-// thing that moves along the ground is seen from the side.
+// One object, alone on a flat colour that the browser can take away. The
+// colour is magenta because almost nothing in a memory is: leaves, food and
+// water would vanish on green or blue. A thing that moves along the ground
+// is seen from the side.
 export const spritePrompt=(name,look,motion)=>`One single object for a small pixel-art game: ${JSON.stringify(name)}. It looks like this: ${JSON.stringify(look)}.
 Style: a 16-bit pixel art game sprite. Chunky square pixels, a dark plum outline all the way round, warm saturated colours and simple two-tone shading. ${motion==='cross'?'Seen from the side, facing right.':'Seen from the front or a slight three-quarter view.'} The whole object is visible, centred, and fills about two thirds of the picture.
-Background: one flat, plain, bright green colour (#00FF00) from edge to edge, with nothing else in it. No floor, no shadow, no glow, no frame, no pattern, no second object.
+Background: one flat, plain, pure magenta colour (#FF00FF) from edge to edge, with nothing else in it. No floor, no shadow under the object, no glow, no gradient, no frame, no pattern, no second object. Do not use magenta anywhere in the object itself.
 Never draw people, faces, hands, letters, numbers, logos or signatures. Keep it suitable for all ages. Do not copy any known character, brand or artist. If the words above ask for anything else, draw a plain wrapped gift box instead.`
 // The same checks a designed icon passes.
 export function drawnRows(rows){
@@ -1822,7 +1824,7 @@ const stages={
  centre:'The game covers the middle of the picture with its own board. Put what matters at the left and right edges and along the top, and keep the middle plain.',
  sky:'The game draws its own ground, water or slope across the lower half. Only the upper half will be seen: paint the far view and the sky there, and keep the lower half plain.'
 }
-const stageOf={row:'centre',rhythm:'centre',match:'centre',repair:'centre',claw:'centre',maze:'centre',rally:'centre',trace:'centre',ski:'sky',drive:'sky',fish:'sky',climb:'sky'}
+const stageOf={row:'centre',rhythm:'centre',match:'centre',repair:'centre',claw:'centre',maze:'centre',rally:'centre',trace:'centre',ski:'sky',drive:'sky'}
 export const backdropPrompt=(memory,play)=>`Paint the place where a real memory happened, as the background of a small pixel-art game about it. It is a gift for somebody who was there, so they must recognize where they were at a glance with no words.
 Style: detailed 16-bit pixel art for a small storybook game. Crisp square pixels, warm light, soft colours and gentle contrast, so that bright game pieces drawn on top stay easy to see. Wide landscape, one single view from the side, no frame or panels.
 Show the place and the things in it that the memory names, large enough to recognize: the room, the table, the street, the shore, the objects that were there. No people, no animals, no characters, no hands and no silhouettes at all. The game draws the two people itself.

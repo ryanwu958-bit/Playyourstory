@@ -78,6 +78,27 @@ const setPieces={
  },
  shelf(x,y,w){rect(x,y,w,9,playInk.base,3);rect(x+2,y+2,w-4,4,'#e4a06c',2);for(const d of [10,w-16])poly(playInk.base,x+d,y+8,x+d+7,y+8,x+d,y+19)}
 }
+// The colour of a painted place, as a dark shade for the score bar and a
+// darker one for its tracks. A grey place keeps the usual plum.
+function stageTint(im){
+ if(!im||!im.complete||!im.naturalWidth)return null
+ if(im.tint!==undefined)return im.tint
+ im.tint=null
+ try{
+  const page=document.createElement('canvas');page.width=12;page.height=8
+  const ink=page.getContext('2d');ink.drawImage(im,0,0,12,8)
+  const px=ink.getImageData(0,0,12,8).data,n=px.length/4
+  let r=0,g=0,b=0
+  for(let i=0;i<px.length;i+=4){r+=px[i]/n;g+=px[i+1]/n;b+=px[i+2]/n}
+  const hi=max(r,g,b),d=hi-min(r,g,b)
+  if(d>=12){
+   const h=(60*(hi===r?(g-b)/d+6:hi===g?(b-r)/d+2:(r-g)/d+4))%360
+   const shade=v=>{const q=v*.5,x=q*(1-abs(h/60%2-1)),m=v-q,[R,G,B]=h<60?[q,x,0]:h<120?[x,q,0]:h<180?[0,q,x]:h<240?[0,x,q]:h<300?[x,0,q]:[q,0,x];return '#'+[R,G,B].map(u=>('0'+round((u+m)*255).toString(16)).slice(-2)).join('')}
+   im.tint={bar:shade(.43),track:shade(.28)}
+  }
+ }catch{}
+ return im.tint
+}
 // Weather and small moving things in the air of a memory, drawn behind the
 // pieces. The director names one, and every one is drawn here in code.
 const airKinds=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
@@ -430,15 +451,17 @@ function arcadeRun(api,k,spec,auto=false){
  }
  function header(){
   const g=goals(),w=258,x=158
-  rect(8,6,584,43,base,13);rect(11,9,578,37,plum,11);rect(14,10,572,3,'#ffffff24',2)
+  // On a painted place the score bar takes that place's colour.
+  const tint=stageTint(k.stage),track=tint?.track||'#4d2241'
+  rect(8,6,584,43,base,13);rect(11,9,578,37,tint?.bar||plum,11);rect(14,10,572,3,'#ffffff24',2)
   k.prop(32,28,31);fitInk(round(shown),98,29,92,25,sun)
-  rect(x-3,19,w+6,18,base,8);rect(x,22,w,12,'#4d2241',6)
+  rect(x-3,19,w+6,18,base,8);rect(x,22,w,12,track,6)
   const f=cap(shown/g[2]);if(f>.02)rect(x,22,w*f,12,f>=1?sun:pool,6);if(f>.05)rect(x+3,23,w*f-6,3,'#ffffff66',2)
   g.forEach((v,j)=>{const a=x+w*min(1,v/g[2]),on=s.score>=v;dot(a,28,on?12:10.5,base);star(a,28,on?9.5:7,on?sun:'#a9788f')})
   // Time as a shrinking ring of light, so there is no number to watch.
   const u=cap(s.left/span(s.wave)),low=live()&&s.left<5
   for(let j=0;j<waves;j++){const a=463+j*22;dot(a,28,8,base);dot(a,28,5.6,j<s.wave||phase==='tally'?pool:j===s.wave?sun:'#8a5a76')}
-  const tx=562;dot(tx,28,18,base);dot(tx,28,15,'#4d2241')
+  const tx=562;dot(tx,28,18,base);dot(tx,28,15,track)
   c.beginPath();c.moveTo(tx,28);c.arc(tx,28,14,-PI/2,-PI/2+2*PI*u);c.closePath();c.fillStyle=low&&sin(clock*12)>0?ruby:low?'#ff9a7c':sun;c.fill()
   dot(tx,28,8,base);fitInk(Math.ceil(s.left),tx,29,17,14,milk)
   if(s.mult>1){const r=instant?0:sin(s.age*8)*1.5;glow(566,74,40,'#ff9b4a');rect(539-r,60-r,54+2*r,28+2*r,base,11);rect(542-r,63-r,48+2*r,22+2*r,s.mult>3?ruby:'#ef7d3f',9);fitInk('×'+s.mult,566,75,44,20,milk)}

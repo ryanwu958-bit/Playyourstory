@@ -159,7 +159,7 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
  assert.equal(status,200);assert(body.image.startsWith('iVBOR'));assert.equal(sprites,1)
  assert.equal(sprite.size,'1024x1024');assert.equal(sprite.output_format,'png');assert.equal(sprite.output_compression,undefined)
  assert.equal(sprite.prompt,spritePrompt('cat','orange cat walking','cross'))
- assert.match(sprite.prompt,/"cat"/);assert.match(sprite.prompt,/facing right/);assert.match(sprite.prompt,/#00FF00/);assert.match(sprite.prompt,/Never draw people/)
+ assert.match(sprite.prompt,/"cat"/);assert.match(sprite.prompt,/facing right/);assert.match(sprite.prompt,/#FF00FF/);assert.match(sprite.prompt,/Never draw people/)
  assert(!sprite.prompt.includes('dorm'),'A painter sees one object, never the memory')
  ;[status]=await send({...one,motion:undefined});assert.equal(status,200);assert.match(sprite.prompt,/three-quarter view/)
  for(const bad of [{...one,name:''},{...one,look:'x'.repeat(121)},{...one,name:'a\u0007b'},{...one,motion:'spin'},{...one,play:'catch'},{...one,looks:'red'}]){

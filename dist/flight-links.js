@@ -16,16 +16,20 @@ const FlightLinks = (() => {
   const code = (table,value) => Object.keys(table).find(k=>table[k]===value)
   const art = 'data:image/png;base64,'
   // What was painted belongs to the words it was painted for. At most ten
-  // small pictures a memory travel with the gift.
+  // small pictures a memory travel with the gift, and no more than 45,000
+  // characters of them, so that three memories always fit the last part.
+  const castRoom = 45000
   function packCast(m) {
     const cast = m.cast
     if (!cast || cast.of!==String(m.body??'').trim() || !Array.isArray(cast.parts)) return 0
     const parts = []
+    let room = castRoom
     for (const part of cast.parts) {
       const role = code(roles,part?.role), motion = code(motions,part?.motion)
-      if (parts.length>=10 || !role || motion===undefined || typeof part.name!=='string' || !part.name || part.name.length>32 ||
+      if (parts.length>=10 || !role || motion===undefined || typeof part.art!=='string' || part.art.length>room || typeof part.name!=='string' || !part.name || part.name.length>32 ||
           typeof part.art!=='string' || !part.art.startsWith(art+'iVBOR') || part.art.length>6000 || !/^[A-Za-z0-9+/]+=*$/.test(part.art.slice(art.length))) continue
       parts.push([role,part.name,motion,part.art.slice(art.length)])
+      room -= part.art.length
     }
     const air = airs.includes(cast.air) ? cast.air : ''
     return parts.length || air ? [air,parts] : 0
