@@ -2697,7 +2697,7 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide'].includes(p.mode==='catalog'?p.play:p.mode)
+ const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb'].includes(p.mode==='catalog'?p.play:p.mode)
  // Painted things come first, so a game that shows a few of the memory's
  // things shows these before any library picture.
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))

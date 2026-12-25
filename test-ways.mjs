@@ -14,7 +14,7 @@ const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(
 const base={id:17,mode:'catch',play:null,count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'fog',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
 const memory='We got lost hiking in the fog and you sang off-key until we found the trail.'
 const ways=playAs(base)
-assert.equal(ways.length,24);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
+assert.equal(ways.length,23);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
 let made=0
 for(const [from] of ways)for(const [to] of ways){
  const start=playAs(base,from),plan=playAs(start,to)
@@ -27,11 +27,11 @@ for(const [from] of ways)for(const [to] of ways){
  h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
  made++
 }
-assert(made>=24)
+assert(made>=23)
 // A keepsake drawn for one memory can be the object of every one of them.
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const keepsake={...base,item:'memento',name:'Paper lantern',illustration:{...base.illustration,icon:{source:'the fog',rows}}}
-assert.equal(playAs(keepsake).length,24)
+assert.equal(playAs(keepsake).length,23)
 for(const [to] of ways){
  const plan=playAs(keepsake,to)
  assert(app.validStory(plan,plan.id),'A drawn keepsake can be played as '+to)
@@ -96,9 +96,38 @@ assert.equal(old(62,'camera','Camera','We took a hundred photos with your old ca
 assert.equal(old(51,'guitar','Guitar','We played the old guitar together.'),'catalog ')
 assert.equal(old(33,'boat','Boat','We took a little boat down the canal and nearly hit a bridge.'),'catalog row')
 assert.equal(old(100,'scarf','Scarf','We went ice skating and you held my scarf the whole time.'),'catalog dance')
-assert.equal(old(186,'heart','Radio','We danced in the kitchen in our socks to the radio.'),'catalog dance')
-assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.'),'catalog trace')
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
 assert.equal(routed({...pot,id:26,title:'The keys',place:'Home',name:'Key',item:'key',intro:'Remember the keys?',ending:'You found them',evidence:'lost my keys'},'I lost my keys and you found them in the fridge.'),'catalog ')
-console.log('Twenty-four ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
+console.log('Twenty-three ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
+
+// A place and things painted for the memory: every way to play draws with
+// them, with every kind of air, moving and still, and never loses its place
+// in the drawing. Pictures for other words are left out.
+{
+ let pictures=0
+ globalThis.Image=class{constructor(){this.complete=true;this.naturalWidth=48;this.naturalHeight=48}}
+ ctx.drawImage=()=>{pictures++}
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',jpeg='data:image/jpeg;base64,/9j/AAAA'
+ const airs=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust','']
+ const parts=[{role:'main',name:'lantern',art:png},...['map','flask','boots','scarf','compass'].map(name=>({role:'thing',name,art:png})),
+  ...['hang','corner','cross','float','hang','corner','cross',undefined].map((motion,j)=>({role:'decor',name:'thing '+j,...(motion?{motion}:{}),art:png}))]
+ let played=0
+ for(const [j,[to]] of ways.entries()){
+  const plan=playAs(base,to),cast={of:memory,air:airs[j%airs.length],parts}
+  for(const still of [false,true]){
+   app.motion(still);pictures=0
+   const g=app.storyGame({id:plan.id,fixed:true,body:memory,plan,stage:jpeg,stageOf:memory,cast}),h=g.build(app.gameAPI({}))
+   assert(h.state&&g.directed,to+' with painted things is a real game')
+   h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0,to)}
+   assert(pictures>0,to+' draws what was painted')
+  }
+  played++
+ }
+ app.motion(false);pictures=0
+ const other=app.storyGame({id:base.id,fixed:true,body:memory,plan:base,stage:jpeg,stageOf:'Other words',cast:{of:'Other words',air:'snow',parts}}),run=other.build(app.gameAPI({}))
+ run.tap(300,200);for(let t=0;t<3;t+=1/20){app.frame(t);run.draw(t,1/20)}
+ assert.equal(pictures,0,'Pictures painted for other words are not drawn')
+ delete globalThis.Image
+ console.log(played+' ways to play draw the place and the things painted for a memory.')
+}

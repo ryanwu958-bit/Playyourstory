@@ -65,6 +65,16 @@ async function main() {
   assert.equal(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,of:'Something else'}})}),token)
   const trimmed=await links.decode(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,way:'catch',air:'lava',parts:[...cast.parts,{role:'boss',name:'x',art:dot},{role:'thing',name:'big',art:dot+'A'.repeat(6000)},{role:'thing',name:'jpeg',art:photos[0]},...Array(12).fill({role:'thing',name:'more',art:dot})]}})}))
   assert.equal(trimmed.stops[0].cast.parts.length,10);assert.equal(trimmed.stops[0].cast.air,'');assert(trimmed.stops[0].cast.parts.every(part=>['hot pot','筷子','cat','more'].includes(part.name)))
+  // Ten of the largest pictures offered for every memory: seven fit each one,
+  // the last part stays under its limit, and with four photos and three
+  // stages at their limit the gift still fits the link and the database value.
+  const fat='data:image/png;base64,iVBOR'+'A'.repeat(5973)
+  assert.equal(fat.length,6000)
+  const most={...staged,stops:staged.stops.map(m=>({...m,cast:{of:m.body.trim(),air:'fireflies',parts:Array.from({length:10},()=>({role:'decor',name:'名'.repeat(32),motion:'float',art:fat}))}}))}
+  const heavy=await links.encode(most),last=heavy.split('.')[8],opened=await links.decode(heavy)
+  assert(last.length<=200000,'The pictures take '+last.length+' characters')
+  assert.equal(opened.stops[2].cast.parts.length,7);assert.equal(opened.stops[0].cast.parts[6].art,fat)
+  assert(90000+7*4*Math.ceil(110000/3)+200000+9<=1379972)
   // A changed last part is refused whole.
   const pieces=withCast.split('.'),bad=value=>links.decode([...pieces.slice(0,8),Buffer.from(JSON.stringify(value)).toString('base64url')].join('.'))
   for(const value of [[0,0],[0,0,0,0],[['fog',[]],0,0],[['',[['m','x','',dot.slice(22)]]],0,0].map((row,i)=>i?row:['',[['q','x','','iVBOR']]]),[['',[['m','','','iVBOR']]],0,0],[['',[['m','x','z','iVBOR']]],0,0],[['',[['m','x','','/9j/AAAA']]],0,0],{}])await assert.rejects(bad(value),JSON.stringify(value).slice(0,60))

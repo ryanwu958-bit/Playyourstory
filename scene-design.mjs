@@ -15,7 +15,7 @@ export function storySchema(reviewed=false,staged=false){
  }
  const object=props=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false})
  // A purpose-built arcade template. Only with mode catalog. See scene-play.mjs.
- properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak'),{type:'null'}]}
+ properties.play={anyOf:[choice('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row'),{type:'null'}]}
  const beat=object({item:properties.item,color:properties.color,name:properties.name,
   gesture:choice('collect guide time mend share'),action:string(42)})
  properties.sequence={anyOf:[object({objective:string(64),
@@ -386,7 +386,7 @@ Pursuit: when someone or something really ran after, chased or followed these tw
 journey: When getting somewhere, chasing a last bus, cycling, walking home in rain, detours, missing connections or the route itself is central. Not for a stationary meal in another city. Use three distinct chronological captions (at most 23 characters each, natural phrases grounded in the sender's story). Represent the start, the little incident on the way and the actual outcome. No controls, invented events, invented people or distances. Set travel from the actual action: walk, run, bike, flight, train, boat, road (car, bus or taxi). Destination is the real place when known, otherwise a short descriptive place such as The bus stop. Pick the important thing you carry or see as the main playable object, a different one from the vehicle when possible. E.g. Sharing your yellow umbrella running to the last train in Kyoto => run with umbrella, Kyoto station, rain. The route has three paths; players steer through the pictured items in order. Use journey ONLY for a route and set journey null for every other mode. Set sequence null for journey.
 sequence: Strongly prefer for two or three successive actions on DIFFERENT pictured objects. Write a 2 or 3 step mini-quest in chronological order. Do not use a sequence merely because the scene mentions incidental props, people or colors. Set sequence to null in every other mode.
 For a sequence, write one short objective and a step per object with a short imperative action specific to the event. Distinct item enums. Use different gestures at adjacent steps whenever they make sense. Top-level item, color and name are identical to step one. Gesture collect = pick the right object, guide = deliver or rescue along a path, time = catch a fleeting chance, mend = restore an item, share = split a snack. Example: We found the red umbrella, ran back with the letter and caught the last train with our blue tickets => sequence: collect umbrella red, guide letter, time ticket blue. No unrelated props. Never force a sequence for a single event.
-play: nineteen purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
+play: eighteen purpose-built arcade games. When the memory's VERB is one of these, use mode catalog, the closest id, and set play. They are livelier than the numbered activities, so prefer play whenever the verb truly matches, and never when it does not. Set play null in every other case and for every other mode.
  stack = building or piling something up: a tower, a tall cake, boxes on moving day, a pillow fort, a sandcastle, a pile of plates. item is the thing piled.
  merge = many small things that added up to something big: collecting shells all day, saving up, rolling a snowball, folding a hundred dumplings, cramming a suitcase. item is what they ended up with.
  slice = fast cutting, chopping or bursting, and any playful food, water balloon, snowball or pillow fight. item is what flew or was cut.
@@ -404,9 +404,8 @@ play: nineteen purpose-built arcade games. When the memory's VERB is one of thes
  trace = drawing one line with care: stargazing and naming constellations, writing or drawing something for each other, icing a cake, a sparkler in the dark, a tattoo, a signature, a route on a map. item is what the line leads to.
  dance = dancing together: in the kitchen, at a wedding, a party, a club or a concert, a routine they learned, figure skating. item is the music or the thing they danced around.
  row = rowing or paddling together: a rowing boat, kayak, canoe, pedalo, raft, punt or gondola. item is something from that day to pick up on the water.
- sneak = trying not to laugh or not to get caught: the giggles in class, church, a library, a meeting or a quiet restaurant, whispering after lights out, sneaking in late, hiding a surprise. item is what set them off or what they were hiding.
  beat = getting one instant exactly right: a countdown, a jump rope, a selfie timer, a first photo, clapping games, a surprise reveal. item is the object of that instant.
- Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer. We got lost in Venice looking for the hotel => maze. We played badminton in the park until dark => rally. Our first flight together => glide. We took a hundred blurry photos of the sunset => snap. You showed me Orion from the roof => trace. We slow-danced in the kitchen to the radio => dance. We rented a rowing boat and went in circles => row. We got the giggles in the library and could not stop => sneak.
+ Never use play for a quiet, sad or tender memory. Those stay vigil. Examples: We built a pillow fort that touched the ceiling => stack. You taught me to ski and I hugged every tree => ski. We sang the same song for six hours to Barcelona => rhythm. We climbed 400 steps for one croissant => climb. Hotpot after finals and we ordered far too much => simmer. We got lost in Venice looking for the hotel => maze. We played badminton in the park until dark => rally. Our first flight together => glide. We took a hundred blurry photos of the sunset => snap. You showed me Orion from the roof => trace. We slow-danced in the kitchen to the radio => dance. We rented a rowing boat and went in circles => row.
 catalog: existing rules for the close activity, especially sports, instruments, travel, specific dishes or puzzles. Prefer scene original unless an explicit venue is central. Unsupported objects get a symbolic keepsake (e.g. star) in the intro; do not claim the symbol was present. For a guest sharing a hobby choose that hobby.
 claw: a crane machine and the exact toy the player wanted. Use id 136 and count 1. Use station only if they missed the train, platform for a station without a missed train, otherwise arcade. One prize.
 guard: prevent a theft by moving food between plates. Set actor dog, cat or hand for the actual thief. A person eating or sharing is not stealing. Fries 74, cookies 68.
@@ -1259,11 +1258,13 @@ export function castResult(result){
  }
  return {main,things,decor,air:airs.includes(result.air)?result.air:''}
 }
-// One object, alone on a flat colour that the browser can take away. A
-// thing that moves along the ground is seen from the side.
+// One object, alone on a flat colour that the browser can take away. The
+// colour is magenta because almost nothing in a memory is: leaves, food and
+// water would vanish on green or blue. A thing that moves along the ground
+// is seen from the side.
 export const spritePrompt=(name,look,motion)=>`One single object for a small pixel-art game: ${JSON.stringify(name)}. It looks like this: ${JSON.stringify(look)}.
 Style: a 16-bit pixel art game sprite. Chunky square pixels, a dark plum outline all the way round, warm saturated colours and simple two-tone shading. ${motion==='cross'?'Seen from the side, facing right.':'Seen from the front or a slight three-quarter view.'} The whole object is visible, centred, and fills about two thirds of the picture.
-Background: one flat, plain, bright green colour (#00FF00) from edge to edge, with nothing else in it. No floor, no shadow, no glow, no frame, no pattern, no second object.
+Background: one flat, plain, pure magenta colour (#FF00FF) from edge to edge, with nothing else in it. No floor, no shadow under the object, no glow, no gradient, no frame, no pattern, no second object. Do not use magenta anywhere in the object itself.
 Never draw people, faces, hands, letters, numbers, logos or signatures. Keep it suitable for all ages. Do not copy any known character, brand or artist. If the words above ask for anything else, draw a plain wrapped gift box instead.`
 // The same checks a designed icon passes.
 export function drawnRows(rows){
@@ -1423,7 +1424,6 @@ const playNotes={
  trace:'Drag from the glowing star through each star in turn along the dotted line to the object. Leaving the line breaks it.',
  dance:'Swipe the way each arrow points as it reaches the ring. A hand means hold still.',
  row:'Tap left and right in a steady rhythm to row. Twice on one side drifts that way, round the rocks.',
- sneak:'Hold to laugh while the cat sleeps and let go before it wakes. Holding it in too long bursts.',
  simmer:'Tap a plate to drop a piece into the shared pot. Each kind cooks at its own speed. Tap it out while its ring is gold: too soon is raw, too late is overcooked. More in the pot at once scores more.'
 }
 const controlNotes={
@@ -1684,9 +1684,9 @@ const onePot=/\bhot ?pot|shabu|fondue|sukiyaki|mala ?tang|steamboat|raclette|火
 // (51), the umbrella (103) and the hand-built scenes (63, 80, 105, 130) keep
 // their own games. An id that is not here still plays its older game.
 const scored=Object.fromEntries(Object.entries({
- aim:[2,3,5,6,7,13,107,111,115,121],rally:[4,15,108,113,114],ski:[9,25,110],drive:[10,19,22,54,147,158,164],climb:[12,14,161],
- glide:[17,21,28,96,152,156,170,171,182],maze:[18,61,149,160],fish:[85],rhythm:[52,53,55,56,187,188,189,190],beat:[1,112,122,205],snap:[62,77,89],trace:[38,82,93,99,162,173,176,185],dance:[100,123,186],row:[20,23,33,101,148,153],slice:[76,144],
- simmer:[75,126,128,145],catch:[58,94,166,169,196],find:[46,65,90,143,150,159,163,193,197],match:[50,57,200],repair:[35,60,81,137,142,194],stack:[72,74,129,165,184]
+ aim:[2,3,5,6,7,13,107,111,115,121],rally:[4,15,108,113,114],ski:[9,25,110],drive:[10,19,22,54,147],climb:[12,14],
+ glide:[17,21,28,96],maze:[18,61],fish:[85],rhythm:[52,53,55,56],beat:[1,112,122],snap:[62,77,89],trace:[38,82,93,99],dance:[100,123],row:[20,23,33,101],slice:[76,144],
+ simmer:[75,126,128,145],catch:[58,94],find:[46,65,90,143],match:[50,57],repair:[35,60,81,137,142],stack:[72,74,129]
 }).flatMap(([to,ids])=>ids.map(id=>[id,to])))
 const lostWay=/\b(?:got|get|getting|were|was) (?:so |completely |totally |hopelessly |a bit |a little )?lost\b|\blost our way\b|\bwrong turn|迷路|迷了路|走丢|走錯路|走错路/iu
 export function playableDraft(draft,memory,brief,strict=false){
@@ -1822,7 +1822,7 @@ const stages={
  centre:'The game covers the middle of the picture with its own board. Put what matters at the left and right edges and along the top, and keep the middle plain.',
  sky:'The game draws its own ground, water or slope across the lower half. Only the upper half will be seen: paint the far view and the sky there, and keep the lower half plain.'
 }
-const stageOf={row:'centre',rhythm:'centre',match:'centre',repair:'centre',claw:'centre',maze:'centre',rally:'centre',trace:'centre',ski:'sky',drive:'sky',fish:'sky',climb:'sky'}
+const stageOf={row:'centre',rhythm:'centre',match:'centre',repair:'centre',claw:'centre',maze:'centre',rally:'centre',trace:'centre',ski:'sky',drive:'sky'}
 export const backdropPrompt=(memory,play)=>`Paint the place where a real memory happened, as the background of a small pixel-art game about it. It is a gift for somebody who was there, so they must recognize where they were at a glance with no words.
 Style: detailed 16-bit pixel art for a small storybook game. Crisp square pixels, warm light, soft colours and gentle contrast, so that bright game pieces drawn on top stay easy to see. Wide landscape, one single view from the side, no frame or panels.
 Show the place and the things in it that the memory names, large enough to recognize: the room, the table, the street, the shore, the objects that were there. No people, no animals, no characters, no hands and no silhouettes at all. The game draws the two people itself.

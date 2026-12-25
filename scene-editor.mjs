@@ -3,9 +3,9 @@
 // built around one event (a chase, a recipe, a rescue, a quiet night) have
 // no other way to be played, so they offer none.
 export function playAs(plan,kind){
- const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace dance row sneak'.split(' '),plain='catch aim find repair claw'.split(' ')
+ const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace dance row'.split(' '),plain='catch aim find repair claw'.split(' ')
  const titles={catch:'Catch and carry',aim:'Slingshot toss',find:'Seek and find',repair:'Jigsaw',claw:'Claw machine',rhythm:'Rhythm lanes',match:'Memory cards',
-  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars',dance:'Dance the arrows',row:'Row the boat',sneak:'Don’t get caught'}
+  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars',dance:'Dance the arrows',row:'Row the boat'}
  const now=plan?.mode==='catalog'?plan.play:plan?.mode
  if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
  if(!kind)return [...plain,...arcade].map(k=>[k,titles[k],k===now])
@@ -17,7 +17,7 @@ export function createDesigner(){
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
- const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide'],stageJobs=new Map()
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb'],stageJobs=new Map()
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
  const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
@@ -653,11 +653,18 @@ export function createDesigner(){
      job.total=list.length;tell()
      let why=''
      const made=await Promise.all(list.map(async(part,j)=>{
+      // A picture that fails or does not pass the check is asked for once more.
       try{
-       const art=await cutOut((await ask({action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image)
-       if(art)return job.parts[j]={role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art}
-      }catch(error){why=error.reason||why}
-      finally{job.done++;tell()}
+       for(let attempt=0;attempt<2;attempt++){
+        try{
+         const art=await cutOut((await ask({action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image)
+         if(art)return job.parts[j]={role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art}
+        }catch(error){
+         why=error.reason||why
+         if(['daily','visitor','declined'].includes(error.reason))break
+        }
+       }
+      }finally{job.done++;tell()}
       return null
      }))
      const parts=made.filter(Boolean)
@@ -690,19 +697,27 @@ export function createDesigner(){
     for(let i=0;i<N;i++)edge.push(i,(N-1)*N+i,i*N,i*N+N-1)
     const mid=k=>{const v=edge.map(i=>px[i*4+k]).sort((a,b)=>a-b);return v[v.length>>1]},bg=[mid(0),mid(1),mid(2)]
     const far=i=>(px[i*4]-bg[0])**2+(px[i*4+1]-bg[1])**2+(px[i*4+2]-bg[2])**2
-    const stack=edge.filter(i=>far(i)<4900)
+    // A strong background colour is a key: its darker and lighter shades (a
+    // shadow, a gradient) go with it. A white or grey one only goes as it is.
+    const tone=(r,g,b)=>{const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;return [d?(60*(hi===r?(g-b)/d+6:hi===g?(b-r)/d+2:(r-g)/d+4))%360:0,hi?d/hi:0,hi]}
+    const [hue,strength]=tone(...bg),keyed=strength>.6
+    const shade=i=>{const [h,s,v]=tone(px[i*4],px[i*4+1],px[i*4+2]),turn=Math.abs(h-hue);return s>.72&&v>70&&Math.min(turn,360-turn)<18}
+    const back=i=>far(i)<4900||keyed&&shade(i)
+    const stack=edge.filter(back)
     // A picture whose edges are not one colour is a scene, not a sprite.
     if(stack.length<edge.length*.86)return ''
     for(const i of stack)gone[i]=1
     while(stack.length){
      const i=stack.pop(),x=i%N
-     for(const j of [x?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<N*N&&!gone[j]&&far(j)<4900){gone[j]=1;stack.push(j)}
+     for(const j of [x?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<N*N&&!gone[j]&&back(j)){gone[j]=1;stack.push(j)}
     }
-    // The same colour inside a handle or a ring, and the tinted rim it leaves.
-    for(let i=0;i<N*N;i++)if(!gone[i]&&far(i)<2000)gone[i]=1
-    const rim=[]
-    for(let i=0;i<N*N;i++)if(!gone[i]&&far(i)<13000){const x=i%N;if(x&&gone[i-1]||x<N-1&&gone[i+1]||gone[i-N]||gone[i+N])rim.push(i)}
-    for(const i of rim)gone[i]=1
+    if(keyed){
+     // The same colour inside a handle or a ring, and the tinted rim it leaves.
+     for(let i=0;i<N*N;i++)if(!gone[i]&&(far(i)<2000||shade(i)))gone[i]=1
+     const rim=[]
+     for(let i=0;i<N*N;i++)if(!gone[i]&&far(i)<13000){const x=i%N;if(x&&gone[i-1]||x<N-1&&gone[i+1]||gone[i-N]||gone[i+N])rim.push(i)}
+     for(const i of rim)gone[i]=1
+    }
    }
    let x0=N,y0=N,x1=-1,y1=-1,area=0
    for(let i=0;i<N*N;i++)if(!gone[i]){const x=i%N,y=(i-x)/N;area++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}

@@ -78,6 +78,27 @@ const setPieces={
  },
  shelf(x,y,w){rect(x,y,w,9,playInk.base,3);rect(x+2,y+2,w-4,4,'#e4a06c',2);for(const d of [10,w-16])poly(playInk.base,x+d,y+8,x+d+7,y+8,x+d,y+19)}
 }
+// The colour of a painted place, as a dark shade for the score bar and a
+// darker one for its tracks. A grey place keeps the usual plum.
+function stageTint(im){
+ if(!im||!im.complete||!im.naturalWidth)return null
+ if(im.tint!==undefined)return im.tint
+ im.tint=null
+ try{
+  const page=document.createElement('canvas');page.width=12;page.height=8
+  const ink=page.getContext('2d');ink.drawImage(im,0,0,12,8)
+  const px=ink.getImageData(0,0,12,8).data,n=px.length/4
+  let r=0,g=0,b=0
+  for(let i=0;i<px.length;i+=4){r+=px[i]/n;g+=px[i+1]/n;b+=px[i+2]/n}
+  const hi=max(r,g,b),d=hi-min(r,g,b)
+  if(d>=12){
+   const h=(60*(hi===r?(g-b)/d+6:hi===g?(b-r)/d+2:(r-g)/d+4))%360
+   const shade=v=>{const q=v*.5,x=q*(1-abs(h/60%2-1)),m=v-q,[R,G,B]=h<60?[q,x,0]:h<120?[x,q,0]:h<180?[0,q,x]:h<240?[0,x,q]:h<300?[x,0,q]:[q,0,x];return '#'+[R,G,B].map(u=>('0'+round((u+m)*255).toString(16)).slice(-2)).join('')}
+   im.tint={bar:shade(.43),track:shade(.28)}
+  }
+ }catch{}
+ return im.tint
+}
 // Weather and small moving things in the air of a memory, drawn behind the
 // pieces. The director names one, and every one is drawn here in code.
 const airKinds=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
@@ -430,15 +451,17 @@ function arcadeRun(api,k,spec,auto=false){
  }
  function header(){
   const g=goals(),w=258,x=158
-  rect(8,6,584,43,base,13);rect(11,9,578,37,plum,11);rect(14,10,572,3,'#ffffff24',2)
+  // On a painted place the score bar takes that place's colour.
+  const tint=stageTint(k.stage),track=tint?.track||'#4d2241'
+  rect(8,6,584,43,base,13);rect(11,9,578,37,tint?.bar||plum,11);rect(14,10,572,3,'#ffffff24',2)
   k.prop(32,28,31);fitInk(round(shown),98,29,92,25,sun)
-  rect(x-3,19,w+6,18,base,8);rect(x,22,w,12,'#4d2241',6)
+  rect(x-3,19,w+6,18,base,8);rect(x,22,w,12,track,6)
   const f=cap(shown/g[2]);if(f>.02)rect(x,22,w*f,12,f>=1?sun:pool,6);if(f>.05)rect(x+3,23,w*f-6,3,'#ffffff66',2)
   g.forEach((v,j)=>{const a=x+w*min(1,v/g[2]),on=s.score>=v;dot(a,28,on?12:10.5,base);star(a,28,on?9.5:7,on?sun:'#a9788f')})
   // Time as a shrinking ring of light, so there is no number to watch.
   const u=cap(s.left/span(s.wave)),low=live()&&s.left<5
   for(let j=0;j<waves;j++){const a=463+j*22;dot(a,28,8,base);dot(a,28,5.6,j<s.wave||phase==='tally'?pool:j===s.wave?sun:'#8a5a76')}
-  const tx=562;dot(tx,28,18,base);dot(tx,28,15,'#4d2241')
+  const tx=562;dot(tx,28,18,base);dot(tx,28,15,track)
   c.beginPath();c.moveTo(tx,28);c.arc(tx,28,14,-PI/2,-PI/2+2*PI*u);c.closePath();c.fillStyle=low&&sin(clock*12)>0?ruby:low?'#ff9a7c':sun;c.fill()
   dot(tx,28,8,base);fitInk(Math.ceil(s.left),tx,29,17,14,milk)
   if(s.mult>1){const r=instant?0:sin(s.age*8)*1.5;glow(566,74,40,'#ff9b4a');rect(539-r,60-r,54+2*r,28+2*r,base,11);rect(542-r,63-r,48+2*r,22+2*r,s.mult>3?ruby:'#ef7d3f',9);fitInk('×'+s.mult,566,75,44,20,milk)}
@@ -917,7 +940,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
 // ---------------------------------------------------------------- journey
 // Three lanes and a crowd of things in the way. Pickups fill a dash. The
 // pursuer is always on screen, and every bump lets them catch up a little.
-arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[5000,8000,11000],
+arcadeBook.journey=k=>({id:'journey',waves:[17,19,21],goals:[4000,7000,10000],
  names:k.road.beats,
  tip:k.tr('Tap a lane to dodge. Grab '+k.name+' to fill your dash, then tap your own lane to use it.','点车道躲开障碍。捡'+k.name+'攒冲刺，攒满后点自己的车道冲出去。'),
  goal:k.tr('Tap one of the three lanes, swipe up or down, or press the arrow keys. Pick things up for points and to fill the dash meter. When it is full, tap the lane you are in, or press Space, to smash through everything.'+(k.road.runner?(k.road.friend?' Keep '+k.road.runner.who+' close behind you.':' Bumps let '+k.road.runner.who+' catch up.'):''),
@@ -2458,72 +2481,6 @@ arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
     pilot(0,6,.6,oar[0]>0||oar[1]>0?'heave':'idle',1,true);pilot(0,28,.66,oar[0]>0||oar[1]>0?'heave':'idle',1)
     c.restore()
     for(const d of [0,1]){const a=d?1:-1;c.save();c.globalAlpha=last===d?.35:.8;rect(300+a*262-24,300,48,40,base,12);rect(300+a*262-20,304,40,32,since>=.3&&last!==d?sun:milk,9);poly(base,300+a*262+a*10,320,300+a*262-a*6,310,300+a*262-a*6,330);c.restore()}
-   }
-  }
- }})
-
-// ------------------------------------------------------------------ sneak
-// Trying not to laugh, or not to be caught. Hold to let it out while nobody
-// is looking, and stop before they look. Holding it in too long bursts.
-arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
- names:k.tr(['Shh…','A light sleeper','One eye open'],['嘘……','它睡得浅','睁一只眼']),
- tip:k.tr('Hold to laugh while the cat sleeps. Let go before it wakes!','猫睡着时按住偷笑，它醒之前赶紧松手！'),
- goal:k.tr('Hold anywhere to let the laugh out while the cat is asleep: the longer you keep it going, the more it scores. Let go when its ears go up, before its eyes open. Letting go at the last moment scores a bonus. If you hold it in too long the laugh bursts out by itself. From the second wave the cat sometimes only twitches. On a keyboard, press Space to start and again to stop.',
-  '猫睡着时按住屏幕偷笑，笑得越久分越多。它耳朵竖起来就松手，要赶在它睁眼之前。最后一刻才松手有奖励。憋太久会自己笑出声。第二关起，猫有时只是动一下耳朵。用键盘时，按空格开始，再按一次停下。'),
- make(s){
-  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),cat=charmProp('cat','orange')||k.prop,CX=456,CY=150
-  let state='sleep',clock=2.4,fake=false,holding=false,tick=0,urge=0,burst=0,caught=0,ha=[],run=0
-  const warn=()=>[.6,.48,.4][s.wave]/min(1.15,s.speed)
-  function stop(late){if(!holding)return;holding=false;if(late&&state==='stir'&&!fake&&clock<.17&&run>.5)s.bonus(15+5*s.wave,150,170,s.tr('Close one!','好险！'));run=0}
-  return {
-   tap(){if(burst<=0)holding=true},up(){stop(true)},cancel(){stop(false)},
-   key(q){if(q!==' '&&q!=='Enter')return false;if(holding)stop(true);else if(burst<=0)holding=true;return true},
-   wave(){state='sleep';clock=1.8+s.rnd();fake=false},
-   step(dt){
-    if(!dt)return
-    caught=max(0,caught-dt);for(const h of ha)h.t+=dt;ha=ha.filter(h=>h.t<.7)
-    if(burst>0){burst-=dt;if(burst<=0)holding=false}
-    const loud=holding||burst>0
-    if((clock-=dt)<=0){
-     if(state==='sleep'){state='stir';clock=warn();fake=s.wave>0&&s.rnd()<.28}
-     else if(state==='stir'){if(fake){state='sleep';clock=1.2+s.rnd()*1.6}else{state='awake';clock=1+s.rnd()*.9}}
-     else{state='sleep';clock=1.7+s.rnd()*(2.2-.3*s.wave)}
-    }
-    if(state==='awake'&&loud&&!caught){caught=1.1;holding=false;burst=0;run=0;urge=0;clock=max(clock,1.2);s.slip(CX-60,CY-40,s.tr('Caught!','被发现了！'))}
-    if(loud&&state!=='awake'){
-     run+=dt;urge=max(0,urge-dt*1.6)
-     // Only a laugh let out on purpose scores. One that bursts out is just a risk.
-     if((tick+=dt)>=.34){tick=0;if(holding)s.add(4+min(6,floor(run)),150+s.rnd()*40-20,214,'');ha.push({x:110+s.rnd()*90,y:196,t:0})}
-    }else{
-     tick=0
-     // Held in, it builds. Faster while the coast is clear and wasted.
-     urge+=dt*(state==='sleep'?.3:.12)
-     if(urge>=1&&burst<=0&&!caught){urge=0;burst=.9;s.note(150,170,s.tr('It burst out!','憋不住了！'),'#ffb1a6')}
-    }
-   },
-   bot(){
-    if(state==='sleep'&&burst<=0&&!caught)holding=true
-    else if(holding&&(state==='awake'||state==='stir'&&clock<.15))stop(true)
-   },
-   paint(t){
-    look.sky(t);look.garland(t);look.ground(t,306);look.crowd(t,300,s.joy*.4,0,600)
-    // The one who must not hear: asleep, ears up, or wide awake.
-    const awake=state==='awake',stir=state==='stir'
-    rect(CX-70,CY+38,140,16,base,7);rect(CX-66,CY+41,132,9,'#b9744e',5);rect(CX-8,CY+52,16,254-CY,base,4);rect(CX-5,CY+52,10,254-CY,'#8c5a34',3)
-    if(awake)glow(CX,CY,110,'#ff6a5a')
-    const shake=stir&&!instant?3*sin(t*46):0
-    cat(CX+shake,CY-4,awake?104:92,awake?0:-.06,t)
-    if(awake){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,ruby,7);fitInk('!',CX,CY-56,20,22,milk)}
-    else if(stir){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,sun,7);fitInk('?',CX,CY-56,20,22,base)}
-    else for(let j=0;j<3;j++){const u=instant?.5:(t*.5+j*.33)%1;c.save();c.globalAlpha=1-u;fitInk('z',CX+34+j*12+10*u,CY-44-30*u-j*8,16,13+j*3,milk);c.restore()}
-    // The two of them, and what set them off.
-    const loud=holding||burst>0,bob=loud&&!instant?4*abs(sin(t*18)):0
-    k.prop(150,268+(instant?0:2*sin(t*3)),34,0,t)
-    pilot(108,318-bob,1.62,loud?'cheer':'idle',1);pilot(196,318-(loud&&!instant?4*abs(sin(t*18+1)):0),1.62,loud?'cheer':'idle',-1,true)
-    for(const h of ha){c.save();c.globalAlpha=1-h.t/.7;fitInk(s.tr('ha','哈'),h.x,h.y-40*h.t,30,15,sun);c.restore()}
-    // How badly it wants out.
-    rect(96,150,112,16,base,8);rect(99,153,106*cap(urge),10,urge>.7?ruby:'#ef7d3f',5);if(burst>0&&(instant||sin(t*30)>0))rect(99,153,106,10,ruby,5)
-    look.front(t,true)
    }
   }
  }})
