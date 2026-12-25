@@ -2344,6 +2344,124 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
   }
  }})
 
+// ------------------------------------------------------------------ dance
+// Arrows on the beat, and the two of them dance what you swipe.
+arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
+ names:k.tr(['Find the beat','Quicker feet','The big finish'],['找到节拍','脚步加快','最后一段']),
+ tip:k.tr('Swipe the way each arrow points as it reaches the ring. A hand means hold still!','箭头到圈里时，朝它指的方向滑。出现手掌就别动！'),
+ goal:k.tr('Swipe up, down, left or right, or press that arrow key, as each arrow reaches the ring. The nearer the middle of the ring, the more it scores. A hand means hold still and let it pass. A swipe the wrong way, or with nothing in the ring, costs your combo. Each wave is quicker.',
+  '箭头到圈里时，朝上、下、左或右滑，或按对应的方向键。越靠近圈的正中，分数越高。出现手掌就别动，让它过去。滑错方向，或者圈里没有箭头时乱滑，会断连击。每一关都更快。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),RX=150,RY=124,SPEED=260,D=[[1,0],[-1,0],[0,1],[0,-1]],hue=[ruby,pool,'#62c48a',sun]
+  let notes=[],next=1,down=null,moves=0,face=1,hit=0,miss=0
+  const gapT=()=>[.76,.62,.52][s.wave]/min(1.2,s.speed),way=(dx,dy)=>abs(dx)>abs(dy)?(dx>0?0:1):(dy>0?2:3)
+  function judge(d){
+   const n=notes.filter(n=>!n.done&&abs(n.t-s.age)<.24).sort((a,b)=>abs(a.t-s.age)-abs(b.t-s.age))[0]
+   if(!n){miss=.25;s.slip(RX,RY-38,s.tr('Nothing there yet','还没到呢'));return}
+   n.done=true
+   if(n.d===4){miss=.25;s.slip(RX,RY-38,s.tr('Hold still!','别动！'));return}
+   if(n.d!==d){miss=.25;s.slip(RX,RY-38,s.tr('Other way','方向反了'));return}
+   const e=abs(n.t-s.age);hit=.2;moves++;if(d<2)face=d?-1:1
+   s.add(e<.08?12:8,RX,RY-38,e<.08?s.tr('Perfect','完美'):'')
+  }
+  return {
+   tap(x,y){down={x,y,used:false}},
+   move(x,y){if(down&&!down.used&&Math.hypot(x-down.x,y-down.y)>30){down.used=true;judge(way(x-down.x,y-down.y))}},
+   up(){down=null},cancel(){down=null},
+   key(q){const j=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].indexOf(q);if(j<0)return false;judge(j);return true},
+   wave(){notes=notes.filter(n=>n.done);next=s.age+1.1},
+   step(dt){
+    if(!dt)return
+    hit=max(0,hit-dt);miss=max(0,miss-dt)
+    while(next<s.age+2.3){notes.push({t:next,d:s.wave&&s.rnd()<.13?4:floor(s.rnd()*4),done:false});next+=gapT()*(s.rnd()<.2?2:1)}
+    for(const n of notes)if(!n.done&&s.age-n.t>.24){n.done=true;if(n.d===4)s.add(6,RX,RY-38,s.tr('Held','稳住了'));else{miss=.25;s.slip(RX,RY-38,s.tr('Missed','错过了'))}}
+    notes=notes.filter(n=>s.age-n.t<.6)
+   },
+   bot(){const n=notes.find(n=>!n.done&&n.d!==4&&abs(n.t-s.age)<.035);if(n)judge(n.d)},
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,306);look.crowd(t,300,s.joy,0,600)
+    // The floor, a light, and the two of them.
+    oval(300,330,150,22,'#3a1d3a44');c.save();c.globalAlpha=.16+.1*s.joy;poly('#fff3c4',300,60,150,332,450,332);c.restore()
+    const bob=instant?0:5*abs(sin(s.age*PI/gapT())),pose=['cheer','jump','cheer','idle'][moves%4]
+    k.prop(300,196+(instant?0:3*sin(t*3)),34,instant?0:.2*sin(t*2),t)
+    pilot(262,324-bob,1.62,hit>0?pose:s.joy>.5?'cheer':'idle',face);pilot(338,324-bob,1.62,hit>0?pose:s.joy>.3?'cheer':'idle',-face,true)
+    // The track and its ring.
+    c.save();c.globalAlpha=.82;rect(34,RY-31,532,62,base,31);c.restore()
+    dot(RX,RY,31,miss>0?'#ffb1a6':hit>0?sun:milk);dot(RX,RY,24,'#4a2b55');dot(RX,RY,6,miss>0?'#ffb1a6':hit>0?sun:milk)
+    for(const n of notes){
+     const x=RX+(n.t-s.age)*SPEED;if(x>560||x<60)continue
+     c.save();c.globalAlpha=n.done?.25:1
+     dot(x,RY,21,base);dot(x,RY,18,n.d===4?milk:hue[n.d])
+     if(n.d===4){rect(x-8,RY-1,16,11,base,4);for(let j=0;j<4;j++)rect(x-8+j*4.2,RY-11,3.4,12,base,1.6)}
+     else{const [dx,dy]=D[n.d];poly(base,x+dx*12,RY+dy*12,x-dx*7-dy*10,RY-dy*7+dx*10,x-dx*7+dy*10,RY-dy*7-dx*10);poly(milk,x+dx*8,RY+dy*8,x-dx*4-dy*6,RY-dy*4+dx*6,x-dx*4+dy*6,RY-dy*4-dx*6)}
+     c.restore()
+    }
+    look.front(t,true)
+   }
+  }
+ }})
+
+// -------------------------------------------------------------------- row
+// Two oars and a rhythm: left, right, left, right. Rush it and it splashes,
+// stay on one side and the boat drifts that way.
+arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
+ names:k.tr(['Find a rhythm','Rocks ahead','Fast water'],['找到节奏','前面有石头','水流急了']),
+ tip:k.tr('Tap left, right, left, right to row. Twice on one side drifts that way.','左、右、左、右轮流点来划船。同一边连点两下，就往那边漂。'),
+ goal:k.tr('Tap the left half, then the right half, in a steady rhythm to row. An even stroke scores and keeps you moving. Two strokes on one side drift the boat that way: steer round the rocks and through '+k.name+'. Strokes too close together only splash, and a rock or the bank costs your combo. On a keyboard, use the left and right arrows.',
+  '轮流点左半边和右半边，保持稳定的节奏来划船。划得匀就得分，船也一直往前。同一边连划两下，船就往那边漂：绕开石头，去捡'+k.name+'。划得太急只会溅水花，撞到石头或岸边会断连击。用键盘时，按左右方向键。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),BY=268,L=140,R=460
+  let x=300,vx=0,v=0,last=-1,since=9,rocks=[],items=[],nextRock=260,nextItem=110,run=0,oar=[0,0],hurt=0,bank=0
+  function pull(side){
+   if(since<.3){since=0;s.slip(x,BY-56,s.tr('Splash! Too quick','太急了，只溅起水花'));return}
+   oar[side]=.26
+   if(side!==last){const even=since<.95;v=min(250,v+(even?100:60));if(even&&last>=0)s.add(5,x,BY-56,'')}
+   else{vx+=(side?1:-1)*150;v=min(250,v+25)}
+   last=side;since=0
+  }
+  return {
+   tap(a){pull(a<300?0:1)},key(q){if(q==='ArrowLeft')pull(0);else if(q==='ArrowRight')pull(1);else return false;return true},
+   wave(){nextRock=min(nextRock,200)},
+   step(dt){
+    if(!dt)return
+    since+=dt;hurt=max(0,hurt-dt);bank=max(0,bank-dt);oar[0]=max(0,oar[0]-dt);oar[1]=max(0,oar[1]-dt)
+    v*=1-min(1,dt*(.8+.12*s.wave));vx*=1-min(1,dt*3)
+    x+=vx*dt
+    if(x<L+26||x>R-26){x=cap(x,L+26,R-26);if(!bank&&abs(vx)>40){bank=1;s.slip(x,BY-56,s.tr('The bank!','撞岸了！'))}vx=0}
+    const f=v*min(1.3,s.speed)*dt;run+=f
+    if((nextRock-=f)<=0){rocks.push({x:L+44+s.rnd()*(R-L-88),y:30,r:19+s.rnd()*9});nextRock=(240-45*s.wave)*(.8+s.rnd()*.5)}
+    if((nextItem-=f)<=0){items.push({x:L+50+s.rnd()*(R-L-100),y:30,got:false});nextItem=150+s.rnd()*90}
+    for(const o of rocks){o.y+=f;if(!hurt&&abs(o.x-x)<o.r+17&&abs(o.y-BY)<o.r+24){hurt=1;v=0;vx=(x<o.x?-1:1)*130;s.slip(x,BY-56,s.tr('Bump!','撞到了！'))}}
+    for(const o of items){o.y+=f;if(!o.got&&abs(o.x-x)<32&&abs(o.y-BY)<32){o.got=true;s.add(15,o.x,o.y-20,'')}}
+    rocks=rocks.filter(o=>o.y<400);items=items.filter(o=>!o.got&&o.y<400)
+   },
+   bot(dt){
+    this.w=(this.w||.2)-dt;if(this.w>0)return;this.w=.36
+    const ahead=o=>o.y<BY+10&&o.y>BY-190,rock=rocks.filter(o=>ahead(o)&&abs(o.x-x)<o.r+34).sort((a,b)=>b.y-a.y)[0],item=items.filter(o=>ahead(o)&&abs(o.x-x)>22).sort((a,b)=>b.y-a.y)[0]
+    const want=x<L+60?1:x>R-60?-1:rock?(x<rock.x?-1:1):item&&!rocks.some(o=>ahead(o)&&abs(o.x-item.x)<o.r+30)?Math.sign(item.x-x):0
+    pull(want?(want>0?1:0):last===0?1:0)
+   },
+   paint(t){
+    look.sky(t)
+    rect(0,56,600,304,'#6dbb7a');for(let j=0;j<10;j++){const y=((j*44+run)%440+440)%440-20;setPieces.grass(40+(j*53)%70,56+y,.9,j);setPieces.grass(520+(j*37)%60,56+y,.9,j+3)}
+    rect(L-8,56,R-L+16,304,base);rect(L-4,56,R-L+8,304,'#4aa3d8');rect(L+6,56,R-L-12,304,'#5cb8e6')
+    for(let j=0;j<12;j++){const y=((j*37+run*1.15)%330+330)%330+50,x2=L+24+(j*71)%(R-L-60);rect(x2,y,26,3,'#ffffff55',2)}
+    for(const o of rocks){oval(o.x,o.y+4,o.r+9,o.r*.7+6,'#ffffff66');oval(o.x,o.y,o.r+3,o.r*.8+3,base);oval(o.x,o.y,o.r,o.r*.8,'#8d8fa3');oval(o.x-o.r*.3,o.y-o.r*.3,o.r*.4,o.r*.25,'#b9bbcb')}
+    for(const o of items){oval(o.x,o.y+6,20,8,'#ffffff55');glow(o.x,o.y,26,'#ffe07a');k.prop(o.x,o.y+(instant?0:2*sin(t*4+o.x)),30,0,t)}
+    if(hurt&&!instant&&sin(t*40)>0)return
+    // The boat, its two oars and the two of them.
+    const lean=cap(vx/300,-.3,.3)
+    c.save();c.translate(x,BY);c.rotate(lean)
+    for(let j=0;j<3;j++)oval((j-1)*9,44+j*9+(instant?0:2*sin(t*6+j)),10-j*2,4,'#ffffff77')
+    for(const d of [0,1]){const a=(d?1:-1),sw=oar[d]>0?sin(oar[d]/.26*PI):0,ox=a*(44+6*sw),oy=4+22*sw-10;line(a*16,0,ox,oy,base,6);line(a*16,0,ox,oy,'#c98d54',3);oval(ox+a*6,oy+2,9,5,base);oval(ox+a*6,oy+2,7,3.4,'#e2b075');if(sw>.3)oval(ox+a*8,oy+8,10,4,'#ffffffaa')}
+    poly(base,0,-44,22,-18,22,26,12,40,-12,40,-22,26,-22,-18);poly('#c98d54',0,-38,18,-15,18,24,10,36,-10,36,-18,24,-18,-15);rect(-15,-4,30,5,'#8c5a34',2);rect(-14,16,28,5,'#8c5a34',2)
+    pilot(0,6,.6,oar[0]>0||oar[1]>0?'heave':'idle',1,true);pilot(0,28,.66,oar[0]>0||oar[1]>0?'heave':'idle',1)
+    c.restore()
+    for(const d of [0,1]){const a=d?1:-1;c.save();c.globalAlpha=last===d?.35:.8;rect(300+a*262-24,300,48,40,base,12);rect(300+a*262-20,304,40,32,since>=.3&&last!==d?sun:milk,9);poly(base,300+a*262+a*10,320,300+a*262-a*6,310,300+a*262-a*6,330);c.restore()}
+   }
+  }
+ }})
+
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
 arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
