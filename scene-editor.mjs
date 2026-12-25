@@ -17,13 +17,27 @@ export function createDesigner(){
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
- const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat'],stageJobs=new Map()
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide'],stageJobs=new Map()
+ // The games the director can cast. Every one of them plays with the
+ // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
+ const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
+ let trayTimer=0
+ // Painted things are being tried out. They are on for a browser that opened
+ // the site once with ?paint=all, and off again with ?paint=off.
+ const castOn=()=>{
+  try{
+   const asked=typeof location==='undefined'?null:new URLSearchParams(location.search).get('paint')
+   if(asked==='all')localStorage.setItem('pys.cast','1')
+   else if(asked==='off')localStorage.removeItem('pys.cast')
+   return localStorage.getItem('pys.cast')==='1'
+  }catch{return false}
+ }
  // Board games keep the middle of the picture open. The others keep the floor.
- const layout=kind=>['rhythm','match','repair','claw'].includes(kind)?'centre':'floor'
+ const layout=kind=>['rhythm','match','repair','claw','maze','rally'].includes(kind)?'centre':'floor'
  const endpoint='/api/scene'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
@@ -292,6 +306,42 @@ export function createDesigner(){
     // So does one whose new game needs a different layout than the old painting.
     if(token&&!running&&(!stage.get()||stage.way?.()&&layout(stage.way())!==layout(way(plan))))start();else refresh()
    }
+   // The things of the memory. A director reads the memory and the game and
+   // lists what to paint: the memory's own objects to play with, and small
+   // things for the place around them. Every one gets its own painter, all
+   // at once, while the place is painted. Like the place, they are kept with
+   // the memory and can finish after the sender has moved on.
+   if(cast&&castWays.includes(way(plan))&&castOn()){
+    const words=source.trim()
+    const box=add('div',editor,'','scene-drawn scene-cast')
+    const strip=add('div',box,'','scene-cast-strip')
+    const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
+    const again=add('button',tools,'','bare'),plain=add('button',tools,'Use library pictures','bare');again.type=plain.type='button'
+    const said=add('small',side,'');said.setAttribute('role','status')
+    const refresh=()=>{
+     const have=cast.get(),job=castJobs.get(words),busy=!!job?.busy,parts=busy?job.parts:have?.parts||[],n=busy?job.total:parts.length
+     strip.replaceChildren()
+     for(let j=0;j<n;j++){
+      const cell=add('span',strip),part=parts[j]
+      if(part){const im=add('img',cell);im.alt=part.name;im.title=part.name;im.src=part.art}
+     }
+     strip.hidden=!n
+     title.textContent=busy?n?'Painting '+n+' things of this memory…':'Choosing what to paint…':have?(have.parts.length===1?'One thing':have.parts.length+' things')+' painted for this memory':'The things of this memory'
+     again.textContent=have?'Paint them again':'Paint them';again.disabled=busy;plain.hidden=!have||busy
+     said.textContent=busy?n?job.done+' of '+n+' ready. You can keep going while they paint.':'Reading the memory. You can keep going.':job?.note||(have?'They play in the game and fill the place around it.':'Paint the memory’s own things, and the game plays with them.')
+    }
+    const watch=job=>{
+     job.watch.add(()=>{if(box.isConnected)refresh()})
+     job.finished.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&cast.get())peek(copy)}})
+    }
+    const start=()=>{watch(paintCast(words,copy,cast,slot));refresh()}
+    again.onclick=()=>{if(isCurrent()&&!castJobs.get(words)?.busy)start()}
+    plain.onclick=()=>{if(!isCurrent())return;cast.set(null);castJobs.delete(words);refresh();peek(copy)}
+    const running=castJobs.get(words),have=cast.get()
+    if(running?.busy)watch(running)
+    // A new design paints by itself, and so does one whose game or main object changed.
+    if(token&&!running?.busy&&(!have||have.way!==way(plan)||have.object!==plan.name))start();else refresh()
+   }
    // An object drawn for this memory. Only the sender can say whether it
    // looks like the thing, so they see it, can ask for another drawing, and
    // can fix it or draw their own, one square at a time.
@@ -551,7 +601,7 @@ export function createDesigner(){
   // One painter per memory. It belongs to the words, so leaving this
   // page does not stop it, and the same words never paint twice at once.
   function paintStage(words,kind,keeper){
-   const job={busy:true,note:''}
+   const job={busy:true,note:'',slot}
    job.done=(async()=>{
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
     try{
@@ -567,10 +617,136 @@ export function createDesigner(){
       else if(keeper.set(src,words,kind))event('stage_painted')
      }
     }catch{job.note='The painting didn’t work this time. Try again.'}
-    finally{clearTimeout(deadline);job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words)}
+    finally{clearTimeout(deadline);job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words);tray(words,slot)}
    })()
-   stageJobs.set(words,job)
+   stageJobs.set(words,job);tray(words,slot)
    return job.done
+  }
+  // A game that was kept while the sender was elsewhere is painted the same way.
+  function paintAfter(words,plan){
+   const kind=plan.mode==='catalog'?plan.play:plan.mode
+   if(stage&&stageWays.includes(kind)&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage)
+   if(cast&&castWays.includes(kind)&&castOn()&&!castJobs.get(words)?.busy)paintCast(words,plan,cast,slot)
+  }
+  // The director, then one painter for each thing, all at the same time.
+  function paintCast(words,plan,keeper,slot){
+   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot}
+   const tell=()=>{for(const fn of job.watch)try{fn()}catch{}tray(words,slot)}
+   const sorry=reason=>reason==='daily'?'Today’s paintings are all used. The library pictures still work.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. The library pictures still work.':'The painting didn’t work this time. Try again.'
+   const ask=async(body,ms)=>{
+    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),ms)
+    try{
+     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,...body})})
+     if(!response.ok)throw Object.assign(Error('refused'),{reason:(await response.json().catch(()=>null))?.reason||'failed'})
+     return await response.json()
+    }finally{clearTimeout(deadline)}
+   }
+   job.finished=(async()=>{
+    try{
+     const brief=(await ask({action:'cast',play:kind,object:plan.name},30000))?.cast
+     if(!brief?.main?.name)throw Error('empty')
+     // Ten pictures travel with a memory: its object, four more things, and
+     // five decorations, one of each kind of motion before a second of any.
+     const all=brief.decor||[],firsts=['hang','corner','cross','float'].map(motion=>all.find(part=>part.motion===motion)).filter(Boolean)
+     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,5)
+     const list=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...decor.map(part=>({role:'decor',...part}))]
+     job.total=list.length;tell()
+     let why=''
+     const made=await Promise.all(list.map(async(part,j)=>{
+      try{
+       const art=await cutOut((await ask({action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image)
+       if(art)return job.parts[j]={role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art}
+      }catch(error){why=error.reason||why}
+      finally{job.done++;tell()}
+      return null
+     }))
+     const parts=made.filter(Boolean)
+     if(!parts.length)job.note=sorry(why)
+     // A false answer means the words changed meanwhile, which needs no message.
+     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words))event('cast_painted')
+    }catch(error){job.note=sorry(error.reason)}
+    finally{job.busy=false;if(!job.note&&castJobs.get(words)===job)castJobs.delete(words);tell()}
+   })()
+   castJobs.set(words,job);tray(words,slot)
+   return job
+  }
+  // A painter returns its object alone on one flat colour. Take that colour
+  // away from the edges inwards, check that what is left is one object and
+  // not a scene, and keep it as a small pixel picture with a dark outline.
+  // Anything else is thrown out, and the library picture stays.
+  async function cutOut(image){
+   if(typeof image!=='string'||!/^(?:iVBOR|\/9j\/)/.test(image))return ''
+   const im=new Image();im.src='data:image/'+(image.startsWith('iVBOR')?'png':'jpeg')+';base64,'+image
+   try{await im.decode()}catch{return ''}
+   const N=192,page=document.createElement('canvas');page.width=page.height=N
+   const ink=page.getContext('2d',{willReadFrequently:true});ink.imageSmoothingQuality='high'
+   const fit=N/Math.max(im.naturalWidth,im.naturalHeight)
+   ink.drawImage(im,(N-im.naturalWidth*fit)/2,(N-im.naturalHeight*fit)/2,im.naturalWidth*fit,im.naturalHeight*fit)
+   const shot=ink.getImageData(0,0,N,N),px=shot.data,gone=new Uint8Array(N*N)
+   let clear=0
+   for(let i=0;i<N*N;i++)if(px[i*4+3]<128){gone[i]=1;clear++}
+   if(clear<N*N*.08){
+    const edge=[]
+    for(let i=0;i<N;i++)edge.push(i,(N-1)*N+i,i*N,i*N+N-1)
+    const mid=k=>{const v=edge.map(i=>px[i*4+k]).sort((a,b)=>a-b);return v[v.length>>1]},bg=[mid(0),mid(1),mid(2)]
+    const far=i=>(px[i*4]-bg[0])**2+(px[i*4+1]-bg[1])**2+(px[i*4+2]-bg[2])**2
+    const stack=edge.filter(i=>far(i)<4900)
+    // A picture whose edges are not one colour is a scene, not a sprite.
+    if(stack.length<edge.length*.86)return ''
+    for(const i of stack)gone[i]=1
+    while(stack.length){
+     const i=stack.pop(),x=i%N
+     for(const j of [x?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<N*N&&!gone[j]&&far(j)<4900){gone[j]=1;stack.push(j)}
+    }
+    // The same colour inside a handle or a ring, and the tinted rim it leaves.
+    for(let i=0;i<N*N;i++)if(!gone[i]&&far(i)<2000)gone[i]=1
+    const rim=[]
+    for(let i=0;i<N*N;i++)if(!gone[i]&&far(i)<13000){const x=i%N;if(x&&gone[i-1]||x<N-1&&gone[i+1]||gone[i-N]||gone[i+N])rim.push(i)}
+    for(const i of rim)gone[i]=1
+   }
+   let x0=N,y0=N,x1=-1,y1=-1,area=0
+   for(let i=0;i<N*N;i++)if(!gone[i]){const x=i%N,y=(i-x)/N;area++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   const w=x1-x0+1,h=y1-y0+1
+   if(area<N*N*.03||area>N*N*.88||w<N*.12||h<N*.12)return ''
+   for(let i=0;i<N*N;i++)px[i*4+3]=gone[i]?0:255
+   ink.putImageData(shot,0,0)
+   for(const size of [48,40,32]){
+    const small=document.createElement('canvas');small.width=small.height=size
+    const pen=small.getContext('2d',{willReadFrequently:true});pen.imageSmoothingQuality='high'
+    const inner=size-2,k=inner/Math.max(w,h)
+    pen.drawImage(page,x0,y0,w,h,1+(inner-w*k)/2,1+(inner-h*k)/2,w*k,h*k)
+    const grid=pen.getImageData(0,0,size,size),q=grid.data,solid=i=>i>=0&&i<size*size&&q[i*4+3]===255
+    for(let i=0;i<q.length;i+=4){
+     if(q[i+3]<140)q[i]=q[i+1]=q[i+2]=q[i+3]=0
+     else{q[i+3]=255;for(let c=0;c<3;c++)q[i+c]=Math.round(q[i+c]/17)*17}
+    }
+    const ring=[]
+    for(let i=0;i<size*size;i++)if(!solid(i)){const x=i%size;if(x&&solid(i-1)||x<size-1&&solid(i+1)||solid(i-size)||solid(i+size))ring.push(i)}
+    for(const i of ring){q[i*4]=54;q[i*4+1]=28;q[i*4+2]=54;q[i*4+3]=255}
+    pen.putImageData(grid,0,0)
+    const url=small.toDataURL('image/png')
+    if(url.startsWith('data:image/png;base64,iVBOR')&&url.length<=6000)return url
+   }
+   return ''
+  }
+  // One line at the bottom of the page says what is still being painted for
+  // which memory, wherever the sender has gone on to.
+  function tray(words,slot){
+   if(typeof document==='undefined'||!document.body)return
+   trayRows.set(words,{slot,at:Date.now()})
+   let bar=document.querySelector('.scene-tray')
+   if(!bar){bar=document.createElement('div');bar.className='scene-tray';bar.setAttribute('role','status');document.body.append(bar)}
+   bar.replaceChildren()
+   for(const [key,row] of trayRows){
+    const game=designJobs.get(key),place=stageJobs.get(key),things=castJobs.get(key),busy=game?.busy||place?.busy||things?.busy,stuck=!busy&&game?.note
+    if(!busy&&Date.now()-row.at>(stuck?45000:6500)){trayRows.delete(key);if(stuck)designJobs.delete(key);continue}
+    const link=add('a',bar,'',busy?'busy':stuck?'ask':'done');link.href='#create/'+(row.slot+1)
+    add('b',link,'Memory '+(row.slot+1))
+    add('span',link,busy?[game?.busy?'making the game':'',place?.busy?'painting the place':'',things?.busy?things.total?things.done+' of '+things.total+' things':'choosing what to paint':''].filter(Boolean).join(' · '):stuck?game.note+'. Tap to go back.':'ready')
+   }
+   bar.hidden=!bar.childElementCount
+   clearTimeout(trayTimer)
+   if(bar.childElementCount)trayTimer=setTimeout(()=>{for(const [key,row] of [...trayRows])tray(key,row.slot)},7000)
   }
   // The painter returns a large picture. The gift keeps it at the size the
   // game is drawn, as a JPEG small enough to travel like a photo.
@@ -673,7 +849,15 @@ export function createDesigner(){
    let stuck=false
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
    const deadline=setTimeout(()=>controller.abort(),design?78000:27000)
-   const watcher=new MutationObserver(()=>{if(!panel.isConnected)controller.abort()})
+   // A game being designed is finished after the sender has gone on to the
+   // next memory, and kept for this one. Everything else stops with the page.
+   const away=design&&keep&&!extra?{busy:true,note:'',slot}:null
+   const gone=()=>away&&!panel.isConnected&&flight===controller&&token===version&&!controller.signal.aborted
+   const watcher=new MutationObserver(()=>{
+    if(panel.isConnected)return
+    if(gone()){if(!designJobs.has(source.trim())){designJobs.set(source.trim(),away);tray(source.trim(),slot)}}
+    else controller.abort()
+   })
    watcher.observe(document.body,{childList:true,subtree:true})
    priority.inert=true
    panel.setAttribute('aria-busy','true')
@@ -699,6 +883,12 @@ export function createDesigner(){
    try{
     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify(payload),signal:controller.signal})
+    if(gone()){
+     const data=response.ok?await response.json().catch(()=>null):null
+     if(data?.plan&&keep(data.plan,source.trim())){event('scene_ready');event('scene_kept_away');paintAfter(source.trim(),data.plan)}
+     else away.note=data?.question?'needs one more detail':'could not be made'
+     return
+    }
     if(!live())return
     if(response.status===429){
      const info=await response.json().catch(()=>null)
@@ -747,6 +937,7 @@ export function createDesigner(){
      status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
+    if(away){away.busy=false;if(designJobs.get(source.trim())===away){if(!away.note)designJobs.delete(source.trim());tray(source.trim(),slot)}}
     clearTimeout(deadline);timers.forEach(clearTimeout);watcher.disconnect()
     if(flight===controller&&token===version){
      if(!design&&status.textContent)recover()
@@ -811,6 +1002,17 @@ export function createDesigner(){
   input.addEventListener('input',showTools);showTools()
   input.addEventListener('input',reset)
   if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
+  // Back on a memory whose game is still being made: wait for it here.
+  const making=designJobs.get(input.value.trim())
+  if(making?.busy&&!existing){
+   button.disabled=true;status.textContent='Still making this game. It will appear here when it is ready.'
+   const poll=setInterval(()=>{
+    if(!panel.isConnected||!making.busy){
+     clearInterval(poll)
+     if(panel.isConnected){button.disabled=false;status.textContent=making.note?'This game '+making.note+'. Your words are still here.':''}
+    }
+   },400)
+  }
   return reset
  }
  return {mount}
@@ -830,6 +1032,23 @@ body #lantern .scene-studio .scene-drawn span{font:600 14px/1.3 DM,system-ui,san
 body #lantern .scene-studio .scene-drawn small{color:#725161}
 body #lantern .scene-studio .scene-stage img{flex:none;width:120px;height:72px;margin:0;border-radius:10px;object-fit:cover;border:2px solid #3a1f3322}
 body #lantern .scene-studio .scene-stage img[hidden]{display:none}
+body #lantern .scene-studio .scene-cast{align-items:flex-start;flex-wrap:wrap}
+body #lantern .scene-studio .scene-cast>.scene-cast-strip{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 100%}
+body #lantern .scene-studio .scene-cast-strip[hidden]{display:none}
+body #lantern .scene-studio .scene-cast-strip span{display:block;width:40px;height:40px;border-radius:9px;background:#f6e6d2;border:2px dashed #e3c8b4}
+body #lantern .scene-studio .scene-cast-strip span:has(img){border-style:solid;border-color:#3a1f3322;background:#fff3dc}
+body #lantern .scene-studio .scene-cast-strip img{display:block;width:36px;height:36px;margin:0;border:0;border-radius:0;image-rendering:pixelated;object-fit:contain}
+body .scene-tray{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 20px);pointer-events:none}
+body .scene-tray[hidden]{display:none}
+body .scene-tray a{pointer-events:auto;display:flex;gap:7px;align-items:center;padding:7px 13px;border-radius:999px;background:#3a1f33;color:#fff6dc;font:600 13px/1.2 DM,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px #3a1f3340}
+body .scene-tray a b{color:#ffd064}
+body .scene-tray a b,body .scene-tray a span{white-space:nowrap}
+body .scene-tray a.busy:before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid #ffd064;border-right-color:transparent;animation:scene-tray-spin .9s linear infinite}
+body .scene-tray a.done:before{content:'✓';color:#9ff0dd}
+body .scene-tray a.ask{background:#b23a55}
+body .scene-tray a.ask:before{content:'!';color:#ffd064;font-weight:800}
+@keyframes scene-tray-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){body .scene-tray a.busy:before{animation:none}}
 body #lantern .scene-studio .scene-drawn-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 body #lantern .scene-studio .scene-drawn-tools button{margin:2px 0 0;width:auto;min-height:36px;padding:6px 14px;border-radius:999px}
 body #lantern .scene-studio .scene-drawn-tools button.bare{border:2px solid #d9b9a6;background:#fffaf0;color:#3a1f33;text-decoration:none}

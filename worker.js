@@ -1,6 +1,6 @@
 // Server-only checkout. Gift keys never leave the sender's or recipient's browser.
 // Matches the largest base64url envelope in gift-vault.js, including four photos.
-const MAX_BOX = 1600000
+const MAX_BOX = 1840000
 const AMOUNT = 1399
 const CURRENCY = 'usd'
 const ORIGIN = 'https://playyourstory.org'

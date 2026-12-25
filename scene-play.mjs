@@ -78,12 +78,114 @@ const setPieces={
  },
  shelf(x,y,w){rect(x,y,w,9,playInk.base,3);rect(x+2,y+2,w-4,4,'#e4a06c',2);for(const d of [10,w-16])poly(playInk.base,x+d,y+8,x+d+7,y+8,x+d,y+19)}
 }
+// Weather and small moving things in the air of a memory, drawn behind the
+// pieces. The director names one, and every one is drawn here in code.
+const airKinds=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
+function airFx(kind,t,seed){
+ const T=instant?0:t,al=v=>('0'+round(cap(v,0,1)*255).toString(16)).slice(-2),R=j=>rnd(j,seed)
+ if(kind==='steam')for(let j=0;j<10;j++){const u=(T*.16+R(j))%1,x=60+R(j+20)*480+16*sin(T*.8+j*2)*u,y=268-u*180;dot(x,y,6+12*u,'#fff6ea'+al(.22*sin(PI*u)))}
+ else if(kind==='snow')for(let j=0;j<34;j++){const u=(T*(.05+.04*R(j))+R(j+9))%1,x=(R(j+40)*640+22*sin(T*.7+j))%620-10,y=44+u*320;dot(x,y,1.4+1.6*R(j+3),'#ffffffd8')}
+ else if(kind==='rain')for(let j=0;j<30;j++){const u=(T*(.7+.3*R(j))+R(j+9))%1,x=R(j+40)*660-30-u*40,y=40+u*330;line(x,y,x-5,y+13,'#cfe6ff8c',1.6)}
+ else if(kind==='petals'||kind==='leaves'){
+  const cols=kind==='petals'?['#ffc2d4','#ff9fbd','#fff0f4']:['#f2a23c','#d9662e','#b8c24a']
+  for(let j=0;j<18;j++){const u=(T*(.045+.03*R(j))+R(j+9))%1,x=R(j+40)*700-50+u*70+18*sin(T*1.1+j),y=44+u*320,w=instant?.8:abs(sin(T*2.2+j*1.7));oval(x,y,4.6*w+.8,3.2,cols[j%3]+'e6')}
+ }
+ else if(kind==='sparkles')for(let j=0;j<16;j++){
+  const x=30+R(j)*540,y=60+R(j+7)*230,p=instant?(j%3?0:.6):sin(T*2.4+j*1.9)
+  if(p<.2)continue
+  const r=2+4*p;line(x-r,y,x+r,y,'#fff3c4',1.6);line(x,y-r,x,y+r,'#fff3c4',1.6);dot(x,y,1.3,'#ffffff')
+ }
+ else if(kind==='fireflies')for(let j=0;j<12;j++){const x=40+R(j)*520+26*sin(T*.5+j*2.1),y=90+R(j+7)*200+16*sin(T*.7+j),p=.5+.5*sin(T*2+j*1.3);glow(x,y,9+5*p,'#e9ff8a');dot(x,y,1.6,'#fbffd0')}
+ else if(kind==='bubbles')for(let j=0;j<14;j++){
+  const u=(T*(.07+.05*R(j))+R(j+9))%1,x=40+R(j+40)*520+10*sin(T*1.3+j),y=340-u*290,r=3+5*R(j+3)
+  c.save();c.strokeStyle='#eafcff'+al(.75*(1-u*.6));c.lineWidth=1.4;c.beginPath();c.arc(x,y,r,0,2*PI);c.stroke();c.restore();dot(x-r*.35,y-r*.35,r*.22,'#ffffffc0')
+ }
+ else if(kind==='notes')for(let j=0;j<9;j++){
+  const u=(T*(.06+.04*R(j))+R(j+9))%1,x=50+R(j+40)*500+12*sin(T*1.2+j*2),y=300-u*240,col=['#fff6dc','#ffd064','#ffb0c1'][j%3]+al(.9*sin(PI*u))
+  dot(x,y,3.2,col);line(x+2.6,y,x+2.6,y-10,col,1.8);line(x+2.6,y-10,x+7.5,y-8,col,1.8)
+ }
+ else if(kind==='hearts')for(let j=0;j<10;j++){
+  const u=(T*(.055+.04*R(j))+R(j+9))%1,x=50+R(j+40)*500+10*sin(T*1.4+j*2),y=310-u*250,col=['#ff8fa8','#ffc2d4','#e74e65'][j%3]+al(.85*sin(PI*u)),z=.8+.6*R(j+3)
+  dot(x-2.2*z,y,2.7*z,col);dot(x+2.2*z,y,2.7*z,col);poly(col,x-4.6*z,y+1.2*z,x+4.6*z,y+1.2*z,x,y+6.6*z)
+ }
+ else if(kind==='dust')for(let j=0;j<16;j++){const x=(j*83+seed*7+T*(5+j%4))%620-10,y=66+(j*47)%200+7*sin(T*.8+j);dot(x,y,1.3+j%3*.5,'#ffe9b48c')}
+}
+// The small painted things of a memory go where no game puts a target, a
+// control or a player. Each game names its own free places: things hung on
+// threads from above, and things standing near the camera. Movers cross the
+// floor wherever a game puts its ground line, and the rest drift in the air.
+// A spot is [x, y, size].
+const castSpots={
+ any:{hang:[[26,118,32],[574,118,32]],near:[]},
+ catch:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[36,326,54],[100,340,36]]},
+ aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]]},
+ stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]]},
+ slice:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[]},
+ match:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
+ beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
+ merge:{hang:[[40,178,32],[560,178,32]]},
+ maze:{hang:[[578,150,30]]},
+}
+function castDressing(k,seed){
+ const cast=k.cast
+ if(!cast||!cast.decor.length&&!cast.air)return null
+ const {base}=playInk,now=t=>instant?0:t,by=m=>cast.decor.filter(d=>d.motion===m)
+ const way=k.p.mode==='catalog'?k.p.play:k.p.mode,spots={...castSpots.any,...castSpots[way]}
+ const hang=by('hang'),near=by('corner'),cross=by('cross'),drift=by('float')
+ // A decoration that names no place takes the emptier of the two still ones.
+ for(const d of cast.decor)if(!['hang','corner','cross','float'].includes(d.motion))(hang.length<=near.length?hang:near).push(d)
+ // A game with no room near the camera hangs those things too, and the other way round.
+ const up=[...hang,...(spots.near.length?near.slice(spots.near.length):near)].slice(0,spots.hang.length)
+ const low=[...near,...hang.slice(spots.hang.length)].slice(0,spots.near.length)
+ // Behind the game: the air, what drifts in it, and what hangs from above.
+ function back(t){
+  const T=now(t)
+  if(cast.air)airFx(cast.air,t,seed)
+  drift.slice(0,2).forEach((d,j)=>{
+   const u=instant?170+240*j:(T*(7+3*j)+j*300+seed*31)%760-80,x=j%2?600-u:u
+   d.draw(x,150+40*j+8*sin(T*.8+j*2),38,.08*sin(T*.9+j),t,j%2===1)
+  })
+  if(spots.string&&up.length){
+   let px,py
+   for(let j=0;j<=26;j++){
+    const u=j/26,x=u*600,a=58+15*sin(PI*((u*2)%1))+1.4*sin(T*1.2+j*.7)
+    if(j)line(px,py,x,a,base,2.6)
+    px=x;py=a
+    if(j%2&&j!==1&&j!==25){const lit=instant||sin(T*2.2+j*1.7)>-.45;if(lit)glow(x,a+6,12,'#ffc65c');rect(x-3,a+1,6,8,base,3);rect(x-1.8,a+2.6,3.6,5,lit?['#ffe08a','#ff9f8f','#9ff0dd'][j%3]:'#a07a86',2)}
+   }
+  }
+  up.forEach((d,j)=>{
+   const [x,y,size]=spots.hang[j],swing=.12*sin(T*1.3+j*1.9),top=spots.string?58+15*sin(PI*((x/600*2)%1)):44
+   line(x,top,x+(y-top-size*.45)*sin(swing),y-size*.45,base,1.8)
+   d.draw(x+(y-top)*sin(swing),y,size,swing,t,j%2===1)
+  })
+ }
+ // In front of it: the things that stand near the camera.
+ function front(t){
+  const T=now(t)
+  low.forEach((d,j)=>{
+   const [x,y,size]=spots.near[j]
+   oval(x,y+size*.48,size*.42,4.5,'#2a17384d')
+   d.draw(x,y+1.4*sin(T*1.6+j*2),size,.035*sin(T*1.1+j),t,j%2===1)
+  })
+ }
+ function crowd(t,y,joy=0,from=0,to=600,s=.92){
+  const T=now(t),span=to-from+120
+  cross.slice(0,3).forEach((d,j)=>{
+   const dir=j%2?-1:1,u=instant?(.24+.3*j)*span:(T*(15+8*j)+j*211+seed*17)%span,x=dir>0?from-60+u:to+60-u
+   if(x<from+18||x>to-18)return
+   const hop=instant?0:abs(sin(T*5+j*2))*(3+7*joy)
+   oval(x,y+2,15*s,3.5,'#2a17384d')
+   d.draw(x,y-17*s-hop,42*s,0,t,dir<0)
+  })
+ }
+ return {back,front,crowd}
+}
 function dressing(k){
- const kind=sceneKind(k.p.scene),seed=k.arrangement%97,{base,milk,sun}=playInk
+ const kind=sceneKind(k.p.scene),seed=k.arrangement%97,{base,milk,sun}=playInk,own=castDressing(k,seed)
  // A stage painted for this memory has its own floor, walls and things, so
  // the library dressing stays off it. A soft shade under the players is all
  // the game adds, to keep them and the pieces easy to read.
- if(k.staged)return {kind,garland(){},sky(){},crowd(){},front(){},ground(t,y){rect(0,y-6,600,366-y,grad(y-6,360,'#2a173800','#2a173838'))}}
  const winter=k.p.illustration?.sky==='snow'
  const keep=k.bits.filter(b=>b.draw&&b.item!==k.item).slice(0,4)
  // A line of lights or paper flags, hung on two hooks and moving a little.
@@ -144,6 +246,12 @@ function dressing(k){
   }
   keep.forEach((bit,j)=>{if(j<2)bit.draw(j?556:70,y-25+(instant?0:1.5*sin(t*1.8+j)),31,0,t)})
  }
+ // A stage painted for the memory keeps the string of lights, which hangs
+ // well in any place, and leaves out the library's crowd, pots and fence.
+ // Things painted for the memory bring a string of their own.
+ if(k.staged)return {kind,garland:own?()=>{}:garland,sky(){},crowd:own?.crowd||(()=>{}),front(){},ground(t,y){rect(0,y-6,600,366-y,grad(y-6,360,'#2a173800','#2a173838'))}}
+ // On a library scene the painted things join what is already there.
+ if(own)return {kind,ground,garland,sky,front,crowd(t,y,joy,from,to,s){crowd(t,y,joy,from,to,s);own.crowd(t,y,joy,from,to,s)}}
  return {kind,garland,sky,crowd,front,ground}
 }
 
@@ -196,6 +304,10 @@ function arcadeRun(api,k,spec,auto=false){
  const zh=k.zh,tr=(a,b)=>zh?b:a
  const pace=({relaxed:.92,steady:1,brisk:1.08}[k.p.challenge?.pace]||1)*(instant?.8:1)
  let hash=k.arrangement+1+(auto?0:playCount++)*7919
+ // A painted stage with no painted things still gets the air of its moment:
+ // the weather the memory gave, or the quiet dust of a room.
+ const sky=k.p.illustration?.sky,calm=k.staged&&!k.cast?(['snow','rain','leaves','petals'].includes(sky)?sky:sky==='stars'?'sparkles':sceneKind(k.p.scene)==='inside'?'dust':k.p.illustration?.light==='night'?'fireflies':''):''
+ const decor=castDressing(k,k.arrangement%97)||(calm?{back(t){airFx(calm,t,k.arrangement%97)},front(){}}:null)
  const bestKey='pys.best.'+spec.id+'.'+k.arrangement
  let record=0
  try{if(!auto)record=+localStorage.getItem(bestKey)||0}catch{}
@@ -394,7 +506,10 @@ function arcadeRun(api,k,spec,auto=false){
   if(!['tally','ready','finale'].includes(phase))world.step(phase==='play'?dt:0)
   c.save()
   if(shake>0&&!instant)c.translate(sin(shake*70)*shake*15,cos(shake*55)*shake*9)
+  // What was painted for the memory goes behind and in front of its game.
+  decor?.back(t)
   world.paint(t,dt,phase==='finale'?clock:phase==='tally'&&world.finale?world.finale:0)
+  decor?.front(t)
   c.restore()
   header();if(!(instant&&auto))overlay()
  }
@@ -730,7 +845,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
   const extra=k.bits.filter(b=>b.draw&&b.item!==k.item)
   const L=92,R=508,TOP=92,FLOOR=258,CHUTE=126;let prizes=[],x=300,goal=300,v=0,ang=0,va=0,state='aim',y=TOP,got=null,grip=0,t0=0,holding=false,won=[],taps=0,offset=0
   function toy(at,main){
-   const r=s.rnd(),e=extra.length&&r<.3?extra[floor(s.rnd()*extra.length)]:null,o=others[floor(s.rnd()*others.length)]
+   const r=s.rnd(),e=extra.length&&r<(k.cast?.things>=3?.8:.3)?extra[floor(s.rnd()*extra.length)]:null,o=others[floor(s.rnd()*others.length)]
    return {x:at,main,draw:main?k.prop:e?e.draw:charmProp(...o),v:main?45:e?28:15,size:main?56:44,back:s.rnd()>.5,turn:(s.rnd()-.5)*.5,label:e?trimLabel(e.source,12):''}
   }
   function fill(){prizes=[];for(let j=0;j<9;j++)prizes.push(toy(178+j*38,j%4===1+s.wave%2))}
@@ -780,7 +895,7 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
     for(let j=0;j<21;j++)dot(84+j*21.6,65,4,(j+floor(t*4))%2?milk:sun)
     for(let j=0;j<22;j++)star(94+(j*61)%416,92+(j*37)%92,2+(j%3)*.6,'#ffe9f266')
     // A glass shelf of toys behind, the heap in front.
-    for(let j=0;j<8;j++)(charmProp(...others[(j*3+k.arrangement)%others.length]))(182+j*42,214+(j%2)*5,36,.1*sin(j),0)
+    for(let j=0;j<8;j++)(k.cast?.things>=3?extra[(j+k.arrangement)%extra.length].draw:charmProp(...others[(j*3+k.arrangement)%others.length]))(182+j*42,214+(j%2)*5,36,.1*sin(j),0)
     rect(150,238,372,46,base);rect(150,242,372,42,'#4b2d66');for(let j=0;j<14;j++){const a=150+(((j*28+s.age*belt())%372)+372)%372;rect(a,244,3,38,'#7a55a0')}
     rect(82,232,64,50,base,5);rect(86,236,56,46,'#2a1a3d',4);fitInk('▼',114,254,30,20,sun);rect(80,230,70,8,base,3);rect(82,232,66,3,sun)
     for(const pass of [true,false])for(const p of prizes)if(p!==got&&p.back===pass){const Y=p.fall??FLOOR-(p.back?12:0);if(p.main)glow(p.x,Y,42,'#ffe06a');p.draw(p.x,Y,p.size,p.turn);if(p.main)star(p.x+21,Y-20,6+(instant?0:sin(t*5)),sun)}
@@ -1473,7 +1588,7 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:[1600,3200,5000],hover:t
  goal:k.tr('Move to choose where to drop, then tap. Two matching things that touch turn into the next, bigger thing. The biggest is '+k.name+' and it is worth the most by far. If the pile crosses the line it spills and takes a fifth of your score with it. On a keyboard, use the arrows and Space.','移动选位置，点一下放下。两个一样的碰到一起会变成更大的，最大的是'+k.name+'，也最值钱。堆过线就会满出来，扣掉五分之一的分数。用键盘时，方向键移动，空格放下。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),L=178,R=422,F=346,TOP=124,own=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
-  const chain=[charmProp('candy','pink'),charmProp('strawberry','red'),charmProp('star','yellow'),own[0]||charmProp('flower','pink'),own[1]||charmProp('cup','blue'),own[2]||charmProp('gift','purple'),k.prop],rad=[13,18,24,31,39,48,58],tint=['#ffb9cf','#ff9a9a','#ffe08a','#ffc9dc','#a9d4f7','#d9bdf2','#ffe9ad']
+  const chain=[charmProp('candy','pink'),own[3]||charmProp('strawberry','red'),own[4]||charmProp('star','yellow'),own[0]||charmProp('flower','pink'),own[1]||charmProp('cup','blue'),own[2]||charmProp('gift','purple'),k.prop],rad=[13,18,24,31,39,48,58],tint=['#ffb9cf','#ff9a9a','#ffe08a','#ffc9dc','#a9d4f7','#d9bdf2','#ffe9ad']
   let balls=[],x=300,cur=0,nxt=1,cool=0,over=0,big=0,chain2=0
   const pickNext=()=>floor(s.rnd()*(3.7+.6*s.wave))
   function drop(){if(cool>0)return;const r=rad[cur];balls.push({x:cap(x,L+r,R-r)+s.rnd()*.6,y:TOP-24,vx:0,vy:40,n:cur,t:0});cur=nxt;nxt=pickNext();cool=.62}

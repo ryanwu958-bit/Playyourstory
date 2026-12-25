@@ -8,7 +8,38 @@ const FlightLinks = (() => {
   // stop order followed by the letter. Don't deflate or JSON-wrap JPEG bytes.
   // A gift whose games play on a stage painted for the memory adds three
   // more, in stop order. Older links have four and stay valid.
-  const photoTokenLimit = 1199972
+  // A gift whose games use things painted for the memory adds one last
+  // part: the small pictures of all three memories, as JSON.
+  const photoTokenLimit = 1379972
+  const airs = ['','steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
+  const roles = {m:'main',t:'thing',d:'decor'}, motions = {'':undefined,h:'hang',c:'corner',x:'cross',f:'float'}
+  const code = (table,value) => Object.keys(table).find(k=>table[k]===value)
+  const art = 'data:image/png;base64,'
+  // What was painted belongs to the words it was painted for. At most ten
+  // small pictures a memory travel with the gift.
+  function packCast(m) {
+    const cast = m.cast
+    if (!cast || cast.of!==String(m.body??'').trim() || !Array.isArray(cast.parts)) return 0
+    const parts = []
+    for (const part of cast.parts) {
+      const role = code(roles,part?.role), motion = code(motions,part?.motion)
+      if (parts.length>=10 || !role || motion===undefined || typeof part.name!=='string' || !part.name || part.name.length>32 ||
+          typeof part.art!=='string' || !part.art.startsWith(art+'iVBOR') || part.art.length>6000 || !/^[A-Za-z0-9+/]+=*$/.test(part.art.slice(art.length))) continue
+      parts.push([role,part.name,motion,part.art.slice(art.length)])
+    }
+    const air = airs.includes(cast.air) ? cast.air : ''
+    return parts.length || air ? [air,parts] : 0
+  }
+  function unpackCast(row, body) {
+    if (row===0) return null
+    if (!Array.isArray(row) || row.length!==2 || !airs.includes(row[0]) || !Array.isArray(row[1]) || row[1].length>10) throw Error('Invalid pictures')
+    const parts = row[1].map(part => {
+      if (!Array.isArray(part) || part.length!==4 || !Object.hasOwn(roles,part[0]) || typeof part[1]!=='string' || !part[1] || part[1].length>32 ||
+          !Object.hasOwn(motions,part[2]) || typeof part[3]!=='string' || part[3].length>6000-art.length || !/^iVBOR[A-Za-z0-9+/]+=*$/.test(part[3])) throw Error('Invalid pictures')
+      return {role:roles[part[0]],name:part[1],...(motions[part[2]]?{motion:motions[part[2]]}:{}),art:art+part[3]}
+    })
+    return {of:String(body??'').trim(),air:row[0],parts}
+  }
   function validPhoto(url) {
     if (typeof url !== 'string' || !url.startsWith(prefix) ||
         url.length > prefix.length + 4*Math.ceil(photoBytes/3)) return false
@@ -133,15 +164,22 @@ const FlightLinks = (() => {
       } catch {}
     }
     const token = tag+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+    const casts = d.stops.map(packCast)
+    if (casts.some(Boolean)) {
+      const text = new TextEncoder().encode(JSON.stringify(casts))
+      let binary=''
+      for (let i=0;i<text.length;i+=8192) binary+=String.fromCharCode(...text.subarray(i,i+8192))
+      return 'j'+[token,...photos,...stages,btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')].join('.')
+    }
     return stages.some(Boolean) ? 'j'+[token,...photos,...stages].join('.') : photos.some(Boolean) ? 'j'+[token,...photos].join('.') : token
   }
   async function decode(token) {
     let photos
     if (typeof token==='string' && token[0]==='j') {
       if (token.length > photoTokenLimit) throw Error('Excess data')
-      const parts = token.slice(1).split('.',9)
+      const parts = token.slice(1).split('.',10)
       token=parts.shift()
-      if ((parts.length!==4 && parts.length!==7) || !parts.some(Boolean)) throw Error('Invalid photos')
+      if (![4,7,8].includes(parts.length) || !parts.some(Boolean)) throw Error('Invalid photos')
       photos=parts
     }
     if (typeof token !== 'string' || token.length > 90000 || !/^[pz][A-Za-z0-9_-]+$/.test(token)) throw Error('Invalid link')
@@ -154,7 +192,14 @@ const FlightLinks = (() => {
     if (photos) {
       const slots = [...gift.stops,gift]
       photos.slice(0,4).forEach((value,i)=>{if(value)slots[i].photo=unpackPhoto(value)})
-      photos.slice(4).forEach((value,i)=>{if(value){gift.stops[i].stage=unpackPhoto(value);gift.stops[i].stageOf=String(gift.stops[i].body??'').trim()}})
+      photos.slice(4,7).forEach((value,i)=>{if(value){gift.stops[i].stage=unpackPhoto(value);gift.stops[i].stageOf=String(gift.stops[i].body??'').trim()}})
+      if (photos.length===8) {
+        if (!photos[7] || photos[7].length>200000 || !/^[A-Za-z0-9_-]+$/.test(photos[7])) throw Error('Invalid pictures')
+        const text = Uint8Array.from(atob(photos[7].replaceAll('-','+').replaceAll('_','/')),s=>s.charCodeAt(0))
+        const casts = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(text))
+        if (!Array.isArray(casts) || casts.length!==3) throw Error('Invalid pictures')
+        casts.forEach((row,i)=>{const cast=unpackCast(row,gift.stops[i].body);if(cast)gift.stops[i].cast=cast})
+      }
     }
     return gift
   }

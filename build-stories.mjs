@@ -132,6 +132,21 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     m.stage=src;m.stageOf=words;m.stageWay=String(way).slice(0,12);save();return true
    }
   },
+  // The things painted for this memory: its own objects and the small things
+  // around them. Like the stage, they can arrive after the sender has moved on.
+  cast:{
+   get:()=>m.cast&&m.cast.of===m.body.trim()&&Array.isArray(m.cast.parts)?m.cast:null,
+   set(cast,words){
+    if(payload||!draft.stops.includes(m))return false
+    if(!cast){delete m.cast;save();return true}
+    if(m.body.trim()!==words||!Array.isArray(cast.parts))return false
+    const parts=cast.parts.filter(part=>['main','thing','decor'].includes(part?.role)&&typeof part.name==='string'&&part.name&&part.name.length<=32&&
+      typeof part.art==='string'&&part.art.startsWith('data:image/png;base64,iVBOR')&&part.art.length<=6000&&(part.motion===undefined||['hang','corner','cross','float'].includes(part.motion))).slice(0,10)
+     .map(part=>({role:part.role,name:part.name,...(part.motion?{motion:part.motion}:{}),art:part.art}))
+    m.cast={of:words,way:String(cast.way||'').slice(0,12),object:String(cast.object||'').slice(0,32),air:typeof cast.air==='string'?cast.air.slice(0,12):'',parts};save();return true
+   }
+  },
+  slot:of,
   mood:{get:()=>m.mood||'',set(value){if(value)m.mood=value;else delete m.mood;save()}},
   // A local match from the built-in games keeps the gift moving.
   fallback(){
@@ -145,8 +160,22 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    }}:null
   },
   avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
+  // A game that finished being designed after the sender went on to another
+  // memory is kept for this one, as long as its words have not changed. If
+  // they have come back to this memory meanwhile, the page shows it.
+  keep(plan,words){
+   if(payload||!draft.stops.includes(m)||m.body.trim()!==words||!validStory(plan,plan?.id)||!storyGame({...m,id:plan.id,plan})?.plan)return false
+   delete m.pick
+   Object.assign(m,{id:plan.id,plan,fixed:true,manual:true,feel:-1})
+   save()
+   if(d===draft&&location.hash==='#create/'+step&&document.getElementById('lantern')?.querySelector('textarea')?.value.trim()===words)edit(step,fromReview)
+   return true
+  },
   progress:on=>{
    designBusy=on
+   // While a game is being made the sender can go on, and it is finished for them.
+   const skip=$('skip')
+   if(skip)skip.textContent=on&&step<3?'Go on to memory '+(step+1)+' while this is made':written()?'Finish later':'Skip for now'
    const caption=$('draw-label')
    if(caption&&!drawing)caption.textContent=on?'Fitting the pieces together…':designPreview?.game.title||'A game for '+(d.to||'your person')
   },
@@ -204,10 +233,10 @@ replace('active=false;drawing=true;tick=-1;thumbs=[]',`if(pick?.plan&&winner.pla
   active=false;drawing=true;tick=-1;thumbs=[]`)
 replace('scrollPanel();plate(venues[winner.id])','scrollPanel();plate(directScene(winner.plan)??venues[winner.id])')
 replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),
-  tryMemory(body,back,custom=null,stage=null){
+  tryMemory(body,back,custom=null,stage=null,cast=null){
    if(!custom||!validStory(custom,custom.id))return false`)
 // A trial may bring the stage painted for its memory.
-replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text}:{})}')
+replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text}:{}),...(cast?{cast:{...cast,of:text}}:{})}')
 // stage() shows a painted stage in place of a library backdrop while the game
 // that owns it is drawing.
 replace("function stage(id,t,home=-1,scroll=0,sky='auto'){","function stage(id,t,home=-1,scroll=0,sky='auto'){\n if(stageArt&&paintStage(stageArt,t))return")
@@ -273,7 +302,7 @@ replace('source.id=match.id','source.id=custom.id;source.plan=custom')
 
 // Only service-generated designs can enter new storefront stops. Old links,
 // offline files and purchased drafts retain their saved game and artwork.
-replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':fromReview||locked?'':btn(written()?'Finish later':'Skip for now',()=>edit(step+1),'bare moment-link','id=\"lf-skip\"'))")
+replace("+(locked?(drawing?'<span class=\"muted\">Drawing…</span>':''):btn(handpicked()?'Lock my pick':'Lock &amp; match',()=>draw(false),'hot','id=\"lf-lock\"'))", "+(drawing?'<span class=\"muted\">Saving your game…</span>':fromReview||locked?'':btn(designBusy&&step<3?'Go on to memory '+(step+1)+' while this is made':written()?'Finish later':'Skip for now',()=>edit(step+1),'bare moment-link','id=\"lf-skip\"'))")
 
 replace("btn('Change game',change,'bare moment-link')", "btn('Redesign',unlock,'bare moment-link')")
 replace("btn('Try game',()=>trial(g,()=>{back();$('openExample')?.click()},()=>set(g)))", "btn('See example',()=>trial(g,()=>{back();$('openExample')?.click()}))")
@@ -351,7 +380,7 @@ replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "ar
 // The line is hidden unless the stylesheet finds a narrow touch screen.
 replace(`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'`,`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details><p class="turn-hint" style="display:none">Turn your phone sideways for a bigger game.</p>'`)
 // A trial keeps the stage painted for its memory when play starts.
-replace('photo:source?.photo,plan:source?.plan};','photo:source?.photo,plan:source?.plan,stage:source?.stage,stageOf:source?.stageOf};')
+replace('photo:source?.photo,plan:source?.plan};','photo:source?.photo,plan:source?.plan,stage:source?.stage,stageOf:source?.stageOf,cast:source?.cast};')
 finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
@@ -433,7 +462,7 @@ const stages = new Set(['visit','trial','trial_win','editor','first_stop','three
   // The sender asked for another drawing of an object, or drew on it.
   'icon_redrawn','icon_drawn',
   // A stage was painted for a memory.
-  'stage_painted',
+  'stage_painted','cast_painted','scene_kept_away',
   // The sender changed the place, hour, weather or object picture.
   'setting_changed',
   // Why a design ended without a game.
@@ -716,7 +745,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','stage_painted','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','stage_painted','cast_painted','scene_kept_away','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')
