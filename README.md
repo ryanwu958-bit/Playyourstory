@@ -138,6 +138,37 @@ On for everyone. Open the site once with `?paint=off` to turn it off in that bro
 
 **Played with the memory's things.** Decorations fill the room, but a game feels full when its own pieces are the memory's. The tipping board (`mishap`) is the first rebuilt this way: three painted things at a time drop onto the board from above and are saved by rolling the main object over them, each saved thing flies to a pile beside the player on that side, and from the second round the thing that got in the way lands on the board too and knocks the object back. Its rules are unchanged (tilt, roll, do not fall off); with no pictures it falls back to stars. The director is told this in `castWays.mishap`, so it names five things that could fall there.
 
+Eighteen more games are played this way. Their rules, speeds and scores are the ones that were tested; what changed is what the player sees and wins. Three small tools in `scene-play.mjs` do it:
+
+- `playPics(k)` is the memory's things as pictures: the painted ones, or else the library's other things for this memory. A game shows them in turn wherever it used to show a star, a note or the main object again.
+- `haulOf(pics, spots)` keeps what was won in sight. Each thing flies from where it was won to a pile, and the piles grow through the run.
+- `trailOf(pics)` is for games on the move: what is picked up follows whoever picked it up, in a line.
+
+| Game | The memory's things are | What is won |
+| --- | --- | --- |
+| `beat` | what waits at the gold arc | piles beside the two of them |
+| `echo` | the four pads (the main object and three things) | the run just tapped, in piles |
+| `balance` | each piece tossed onto the pile, with the next few in a heap by the tosser | the bottom piece is set down once the pile is full |
+| `stack` | each row of the tower, a different thing | the tower itself |
+| `climb` | what waits on the ledges | a line behind the climbers |
+| `glide` | what floats between the posts | a tail like a kite's |
+| `dash` | what waits along the path; the bother lies where the water was | a line running behind |
+| `dance` | what each arrow brings | piles on the floor round the dancers |
+| `rhythm` | the notes | piles over the players |
+| `pour` | what stands beside each glass | along the counter |
+| `sneak` | a heap under the one who must not notice | piles beside the two of them, one thing per laugh |
+| `rally` | three targets on the court (each worth half a star's bonus) | piles in the corners |
+| `trace` | the points of the line | piles beside the two of them |
+| `snap` | every subject, no two the same, and one more of them | the album |
+| `maze` | what waits down the side paths | a line behind the two of them |
+| `fish` | what swims under the water and what is pulled out | a pile on the dock |
+| `dive` | what lies under the water; the bother drifts where the jellyfish were | a line behind the diver, then into the boat |
+| `row` | what floats down the river | a line behind the boat |
+
+More furniture is painted too (`castParts`): the rows of `stack`, the ledges of `climb` and the walls of `maze` are laid from `plank` pieces, the posts of `glide` are stacked from `post` pieces, `balance` carries a painted `plate`, `dash` jumps a painted `hurdle` and ducks a painted `hang`, `rally` sends a painted `ball`, `sneak` has a painted `watcher` on a painted `stand`, and `dive` has a painted `boat`. A piece that matters for play (a wall, a ledge, a post) keeps a plain dark shape under its painted pieces, so the game reads whatever the painter drew. On a painted place `rally`, `glide` and `dash` no longer cover the floor with their own court, grass and path. These games keep nothing standing at the back (`row: []` in `castSpots`), because their things are in play.
+
+Without painted things or library things, each of these games looks as it did. `node test-new-scenes.cjs` runs them that way, because Node has no pictures.
+
 4. **The checker** (`/api/check`, `cast-check.mjs`, a model that reads pictures). When every painter has answered, the editor puts the cut-out pictures on one numbered sheet (`sheetOf`) and sends it with their names and the memory. The checker answers with the numbers that should be painted again and why: `wrong` (not the named thing), `cut` (leftover background, or part of the object eaten), `text`, `person`, or `scene`. Those are painted once more and looked at once more, and one that still does not pass is left out. The check fails open: no answer, an error, or a complaint about more than half the sheet changes nothing. It has its own model list (`gpt-6.2-sol`, then `gpt-5.4-mini`), so a model that refuses pictures here never changes which model designs the games, and its own limits (60 per visitor in ten minutes, `PYS_CHECK_DAILY_LIMIT` a day). The answering model is in the `X-Check-Model` header. `test-check.mjs` covers it.
 
 The pictures are kept on the memory as `cast` (`of` the words, `way`, `object`, `air`, `parts`). In the game the main one replaces the library object everywhere, the other things come first wherever a game shows the memory's things (`castProp`, `castOf` in `scene-art.mjs`), and the decorations go where each game has room (`castSpots`, `castDressing`, `airFx` in `scene-play.mjs`): hung on threads, standing near the camera, crossing the floor behind the players, drifting in the air. A game that draws no ground line hangs the things that would have crossed it. A line at the bottom of the page (`tray`) says what is still being painted for which memory after the sender has moved on.

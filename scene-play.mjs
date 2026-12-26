@@ -141,22 +141,23 @@ const castSpots={
  any:{hang:[[26,114,32],[574,114,32],[26,184,30],[574,184,30]],near:[],row:[[112,262,38],[204,258,36],[396,258,36],[488,262,38]]},
  catch:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[36,326,54],[100,340,36]]},
  aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]]},
- stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]]},
+ stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]],row:[]},
  slice:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[]},
  match:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
- beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
+ beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]],row:[]},
  merge:{hang:[[38,152,30],[100,192,30],[562,152,30],[500,192,30]]},
- rhythm:{hang:[[24,112,28],[24,178,28],[576,112,28],[576,178,28]]},
+ rhythm:{hang:[[24,112,28],[576,112,28]],row:[]},
  claw:{hang:[[27,112,28],[27,176,28],[573,112,28],[573,176,28]]},
  repair:{hang:[[40,102,30],[108,114,30],[560,102,30],[492,114,30]]},
  guard:{hang:[[36,104,30],[98,122,30],[564,104,30],[502,122,30]]},
- maze:{hang:[[578,150,30]]},
+ maze:{hang:[[578,150,30]],row:[]},
  fish:{row:[]},glide:{row:[]},climb:{row:[]},rally:{row:[]},
  simmer:{hang:[[230,84,32],[370,84,32]],near:[[34,328,44],[566,328,44]]},
  share:{hang:[]},
  kitchen:{hang:[]},
- // The board game is played with the memory's things, so nothing else stands behind it.
+ // These games are played with the memory's things, so nothing else stands behind them.
  mishap:{hang:[[574,118,32]],row:[]},
+ echo:{row:[]},balance:{row:[]},dash:{row:[]},dance:{row:[]},pour:{row:[]},sneak:{row:[]},trace:{row:[]},snap:{row:[]},
 }
 function castDressing(k,seed){
  const cast=k.cast
@@ -228,6 +229,72 @@ function castDressing(k,seed){
   })
  }
  return {back,front,crowd}
+}
+// A game is played with the memory's own things. These are the pictures a
+// game shows in turn wherever it has something to hit, catch, land on or win:
+// the painted things, or else the library's other things for this memory.
+// With neither, a game shows what it always did.
+function playPics(k){
+ const own=(k.cast?.props||[]).map(part=>part.draw)
+ return own.length?own:k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
+}
+// What is won stays in sight. Each thing flies from where it was won to a
+// pile, and the piles grow through the run, so the screen fills with the
+// memory as the game is played. spots: where each pile stands, [x, y].
+function haulOf(pics,spots,{size=27,cols=3,most=12}={}){
+ const piles=spots.map(()=>[]),fly=[]
+ let turn=0
+ const place=(to,j)=>[spots[to][0]+((j%cols)-(cols-1)/2)*size*.78+(floor(j/cols)%2?size*.26:0),spots[to][1]-size*.44-floor(j/cols)*size*.56]
+ return {
+  count:()=>piles.reduce((n,pile)=>n+pile.length,0),
+  // pic: the number of the picture. x, y: where it was won. to: which pile.
+  take(pic,x,y,to=turn++%spots.length){
+   if(!pics.length)return
+   const pile=piles[to]
+   if(pile.length>=most)pile.shift()
+   fly.push({pic,x,y,to,at:pile.length,t:0});pile.push(pic)
+  },
+  step(dt){for(const f of fly)f.t+=dt;while(fly.length&&fly[0].t>=.5)fly.shift()},
+  paint(t){
+   if(!pics.length)return
+   piles.forEach((pile,to)=>{
+    if(pile.length)oval(spots[to][0],spots[to][1],size*(cols*.42+.2),size*.26,'#2a17383a')
+    pile.forEach((n,j)=>{if(fly.some(f=>f.to===to&&f.at===j))return;const [x,y]=place(to,j);pics[n%pics.length](x,y,size,.12*sin(j*2.1+to),t)})
+   })
+   for(const f of fly){const e=instant?1:f.t/.5,[x,y]=place(f.to,f.at);pics[f.pic%pics.length](mix(f.x,x,e),mix(f.y,y,e)-70*sin(PI*e),size*1.1,e*5,t)}
+  }
+ }
+}
+// What is gathered on the move follows whoever gathered it, in a line, like
+// the tail of a kite. drift: how the world slides past, in pixels a second,
+// for a game whose player stays in one place while everything else moves.
+function trailOf(pics,{size=24,gap=.11,most=9,drift=[0,0]}={}){
+ const path=[],tail=[]
+ let clock=0
+ const at=d=>{const when=clock-d;let q=path[path.length-1];for(const p of path){if(p[2]<=when){q=p;break}}return q?[q[0]+drift[0]*d,q[1]+drift[1]*d]:null}
+ return {
+  count:()=>tail.length,
+  // The leader has jumped somewhere else: the line gathers there.
+  reset(){path.length=0},
+  // Hand over the one nearest the leader: its number, or nothing when the line is empty.
+  drop(){return tail.shift()?.pic},
+  add(pic){if(!pics.length)return;tail.push({pic,born:clock});if(tail.length>most)tail.shift()},
+  // Call every step with where the leader is now.
+  follow(x,y,dt){
+   if(!dt)return
+   clock+=dt;path.unshift([x,y,clock])
+   while(path.length>2&&path[path.length-1][2]<clock-gap*(most+2))path.pop()
+  },
+  // map turns the leader's own coordinates into the screen's.
+  paint(t,map=(x,y)=>[x,y]){
+   for(let j=tail.length-1;j>=0;j--){
+    const q=tail[j],p=at(gap*(tail.length-j)+.05)
+    if(!p)continue
+    const [x,y]=map(p[0],p[1]),grown=instant?1:min(1,(clock-q.born)*5)
+    pics[q.pic%pics.length](x,y+(instant?0:2.5*sin(t*5+j*1.3)),size*grown,.14*sin(t*3+j),t)
+   }
+  }
+ }
 }
 function dressing(k){
  const kind=sceneKind(k.p.scene),seed=k.arrangement%97,{base,milk,sun}=playInk,own=castDressing(k,seed)
@@ -1312,17 +1379,21 @@ arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[700,1800,3400],
 // One moving light, one gold arc, and it turns around every time you hit it.
 arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[400,950,1700],
  names:k.tr(['Find the beat','Faster','Don’t blink'],['跟上节奏','快一点','别眨眼']),
- tip:k.tr('Tap when the light crosses the gold. It turns back every time.','光点经过金色时点一下。每次点中它都会掉头。'),
+ tip:playPics(k).length?k.tr('Tap when the light reaches the gold, where the next thing waits. It turns back every time.','光点走到金色那一段、下一样东西等着的地方时点一下。每次点中它都会掉头。'):k.tr('Tap when the light crosses the gold. It turns back every time.','光点经过金色时点一下。每次点中它都会掉头。'),
  goal:k.tr('Tap anywhere, or press Space, while the moving light is inside the gold arc. The light changes direction after every hit and speeds up as your combo grows.','光点进入金色弧线时，点一下屏幕或按空格。每次点中光点会掉头，连击越高越快。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),X=300,Yc=202,R=96
   let a=-PI/2,dir=1,goal=.6,wide=.34,flash=0,past=false,ring=[]
+  // The gold arc is where one of the memory's things waits. A hit sends it
+  // to the pile beside one of the players and the next thing takes a new place.
+  const pics=playPics(k),haul=haulOf(pics,[[42,338],[558,338]],{size:30})
+  let pic=0,shown=0
   const gapTo=()=>{let q=(goal-a)*dir;q=((q+PI)%(2*PI)+2*PI)%(2*PI)-PI;return q}
   const speed=()=>(2.15+.32*s.wave+min(1.25,s.combo*.055))*min(1.35,s.speed)
   function turn(){dir=-dir;const d=.95+s.rnd()*1.9;goal=a+dir*d;wide=max(.17,.34-.045*s.wave-.004*min(12,s.combo));past=false}
-  function hit(){const q=gapTo();if(abs(q)<wide+.05){const best=abs(q)<wide*.34;s.add(best?18:11,X+R*cos(a),Yc+R*sin(a)-14,best?s.tr('Perfect','完美'):'');flash=.25;ring.push(0);turn()}else{s.slip(X,Yc-126,q>0?s.tr('Early','早了'):s.tr('Late','晚了'));turn()}}
+  function hit(){const q=gapTo();if(abs(q)<wide+.05){const best=abs(q)<wide*.34;s.add(best?18:11,X+R*cos(a),Yc+R*sin(a)-14,best?s.tr('Perfect','完美'):'');haul.take(pic++,X+(R+41)*cos(goal),Yc+(R+41)*sin(goal));shown=0;flash=.25;ring.push(0);turn()}else{s.slip(X,Yc-126,q>0?s.tr('Early','早了'):s.tr('Late','晚了'));turn()}}
   return {tap(){hit()},key(q){if(q!==' '&&q!=='Enter')return false;hit();return true},wave(){turn()},
-   step(dt){if(!dt)return;flash=max(0,flash-dt);a+=dir*speed()*dt;const q=gapTo();if(q<-wide-.14&&q>-1.2){s.slip(X,Yc-126,s.tr('Missed it','错过了'));turn()}ring=ring.map(r=>r+dt).filter(r=>r<.5)},
+   step(dt){if(!dt)return;haul.step(dt);shown+=dt;flash=max(0,flash-dt);a+=dir*speed()*dt;const q=gapTo();if(q<-wide-.14&&q>-1.2){s.slip(X,Yc-126,s.tr('Missed it','错过了'));turn()}ring=ring.map(r=>r+dt).filter(r=>r<.5)},
    bot(){if(abs(gapTo())<.05)hit()},
    paint(t){
     look.sky(t);look.garland(t);look.crowd(t,312,s.joy,0,600)
@@ -1332,9 +1403,10 @@ arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[400,950,1700],
     arc(0,2*PI,'#4d2241',26);for(let j=0;j<24;j++){const u=j*PI/12;dot(X+R*cos(u),Yc+R*sin(u),2.2,'#a9788f')}
     c.lineCap='round';arc(goal-wide,goal+wide,base,28);arc(goal-wide,goal+wide,'#ef9d3e',21);arc(goal-wide*.34,goal+wide*.34,sun,21);c.lineCap='butt'
     dot(X,Yc,R-15,base);dot(X,Yc,R-19,flash?'#fff0b8':'#ffe3bb');k.prop(X,Yc+(instant?0:3*sin(t*3)),94+flash*70,flash*.5,t)
+    if(pics.length){const gx=X+(R+41)*cos(goal),gy=Yc+(R+41)*sin(goal),grown=instant?1:min(1,shown*6);glow(gx,gy,30,'#ffe07a');pics[pic%pics.length](gx,gy+(instant?0:2*sin(t*5)),38*grown,.1*sin(t*3),t)}
     for(let j=1;j<6&&!instant;j++){const u=a-dir*j*.075;dot(X+R*cos(u),Yc+R*sin(u),9-j*1.4,'#fff6dc55')}
     const x=X+R*cos(a),y=Yc+R*sin(a);glow(x,y,26,'#ffffff');dot(x,y,14,base);dot(x,y,10.5,abs(gapTo())<wide?pool:milk);dot(x-3,y-3,3,'#ffffff')
-    pilot(104,338,1.9,s.joy>.4?'cheer':'idle',1);pilot(496,338,1.9,s.joy>.25?'cheer':'idle',-1,true);look.front(t,true)
+    haul.paint(t);pilot(104,338,1.9,s.joy>.4?'cheer':'idle',1);pilot(496,338,1.9,s.joy>.25?'cheer':'idle',-1,true);look.front(t,true)
    }
   }
  }})
@@ -1658,7 +1730,7 @@ arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[300,750,1500],
  tip:k.tr('Tap to drop '+k.name+' on the tower. Line it up. Perfect drops keep it wide!','点一下放下'+k.name+'，对齐叠上去。放得正就不会变窄！'),
  goal:k.tr('Tap or press Space to drop the moving piece. The part that misses falls off, so the tower gets narrower. A perfect drop scores more, and three in a row make it wider again.','点一下或按空格放下来回移动的一层。没对齐的部分会掉下去，塔会变窄。放得正分更高，连续三次正会变宽。'),
  make(s){
-  const {base,milk,sun,pool}=playInk,look=dressing(k),H=25,hues=['#ff8d8d','#ffc066','#7fd6b8','#8bb8f2','#c9a0ea','#ff9fc0'];let tower=[{x:300,w:176,h:0}],move={x:80,d:1},chips=[],cam=0,perfect=0,wob=0
+  const {base,milk,sun,pool}=playInk,look=dressing(k),set=[k.prop,...playPics(k)],H=25,hues=['#ff8d8d','#ffc066','#7fd6b8','#8bb8f2','#c9a0ea','#ff9fc0'];let tower=[{x:300,w:176,h:0}],move={x:80,d:1},chips=[],cam=0,perfect=0,wob=0
   const speed=()=>(172+9*min(20,tower.length)+24*s.wave)*min(1.35,s.speed)
   function drop(){
    const top=tower.at(-1),off=move.x-top.x,lap=top.w-abs(off)
@@ -1674,7 +1746,11 @@ arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[300,750,1500],
     const sky2=cap(cam/520);rect(0,50,600,310,grad(50,360,'#1b1450'+round(sky2*200).toString(16).padStart(2,'0'),'#7a4a8a'+round(sky2*120).toString(16).padStart(2,'0')));if(sky2>.3)for(let j=0;j<26;j++)star((j*97)%600,56+(j*61)%240,2+j%3,'#fff2c0aa')
     look.sky(t);c.save();c.translate(0,cam);look.ground(t,318);look.crowd(t,300,s.joy,0,600,.95);look.front(t);for(let n=0;n<6;n++){const y=40-n*190;for(const x of [90,470])puffCloud(x+(n%2)*60+(instant?0:8*sin(t*.3+n)),y,1,'#fff5ea',.45)}c.restore()
     const Y=h=>318-H*(h+1)+cam,sway=q=>instant?0:wob*q.h*.7*sin(t*9)+(s.wave?sin(t*1.6)*q.h*.35*s.wave:0)
-    const layer=(x,y,w,n)=>{const col=n?hues[n%6]:'#a9694e';rect(x-w/2-2,y-2,w+4,H+3,base,6);rect(x-w/2+1,y+1,w-2,H-4,col,5);rect(x-w/2+3,y+2,w-6,4,'#ffffff66',2);rect(x-w/2+2,y+H-8,w-4,4,'#00000022',2);const m=max(0,floor(w/34));for(let j=0;j<m;j++)k.prop(x+(j-(m-1)/2)*33,y+H/2-1,22)}
+    const layer=(x,y,w,n)=>{
+     // A row stands on a shelf painted for the memory, laid from short pieces.
+     const piece=n&&w>=12?k.part('plank'):null,q=max(1,round(w/46));let made=!!piece;if(made)rect(x-w/2,y+H-10,w,6,base,3);for(let j=0;j<q&&made;j++)made=piece(x-w/2+w/q*(j+.5),y+H-7,w/q+2,13,false)
+     if(!made){const col=n?hues[n%6]:'#a9694e';rect(x-w/2-2,y-2,w+4,H+3,base,6);rect(x-w/2+1,y+1,w-2,H-4,col,5);rect(x-w/2+3,y+2,w-6,4,'#ffffff66',2);rect(x-w/2+2,y+H-8,w-4,4,'#00000022',2)}
+     const m=max(0,floor(w/34)),pic=n?set[(n-1)%set.length]:k.prop;for(let j=0;j<m;j++)pic(x+(j-(m-1)/2)*33,y+H/2-(made?3:1),made?24:22)}
     for(const q of tower){const y=Y(q.h);if(y>40&&y<380)layer(q.x+sway(q),y,q.w,q.h)}
     for(const q of chips){c.save();c.translate(q.x,Y(q.y)+q.v*q.t*.5);c.rotate(q.t*2);layer(0,-H/2,q.w,q.c);c.restore()}
     const top=tower.at(-1),y=Y(tower.length)-14;for(let j=0;j<7;j++)dot(top.x-top.w/2,y+j*4,1.6,milk),dot(top.x+top.w/2,y+j*4,1.6,milk);line(move.x,52,move.x,y,base,3);layer(move.x,y,top.w,tower.length);if(abs(move.x-top.x)<6)glow(move.x,y+10,60,sun)
@@ -1776,9 +1852,13 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
  goal:k.tr('Slide left and right, or use the arrow keys, to steer in the air. Land on ledges to bounce higher. Pale ledges crumble. Springs throw you far. Falling only costs you a little height.','左右滑动或用方向键在空中移动，踩到平台会弹起。浅色的会塌，弹簧能飞很高。掉下去只会退一点。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k);let x=300,y=0,vx=0,vy=525,goal=300,cam=0,led=[],items=[],top=0,peak=0,face=1,boost=0,puffs=[],last=300
+  // What waits on the ledges is the memory's things, one after another, and
+  // what is gathered climbs along behind in a line.
+  const pics=playPics(k),set=[k.prop,...pics],tail=trailOf(set,{size:25,gap:.1,most:9})
+  let next=0
   // Each ledge is within one honest jump of the one below it. A ledge clear
   // across the screen can only be reached by guessing where it will be.
-  function grow(){while(top<cam+520){top+=52+s.rnd()*(16+9*s.wave);const kind=s.rnd()<.1?'spring':s.rnd()<.12+.12*s.wave?'crumble':s.rnd()<.12+.16*s.wave?'move':'solid',reach=190+25*s.wave,X=cap(last+(s.rnd()<.5?-1:1)*(70+s.rnd()*(reach-70)),66,534);last=X;led.push({x:X,x0:X,y:top,w:kind==='move'?74:84-7*s.wave,kind,ph:s.rnd()*6});if(kind==='crumble')led.push({x:X>300?X-190:X+190,x0:0,y:top+9,w:76,kind:'solid',ph:0});if(s.rnd()<.6)items.push({x:X+(s.rnd()-.5)*40,y:top+44,big:s.rnd()<.13})}}
+  function grow(){while(top<cam+520){top+=52+s.rnd()*(16+9*s.wave);const kind=s.rnd()<.1?'spring':s.rnd()<.12+.12*s.wave?'crumble':s.rnd()<.12+.16*s.wave?'move':'solid',reach=190+25*s.wave,X=cap(last+(s.rnd()<.5?-1:1)*(70+s.rnd()*(reach-70)),66,534);last=X;led.push({x:X,x0:X,y:top,w:kind==='move'?74:84-7*s.wave,kind,ph:s.rnd()*6});if(kind==='crumble')led.push({x:X>300?X-190:X+190,x0:0,y:top+9,w:76,kind:'solid',ph:0});if(s.rnd()<.6){const big=s.rnd()<.13;items.push({x:X+(s.rnd()-.5)*40,y:top+44,big,pic:big||!pics.length?0:1+next++%pics.length})}}}
   led.push({x:300,x0:300,y:-6,w:560,kind:'solid',ph:0});grow()
   return {tap(a){goal=a},move(a){goal=a},aim(a){goal=a},key(q){if(q==='ArrowLeft')goal=cap(x-110,10,590);else if(q==='ArrowRight')goal=cap(x+110,10,590);else if(q==='ArrowUp'||q===' ')return true;else return false;return true},wave(){},
    step(dt){
@@ -1788,7 +1868,8 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
     if(vy<0)for(const l of led)if(!l.gone&&was>=l.y&&y<=l.y&&abs(x-l.x)<l.w/2+11){y=l.y;vy=l.kind==='spring'?790:525;if(l.kind==='spring'){boost=.7;s.bonus(10,x,300-y+cam-20,s.tr('Boing!','弹飞！'))}if(l.kind==='crumble')l.gone=.01;for(let j=0;j<4;j++)puffs.push({x:x+(j-1.5)*9,y,t:0});break}
     for(const l of led)if(l.gone)l.gone+=dt
     if(y>peak+50){peak=y;s.score+=3}
-    for(const o of items)if(!o.got&&abs(o.x-x)<30&&abs(o.y-y-26)<34){o.got=true;s.add(o.big?32:11,o.x,300-o.y+cam-14,o.big?s.tr('Golden','金色的'):'')}
+    for(const o of items)if(!o.got&&abs(o.x-x)<30&&abs(o.y-y-26)<34){o.got=true;tail.add(o.pic);s.add(o.big?32:11,o.x,300-o.y+cam-14,o.big?s.tr('Golden','金色的'):'')}
+    tail.follow(x,y,dt)
     cam=max(cam,mix(cam,y-120,min(1,dt*6)));grow()
     if(y<cam-88){s.slip(x,300,s.tr('Whoa!','哎呀！'));const l=led.filter(l=>!l.gone&&l.y>cam-10&&l.y<cam+90&&l.kind!=='crumble').sort((a,b)=>a.y-b.y)[0]||{x:300,y:cam};x=goal=l.x;y=l.y+4;vy=525}
     led=led.filter(l=>l.y>cam-130&&!(l.gone>.5));items=items.filter(o=>!o.got&&o.y>cam-130);for(const p of puffs)p.t+=dt;puffs=puffs.filter(p=>p.t<.35)
@@ -1804,9 +1885,15 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
     look.sky(t);if(cam<330){c.save();c.translate(0,cam);look.ground(t,306);look.crowd(t,300,s.joy,0,600);look.front(t);c.restore()}
     // Rock on both sides, passing by at its own speed.
     for(const d of [0,1])for(let j=0;j<9;j++){const y2=((j*48+cam*.8)%432+432)%432-30,w=17+((j*37+d*11)%22);rect(d?600-w:0,y2,w,50,base);rect(d?603-w:0,y2+2,w-3,46,['#7a5068','#8c5f73','#6b4560'][j%3]);if(j%3===0)setPieces.grass(d?590:10,y2+4,.7,j)}
-    for(const l of led){const y2=Y(l.y);if(y2<40||y2>380)continue;const g2=l.gone?l.gone*300:0,w=l.w;c.save();c.globalAlpha=l.gone?cap(1-l.gone*2):1;rect(l.x-w/2-2,y2+g2,w+4,17,base,7);rect(l.x-w/2+1,y2+3+g2,w-2,10,l.kind==='crumble'?'#d9c2b4':l.kind==='move'?'#8bb8f2':'#b9744e',5);rect(l.x-w/2+2,y2+2+g2,w-4,5,l.kind==='crumble'?'#f3e4d6':l.kind==='move'?'#c5dcfb':'#7fc98a',4);if(l.kind==='crumble')for(let j=0;j<3;j++)line(l.x-20+j*18,y2+4+g2,l.x-14+j*18,y2+12+g2,base,1.8);if(l.kind==='spring'){rect(l.x-13,y2-13,26,14,base,4);rect(l.x-10,y2-11,20,5,ruby,2);for(let j=0;j<2;j++)rect(l.x-8,y2-5+j*3,16,1.8,milk)}c.restore()}
-    for(const o of items){const y2=Y(o.y);if(y2<50||y2>370)continue;glow(o.x,y2,o.big?36:22,'#ffe07a');k.prop(o.x,y2+(instant?0:2*sin(t*4+o.x)),o.big?42:30);if(o.big)star(o.x+16,y2-14,7,sun)}
+    for(const l of led){const y2=Y(l.y);if(y2<40||y2>380)continue;const g2=l.gone?l.gone*300:0,w=l.w;c.save();c.globalAlpha=l.gone?cap(1-l.gone*2):1
+     // A ledge is laid from short painted pieces. A loose one is pale and cracked, a moving one has a blue edge.
+     const piece=k.part('plank'),q=max(1,round(w/44));let made=!!piece;if(made)rect(l.x-w/2+2,y2+4+g2,w-4,8,base,4);for(let j=0;j<q&&made;j++)made=piece(l.x-w/2+w/q*(j+.5),y2+8+g2,w/q+2,17,false)
+     if(made){if(l.kind==='crumble')rect(l.x-w/2,y2+g2,w,16,'#fff3e6a6',5);if(l.kind==='move'){rect(l.x-w/2-2,y2+13+g2,w+4,5,base,3);rect(l.x-w/2,y2+14+g2,w,3,'#8bd0ff',2)}}
+     else{rect(l.x-w/2-2,y2+g2,w+4,17,base,7);rect(l.x-w/2+1,y2+3+g2,w-2,10,l.kind==='crumble'?'#d9c2b4':l.kind==='move'?'#8bb8f2':'#b9744e',5);rect(l.x-w/2+2,y2+2+g2,w-4,5,l.kind==='crumble'?'#f3e4d6':l.kind==='move'?'#c5dcfb':'#7fc98a',4)}
+     if(l.kind==='crumble')for(let j=0;j<3;j++)line(l.x-20+j*18,y2+4+g2,l.x-14+j*18,y2+12+g2,base,1.8);if(l.kind==='spring'){rect(l.x-13,y2-13,26,14,base,4);rect(l.x-10,y2-11,20,5,ruby,2);for(let j=0;j<2;j++)rect(l.x-8,y2-5+j*3,16,1.8,milk)}c.restore()}
+    for(const o of items){const y2=Y(o.y);if(y2<50||y2>370)continue;glow(o.x,y2,o.big?36:22,'#ffe07a');set[o.pic](o.x,y2+(instant?0:2*sin(t*4+o.x)),o.big?42:32);if(o.big)star(o.x+16,y2-14,7,sun)}
     for(const p of puffs)dot(p.x,Y(p.y)-6*p.t*6,4*(1-p.t*2.6),'#fff3dcaa')
+    tail.paint(t,(a,b)=>[a,Y(b)-14])
     const y2=Y(y);if(boost>0)for(let j=1;j<6;j++)star(x-j*2,y2+j*13,8-j,sun);pilot(x,y2,1.2,vy>120?'jump':vy<-200?'cheer':'idle',face);c.save();c.globalAlpha=.95;pilot(x-face*25,y2+9,.86,vy>120?'jump':'idle',face,true);c.restore();line(x-face*20,y2-16,x-face*4,y2-22,'#ffd99c',3)
     rect(500,318,86,32,base,10);rect(504,322,78,24,milk,8);fitInk('↑ '+round(peak/16)+' m',543,335,66,16,base)
    }}
@@ -1820,17 +1907,22 @@ arcadeBook.rhythm=k=>({id:'rhythm',waves:[17,18,20],goals:[1600,3600,6500],
  goal:k.tr('Tap a lane when its note crosses the line. Right on time counts as perfect. Two notes together need two taps. On a keyboard, use A S D F or 1 to 4.','音符到线上的时候点那一道，越准分越高。两个一起来就点两下。用键盘时，按 A S D F 或 1 到 4。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),X=j=>156+j*96,LINE=304,cols=['#ff7f8c','#ffc55c','#6fd6c6','#a9a0f5'],song=[60,62,64,67,69,67,64,62,60,64,67,72,71,67,64,65,69,72,69,65,67,71,74,71,67,64,62,60];let notes=[],beat2=0,n=0,last=1,press=[0,0,0,0],flash=[]
+  // The notes are the memory's things, one after another, and each one played
+  // on time goes to the pile over the player on that side.
+  const pics=playPics(k),haul=haulOf(pics,[[50,256],[550,256]],{size:24,cols:2,most:8})
+  let turn=0
   const gap3=()=>[.52,.42,.35][s.wave]/min(1.35,s.speed),fall=()=>[1.5,1.28,1.1][s.wave]
   function hit(j){
    press[j]=.16;const o=notes.filter(o=>o.j===j&&!o.done).sort((a,b)=>b.p-a.p)[0]
    if(!o||o.p<.76){if(o&&o.p>.6)s.note(X(j),250,s.tr('Early','早了'));else s.combo=max(0,s.combo-1);return}
-   const e=abs(o.p-1)*fall();o.done=true;const best=e<.075;s.add(best?14:8,X(j),LINE-26,best?s.tr('Perfect','完美'):'');flash.push({j,t:0,best})
+   const e=abs(o.p-1)*fall();o.done=true;const best=e<.075;s.add(best?14:8,X(j),LINE-26,best?s.tr('Perfect','完美'):'');if(!o.big)haul.take(o.pic,X(j),LINE,j<2?0:1);flash.push({j,t:0,best})
   }
   return {tap(x){hit(cap(round((x-156)/96),0,3))},key(q){const j='asdf'.indexOf(q.toLowerCase()),z=j>=0?j:'1234'.indexOf(q);if(z<0||q==='')return false;hit(z);return true},wave(){beat2=.2},
    step(dt){
     if(!dt)return
     for(let j=0;j<4;j++)press[j]=max(0,press[j]-dt)
-    if((beat2-=dt)<=0){n++;let j=floor(s.rnd()*4);if(j===last&&s.rnd()<.7)j=(j+1+floor(s.rnd()*3))%4;last=j;if(!(s.wave===0&&n%4===0)){notes.push({j,p:0,big:n%8===0});if(s.wave&&n%(s.wave>1?4:7)===0)notes.push({j:(j+2)%4,p:0})}beat2+=gap3()}
+    haul.step(dt)
+    if((beat2-=dt)<=0){n++;let j=floor(s.rnd()*4);if(j===last&&s.rnd()<.7)j=(j+1+floor(s.rnd()*3))%4;last=j;if(!(s.wave===0&&n%4===0)){notes.push({j,p:0,big:n%8===0,pic:turn++});if(s.wave&&n%(s.wave>1?4:7)===0)notes.push({j:(j+2)%4,p:0,pic:turn++})}beat2+=gap3()}
     for(const o of notes){o.p+=dt/fall();if(!o.done&&o.p>1.17){o.done=o.miss=true;s.slip(X(o.j),LINE-20,s.tr('Missed','漏了'))}}
     notes=notes.filter(o=>!o.done||o.miss&&o.p<1.3);for(const f of flash)f.t+=dt;flash=flash.filter(f=>f.t<.3)
    },
@@ -1841,9 +1933,9 @@ arcadeBook.rhythm=k=>({id:'rhythm',waves:[17,18,20],goals:[1600,3600,6500],
     rect(98,50,404,310,base,10);rect(102,50,396,310,'#33204dee',8)
     for(let j=0;j<4;j++){rect(X(j)-46,50,92,310,j%2?'#ffffff0b':'#ffffff14');if(press[j]>0)rect(X(j)-46,150,92,210,grad(150,360,cols[j]+'00',cols[j]+'88'));line(X(j)+48,50,X(j)+48,360,'#ffffff1c',2)}
     rect(102,LINE-3,396,7,'#fff3c4');glow(300,LINE,190,'#ffd06a');for(let j=0;j<4;j++){dot(X(j),LINE,30-(press[j]?3:0),base);dot(X(j),LINE,26-(press[j]?3:0),press[j]?cols[j]:'#4d3566');dot(X(j),LINE,20-(press[j]?3:0),'#2b1a42');fitInk('ASDF'[j],X(j),LINE+1,20,16,'#cdb8e4')}
-    for(const o of notes){const y=mix(56,LINE,o.p);c.save();if(o.miss)c.globalAlpha=.35;dot(X(o.j),y,25,base);dot(X(o.j),y,22,cols[o.j]);dot(X(o.j),y,16.5,'#fff3dc');if(o.big){glow(X(o.j),y,36,sun);k.prop(X(o.j),y,31)}else pixelCharm('♫',X(o.j),y,24,0);c.restore()}
+    for(const o of notes){const y=mix(56,LINE,o.p);c.save();if(o.miss)c.globalAlpha=.35;dot(X(o.j),y,25,base);dot(X(o.j),y,22,cols[o.j]);dot(X(o.j),y,16.5,'#fff3dc');if(o.big){glow(X(o.j),y,36,sun);k.prop(X(o.j),y,31)}else if(pics.length)pics[o.pic%pics.length](X(o.j),y,32,0,t);else pixelCharm('♫',X(o.j),y,24,0);c.restore()}
     for(const f of flash){const u=f.t/.3;c.beginPath();c.arc(X(f.j),LINE,28+38*u,0,2*PI);c.lineWidth=6*(1-u)+1;c.strokeStyle=f.best?'#ffe28a':cols[f.j];c.stroke()}
-    const hop=instant?0:abs(sin(t*6))*5*(s.joy>.1?1:.2);pilot(50,338-hop,1.7,s.joy>.25?'cheer':'idle',1);pilot(550,338-hop,1.7,s.joy>.25?'cheer':'idle',-1,true);k.prop(50,250,38,instant?0:.12*sin(t*4));k.prop(550,250,38,instant?0:-.12*sin(t*4))
+    const hop=instant?0:abs(sin(t*6))*5*(s.joy>.1?1:.2);pilot(50,338-hop,1.7,s.joy>.25?'cheer':'idle',1);pilot(550,338-hop,1.7,s.joy>.25?'cheer':'idle',-1,true);if(pics.length)haul.paint(t);else{k.prop(50,250,38,instant?0:.12*sin(t*4));k.prop(550,250,38,instant?0:-.12*sin(t*4))}
    }}
  }})
 
@@ -1897,13 +1989,17 @@ arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[180,380,600],
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),own=k.bits.filter(b=>b.draw&&b.item!==k.item),shop=[['fish','blue',14],['fish','orange',18],['shell','pink',12],['shoes','brown',8],['fish','purple',26],['bottle','green',10]]
   let state='wait',t0=1.2,fx2=390,hold=false,tension=.3,dist=1,what=null,fight=0,red=0,catch2=[],shadows=[...Array(7)].map((_,j)=>({x:j*97,y:250+j*13%80,s:.6+j%3*.35,v:14+j*5})),burst=0,pulse=0
-  function next(){state='wait';t0=.6+s.rnd()*1.3;tension=.3;dist=1;red=0;const r=s.rnd();what=r<.2+.1*s.wave?{draw:k.prop,v:45,big:1.3,name:k.name}:own.length&&r<.5?{draw:own[floor(s.rnd()*own.length)].draw,v:28,big:1,name:''}:(()=>{const q=shop[floor(s.rnd()*(s.wave?6:4))];return {draw:charmProp(q[0],q[1]),v:q[2],big:q[2]>20?1.25:.9,name:''}})();fx2=350+s.rnd()*150}
+  // With things painted for the memory, those are what swims past under the
+  // water and what is pulled out of it, and the catch piles up on the dock.
+  const pics=k.cast?.props?.length?playPics(k):[],haul=haulOf(pics,[[36,236]],{size:26,cols:3,most:12})
+  let turn=0
+  function next(){state='wait';t0=.6+s.rnd()*1.3;tension=.3;dist=1;red=0;const r=s.rnd();what=r<.2+.1*s.wave?{draw:k.prop,v:45,big:1.3,name:k.name}:pics.length?(()=>{const n=turn++,q=shop[floor(s.rnd()*(s.wave?6:4))],v=r<.5?28:q[2];return {draw:pics[n%pics.length],pic:n,v,big:r<.5?1:v>20?1.25:.9,name:''}})():own.length&&r<.5?{draw:own[floor(s.rnd()*own.length)].draw,pic:-1,v:28,big:1,name:''}:(()=>{const q=shop[floor(s.rnd()*(s.wave?6:4))];return {draw:charmProp(q[0],q[1]),v:q[2],big:q[2]>20?1.25:.9,name:''}})();fx2=350+s.rnd()*150}
   next()
   function press(){if(state==='bite'){state='reel';s.note(fx2,196,s.tr('Hooked!','上钩了！'),sun);t0=0}else if(state==='wait'&&s.live){s.combo=max(0,s.combo-1);s.note(fx2,196,s.tr('Too soon','太早了'));t0=max(t0,.7)}}
   return {tap(){hold=true;press()},up(){hold=false},cancel(){hold=false},key(q){if(q!==' '&&q!=='Enter')return false;if(state==='reel')pulse=.3;else press();return true},wave(){next()},
    step(dt){
     if(!dt)return
-    burst=max(0,burst-dt);pulse=max(0,pulse-dt);for(const q of shadows){q.x+=q.v*dt;if(q.x>660)q.x=-60}for(const q of catch2)q.t+=dt;catch2=catch2.filter(q=>q.t<1)
+    haul.step(dt);burst=max(0,burst-dt);pulse=max(0,pulse-dt);for(const q of shadows){q.x+=q.v*dt;if(q.x>660)q.x=-60}for(const q of catch2)q.t+=dt;catch2=catch2.filter(q=>q.t<1)
     t0-=dt
     if(state==='wait'&&t0<=0){state='bite';t0=.85-.1*s.wave}
     else if(state==='bite'&&t0<=0){s.slip(fx2,200,s.tr('It got away','跑掉了'));next()}
@@ -1912,7 +2008,7 @@ arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[180,380,600],
      tension=cap(tension+(on?.62+pull*.85:-.95)*dt,0,1.05);dist-=on?(.56-.14*pull)/what.big*dt*min(1.4,s.speed):-.05*dt;dist=min(1.05,dist)
      if(tension>.82)red+=dt;else red=max(0,red-dt*1.6)
      if(red>.62){s.slip(fx2,190,s.tr('Snap!','断了！'));next()}
-     else if(dist<=0){s.add(what.v+(red<.05?10:0),150,190,what.name||(red<.05?s.tr('Smooth!','漂亮！'):''));catch2.push({draw:what.draw,t:0});burst=.5;next()}
+     else if(dist<=0){s.add(what.v+(red<.05?10:0),150,190,what.name||(red<.05?s.tr('Smooth!','漂亮！'):''));if(pics.length&&what.pic>=0)haul.take(what.pic,214,214,0);else catch2.push({draw:what.draw,t:0});burst=.5;next()}
     }
    },
    bot(){if(state==='bite')press();hold=state==='reel'&&tension<.7;if(state!=='reel')hold=false},
@@ -1920,11 +2016,12 @@ arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[180,380,600],
     look.sky(t);look.garland(t);look.crowd(t,196,s.joy,250,600,.8)
     rect(0,206,600,154,grad(206,360,'#3f9cc0','#1c4a78'));rect(0,206,600,4,'#d6f7ff')
     for(let r=0;r<6;r++)for(let j=0;j<11;j++){const x=((j*64+r*31+t*(12+r*4))%700+700)%700-50;rect(x,214+r*24,24-r*2,2.6,'#bdeffa55',1)}
-    for(const q of shadows){c.save();c.globalAlpha=.32;oval(q.x,q.y+3*sin(t+q.x*.02),25*q.s,10*q.s,'#0d2a4d');poly('#0d2a4d',q.x-22*q.s,q.y,q.x-38*q.s,q.y-9*q.s,q.x-38*q.s,q.y+9*q.s);c.restore()}
+    for(const [j,q] of shadows.entries()){c.save();c.globalAlpha=.32;if(pics.length){c.globalAlpha=.42;pics[j%pics.length](q.x,q.y+3*sin(t+q.x*.02),44*q.s,.15*sin(t*1.3+j),t);c.restore();continue}oval(q.x,q.y+3*sin(t+q.x*.02),25*q.s,10*q.s,'#0d2a4d');poly('#0d2a4d',q.x-22*q.s,q.y,q.x-38*q.s,q.y-9*q.s,q.x-38*q.s,q.y+9*q.s);c.restore()}
     for(let j=0;j<6;j++){const x=290+j*60,y=338+(j%2)*10;oval(x,y,23,8,'#1b4d4a');oval(x,y-2,20,6,'#4fae7c');if(j%2)dot(x+3,y-7,5,'#ffb3c8')}
     // The dock, a bucket that fills, and two of you.
     rect(0,232,196,15,base,3);rect(0,235,193,9,'#c98a5e',2);for(const x of [18,92,168]){rect(x,244,14,116,base);rect(x+3,246,8,114,'#8f5b46')}for(let j=0;j<6;j++)rect(j*33,235,2,9,'#8f523c')
-    const n=min(5,floor(s.hits/2));for(let j=0;j<n;j++)charmProp('fish',['blue','orange','purple'][j%3])(33+(j%3)*12-12,203-floor(j/3)*9,22);poly(base,10,204,56,204,51,234,15,234);poly('#d9704f',14,208,52,208,48,231,18,231);rect(8,202,50,6,base,2)
+    if(pics.length)haul.paint(t);else{const n=min(5,floor(s.hits/2));for(let j=0;j<n;j++)charmProp('fish',['blue','orange','purple'][j%3])(33+(j%3)*12-12,203-floor(j/3)*9,22)}
+    if(!pics.length&&!k.part('basket')?.(33,219,56,34,false)){poly(base,10,204,56,204,51,234,15,234);poly('#d9704f',14,208,52,208,48,231,18,231);rect(8,202,50,6,base,2)}
     const pulling=state==='reel'&&(hold||pulse>0),lean=state==='reel'?.12+tension*.16:0;pilot(84,234,1.5,s.joy>.4?'cheer':'idle',1,true);pilot(140,234,1.62,pulling?'heave':s.joy>.4?'cheer':'idle',1)
     const X=state==='reel'?mix(206,fx2,cap(dist)):fx2,dip=state==='bite'?9:state==='reel'?6+4*sin(t*20):2*sin(t*3),tipX=206+lean*70,tipY=150+lean*130;line(152,206,tipX,tipY,base,7);line(152,206,tipX,tipY,'#e0a36c',3.4)
     const hot=tension>.82;c.beginPath();c.moveTo(tipX,tipY);c.quadraticCurveTo((tipX+X)/2,state==='reel'?mix(210,150,tension):226,X,212+dip);c.lineWidth=2.6;c.strokeStyle=hot&&sin(t*40)>0?ruby:milk;c.stroke()
@@ -2088,11 +2185,15 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
 arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
  names:k.tr(['Which way?','Fog rolls in','The way out'],['往哪走？','起雾了','找到出口']),
  tip:k.tr('Tap or swipe the way to go. You run to the next turning. Find '+k.name+'!','点一下或滑动选方向，会一直跑到下个路口。找到'+k.name+'！'),
- goal:k.tr('Tap beside your character, swipe, or use the arrow keys to choose a way. You run until the next turning. Reach '+k.name+' to open a new maze: the quicker, the bigger the bonus. Stars down side paths are worth a detour. Running into a wall costs your combo. From the second wave, fog hides what you have not walked past, and the arrow in the corner points to '+k.name+'.',
-  '点角色旁边、滑动，或用方向键选方向，会一直跑到下个路口。找到'+k.name+'就换一座新迷宫，越快奖励越多。岔路上的星星值得绕一下。撞墙会断连击。第二关起有雾，没走过的地方看不见，角落的箭头指向'+k.name+'。'),
+ goal:k.tr('Tap beside your character, swipe, or use the arrow keys to choose a way. You run until the next turning. Reach '+k.name+' to open a new maze: the quicker, the bigger the bonus. What waits down the side paths is worth a detour. Running into a wall costs your combo. From the second wave, fog hides what you have not walked past, and the arrow in the corner points to '+k.name+'.',
+  '点角色旁边、滑动，或用方向键选方向，会一直跑到下个路口。找到'+k.name+'就换一座新迷宫，越快奖励越多。岔路上的东西值得绕一下。撞墙会断连击。第二关起有雾，没走过的地方看不见，角落的箭头指向'+k.name+'。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),D=[[1,0],[-1,0],[0,1],[0,-1]]
   let W=7,H=4,Z=62,X0=0,Y0=0,walls=[],cx=0,cy=0,px=0,py=0,dir=null,next=null,exit=[0,0],stars=[],seen=[],trail=[],t0=0,par=9,face=1,bump=0,down=null,found=0
+  // What waits down the side paths is the memory's things, and what is found
+  // follows the two of them through the maze.
+  const pics=playPics(k),tail=trailOf(pics,{size:22,gap:.16,most:8})
+  let turn=0
   const open=(x,y,j)=>!(walls[y*W+x]>>j&1),way=(dx,dy)=>abs(dx)>abs(dy)?(dx>0?0:1):(dy>0?2:3)
   function flood(x,y){const d=Array(W*H).fill(-1),q=[[x,y]];d[y*W+x]=0;for(let i=0;i<q.length;i++){const [a,b]=q[i];D.forEach(([dx,dy],j)=>{const u=a+dx,v=b+dy;if(open(a,b,j)&&d[v*W+u]<0){d[v*W+u]=d[b*W+a]+1;q.push([u,v])}})}return d}
   function reveal(){flood(cx,cy).forEach((v,i)=>{if(v>=0&&v<=2)seen[i]=true})}
@@ -2109,8 +2210,8 @@ arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
    for(let n=0;n<W;n++){const x=floor(s.rnd()*(W-1)),y=floor(s.rnd()*H);walls[y*W+x]&=~1;walls[y*W+x+1]&=~2}
    px=cx;py=cy;dir=next=null;trail=[]
    const d=flood(cx,cy);let far=0;d.forEach((v,i)=>{if(v>d[far])far=i});exit=[far%W,floor(far/W)]
-   stars=[];for(let n=0;n<12&&stars.length<3+s.wave;n++){const x=floor(s.rnd()*W),y=floor(s.rnd()*H);if(d[y*W+x]>1&&(x!==exit[0]||y!==exit[1])&&!stars.some(o=>o.x===x&&o.y===y))stars.push({x,y})}
-   seen=Array(W*H).fill(false);t0=s.age;par=d[far]*.4+3.5;reveal()
+   stars=[];for(let n=0;n<12&&stars.length<3+s.wave;n++){const x=floor(s.rnd()*W),y=floor(s.rnd()*H);if(d[y*W+x]>1&&(x!==exit[0]||y!==exit[1])&&!stars.some(o=>o.x===x&&o.y===y))stars.push({x,y,pic:turn++})}
+   tail.reset();seen=Array(W*H).fill(false);t0=s.age;par=d[far]*.4+3.5;reveal()
   }
   function go(j){
    if(dir!==null){next=j;return}
@@ -2119,7 +2220,7 @@ arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
   }
   function arrive(){
    const X=X0+(cx+.5)*Z,Y=Y0+(cy+.5)*Z,n=stars.findIndex(o=>o.x===cx&&o.y===cy)
-   if(n>=0){stars.splice(n,1);s.add(15,X,Y-20,'')}
+   if(n>=0){tail.add(stars[n].pic);stars.splice(n,1);s.add(15,X,Y-20,'')}
    if(cx!==exit[0]||cy!==exit[1])return false
    const quick=par-(s.age-t0);s.add(45+15*s.wave,X,Y-20,s.tr('Found it!','找到了！'));if(quick>.5)s.bonus(quick*7,300,92,s.tr('Quick!','真快！'));found++;build();return true
   }
@@ -2132,7 +2233,7 @@ arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
    wave(){build()},
    step(dt){
     if(!dt)return
-    bump=max(0,bump-dt)
+    bump=max(0,bump-dt);tail.follow(px,py,dt)
     if(dir===null)return
     const v=7.5*min(1.35,s.speed)*dt,[dx,dy]=D[dir],tx=cx+dx,ty=cy+dy
     px+=dx*v;py+=dy*v
@@ -2156,13 +2257,22 @@ arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
     look.sky(t)
     rect(X0-13,Y0-13,W*Z+26,H*Z+26,base,15);rect(X0-9,Y0-9,W*Z+18,H*Z+18,hedge,12);rect(X0-2,Y0-2,W*Z+4,H*Z+4,'#f3e2c0',5)
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){const lit=!dark||seen[y*W+x];if(!lit)rect(X(x),Y(y),Z+.6,Z+.6,'#3b2f5c');else if((x+y)%2)rect(X(x),Y(y),Z,Z,'#ecd6ae')}
-    for(const o of stars)if(!dark||seen[o.y*W+o.x]){glow(X(o.x+.5),Y(o.y+.5),Z*.42,'#ffe07a');star(X(o.x+.5),Y(o.y+.5)+(instant?0:1.5*sin(t*4+o.x)),Z*.2,sun)}
+    for(const o of stars)if(!dark||seen[o.y*W+o.x]){glow(X(o.x+.5),Y(o.y+.5),Z*.42,'#ffe07a');if(pics.length)pics[o.pic%pics.length](X(o.x+.5),Y(o.y+.5)+(instant?0:1.5*sin(t*4+o.x)),Z*.6,0,t);else star(X(o.x+.5),Y(o.y+.5)+(instant?0:1.5*sin(t*4+o.x)),Z*.2,sun)}
     if(!dark||seen[exit[1]*W+exit[0]]){const a=X(exit[0]+.5),b=Y(exit[1]+.5);glow(a,b,Z*.62,'#ffd23f');k.prop(a,b+(instant?0:2*sin(t*3)),Z*.74,0,t)}
+    // A wall is laid from short pieces painted for the memory.
+    const piece=k.part('plank'),wall=(x1,y1,x2,y2)=>{
+     const len=Math.hypot(x2-x1,y2-y1)+8,n=max(1,round(len/32));let made=!!piece
+     if(made)line(x1,y1,x2,y2,base,6)
+     for(let j=0;j<n&&made;j++){const u=(j+.5)/n;c.save();c.translate(mix(x1,x2,u),mix(y1,y2,u));if(x1===x2)c.rotate(PI/2);made=piece(0,0,len/n+2,13,false);c.restore()}
+     if(!made){line(x1,y1-(x1===x2?3:0),x2,y2+(x1===x2?3:0),base,9);line(x1,y1,x2,y2,hedge,5)}
+    }
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){
      const lit=!dark||seen[y*W+x]
-     if(x<W-1&&!open(x,y,0)&&(lit||seen[y*W+x+1])){line(X(x+1),Y(y)-3,X(x+1),Y(y+1)+3,base,9);line(X(x+1),Y(y)-1,X(x+1),Y(y+1)+1,hedge,5)}
-     if(y<H-1&&!open(x,y,2)&&(lit||seen[(y+1)*W+x])){line(X(x)-3,Y(y+1),X(x+1)+3,Y(y+1),base,9);line(X(x)-1,Y(y+1),X(x+1)+1,Y(y+1),hedge,5)}
+     if(x<W-1&&!open(x,y,0)&&(lit||seen[y*W+x+1]))wall(X(x+1),Y(y),X(x+1),Y(y+1))
+     if(y<H-1&&!open(x,y,2)&&(lit||seen[(y+1)*W+x]))wall(X(x),Y(y+1),X(x+1),Y(y+1))
     }
+    if(piece){wall(X(0),Y(0)-4,X(W),Y(0)-4);wall(X(0),Y(H)+4,X(W),Y(H)+4);wall(X(0)-4,Y(0),X(0)-4,Y(H));wall(X(W)+4,Y(0),X(W)+4,Y(H))}
+    tail.paint(t,(a,b)=>[X(a+.5),Y(b+.5)+Z*.12])
     const z=Z/74,tr0=trail[trail.length-1]||[cx-face,cy],fx=mix(X(tr0[0]+.5),X(px+.5),.45),fy=mix(Y(tr0[1]+.5),Y(py+.5),.45)
     c.save();c.globalAlpha=.92;pilot(fx,fy+Z*.34,z*.86,dir!==null?'run':'idle',face,true);c.restore()
     pilot(X(px+.5),Y(py+.5)+Z*.36,z,dir!==null?'run':s.joy>.6?'cheer':'idle',face)
@@ -2180,25 +2290,30 @@ arcadeBook.maze=k=>({id:'maze',waves:[20,21,22],goals:[500,1300,2600],
 arcadeBook.rally=k=>({id:'rally',waves:[20,21,22],goals:[800,2000,4200],hover:true,
  names:k.tr(['Warm up','It curves','Two at once'],['热身','会拐弯','两个一起']),
  tip:k.tr('Slide up and down to get in front of it. Keep the rally going!','上下滑动挡在它前面，别让它过去！'),
- goal:k.tr('Slide up and down, or use the arrow keys, to stand where it is coming. Every return is worth more than the last, and a miss starts the count again. Meet it in the middle of your reach for a clean hit. Meet it near the edge to send it back at an angle, through a star if you can. From the second wave it curves, and in the third there are two.',
-  '上下滑动或用方向键，站到它飞来的地方。每接住一次都比上一次更值钱，漏掉就从头数。用正中间接住最漂亮；用边上接，可以斜着打回去，最好穿过星星。第二关开始会拐弯，第三关有两个。'),
+ goal:k.tr('Slide up and down, or use the arrow keys, to stand where it is coming. Every return is worth more than the last, and a miss starts the count again. Meet it in the middle of your reach for a clean hit. Meet it near the edge to send it back at an angle, through what is out on the court if you can. From the second wave it curves, and in the third there are two.',
+  '上下滑动或用方向键，站到它飞来的地方。每接住一次都比上一次更值钱，漏掉就从头数。用正中间接住最漂亮；用边上接，可以斜着打回去，最好穿过场上的东西。第二关开始会拐弯，第三关有两个。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),L=78,R=522,T=80,B=336,REACH=38
   const own='ball balloon snowball frisbee shuttlecock'.split(' ').includes(k.item)
   let py=208,goal=208,fy=208,balls=[],rally=0,marks=[],swing=0,fswing=0
+  // What it is sent through is the memory's things, three on the court at a
+  // time, and each one won goes to the pile in a corner.
+  const pics=playPics(k),haul=haulOf(pics,[[32,356],[568,356]],{size:23,cols:3,most:9}),MARKS=pics.length?3:1
+  let turn=0
   const pace=()=>min(560,250+15*min(rally,18))*min(1.3,s.speed)
   function serve(hold){balls.push({x:R-24,y:fy,vx:0,vy:0,spin:0,hold,rot:0,trail:[]})}
-  function mark(){marks.push({x:250+s.rnd()*150,y:T+34+s.rnd()*(B-T-68),t:0})}
+  function mark(){let x,y,n=0;do{x=(MARKS>1?170:250)+s.rnd()*(MARKS>1?260:150);y=T+34+s.rnd()*(B-T-68)}while(n++<12&&marks.some(m=>Math.hypot(m.x-x,m.y-y)<64));marks.push({x,y,t:0,pic:turn++})}
   // Where a ball will cross the player's line, walls and curve included.
   function meet(b){let x=b.x,y=b.y,vx=b.vx,vy=b.vy,sp=b.spin;for(let n=0;n<400&&x>L+24;n++){vy+=sp/90;x+=vx/90;y+=vy/90;if(y<T+12){y=T+12;vy=abs(vy);sp*=-.5}if(y>B-12){y=B-12;vy=-abs(vy);sp*=-.5}}return y}
   return {
    tap(x,y){goal=y},move(x,y){goal=y},aim(x,y){goal=y},
    key(q){if(q==='ArrowUp')goal=max(T+20,goal-52);else if(q==='ArrowDown')goal=min(B-20,goal+52);else return false;return true},
-   wave(w){balls=[];marks=[];serve(.7);if(w>1)serve(2.6);mark()},
+   wave(w){balls=[];marks=[];serve(.7);if(w>1)serve(2.6);for(let j=0;j<MARKS;j++)mark()},
    step(dt){
     if(!dt)return
     py=cap(mix(py,goal,min(1,dt*15)),T+24,B-24);swing=max(0,swing-dt);fswing=max(0,fswing-dt)
     for(const m of marks)m.t+=dt
+    haul.step(dt)
     const coming=balls.filter(b=>b.vx>0).sort((a,b)=>b.x-a.x)[0];if(coming)fy=cap(mix(fy,coming.y,min(1,dt*12)),T+24,B-24)
     for(const b of balls.slice()){
      if(b.hold>0){b.hold-=dt;b.x=R-24;b.y=fy;if(b.hold<=0){b.vx=-pace();b.vy=(s.rnd()-.5)*200}continue}
@@ -2206,7 +2321,7 @@ arcadeBook.rally=k=>({id:'rally',waves:[20,21,22],goals:[800,2000,4200],hover:tr
      if(b.y<T+12){b.y=T+12;b.vy=abs(b.vy);b.spin*=-.5}
      if(b.y>B-12){b.y=B-12;b.vy=-abs(b.vy);b.spin*=-.5}
      if(b.vx>0){
-      for(const m of marks.slice())if(Math.hypot(b.x-m.x,b.y-m.y)<24){marks.splice(marks.indexOf(m),1);s.bonus(20+10*s.wave,m.x,m.y-16,s.tr('Through the star','穿过星星'));mark()}
+      for(const m of marks.slice())if(Math.hypot(b.x-m.x,b.y-m.y)<24){marks.splice(marks.indexOf(m),1);haul.take(m.pic,m.x,m.y);s.bonus(MARKS>1?10+5*s.wave:20+10*s.wave,m.x,m.y-16,MARKS>1?s.tr('Got it','拿到了'):s.tr('Through the star','穿过星星'));mark()}
       if(b.x>=R-24){const sp=pace();b.x=R-24;fy=b.y;b.vx=-sp;b.vy=(s.rnd()-.5)*sp*.85;b.spin=s.wave?(s.rnd()-.5)*(240+130*s.wave):0;fswing=.22}
      }else if(!b.gone&&b.x<=L+24){
       const off=b.y-py
@@ -2222,16 +2337,21 @@ arcadeBook.rally=k=>({id:'rally',waves:[20,21,22],goals:[800,2000,4200],hover:tr
    bot(){const b=balls.filter(b=>b.vx<0&&!b.gone).sort((a,z)=>(a.x-L)/-a.vx-(z.x-L)/-z.vx)[0];if(b)goal=meet(b)},
    paint(t){
     look.sky(t);look.crowd(t,T-6,s.joy,0,600,.7)
-    rect(L-52,T-8,R-L+104,B-T+16,base,14);rect(L-48,T-4,R-L+96,B-T+8,'#5fae6e',11);rect(L-18,T+4,R-L+36,B-T-8,'#6dbf7c',6)
-    for(let j=0;j<7;j++)rect(L-18+j*((R-L+36)/7),T+4,(R-L+36)/14,B-T-8,'#ffffff10')
+    // On a painted place the court is that place's own floor, marked out in chalk.
+    if(k.staged)rect(L-18,T+4,R-L+36,B-T-8,'#2a173826',6)
+    else{rect(L-52,T-8,R-L+104,B-T+16,base,14);rect(L-48,T-4,R-L+96,B-T+8,'#5fae6e',11);rect(L-18,T+4,R-L+36,B-T-8,'#6dbf7c',6)
+     for(let j=0;j<7;j++)rect(L-18+j*((R-L+36)/7),T+4,(R-L+36)/14,B-T-8,'#ffffff10')}
     line(L-18,T+4,R+18,T+4,milk,3);line(L-18,B-4,R+18,B-4,milk,3);line(L-18,T+4,L-18,B-4,milk,3);line(R+18,T+4,R+18,B-4,milk,3)
     for(let y=T+8;y<B-8;y+=18)rect(298,y,4,10,milk,2)
-    for(const m of marks){const u=min(1,m.t*3);glow(m.x,m.y,30*u,'#ffe07a');star(m.x,m.y,(13+(instant?0:1.5*sin(t*5)))*u,sun)}
+    for(const m of marks){const u=min(1,m.t*3);glow(m.x,m.y,30*u,'#ffe07a');if(pics.length)pics[m.pic%pics.length](m.x,m.y+(instant?0:2*sin(t*4+m.x)),36*u,.1*sin(t*3+m.y),t);else star(m.x,m.y,(13+(instant?0:1.5*sin(t*5)))*u,sun)}
+    haul.paint(t)
     // Your reach, and its middle.
     rect(L+18,py-REACH-8,10,2*REACH+16,base,5);rect(L+20,py-REACH-6,6,2*REACH+12,swing>0?sun:milk,3);rect(L+20,py-13,6,26,pool,3)
     pilot(L-4,py+30,1.08,swing>0||s.joy>.6?'cheer':'idle',1);pilot(R+6,fy+30,1.08,fswing>0?'cheer':'idle',-1,true)
     for(const b of balls){
      b.trail.forEach(([x,y],j)=>{c.save();c.globalAlpha=.08+j*.05;dot(x,y,4+j,'#ffffff');c.restore()})
+     c.save();c.translate(b.x,b.y);c.rotate(instant?0:b.rot);const made=k.part('ball')?.(0,0,30,30,false);c.restore()
+     if(made)continue
      if(own)k.prop(b.x,b.y,34,b.rot,t);else{dot(b.x,b.y,12,base);dot(b.x,b.y,9.6,'#f4ee6a');dot(b.x-3,b.y-3,3,'#ffffffcc')}
     }
     if(!own)k.prop(300,T-2,30,0,t)
@@ -2251,6 +2371,10 @@ arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=150,TOP=62,FLOOR=340
   let y=190,vy=0,gates=[],items=[],next=120,hurt=0,flap=0,gust=0,push=0,puffs=[]
+  // The memory's things float between the posts, one after another, and what
+  // is gathered streams out behind like the tail of a kite.
+  const pics=playPics(k),set=[k.prop,...pics],tail=trailOf(set,{size:24,gap:.13,most:9,drift:[-165,0]})
+  let turn=0
   const gap=()=>150-12*s.wave,BODY=-14,mid=g=>g.c+(s.wave?(16+13*s.wave)*sin(s.age*1.5+g.ph):0)
   function rise(){vy=-285;flap=.2;puffs.push({x:PX-6,y:y+16,t:0})}
   return {
@@ -2261,13 +2385,13 @@ arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
     const v=165*min(1.4,s.speed)
     hurt=max(0,hurt-dt);flap=max(0,flap-dt);push*=1-min(1,dt*2.5)
     if(s.wave>1&&(gust-=dt)<=0){gust=3+s.rnd()*2.5;push=(s.rnd()<.5?-1:1)*520;s.note(PX+60,push<0?TOP+40:FLOOR-40,push<0?s.tr('Updraft!','上升气流！'):s.tr('Downdraft!','下沉气流！'),milk)}
-    vy+=(880+push)*dt;y+=vy*dt
+    vy+=(880+push)*dt;y+=vy*dt;tail.follow(PX-30,y-6,dt)
     if(y<TOP+48){y=TOP+48;vy=max(vy,30)}
     if(y>FLOOR-22){y=FLOOR-22;vy=-250;if(!hurt){hurt=.9;s.slip(PX,y-26,s.tr('Too low!','太低了！'))}}
     if((next-=v*dt)<=0){
      next=238-10*s.wave
      const g={x:650,c:TOP+gap()/2+34+s.rnd()*(FLOOR-TOP-gap()-68),ph:s.rnd()*6,done:false};gates.push(g)
-     items.push({x:650+next/2,y:cap(g.c+(s.rnd()-.5)*150,TOP+34,FLOOR-34),got:false})
+     items.push({x:650+next/2,y:cap(g.c+(s.rnd()-.5)*150,TOP+34,FLOOR-34),got:false,pic:turn++%set.length})
     }
     for(const g of gates){
      g.x-=v*dt
@@ -2275,7 +2399,7 @@ arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
      if(!g.done&&!hurt&&abs(g.x-PX)<34&&abs(y+BODY-m)>gap()/2-30){g.done=true;hurt=1;vy=y+BODY<m?150:-230;s.slip(PX,y-26,s.tr('Bump!','撞到了！'))}
      else if(!g.done&&g.x<PX-36){g.done=true;const clean=abs(y+BODY-m)<gap()*.18;s.add(clean?18:12,PX+34,y-26,clean?s.tr('Clean!','漂亮！'):'')}
     }
-    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<28&&abs(o.y-y-BODY)<34){o.got=true;s.add(15,o.x,o.y-18,'')}}
+    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<28&&abs(o.y-y-BODY)<34){o.got=true;tail.add(o.pic);s.add(15,o.x,o.y-18,'')}}
     gates=gates.filter(g=>g.x>-40);items=items.filter(o=>!o.got&&o.x>-30)
     for(const p of puffs){p.t+=dt;p.x-=v*dt}puffs=puffs.filter(p=>p.t<.4)
    },
@@ -2287,14 +2411,18 @@ arcadeBook.glide=k=>({id:'glide',waves:[20,21,22],goals:[400,1000,2000],
     for(const g of gates){
      const m=mid(g),a=m-gap()/2,b=m+gap()/2
      for(const [y0,y1,up] of [[TOP-12,a,true],[b,FLOOR+4,false]]){
+      // A post is built from short painted pieces, stacked from the gap outwards.
+      const piece=k.part('post');let made=!!piece;if(made)rect(g.x-15,y0,30,y1-y0,base,6);for(let q=0;made&&q<8;q++){const yc=up?y1-22-44*q:y0+22+44*q;if(up?yc+22<TOP-12:yc-22>FLOOR+4)break;made=piece(g.x,yc,50,45,false)}
+      if(made)continue
       rect(g.x-22,y0,44,y1-y0,base,8);rect(g.x-18,y0+3,36,y1-y0-6,milk,6)
       for(let q=0;q<(y1-y0)/22;q+=2){const a2=max(y0+3,up?y1-3-22*(q+1):y0+3+22*q),b2=min(y1-3,up?y1-3-22*q:y0+3+22*(q+1));if(b2>a2)rect(g.x-18,a2,36,b2-a2,ruby,0)}
       rect(g.x-28,up?y1-14:y0,56,14,base,6);rect(g.x-25,up?y1-11:y0+3,50,8,sun,4)
      }
     }
-    rect(0,FLOOR,600,24,base);rect(0,FLOOR+3,600,20,'#7fc98a');for(let j=0;j<16;j++){const x=((j*40-s.age*165)%640+640)%640-20;rect(x,FLOOR+3,20,20,'#6dbb7a')}
-    for(const o of items){glow(o.x,o.y,26,'#ffe07a');k.prop(o.x,o.y+(instant?0:2*sin(t*4+o.x*.05)),30,0,t)}
+    if(k.staged)rect(0,FLOOR-4,600,28,grad(FLOOR-4,360,'#2a173800','#2a173866'));else{rect(0,FLOOR,600,24,base);rect(0,FLOOR+3,600,20,'#7fc98a');for(let j=0;j<16;j++){const x=((j*40-s.age*165)%640+640)%640-20;rect(x,FLOOR+3,20,20,'#6dbb7a')}}
+    for(const o of items){glow(o.x,o.y,26,'#ffe07a');set[o.pic](o.x,o.y+(instant?0:2*sin(t*4+o.x*.05)),32,0,t)}
     for(const p of puffs)dot(p.x,p.y+p.t*30,6*(1-p.t*2.2)+1,'#ffffffaa')
+    tail.paint(t)
     if(hurt&&!instant&&sin(t*40)>0)return
     const tilt=cap(vy/700,-.4,.5)
     line(PX,y-10,PX-2,y-26,base,2);oval(PX-2,y-38,13,15,base);oval(PX-2,y-38,10.8,12.8,ruby);oval(PX-5,y-43,3.4,4.4,'#ffffff88')
@@ -2317,7 +2445,9 @@ arcadeBook.snap=k=>({id:'snap',waves:[20,21,22],goals:[500,1400,3000],hover:true
   const cast=[['balloon','red'],['kite','blue'],['paperplane','white'],['cat','orange'],['dog','brown'],['frog','green']].filter(([a])=>a!==k.item).map(([a,b])=>charmProp(a,b)).filter(Boolean),extra=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
   let fx=300,fy=200,gx=300,gy=200,film=10,cool=0,flash=0,subs=[],album=[],down=false
   const hold=()=>.95-.12*s.wave,WIND=.3
-  function sub(star){const all=[...extra,...cast];return {star,draw:star?k.prop:all[floor(s.rnd()*all.length)]||k.prop,cx:130+s.rnd()*340,cy:140+s.rnd()*110,ax:60+s.rnd()*100,ay:26+s.rnd()*50,wx:(.6+s.rnd()*.7)*(s.rnd()<.5?-1:1),wy:.8+s.rnd()*.9,ph:s.rnd()*6,u:s.rnd()*9,wait:1+s.rnd()*2.6,pose:0,x:300,y:200}}
+  // With things painted for the memory, nothing else comes in front of the camera, and no two are the same.
+  const mine=k.cast?.props?.length?playPics(k):null
+  function sub(star){const all=mine||[...extra,...cast],free=mine?all.filter(d=>!subs.some(o=>o.draw===d)):all,from=free.length?free:all;return {star,draw:star?k.prop:from[floor(s.rnd()*from.length)]||k.prop,cx:130+s.rnd()*340,cy:140+s.rnd()*110,ax:60+s.rnd()*100,ay:26+s.rnd()*50,wx:(.6+s.rnd()*.7)*(s.rnd()<.5?-1:1),wy:.8+s.rnd()*.9,ph:s.rnd()*6,u:s.rnd()*9,wait:1+s.rnd()*2.6,pose:0,x:300,y:200}}
   const posing=o=>o.pose>0&&o.pose<=hold()
   function shoot(){
    if(cool>0||film<=0)return
@@ -2335,7 +2465,7 @@ arcadeBook.snap=k=>({id:'snap',waves:[20,21,22],goals:[500,1400,3000],hover:true
   return {
    tap(x,y){down=true;gx=fx=x;gy=fy=y},move(x,y){gx=x;gy=y},aim(x,y){gx=x;gy=y},up(){if(down){down=false;shoot()}},cancel(){down=false},
    key(q){const j=['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].indexOf(q);if(j>=0){gx=cap(gx+[40,-40,0,0][j],40,560);gy=cap(gy+[0,0,36,-36][j],90,310)}else if(q===' '||q==='Enter')shoot();else return false;return true},
-   wave(w){film=10+w;subs=[sub(true),sub(false),sub(false)];if(w)subs.push(sub(false));cool=.4},
+   wave(w){film=10+w;subs=[];for(let j=0;j<3+(w?1:0)+(mine?1:0);j++)subs.push(sub(!j));cool=.4},
    step(dt){
     if(!dt)return
     cool=max(0,cool-dt);flash=max(0,flash-dt);fx=mix(fx,cap(gx,30,570),min(1,dt*20));fy=mix(fy,cap(gy,80,320),min(1,dt*20))
@@ -2378,12 +2508,16 @@ arcadeBook.snap=k=>({id:'snap',waves:[20,21,22],goals:[500,1400,3000],hover:true
 // a constellation, a signature, icing on a cake, a sparkler in the dark.
 arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
  names:k.tr(['Join them up','Before it fades','One long line'],['连起来','趁它没暗','一笔画完']),
- tip:k.tr('Start on the glowing star and drag through each one in turn. Stay on the dotted line.','从发光的星星开始，按顺序一笔连过去，别离开虚线。'),
+ tip:playPics(k).length?k.tr('Start on the glowing one and drag through each thing in turn. Stay on the dotted line.','从发光的那一个开始，按顺序一笔连过去，别离开虚线。'):k.tr('Start on the glowing star and drag through each one in turn. Stay on the dotted line.','从发光的星星开始，按顺序一笔连过去，别离开虚线。'),
  goal:k.tr('Press on the glowing star and drag along the dotted line through each star in turn, all the way to '+k.name+'. Drifting off the line breaks it: start again from the last star you reached. A finished line scores a bonus, and a quick one scores more. From the second wave the line fades if you take too long. On a keyboard, steer with the arrows.',
   '按住发光的星星，沿虚线依次划过每颗星星，一直连到'+k.name+'。偏离虚线线就断了，要从上一颗连到的星星重新开始。连完有奖励，连得快奖励更多。第二关起太慢线会暗掉。用键盘时，用方向键来画。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k)
   let pts=[[200,200],[300,160],[400,200]],at=0,pen=null,drawing=false,t0=0,limit=0,done=[]
+  // The line runs from one of the memory's things to the next, and a
+  // finished line sends them all to the piles beside the two players.
+  const pics=playPics(k),haul=haulOf(pics,[[86,354],[514,354]],{size:24,cols:4,most:12})
+  let kinds=[],turn=0
   const wide=()=>30-5*s.wave
   // A line that crosses itself cannot be read at a glance.
   const side=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]),cross=(p,q,r,z)=>side(p,q,r)*side(p,q,z)<0&&side(r,z,p)*side(r,z,q)<0
@@ -2398,6 +2532,7 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
     }
     if(a.length>=min(n,4)){pts=a;if(a.length===n)break}
    }
+   kinds=pts.map(()=>turn++)
    at=0;pen=null;drawing=false;t0=s.age;limit=s.wave?pts.length*(1.3-.2*s.wave)+2.5:0
   }
   function follow(x,y){
@@ -2406,7 +2541,7 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
    const [ax,ay]=pts[at],[bx,by]=pts[at+1],dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,u=((x-ax)*dx+(y-ay)*dy)/L2,v=cap(u),off=Math.hypot(x-ax-dx*v,y-ay-dy*v),near=Math.hypot(x-bx,y-by)
    if(near<22||u>=1&&near<wide()+12){
     at++;s.add(6,bx,by-18,'')
-    if(at===pts.length-1){const quick=limit?max(0,limit-(s.age-t0)):0;s.bonus(25+10*s.wave+quick*6,bx,by-40,s.tr('Drawn!','画好了！'));done.push({pts,t:0});figure()}
+    if(at===pts.length-1){const quick=limit?max(0,limit-(s.age-t0)):0;s.bonus(25+10*s.wave+quick*6,bx,by-40,s.tr('Drawn!','画好了！'));done.push({pts,t:0});pts.slice(0,-1).forEach(([x,y],j)=>haul.take(kinds[j],x,y));figure()}
     return
    }
    if(off>wide()||u<-.25&&Math.hypot(x-ax,y-ay)>wide()){drawing=false;pen=null;s.slip(x,y-18,s.tr('Off the line','画歪了'))}
@@ -2419,7 +2554,7 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
    wave(){done=[];figure()},
    step(dt){
     if(!dt)return
-    for(const d of done)d.t+=dt;done=done.filter(d=>d.t<.7)
+    for(const d of done)d.t+=dt;done=done.filter(d=>d.t<.7);haul.step(dt)
     if(limit&&s.age-t0>limit){s.slip(300,110,s.tr('It faded!','暗掉了！'));figure()}
    },
    bot(dt){
@@ -2430,7 +2565,7 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
    },
    paint(t){
     look.sky(t)
-    c.save();c.globalAlpha=.62;rect(0,50,600,310,'#1b1440');c.restore()
+    c.save();c.globalAlpha=pics.length?.5:.62;rect(0,50,600,310,'#1b1440');c.restore()
     for(let j=0;j<34;j++){const x=(j*97)%600,y=60+(j*53)%280;dot(x,y,1+(j%3)*.5,(j+floor(t*2))%7?'#ffffff66':'#ffffffcc')}
     for(const d of done){c.save();c.globalAlpha=1-d.t/.7;for(let j=1;j<d.pts.length;j++)line(d.pts[j-1][0],d.pts[j-1][1],d.pts[j][0],d.pts[j][1],sun,6);c.restore()}
     const fade=limit?cap(1-(s.age-t0)/limit):1
@@ -2442,10 +2577,12 @@ arcadeBook.trace=k=>({id:'trace',waves:[20,21,22],goals:[500,1300,2800],
     if(pen&&drawing){line(pts[at][0],pts[at][1],pen[0],pen[1],base,8);line(pts[at][0],pts[at][1],pen[0],pen[1],pool,4.5);dot(pen[0],pen[1],7,base);dot(pen[0],pen[1],5,milk)}
     pts.forEach(([x,y],j)=>{
      if(j===pts.length-1){glow(x,y,30,'#ffe07a');k.prop(x,y+(instant?0:1.5*sin(t*3)),34,0,t);return}
+     if(pics.length){const pic=pics[kinds[j]%pics.length];if(j===at){glow(x,y,30+(instant?0:4*sin(t*6)),'#ffe58a');pic(x,y,33+(instant?0:2*sin(t*6)),0,t);star(x+15,y-15,6,sun)}else{if(j<at)glow(x,y,20,'#ffe07a');c.save();if(j>at)c.globalAlpha*=.82;pic(x,y,j<at?29:26,0,t);c.restore()}return}
      if(j===at){glow(x,y,26+(instant?0:4*sin(t*6)),'#ffe58a');star(x,y,13+(instant?0:1.5*sin(t*6)),sun)}
      else star(x,y,j<at?9:8,j<at?sun:milk)
     })
     if(limit){rect(240,330,120,12,base,6);rect(243,333,114*fade,6,fade<.3?ruby:pool,3)}
+    haul.paint(t)
     pilot(34,346,.95,s.joy>.5?'cheer':'idle',1);pilot(566,346,.95,s.joy>.3?'cheer':'idle',-1,true)
    }
   }
@@ -2461,6 +2598,10 @@ arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),RX=150,RY=124,SPEED=260,D=[[1,0],[-1,0],[0,1],[0,-1]],hue=[ruby,pool,'#62c48a',sun]
   let notes=[],next=1,down=null,moves=0,face=1,hit=0,miss=0
+  // Each arrow brings one of the memory's things along the track. A move
+  // danced right wins it, and it lands on the floor round the two of them.
+  const pics=playPics(k),set=[k.prop,...pics],haul=haulOf(pics.length?set:[],[[136,344],[464,344]],{size:27,cols:4,most:16})
+  let turn=0
   const gapT=()=>[.76,.62,.52][s.wave]/min(1.2,s.speed),way=(dx,dy)=>abs(dx)>abs(dy)?(dx>0?0:1):(dy>0?2:3)
   function judge(d){
    const n=notes.filter(n=>!n.done&&abs(n.t-s.age)<.24).sort((a,b)=>abs(a.t-s.age)-abs(b.t-s.age))[0]
@@ -2469,7 +2610,7 @@ arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
    if(n.d===4){miss=.25;s.slip(RX,RY-38,s.tr('Hold still!','别动！'));return}
    if(n.d!==d){miss=.25;s.slip(RX,RY-38,s.tr('Other way','方向反了'));return}
    const e=abs(n.t-s.age);hit=.2;moves++;if(d<2)face=d?-1:1
-   s.add(e<.08?12:8,RX,RY-38,e<.08?s.tr('Perfect','完美'):'')
+   s.add(e<.08?12:8,RX,RY-38,e<.08?s.tr('Perfect','完美'):'');haul.take(n.pic,RX,RY+40)
   }
   return {
    tap(x,y){down={x,y,used:false}},
@@ -2479,8 +2620,8 @@ arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
    wave(){notes=notes.filter(n=>n.done);next=s.age+1.1},
    step(dt){
     if(!dt)return
-    hit=max(0,hit-dt);miss=max(0,miss-dt)
-    while(next<s.age+2.3){notes.push({t:next,d:s.wave&&s.rnd()<.13?4:floor(s.rnd()*4),done:false});next+=gapT()*(s.rnd()<.2?2:1)}
+    hit=max(0,hit-dt);miss=max(0,miss-dt);haul.step(dt)
+    while(next<s.age+2.3){notes.push({t:next,d:s.wave&&s.rnd()<.13?4:floor(s.rnd()*4),done:false,pic:turn++%set.length});next+=gapT()*(s.rnd()<.2?2:1)}
     for(const n of notes)if(!n.done&&s.age-n.t>.24){n.done=true;if(n.d===4)s.add(6,RX,RY-38,s.tr('Held','稳住了'));else{miss=.25;s.slip(RX,RY-38,s.tr('Missed','错过了'))}}
     notes=notes.filter(n=>s.age-n.t<.6)
    },
@@ -2490,7 +2631,7 @@ arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
     // The floor, a light, and the two of them.
     oval(300,330,150,22,'#3a1d3a44');c.save();c.globalAlpha=.16+.1*s.joy;poly('#fff3c4',300,60,150,332,450,332);c.restore()
     const bob=instant?0:5*abs(sin(s.age*PI/gapT())),pose=['cheer','jump','cheer','idle'][moves%4]
-    k.prop(300,196+(instant?0:3*sin(t*3)),34,instant?0:.2*sin(t*2),t)
+    k.prop(300,196+(instant?0:3*sin(t*3)),34,instant?0:.2*sin(t*2),t);haul.paint(t)
     pilot(262,324-bob,1.62,hit>0?pose:s.joy>.5?'cheer':'idle',face);pilot(338,324-bob,1.62,hit>0?pose:s.joy>.3?'cheer':'idle',-face,true)
     // The track and its ring.
     c.save();c.globalAlpha=.82;rect(34,RY-31,532,62,base,31);c.restore()
@@ -2499,6 +2640,7 @@ arcadeBook.dance=k=>({id:'dance',waves:[20,21,22],goals:[450,1200,2600],
      const x=RX+(n.t-s.age)*SPEED;if(x>560||x<60)continue
      c.save();c.globalAlpha=n.done?.25:1
      dot(x,RY,21,base);dot(x,RY,18,n.d===4?milk:hue[n.d])
+     if(pics.length&&n.d!==4&&!n.done)set[n.pic](x,RY+44+(instant?0:2.5*sin(t*6+n.t*9)),30,.12*sin(t*4+n.t*5),t)
      if(n.d===4){rect(x-8,RY-1,16,11,base,4);for(let j=0;j<4;j++)rect(x-8+j*4.2,RY-11,3.4,12,base,1.6)}
      else{const [dx,dy]=D[n.d];poly(base,x+dx*12,RY+dy*12,x-dx*7-dy*10,RY-dy*7+dx*10,x-dx*7+dy*10,RY-dy*7-dx*10);poly(milk,x+dx*8,RY+dy*8,x-dx*4-dy*6,RY-dy*4+dx*6,x-dx*4+dy*6,RY-dy*4-dx*6)}
      c.restore()
@@ -2519,6 +2661,10 @@ arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),BY=268,L=140,R=460
   let x=300,vx=0,v=0,last=-1,since=9,rocks=[],items=[],nextRock=260,nextItem=110,run=0,oar=[0,0],hurt=0,bank=0
+  // The memory's things float down the river one after another, and what is
+  // picked up bobs along behind the boat.
+  const pics=playPics(k),set=[k.prop,...pics],tail=trailOf(set,{size:22,gap:.12,most:6,drift:[0,105]})
+  let turn=0
   function pull(side){
    if(since<.3){since=0;s.slip(x,BY-56,s.tr('Splash! Too quick','太急了，只溅起水花'));return}
    oar[side]=.26
@@ -2533,13 +2679,13 @@ arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
     if(!dt)return
     since+=dt;hurt=max(0,hurt-dt);bank=max(0,bank-dt);oar[0]=max(0,oar[0]-dt);oar[1]=max(0,oar[1]-dt)
     v*=1-min(1,dt*(.8+.12*s.wave));vx*=1-min(1,dt*3)
-    x+=vx*dt
+    x+=vx*dt;tail.follow(x,BY+44,dt)
     if(x<L+26||x>R-26){x=cap(x,L+26,R-26);if(!bank&&abs(vx)>40){bank=1;s.slip(x,BY-56,s.tr('The bank!','撞岸了！'))}vx=0}
     const f=v*min(1.3,s.speed)*dt;run+=f
     if((nextRock-=f)<=0){rocks.push({x:L+44+s.rnd()*(R-L-88),y:30,r:19+s.rnd()*9});nextRock=(240-45*s.wave)*(.8+s.rnd()*.5)}
-    if((nextItem-=f)<=0){items.push({x:L+50+s.rnd()*(R-L-100),y:30,got:false});nextItem=150+s.rnd()*90}
+    if((nextItem-=f)<=0){items.push({x:L+50+s.rnd()*(R-L-100),y:30,got:false,pic:turn++%set.length});nextItem=150+s.rnd()*90}
     for(const o of rocks){o.y+=f;if(!hurt&&abs(o.x-x)<o.r+17&&abs(o.y-BY)<o.r+24){hurt=1;v=0;vx=(x<o.x?-1:1)*130;s.slip(x,BY-56,s.tr('Bump!','撞到了！'))}}
-    for(const o of items){o.y+=f;if(!o.got&&abs(o.x-x)<32&&abs(o.y-BY)<32){o.got=true;s.add(15,o.x,o.y-20,'')}}
+    for(const o of items){o.y+=f;if(!o.got&&abs(o.x-x)<32&&abs(o.y-BY)<32){o.got=true;tail.add(o.pic);s.add(15,o.x,o.y-20,'')}}
     rocks=rocks.filter(o=>o.y<400);items=items.filter(o=>!o.got&&o.y<400)
    },
    bot(dt){
@@ -2554,7 +2700,8 @@ arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
     rect(L-8,56,R-L+16,304,base);rect(L-4,56,R-L+8,304,'#4aa3d8');rect(L+6,56,R-L-12,304,'#5cb8e6')
     for(let j=0;j<12;j++){const y=((j*37+run*1.15)%330+330)%330+50,x2=L+24+(j*71)%(R-L-60);rect(x2,y,26,3,'#ffffff55',2)}
     for(const o of rocks){oval(o.x,o.y+4,o.r+9,o.r*.7+6,'#ffffff66');oval(o.x,o.y,o.r+3,o.r*.8+3,base);oval(o.x,o.y,o.r,o.r*.8,'#8d8fa3');oval(o.x-o.r*.3,o.y-o.r*.3,o.r*.4,o.r*.25,'#b9bbcb')}
-    for(const o of items){oval(o.x,o.y+6,20,8,'#ffffff55');glow(o.x,o.y,26,'#ffe07a');k.prop(o.x,o.y+(instant?0:2*sin(t*4+o.x)),30,0,t)}
+    for(const o of items){oval(o.x,o.y+6,20,8,'#ffffff55');glow(o.x,o.y,26,'#ffe07a');set[o.pic](o.x,o.y+(instant?0:2*sin(t*4+o.x)),32,0,t)}
+    tail.paint(t)
     if(hurt&&!instant&&sin(t*40)>0)return
     // The boat, its two oars and the two of them.
     const lean=cap(vx/300,-.3,.3)
@@ -2574,12 +2721,17 @@ arcadeBook.row=k=>({id:'row',waves:[20,21,22],goals:[300,800,1500],
 // is looking, and stop before they look. Holding it in too long bursts.
 arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
  names:k.tr(['Shh…','A light sleeper','One eye open'],['嘘……','它睡得浅','睁一只眼']),
- tip:k.tr('Hold to laugh while the cat sleeps. Let go before it wakes!','猫睡着时按住偷笑，它醒之前赶紧松手！'),
+ tip:k.part('watcher')?k.tr('Hold to laugh while it sleeps. Let go before it wakes!','它睡着时按住偷笑，它醒之前赶紧松手！'):k.tr('Hold to laugh while the cat sleeps. Let go before it wakes!','猫睡着时按住偷笑，它醒之前赶紧松手！'),
  goal:k.tr('Hold anywhere to let the laugh out while the cat is asleep: the longer you keep it going, the more it scores. Let go when its ears go up, before its eyes open. Letting go at the last moment scores a bonus. If you hold it in too long the laugh bursts out by itself. From the second wave the cat sometimes only twitches. On a keyboard, press Space to start and again to stop.',
   '猫睡着时按住屏幕偷笑，笑得越久分越多。它耳朵竖起来就松手，要赶在它睁眼之前。最后一刻才松手有奖励。憋太久会自己笑出声。第二关起，猫有时只是动一下耳朵。用键盘时，按空格开始，再按一次停下。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),cat=charmProp('cat','orange')||k.prop,CX=456,CY=150
   let state='sleep',clock=2.4,fake=false,holding=false,tick=0,urge=0,burst=0,caught=0,ha=[],run=0
+  // The memory's things wait in a heap under the one who must not notice.
+  // Every laugh that gets away with it slips one more of them across to the
+  // two players, and what they got away with piles up beside them.
+  const pics=playPics(k),haul=haulOf(pics,[[40,342],[268,342]],{size:28,cols:3,most:12}),watch=k.part('watcher')
+  let turn=0
   const warn=()=>[.6,.48,.4][s.wave]/min(1.15,s.speed)
   function stop(late){if(!holding)return;holding=false;if(late&&state==='stir'&&!fake&&clock<.17&&run>.5)s.bonus(15+5*s.wave,150,170,s.tr('Close one!','好险！'));run=0}
   return {
@@ -2588,7 +2740,7 @@ arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
    wave(){state='sleep';clock=1.8+s.rnd();fake=false},
    step(dt){
     if(!dt)return
-    caught=max(0,caught-dt);for(const h of ha)h.t+=dt;ha=ha.filter(h=>h.t<.7)
+    haul.step(dt);caught=max(0,caught-dt);for(const h of ha)h.t+=dt;ha=ha.filter(h=>h.t<.7)
     if(burst>0){burst-=dt;if(burst<=0)holding=false}
     const loud=holding||burst>0
     if((clock-=dt)<=0){
@@ -2600,7 +2752,7 @@ arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
     if(loud&&state!=='awake'){
      run+=dt;urge=max(0,urge-dt*1.6)
      // Only a laugh let out on purpose scores. One that bursts out is just a risk.
-     if((tick+=dt)>=.34){tick=0;if(holding)s.add(4+min(6,floor(run)),150+s.rnd()*40-20,214,'');ha.push({x:110+s.rnd()*90,y:196,t:0})}
+     if((tick+=dt)>=.34){tick=0;if(holding){s.add(4+min(6,floor(run)),150+s.rnd()*40-20,214,'');haul.take(turn++,CX-96+16*(turn%4),296)}ha.push({x:110+s.rnd()*90,y:196,t:0})}
     }else{
      tick=0
      // Held in, it builds. Faster while the coast is clear and wasted.
@@ -2616,17 +2768,20 @@ arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
     look.sky(t);look.garland(t);look.ground(t,306);look.crowd(t,300,s.joy*.4,0,600)
     // The one who must not hear: asleep, ears up, or wide awake.
     const awake=state==='awake',stir=state==='stir'
-    rect(CX-70,CY+38,140,16,base,7);rect(CX-66,CY+41,132,9,'#b9744e',5);rect(CX-8,CY+52,16,254-CY,base,4);rect(CX-5,CY+52,10,254-CY,'#8c5a34',3)
+    if(!k.part('stand')?.(CX,(CY+44+306)/2,130,306-CY-44)){rect(CX-70,CY+38,140,16,base,7);rect(CX-66,CY+41,132,9,'#b9744e',5);rect(CX-8,CY+52,16,254-CY,base,4);rect(CX-5,CY+52,10,254-CY,'#8c5a34',3)}
     if(awake)glow(CX,CY,110,'#ff6a5a')
     const shake=stir&&!instant?3*sin(t*46):0
-    cat(CX+shake,CY-4,awake?104:92,awake?0:-.06,t)
-    if(!awake&&!stir)for(const d of [-1,1]){rect(CX+d*17-9,CY-16,18,13,'#f2a04a',4);line(CX+d*17-7,CY-8,CX+d*17+7,CY-8,base,3)}
+    const own=!!watch?.(CX+shake,CY-6,awake?112:100,awake?100:90)
+    if(!own)cat(CX+shake,CY-4,awake?104:92,awake?0:-.06,t)
+    if(!own&&!awake&&!stir)for(const d of [-1,1]){rect(CX+d*17-9,CY-16,18,13,'#f2a04a',4);line(CX+d*17-7,CY-8,CX+d*17+7,CY-8,base,3)}
     if(awake){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,ruby,7);fitInk('!',CX,CY-56,20,22,milk)}
     else if(stir){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,sun,7);fitInk('?',CX,CY-56,20,22,base)}
     else for(let j=0;j<3;j++){const u=instant?.5:(t*.5+j*.33)%1;c.save();c.globalAlpha=1-u;fitInk('z',CX+34+j*12+10*u,CY-44-30*u-j*8,16,13+j*3,milk);c.restore()}
     // The two of them, and what set them off.
     const loud=holding||burst>0,bob=loud&&!instant?4*abs(sin(t*18)):0
     k.prop(150,268+(instant?0:2*sin(t*3)),34,0,t)
+    if(pics.length){oval(CX-66,312,54,8,'#2a17383a');for(let j=5;j>=0;j--)pics[(turn+j)%pics.length](CX-104+j*16+(j%2)*4,300-(j%2)*11-(j===0&&loud&&!instant?6*abs(sin(t*18)):0),j?26:30,.15*(j-2.5),t)}
+    haul.paint(t)
     pilot(108,318-bob,1.62,loud?'cheer':'idle',1);pilot(196,318-(loud&&!instant?4*abs(sin(t*18+1)):0),1.62,loud?'cheer':'idle',-1,true)
     for(const h of ha){c.save();c.globalAlpha=1-h.t/.7;fitInk(s.tr('ha','哈'),h.x,h.y-40*h.t,30,15,sun);c.restore()}
     // How badly it wants out.
@@ -2648,15 +2803,19 @@ arcadeBook.pour=k=>({id:'pour',waves:[20,21,22],goals:[400,1100,2200],
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),GX=300,FLOOR=300,TOP=104
   const drink={red:'#e2574c',brown:'#a9683f',yellow:'#f2c14e',green:'#7fc98a',blue:'#6db3f2',pink:'#f2a7c3',purple:'#b48ae0',white:'#f1e6cf',orange:'#f29a4c'}[k.color]||'#f29a4c'
   let g=null,holding=false,drip=0,served=[],gone=[]
+  // Each glass comes with one of the memory's things beside it. A good pour
+  // serves them both, and what was served stands along the counter.
+  const pics=playPics(k),haul=haulOf(pics,[[172,FLOOR+3],[250,FLOOR+3]],{size:28,cols:3,most:9})
+  let turn=0
   const rate=()=>(.6+.09*s.wave)*58/g.w*min(1.25,s.speed),over=()=>g&&abs(g.x-GX)<g.w/2+6
-  function glass(){const w=s.wave?[46,58,74][floor(s.rnd()*3)]:58;g={w,h:112,line:.42+s.rnd()*.46,level:0,poured:false,done:false,x:s.wave>1?GX-w/2-44:GX,slide:s.wave>1,in:0}}
+  function glass(){const w=s.wave?[46,58,74][floor(s.rnd()*3)]:58;g={w,h:112,line:.42+s.rnd()*.46,level:0,poured:false,done:false,x:s.wave>1?GX-w/2-44:GX,slide:s.wave>1,in:0,pic:turn++}}
   function judge(spilt){
    const e=g.level-g.line,x=g.x,y=FLOOR-g.h-22
    if(spilt)s.slip(x,y,s.tr('Over the top!','溢出来了！'))
    else if(abs(e)<.035)s.add(20,x,y,s.tr('On the line!','正好！'))
    else if(abs(e)<.09)s.add(10,x,y,e>0?s.tr('A drop over','多了一点'):s.tr('A drop under','少了一点'))
    else s.slip(x,y,e>0?s.tr('Too much','太多了'):s.tr('Too little','太少了'))
-   g.done=true;holding=false;drip=0;gone.push({...g,t:0,good:!spilt&&abs(e)<.09});if(!spilt&&abs(e)<.09){served.push(g.level);if(served.length>7)served.shift()}glass()
+   g.done=true;holding=false;drip=0;gone.push({...g,t:0,good:!spilt&&abs(e)<.09});if(!spilt&&abs(e)<.09){haul.take(g.pic,g.x-g.w/2-30,FLOOR-18);served.push(g.level);if(served.length>7)served.shift()}glass()
   }
   glass()
   return {
@@ -2665,7 +2824,7 @@ arcadeBook.pour=k=>({id:'pour',waves:[20,21,22],goals:[400,1100,2200],
    wave(){holding=false;drip=0;glass()},
    step(dt){
     if(!dt)return
-    for(const o of gone)o.t+=dt;gone=gone.filter(o=>o.t<.5)
+    for(const o of gone)o.t+=dt;gone=gone.filter(o=>o.t<.5);haul.step(dt)
     g.in=min(1,g.in+dt*4)
     if(g.slide){g.x+=34*min(1.2,s.speed)*dt;if(g.x>GX+g.w/2+10&&!holding&&drip<=0){if(g.poured)judge(false);else{s.slip(GX,FLOOR-g.h-22,s.tr('It went by','错过了'));glass()}return}}
     if(holding)drip=.12;else drip=max(0,drip-dt)
@@ -2695,8 +2854,9 @@ arcadeBook.pour=k=>({id:'pour',waves:[20,21,22],goals:[400,1100,2200],
      rect(x-w/2-1,top+6,5,h-18,'#ffffff66',2)
      c.restore()
     }
+    haul.paint(t)
     for(const o of gone){const u=o.t/.5;cup({...o,x:o.x+(o.good?150:0)*smooth(u)},1-u)}
-    if(g){if(flowing){const lv=FLOOR-4-(g.h-8)*cap(g.level,0,1.03);rect(GX-4,TOP+4,8,lv-TOP-4,drink,3);rect(GX-1.5,TOP+4,3,lv-TOP-4,'#ffffff55',1)}c.save();c.globalAlpha=g.in;cup(g,g.in);c.restore()}
+    if(g){if(flowing){const lv=FLOOR-4-(g.h-8)*cap(g.level,0,1.03);rect(GX-4,TOP+4,8,lv-TOP-4,drink,3);rect(GX-1.5,TOP+4,3,lv-TOP-4,'#ffffff55',1)}c.save();c.globalAlpha=g.in;cup(g,g.in);if(pics.length)pics[g.pic%pics.length](g.x-g.w/2-30,FLOOR-18+(instant?0:1.5*sin(t*4)),36,0,t);c.restore()}
     served.forEach((lv,j)=>{const x=392+j*16;poly(base,x-7,FLOOR-30,x+7,FLOOR-30,x+5,FLOOR-2,x-5,FLOOR-2);poly(drink,x-5.5,FLOOR-4-22*lv,x+5.5,FLOOR-4-22*lv,x+4,FLOOR-4,x-4,FLOOR-4)})
     look.front(t,true)
    }
@@ -2707,12 +2867,15 @@ arcadeBook.pour=k=>({id:'pour',waves:[20,21,22],goals:[400,1100,2200],
 // One of them shows, the other repeats, and every time it is right it grows.
 arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
  names:k.tr(['Watch, then repeat','A little longer','Quicker now'],['先看，再照做','再长一点','加快了']),
- tip:k.tr('Watch the four lights, then tap them in the same order.','先看四个灯怎么亮，再按同样的顺序点。'),
+ tip:playPics(k).length?k.tr('Watch the four things light up, then tap them in the same order.','先看这四样东西怎么亮，再按同样的顺序点。'):k.tr('Watch the four lights, then tap them in the same order.','先看四个灯怎么亮，再按同样的顺序点。'),
  goal:k.tr('Watch the four pads light up one after another. When it says your turn, tap them in the same order, or press 1 to 4. Each one right scores, a whole run right scores a bonus and makes the next one longer. A wrong tap costs your combo and the run is shown again. Each wave shows it faster.',
   '先看四个灯一个接一个亮起来。轮到你时，按同样的顺序点它们，或者按 1 到 4。点对一个得分，整串都对有奖励，下一串会更长。点错会断连击，再给你看一遍。每一关都放得更快。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),P=[[228,158],[372,158],[228,262],[372,262]],hue=[ruby,pool,sun,'#62c48a'],R=46
   const flower=charmProp('flower','pink')
+  // The four pads are the memory's own things. A run tapped back right sends
+  // each of its things to the piles beside the two of them.
+  const pics=playPics(k),set=pics.length?[k.prop,...pics]:null,haul=haulOf(set||[],[[38,342],[562,342]],{size:28})
   let seq=[],phase='show',show=0,wait=.6,at=0,lit=-1,litT=0,len=2,w=0
   const beat=()=>[.56,.47,.39][s.wave]/min(1.2,s.speed)
   function fresh(){seq=[];for(let j=0;j<len;j++){let n=floor(s.rnd()*4);if(j>1&&n===seq[j-1]&&n===seq[j-2])n=(n+1)%4;seq.push(n)}replay(.6)}
@@ -2722,7 +2885,7 @@ arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
    const [x,y]=P[j];lit=j;litT=.2
    if(j!==seq[at]){s.slip(x,y-56,s.tr('Not that one','不是这个'));replay(.7);return}
    at++;s.add(5+at,x,y-56,'')
-   if(at===seq.length){s.bonus(8*seq.length,300,104,s.tr('That’s it!','就是这样！'));len=min(9,len+1);fresh()}
+   if(at===seq.length){if(set)seq.forEach(n=>haul.take(n%set.length,P[n][0],P[n][1]));s.bonus(8*seq.length,300,104,s.tr('That’s it!','就是这样！'));len=min(9,len+1);fresh()}
   }
   return {
    tap(x,y){const j=P.map(([a,b],j)=>[Math.hypot(x-a,y-b),j]).sort((a,b)=>a[0]-b[0])[0];if(j[0]<R+12)press(j[1])},
@@ -2730,6 +2893,7 @@ arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
    wave(wv){len=max(len,2+wv);fresh()},
    step(dt){
     if(!dt)return
+    haul.step(dt)
     litT=max(0,litT-dt);if(litT<=0&&phase==='input')lit=-1
     if(phase!=='show')return
     if((wait-=dt)>0)return
@@ -2745,13 +2909,14 @@ arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
      if(on)glow(x,y,R+26,hue[j])
      dot(x,y,R,base);dot(x,y,R-4,on?hue[j]:hue[j]+'66');dot(x-R*.3,y-R*.3,R*.22,'#ffffff'+(on?'aa':'33'))
      c.save();c.globalAlpha=on?1:.75
-     if(j===0)k.prop(x,y,40,0,t);else if(j===1)heart(x,y,17,milk);else if(j===2)star(x,y,19,milk);else if(flower)flower(x,y,40,0,t);else dot(x,y,13,milk)
+     if(set)set[j%set.length](x,y,48,0,t);else if(j===0)k.prop(x,y,40,0,t);else if(j===1)heart(x,y,17,milk);else if(j===2)star(x,y,19,milk);else if(flower)flower(x,y,40,0,t);else dot(x,y,13,milk)
      c.restore()
      dot(x+R-9,y+R-9,10,base);fitInk(j+1,x+R-9,y+R-8,12,13,milk)
     })
     const say=phase==='show'?s.tr('Watch…','看好……'):s.tr('Your turn','轮到你了')
     rect(232,66,136,26,base,11);rect(235,69,130,20,phase==='show'?'#ef7d3f':pool,9);fitInk(say,300,80,118,14,milk)
-    for(let j=0;j<seq.length;j++)dot(300+(j-(seq.length-1)/2)*14,338,5,phase==='input'&&j<at?sun:'#ffffff55')
+    for(let j=0;j<seq.length;j++){const x=300+(j-(seq.length-1)/2)*(set?19:14),done=phase==='input'&&j<at;if(set&&done)set[seq[j]%set.length](x,340,19,0,t);else dot(x,338,5,done?sun:'#ffffff55')}
+    haul.paint(t)
     look.front(t,true)
    }
   }
@@ -2768,6 +2933,11 @@ arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=150,FLOOR=304
   let h=0,vy=0,jumps=0,things=[],items=[],next=260,hurt=0,trail=[],dust=[]
+  // The memory's things wait along the path, one after another, and what is
+  // gathered runs along behind the two of them. What they jump is painted
+  // for the memory, and the thing that got in the way lies where the water was.
+  const pics=playPics(k),set=[k.prop,...pics],tail=trailOf(set,{size:24,gap:.1,most:8,drift:[-230,0]}),pest=k.cast?.bother
+  let turn=0
   const speed=()=>(205+24*s.wave)*min(1.3,s.speed)
   function jump(){
    if(jumps>1)return
@@ -2783,12 +2953,13 @@ arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
     hurt=max(0,hurt-dt)
     if(h>0||vy>0){vy-=1500*dt;h+=vy*dt;if(h<=0){h=0;vy=0;jumps=0}}
     trail.push(h);if(trail.length>9)trail.shift()
+    tail.follow(PX-62,FLOOR-17-(trail[0]||0),dt)
     if((next-=v*dt)<=0){
      const r=s.rnd(),kind=s.wave>0&&r<.24?'sign':s.wave>1&&r<.5?'pair':r<.7?'hurdle':'water'
      const w={hurdle:16,water:104,sign:24,pair:86}[kind]
      things.push({kind,x:660+w/2,w,done:false})
      next=w+215-12*s.wave+s.rnd()*110
-     if(s.rnd()<.7)items.push({x:660+w+next*.5,up:s.rnd()<.5?58:6,got:false})
+     if(s.rnd()<.7)items.push({x:660+w+next*.5,up:s.rnd()<.5?58:6,got:false,pic:turn++%set.length})
     }
     for(const o of things){
      o.x-=v*dt
@@ -2796,12 +2967,12 @@ arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
      if(!o.done){
       if(o.kind==='hurdle'&&abs(d)<o.w/2+9&&h<26)trip(o,s.tr('Tripped!','绊倒了！'))
       else if(o.kind==='pair'&&(abs(d-35)<17||abs(d+35)<17)&&h<26)trip(o,s.tr('Tripped!','绊倒了！'))
-      else if(o.kind==='water'&&abs(d)<o.w/2-10&&h<=0)trip(o,s.tr('Splash!','踩水了！'))
+      else if(o.kind==='water'&&abs(d)<o.w/2-10&&h<=0)trip(o,pest?s.tr('Oops!','哎呀！'):s.tr('Splash!','踩水了！'))
       else if(o.kind==='sign'&&abs(d)<o.w/2+9&&h>12)trip(o,s.tr('Mind your head!','小心头！'))
       else if(d<-o.w/2-14){o.done=true;s.add(o.kind==='hurdle'?10:14,PX+30,FLOOR-h-62,o.kind==='sign'?s.tr('Under!','钻过去！'):'')}
      }
     }
-    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<24&&abs(o.up-h)<34){o.got=true;s.add(12,o.x,FLOOR-o.up-40,'')}}
+    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<24&&abs(o.up-h)<34){o.got=true;tail.add(o.pic);s.add(12,o.x,FLOOR-o.up-40,'')}}
     things=things.filter(o=>o.x>-80);items=items.filter(o=>!o.got&&o.x>-30)
     for(const q of dust){q.t+=dt;q.x-=v*dt}dust=dust.filter(q=>q.t<.35)
    },
@@ -2815,19 +2986,24 @@ arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
    },
    paint(t){
     look.sky(t);look.garland(t);look.crowd(t,FLOOR-8,s.joy,0,600)
-    rect(0,FLOOR,600,56,base);rect(0,FLOOR+4,600,52,'#d8a26f');rect(0,FLOOR+4,600,5,'#eec394')
-    for(let j=0;j<10;j++){const x=((j*70-s.age*speed())%700+700)%700-50;rect(x,FLOOR+26,34,5,'#c48e5c',2)}
+    // On a painted place the path is that place's own floor, with marks that run past.
+    if(k.staged)rect(0,FLOOR-4,600,60,grad(FLOOR-4,360,'#2a173800','#2a173855'));else{rect(0,FLOOR,600,56,base);rect(0,FLOOR+4,600,52,'#d8a26f');rect(0,FLOOR+4,600,5,'#eec394')}
+    for(let j=0;j<10;j++){const x=((j*70-s.age*speed())%700+700)%700-50;rect(x,FLOOR+26,34,5,k.staged?'#2a173840':'#c48e5c',2)}
     for(const o of things){
      const x=o.x
-     if(o.kind==='water'){oval(x,FLOOR+9,o.w/2,8,base);oval(x,FLOOR+9,o.w/2-3,5.5,pool);oval(x-o.w*.18,FLOOR+7,o.w*.14,1.8,'#ffffff88')}
+     if(o.kind==='water'&&pest){oval(x,FLOOR+9,o.w/2,7,'#2a173840');for(const dx of [-32,0,32])pest.draw(x+dx,FLOOR-6-(dx?0:5),38,dx*.004,t)}
+     else if(o.kind==='water'){oval(x,FLOOR+9,o.w/2,8,base);oval(x,FLOOR+9,o.w/2-3,5.5,pool);oval(x-o.w*.18,FLOOR+7,o.w*.14,1.8,'#ffffff88')}
      else if(o.kind==='sign'){
       rect(x-5,56,10,FLOOR-56-58,base,3);rect(x-2.5,56,5,FLOOR-56-60,'#c9ccd8',2)
+      if(k.part('hang')?.(x,FLOOR-80,72,52,false))continue
       rect(x-34,FLOOR-98,68,44,base,8);rect(x-30,FLOOR-94,60,36,sun,6);poly(base,x-12,FLOOR-84,x+12,FLOOR-84,x,FLOOR-66)
      }else for(const dx of o.kind==='pair'?[-35,35]:[0]){
+      if(k.part('hurdle')?.(x+dx,FLOOR-18,34,40))continue
       rect(x+dx-9,FLOOR-34,4,36,base,1);rect(x+dx+5,FLOOR-34,4,36,base,1);rect(x+dx-12,FLOOR-38,24,12,base,3);rect(x+dx-9,FLOOR-35,18,6,milk,2);rect(x+dx-9,FLOOR-35,6,6,ruby,0);rect(x+dx+3,FLOOR-35,6,6,ruby,0)
      }
     }
-    for(const o of items){glow(o.x,FLOOR-o.up-22,24,'#ffe07a');k.prop(o.x,FLOOR-o.up-22+(instant?0:2*sin(t*4+o.x*.05)),30,0,t)}
+    for(const o of items){glow(o.x,FLOOR-o.up-22,24,'#ffe07a');set[o.pic](o.x,FLOOR-o.up-22+(instant?0:2*sin(t*4+o.x*.05)),32,0,t)}
+    tail.paint(t)
     for(const q of dust)dot(q.x,q.y-2,5*(1-q.t*2.4)+1,'#ffffffaa')
     const blink=hurt&&!instant&&sin(t*40)>0
     oval(PX-50,FLOOR+6,16,4,'#00000022');oval(PX,FLOOR+6,18,4.5,'#00000022')
@@ -2849,9 +3025,14 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[300,750,1200],hover
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),FLOOR=304,HY=FLOOR-78,K1=30,K2=11
   let hx=300,vx=0,tx=300,a=0,w=0,n=3,item=null,wait=1.2,safe=0,gust=4,blow=0,fallen=[],glide=300
+  // The pile is built from the memory's things, a different one each toss.
+  // The next few wait in a heap by the one who tosses them, and when the pile
+  // is as tall as it gets, the bottom piece is set down at the other side.
+  const pics=playPics(k),set=[k.prop,...pics],haul=haulOf(set,[[52,FLOOR+40]],{size:25,cols:4,most:16})
+  let kinds=[0,0,0],next=pics.length?1:0
   const L=()=>18+15*n,stiff=()=>40/(1+.25*n),pull=()=>.0133+(n-3)*.003,top=()=>[hx+L()*sin(a),HY-L()*cos(a)],LO=60,HI=520,FROM=[566,FLOOR-52]
   // The other one tosses the next piece to a marked spot. Be under it when it lands.
-  function drop(){const [x]=top(),T=(1.9-.12*s.wave)/min(1.15,s.speed);let to=x+(s.rnd()<.5?-1:1)*(45+s.rnd()*(70+15*s.wave))/(1+.12*(n-3));if(to<130||to>450)to=2*x-to;item={x:cap(to,130,450),t:T,T,y:HY-L()-4}}
+  function drop(){const [x]=top(),T=(1.9-.12*s.wave)/min(1.15,s.speed);let to=x+(s.rnd()<.5?-1:1)*(45+s.rnd()*(70+15*s.wave))/(1+.12*(n-3));if(to<130||to>450)to=2*x-to;item={x:cap(to,130,450),t:T,T,y:HY-L()-4,pic:next};next=pics.length?(next+1)%set.length:0}
   const flight=()=>{const q=1-item.t/item.T;return [FROM[0]+(item.x-FROM[0])*q,FROM[1]+(item.y-FROM[1])*q-110*4*q*(1-q)]}
   return {
    tap(x){tx=cap(x,LO,HI)},move(x){tx=cap(x,LO,HI)},
@@ -2859,6 +3040,7 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[300,750,1200],hover
    wave(){gust=3+s.rnd()*2;wait=min(wait,.6)},
    step(dt){
     if(!dt)return
+    haul.step(dt)
     for(const f of fallen){f.t+=dt;f.x+=f.vx*dt;f.vy+=900*dt;f.y+=f.vy*dt}fallen=fallen.filter(f=>f.t<.9)
     const ax=(tx-hx)*K1-vx*K2
     vx+=ax*dt;hx+=vx*dt;if(hx<LO||hx>HI){hx=cap(hx,LO,HI);vx=0}
@@ -2866,14 +3048,14 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[300,750,1200],hover
     if(s.wave>0&&(gust-=dt)<=0){gust=3.4+s.rnd()*2.6-.5*s.wave;blow=(s.rnd()<.5?-1:1)*(2.2+.6*s.wave);s.note(300,96,s.tr('Wind!','起风了！'),milk)}
     w+=(-stiff()*a-2.2*w-ax*pull()+blow)*dt;a+=w*dt
     if(abs(a)>.6){
-     const lost=n-max(2,Math.ceil(n/2));for(let j=0;j<lost;j++)fallen.push({x:hx+L()*sin(a)*(1-j/n),y:HY-L()*cos(a)*(1-j/n),vx:(a>0?1:-1)*(90+40*j),vy:-60,t:0})
+     const lost=n-max(2,Math.ceil(n/2));for(let j=0;j<lost;j++)fallen.push({x:hx+L()*sin(a)*(1-j/n),y:HY-L()*cos(a)*(1-j/n),vx:(a>0?1:-1)*(90+40*j),vy:-60,t:0,pic:kinds.pop()})
      n-=lost;if(!safe)s.slip(hx,HY-L()-20,s.tr('It toppled!','倒了！'));a=0;w=0;safe=1
     }
     if(item){
      if((item.t-=dt)<=0){
       const [x,y]=top()
-      if(abs(item.x-x)<30){const dead=abs(item.x-x)<9;n=min(6+s.wave,n+1);s.add(8+3*n+(dead?6:0),x,y-30,dead?s.tr('Dead centre!','正中间！'):n>5?s.tr('So tall!','好高！'):'')}
-      else{s.note(item.x,item.y-24,s.tr('Missed','没接到'));fallen.push({x:item.x,y:item.y,vx:0,vy:40,t:0})}
+      if(abs(item.x-x)<30){const dead=abs(item.x-x)<9;n=min(6+s.wave,n+1);kinds.push(item.pic);while(kinds.length>n)haul.take(kinds.shift(),hx,HY-12,0);s.add(8+3*n+(dead?6:0),x,y-30,dead?s.tr('Dead centre!','正中间！'):n>5?s.tr('So tall!','好高！'):'')}
+      else{s.note(item.x,item.y-24,s.tr('Missed','没接到'));fallen.push({x:item.x,y:item.y,vx:0,vy:40,t:0,pic:item.pic})}
       item=null;wait=.3
      }
     }else if((wait-=dt)<=0)drop()
@@ -2887,14 +3069,16 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[300,750,1200],hover
     look.sky(t);look.garland(t);look.ground(t,FLOOR);look.crowd(t,FLOOR-6,s.joy,0,600)
     if(abs(blow)>.2&&!instant)for(let j=0;j<7;j++){const y=90+(j*37)%170,x=(j*83+t*260*(blow>0?1:-1)+6000)%600;line(x,y,x+(blow>0?26:-26),y,'#ffffff77',2.5)}
     pilot(FROM[0],FLOOR+18,1.4,item&&item.t>item.T-.3?'heave':item?'idle':'cheer',-1,true)
-    if(item){const [ix,iy]=flight(),q=item.t/item.T;for(let j=0;j<10;j++){const an=j/10*PI*2;dot(item.x+(13+16*q)*cos(an),item.y+(5+6*q)*sin(an),2.2,j%2?milk:sun)}line(item.x,item.y+8,item.x,FLOOR+12,'#ffffff33',2);glow(ix,iy,22,'#ffe07a');k.prop(ix,iy,28,0,t)}
+    if(item){const [ix,iy]=flight(),q=item.t/item.T;for(let j=0;j<10;j++){const an=j/10*PI*2;dot(item.x+(13+16*q)*cos(an),item.y+(5+6*q)*sin(an),2.2,j%2?milk:sun)}line(item.x,item.y+8,item.x,FLOOR+12,'#ffffff33',2);glow(ix,iy,22,'#ffe07a');set[item.pic](ix,iy,30,0,t)}
     oval(hx,FLOOR+20,20,5,'#00000022');pilot(hx,FLOOR+18,1.45,'heave',vx<0?-1:1)
-    rect(hx-34,HY-2,68,9,base,4);rect(hx-31,HY,62,5,'#e1e4ee',2)
+    if(!k.part('plate')?.(hx,HY+4,78,22,false)){rect(hx-34,HY-2,68,9,base,4);rect(hx-31,HY,62,5,'#e1e4ee',2)}
     c.save();c.translate(hx,HY);c.rotate(a)
-    for(let j=0;j<n;j++){const y=-12-15*j,dx=(j%2?3:-3);k.prop(dx,y,26,0,0)}
+    for(let j=0;j<n;j++){const y=-12-15*j,dx=(j%2?3:-3);set[kinds[j]||0](dx,y,27,0,0)}
     c.restore()
-    for(const f of fallen)k.prop(f.x,f.y,24,f.t*6,0)
+    for(const f of fallen)set[f.pic||0](f.x,f.y,25,f.t*6,0)
     const [x,y]=top();if(abs(a)>.36&&!instant&&sin(t*24)>0){dot(x,y-16,5,ruby)}
+    haul.paint(t)
+    if(pics.length)for(let j=3;j>=0;j--)set[(next+j)%set.length](530+j*15,FLOOR+44-(j%2)*9,j?21:25,.2*(j-1.5),t)
     look.front(t,true)
    }
   }
@@ -2911,6 +3095,11 @@ arcadeBook.dive=k=>({id:'dive',waves:[20,21,22],goals:[300,650,1000],
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=170,TOP=132,BED=326,DEEP=BED-TOP-22
   let d=0,vy=0,down=false,air=1,gasp=0,hurt=0,things=[],jellies=[],next=120,bubbles=[]
+  // What lies under the water is the memory's things. They follow the diver,
+  // and at the surface they go up into the boat, which fills through the run.
+  // The thing that got in the way drifts where the jellyfish were.
+  const pics=playPics(k),set=[k.prop,...pics],tail=trailOf(set,{size:22,gap:.12,most:8,drift:[-120,0]}),haul=haulOf(set,[[143,TOP-10]],{size:18,cols:3,most:9}),pest=k.cast?.bother
+  let turn=0,hand=0
   const speed=()=>(112+14*s.wave)*min(1.3,s.speed),lasts=()=>6.6-.7*s.wave
   return {
    tap(){down=true},up(){down=false},cancel(){down=false},
@@ -2923,15 +3112,17 @@ arcadeBook.dive=k=>({id:'dive',waves:[20,21,22],goals:[300,650,1000],
     const dive=down&&!gasp
     vy=cap(vy+(dive?520:-430)*dt,-150,165);d=cap(d+vy*dt,0,DEEP);if(d<=0||d>=DEEP)vy=0
     if(d>12){air-=dt/lasts();if(!instant&&s.rnd()<dt*5)bubbles.push({x:PX+14,y:TOP+d-8,t:0})}else air=min(1,air+dt*1.6)
+    tail.follow(PX-22,TOP+d,dt);haul.step(dt)
+    if(d<=12&&tail.count()&&(hand-=dt)<=0){hand=.13;haul.take(tail.drop(),PX,TOP+d,0)}
     if(air<=0&&!gasp){air=.02;gasp=1.3;s.slip(PX,TOP+d-30,s.tr('Out of breath!','没气了！'))}
     if((next-=v*dt)<=0){
      next=120+s.rnd()*90
      const deep=s.rnd()<.3+.1*s.wave
-     things.push({x:640,d:deep?DEEP-6-s.rnd()*18:44+s.rnd()*(DEEP-90),deep,got:false})
+     things.push({x:640,d:deep?DEEP-6-s.rnd()*18:44+s.rnd()*(DEEP-90),deep,got:false,pic:deep||!pics.length?0:1+turn++%pics.length})
      if(s.wave>0&&s.rnd()<.2+.1*s.wave)jellies.push({x:640+next/2,d:60+s.rnd()*(DEEP-100),ph:s.rnd()*6,hit:false})
     }
-    for(const o of things){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<26&&abs(o.d-d)<26){o.got=true;s.add(o.deep?24:6+round(o.d/20),o.x,TOP+o.d-22,o.deep?s.tr('Deep one!','好深！'):'')}}
-    for(const j of jellies){j.x-=v*.8*dt;const jd=j.d+26*sin(s.age*1.3+j.ph);if(!j.hit&&!hurt&&abs(j.x-PX)<24&&abs(jd-d)<26){j.hit=true;hurt=.9;air=max(.05,air-.2);s.slip(PX,TOP+d-30,s.tr('Stung!','被蜇了！'))}}
+    for(const o of things){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<26&&abs(o.d-d)<26){o.got=true;tail.add(o.pic);s.add(o.deep?24:6+round(o.d/20),o.x,TOP+o.d-22,o.deep?s.tr('Deep one!','好深！'):'')}}
+    for(const j of jellies){j.x-=v*.8*dt;const jd=j.d+26*sin(s.age*1.3+j.ph);if(!j.hit&&!hurt&&abs(j.x-PX)<24&&abs(jd-d)<26){j.hit=true;hurt=.9;air=max(.05,air-.2);s.slip(PX,TOP+d-30,pest?s.tr('Oops!','哎呀！'):s.tr('Stung!','被蜇了！'))}}
     things=things.filter(o=>!o.got&&o.x>-30);jellies=jellies.filter(j=>j.x>-40)
     for(const b of bubbles){b.t+=dt;b.y-=46*dt;b.x-=v*.3*dt}bubbles=bubbles.filter(b=>b.t<1.2&&b.y>TOP)
    },
@@ -2951,14 +3142,18 @@ arcadeBook.dive=k=>({id:'dive',waves:[20,21,22],goals:[300,650,1000],
     rect(0,BED,600,34,base);rect(0,BED+3,600,31,'#e8cf9a')
     for(let j=0;j<8;j++){const x=((j*90-s.age*speed())%720+720)%720-60,sw=instant?0:6*sin(t*1.6+j);line(x,BED+2,x+sw,BED-26,'#3aa37a',5);line(x+12,BED+2,x+12-sw,BED-18,'#57c08f',4)}
     // The boat waits at the top with whoever stayed dry.
-    poly(base,70,TOP-12,150,TOP-12,138,TOP+8,82,TOP+8);poly('#c9774e',74,TOP-9,146,TOP-9,136,TOP+5,84,TOP+5);pilot(110,TOP-6,1.05,d>12?'idle':'cheer',1,true)
-    for(const o of things){glow(o.x,TOP+o.d,o.deep?28:22,o.deep?'#ffe07a':'#bfe3fa');k.prop(o.x,TOP+o.d+(instant?0:2*sin(t*3+o.x*.05)),o.deep?32:28,0,t)}
+    pilot(110,TOP-6,1.05,d>12?'idle':'cheer',1,true)
+    if(!k.part('boat')?.(110,TOP-1,104,30,false)){poly(base,70,TOP-12,150,TOP-12,138,TOP+8,82,TOP+8);poly('#c9774e',74,TOP-9,146,TOP-9,136,TOP+5,84,TOP+5)}
+    haul.paint(t)
+    for(const o of things){glow(o.x,TOP+o.d,o.deep?28:22,o.deep?'#ffe07a':'#bfe3fa');set[o.pic](o.x,TOP+o.d+(instant?0:2*sin(t*3+o.x*.05)),o.deep?34:30,0,t)}
     for(const j of jellies){
      const y=TOP+j.d+26*sin(s.age*1.3+j.ph),x=j.x
+     if(pest){dot(x,y,21,'#e74e6533');pest.draw(x,y,38,instant?0:.12*sin(t*3+j.ph),t);continue}
      for(let q=-2;q<=2;q++)line(x+q*5,y+4,x+q*5+(instant?0:3*sin(t*5+q)),y+24,'#f7b6d8',2.5)
      oval(x,y,17,13,base);oval(x,y,14.5,10.5,'#f48fc0');oval(x-5,y-4,4,3,'#ffffffaa');rect(x-17,y+1,34,6,'#3d8fd100',0)
     }
     for(const b of bubbles)dot(b.x,b.y,2.5+b.t*2,'#ffffff88')
+    tail.paint(t)
     const y=TOP+d
     if(!(hurt&&!instant&&sin(t*40)>0)){c.save();c.translate(PX,y);c.rotate(cap(vy/260,-.5,.55)+ (d>12?.9:0));pilot(0,22,1.1,d>12?'jump':'idle',1);c.restore()}
     // Air, where the eye already is.
