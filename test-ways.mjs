@@ -117,6 +117,9 @@ const kite={...pot,id:0,play:'glide',item:'kite',name:'Kite',color:'blue',scene:
 for(const town of ['Los Angeles','Las Vegas','El Paso','Des Moines'])
  assert.equal(playableDraft({...kite,title:town+' Kite',place:town,intro:'Remember '+town+'?',ending:'It got stuck on the pier'},'We flew a kite in '+town+' and it got stuck on the pier.',null)?.plan.play,'glide',town)
 assert.equal(playableDraft({...kite,title:'El cometa',place:'En la playa',intro:'Remember los cometas?',ending:'It got stuck on the pier'},'We flew a kite on the beach and it got stuck on the pier.',null),undefined)
+// A friend called Ai keeps her game. A design that brings up AI by itself does not.
+assert.equal(playableDraft({...kite,title:'Ai and the Kite',place:'The beach',intro:'Remember the kite, Ai?',ending:'It got stuck on the pier'},'Ai and I flew a kite on the beach and it got stuck on the pier.',null)?.plan.play,'glide')
+assert.equal(playableDraft({...kite,title:'AI Kite',place:'The beach',intro:'An AI remembers the kite',ending:'It got stuck on the pier'},'We flew a kite on the beach and it got stuck on the pier.',null),undefined)
 assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.'),'catalog trace')
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
