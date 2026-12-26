@@ -30948,7 +30948,8 @@ function play(easy=false){
   if(!paused&&pressed!==null)interruptDrag()
   paused=!paused;last=0;gameFrozen=musicPaused=paused;if(paused)hushNotes();syncScore()
   $('pause').textContent=paused?'Resume':'Pause'
-  if(!paused&&rules)rules.open=false
+  // Give the next Space or Enter back to the game after Resume.
+  if(!paused){if(rules)rules.open=false;cv.focus?.({preventScroll:true})}
  }
  shell(titlebar(g.title,route.solo?groups[g.group]:(route.albumHome?'Replay · Memory ':'Memory ')+(checkpoint+1)+' of 3',checkpoint,'playing')+'<div id="lf-hud" class="hud" aria-live="polite">'+esc(cue)+'</div>'+closeup(instructions(g),
  '<div class="mini">'+(timed?btn('Pause',pauseGame,'','id="lf-pause"'):'')+btn('Reset',()=>{if(!over)play(easy)},'','id="lf-reset-game"')+'</div>'+(route.solo?'':btn(route.albumHome?'Back to letter':'Story only',()=>{if(!over)winScene(true)},'bare','id="lf-skip-game"'))),'flight',draw,g.title+' · '+g.goal);
@@ -30966,11 +30967,13 @@ function play(easy=false){
  }
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
  update=()=>{if(over&&freeze>.71)winScene(false)};
- cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';
+ cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';cv.tabIndex=0
  function pos(e,r=cv.getBoundingClientRect()){return [cap(600*(e.clientX-r.left)/r.width,0,599.99),cap(360*(e.clientY-r.top)/r.height,0,359.99)]}
  function touch(x,y){if(!painted||over)return;if(paused){pauseGame();return}if(!instant)fingers.push({x,y,t:0});handler.tap?.(x,y)}
  function release(e){if(pressed===null||e&&e.pointerId!==pressed)return;pressed=null;if(!over&&lastPoint)handler.up?.(...(e?.type==='pointerup'?pos(e):lastPoint))}
- cv.onpointerdown=e=>{if(pressed!==null||e.button>0)return;e.preventDefault();wake();if(paused){pauseGame();if(!handler.wantsHold?.())return}if(!painted||over)return;pressed=e.pointerId;try{cv.setPointerCapture(pressed)}catch{}lastPoint=pos(e);touch(...lastPoint)};
+ cv.onpointerdown=e=>{if(pressed!==null||e.button>0)return;e.preventDefault();wake();if(paused){pauseGame();if(!handler.wantsHold?.())return}if(!painted||over)return;
+  if(document.activeElement!==cv)cv.focus?.({preventScroll:true})
+  pressed=e.pointerId;try{cv.setPointerCapture(pressed)}catch{}lastPoint=pos(e);touch(...lastPoint)};
  cv.onpointermove=e=>{
   if(e.pointerId!==pressed||over||paused||!handler.move)return
   // Preserve the bend in a fast stroke on a touch screen. The browser may
@@ -30995,7 +30998,7 @@ function play(easy=false){
   if(pressed===null||pressed!==e.pointerId||paused||over)return
   // Pause time-sensitive play if the device interrupts a hold or drag.
   // Normal pointerup has already cleared pressed before capture is released.
-  if(timed&&[4,7,8,9,14,16,21,29,31,32,33,70,71,72].includes(g.id))pauseGame()
+  if(timed&&(g.specialist||[4,7,8,9,14,16,21,29,31,32,33,70,71,72].includes(g.id)))pauseGame()
   else interruptDrag(e)
  }
  onKey=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
