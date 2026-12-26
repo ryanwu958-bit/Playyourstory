@@ -23,7 +23,7 @@ const plans={
  chase:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'waiter',look:'waiter',mood:'cross',source:'x'}}},
  friend:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'the stray',look:'dog',mood:'playful',source:'x'}},rule:rule({gift:{item:'pizza',color:'yellow',name:'Pizza',source:'pizza'}})},
  trip:{id:8,mode:'journey',journey:{...run,travel:'road',pursuer:null}},
- ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo dash balance'.split(' ').map(play=>[play,{play}]))
+ ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo dash balance dive herd'.split(' ').map(play=>[play,{play}]))
 }
 function play(name,patch,{instant=false,bot=true}={}){
  const plan={...base,...patch};assert(app.validStory(plan,plan.id),name+' is a valid plan')

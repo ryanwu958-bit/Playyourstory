@@ -2831,6 +2831,143 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[250,600,1000],hover
   }
  }})
 
+// ------------------------------------------------------------------- dive
+// Hold to go down, let go to come up, and mind the air. The good things
+// are always a little deeper than is comfortable.
+arcadeBook.dive=k=>({id:'dive',waves:[20,21,22],goals:[300,650,1000],
+ names:k.tr(['Take a breath','Jellyfish','Deeper'],['吸一口气','有水母','更深处']),
+ tip:k.tr('Hold to dive, let go to come up for air. Deeper is worth more.','按住下潜，松开浮上来换气。越深分越高。'),
+ goal:k.tr('Hold anywhere to swim down and let go to float up. On a keyboard, Space switches between the two. Swim into '+k.name+': the deeper it lies, the more it scores. Your air runs down under water and fills again at the top. Run out and you lose your combo and are pulled up. From the second wave jellyfish drift about: touching one stings.',
+  '按住屏幕往下游，松开就浮上来。用键盘时，按空格在两者之间切换。游过去拿'+k.name+'：越深分越高。在水下空气会慢慢减少，回到水面就补满。用完会断连击，并被拉回水面。第二关起有水母漂来漂去，碰到会被蜇。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=170,TOP=132,BED=326,DEEP=BED-TOP-22
+  let d=0,vy=0,down=false,air=1,gasp=0,hurt=0,things=[],jellies=[],next=120,bubbles=[]
+  const speed=()=>(112+14*s.wave)*min(1.3,s.speed),lasts=()=>6.6-.7*s.wave
+  return {
+   tap(){down=true},up(){down=false},cancel(){down=false},
+   key(q){if(q===' '||q==='Enter'||q==='ArrowDown'){down=q==='ArrowDown'?true:!down;return true}if(q==='ArrowUp'){down=false;return true}return false},
+   wave(){},
+   step(dt){
+    if(!dt)return
+    const v=speed()
+    hurt=max(0,hurt-dt);gasp=max(0,gasp-dt)
+    const dive=down&&!gasp
+    vy=cap(vy+(dive?520:-430)*dt,-150,165);d=cap(d+vy*dt,0,DEEP);if(d<=0||d>=DEEP)vy=0
+    if(d>12){air-=dt/lasts();if(!instant&&s.rnd()<dt*5)bubbles.push({x:PX+14,y:TOP+d-8,t:0})}else air=min(1,air+dt*1.6)
+    if(air<=0&&!gasp){air=.02;gasp=1.3;s.slip(PX,TOP+d-30,s.tr('Out of breath!','没气了！'))}
+    if((next-=v*dt)<=0){
+     next=120+s.rnd()*90
+     const deep=s.rnd()<.3+.1*s.wave
+     things.push({x:640,d:deep?DEEP-6-s.rnd()*18:44+s.rnd()*(DEEP-90),deep,got:false})
+     if(s.wave>0&&s.rnd()<.2+.1*s.wave)jellies.push({x:640+next/2,d:60+s.rnd()*(DEEP-100),ph:s.rnd()*6,hit:false})
+    }
+    for(const o of things){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<26&&abs(o.d-d)<26){o.got=true;s.add(o.deep?24:6+round(o.d/20),o.x,TOP+o.d-22,o.deep?s.tr('Deep one!','好深！'):'')}}
+    for(const j of jellies){j.x-=v*.8*dt;const jd=j.d+26*sin(s.age*1.3+j.ph);if(!j.hit&&!hurt&&abs(j.x-PX)<24&&abs(jd-d)<26){j.hit=true;hurt=.9;air=max(.05,air-.2);s.slip(PX,TOP+d-30,s.tr('Stung!','被蜇了！'))}}
+    things=things.filter(o=>!o.got&&o.x>-30);jellies=jellies.filter(j=>j.x>-40)
+    for(const b of bubbles){b.t+=dt;b.y-=46*dt;b.x-=v*.3*dt}bubbles=bubbles.filter(b=>b.t<1.2&&b.y>TOP)
+   },
+   bot(){
+    const v=speed(),o=things.filter(o=>o.x>PX-8&&o.x<PX+330).sort((a,b)=>a.x-b.x)[0]
+    let to=o?o.d:0
+    // Enough air to get there and back, or go up first.
+    const back=max(d,to)/150*1.3+1.1
+    if(air*lasts()<back)to=0
+    for(const j of jellies)if(!j.hit&&j.x>PX-34&&j.x<PX+130){const jd=j.d+26*sin(s.age*1.3+j.ph);if(abs(jd-to)<52||(d<jd)!==(to<jd))to=d<jd?max(0,jd-70):min(DEEP,jd+70)}
+    down=d<to-6
+   },
+   paint(t){
+    look.sky(t);look.garland(t)
+    rect(0,TOP,600,BED-TOP+34,'#3d8fd1');for(let j=0;j<5;j++)rect(0,TOP+j*42,600,42,['#58a9e0','#4c9bd6','#418dcb','#377fbf','#2e71b2'][j])
+    for(let j=0;j<9;j++){const x=((j*80-s.age*speed())%720+720)%720-60;oval(x,TOP+2,34,5,'#bfe3fa')}
+    rect(0,BED,600,34,base);rect(0,BED+3,600,31,'#e8cf9a')
+    for(let j=0;j<8;j++){const x=((j*90-s.age*speed())%720+720)%720-60,sw=instant?0:6*sin(t*1.6+j);line(x,BED+2,x+sw,BED-26,'#3aa37a',5);line(x+12,BED+2,x+12-sw,BED-18,'#57c08f',4)}
+    // The boat waits at the top with whoever stayed dry.
+    poly(base,70,TOP-12,150,TOP-12,138,TOP+8,82,TOP+8);poly('#c9774e',74,TOP-9,146,TOP-9,136,TOP+5,84,TOP+5);pilot(110,TOP-6,1.05,d>12?'idle':'cheer',1,true)
+    for(const o of things){glow(o.x,TOP+o.d,o.deep?28:22,o.deep?'#ffe07a':'#bfe3fa');k.prop(o.x,TOP+o.d+(instant?0:2*sin(t*3+o.x*.05)),o.deep?32:28,0,t)}
+    for(const j of jellies){
+     const y=TOP+j.d+26*sin(s.age*1.3+j.ph),x=j.x
+     for(let q=-2;q<=2;q++)line(x+q*5,y+4,x+q*5+(instant?0:3*sin(t*5+q)),y+24,'#f7b6d8',2.5)
+     oval(x,y,17,13,base);oval(x,y,14.5,10.5,'#f48fc0');oval(x-5,y-4,4,3,'#ffffffaa');rect(x-17,y+1,34,6,'#3d8fd100',0)
+    }
+    for(const b of bubbles)dot(b.x,b.y,2.5+b.t*2,'#ffffff88')
+    const y=TOP+d
+    if(!(hurt&&!instant&&sin(t*40)>0)){c.save();c.translate(PX,y);c.rotate(cap(vy/260,-.5,.55)+ (d>12?.9:0));pilot(0,22,1.1,d>12?'jump':'idle',1);c.restore()}
+    // Air, where the eye already is.
+    const w=54;rect(PX-w/2-3,y-52,w+6,12,base,5);rect(PX-w/2,y-49,w,6,'#ffffff33',3);rect(PX-w/2,y-49,w*cap(air,0,1),6,air<.3?ruby:'#9be4f7',3)
+    if(air<.3&&d>12&&!instant&&sin(t*14)>0)fitInk(s.tr('Air!','换气！'),PX,y-64,60,13,milk)
+    look.front(t,true)
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------- herd
+// They run from you, so get behind them. Walk them through the gate before
+// they wander off the other way.
+arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[150,300,450],hover:true,
+ names:k.tr(['Through the gate','More of them','They scatter'],['赶进门里','越来越多','四处乱跑']),
+ tip:k.tr('They run away from you. Get behind '+k.name+' and walk it through the gate.',k.name+'会躲着你跑。绕到它后面，把它赶进门里。'),
+ goal:k.tr('Move the pointer or drag, or use the arrow keys, to walk. Each '+k.name+' runs away from you, so get on the far side of it and walk it to the gate in the fence on the right. Every one through the gate scores, and two close together score more. Leave one alone and it wanders off to the left, which costs your combo. Later waves bring more of them, and they are quicker.',
+  '移动鼠标、拖动，或用方向键来走动。'+k.name+'会躲着你跑，所以要绕到它的另一边，把它赶向右边栅栏上的门。每赶进一个得分，接连赶进两个分更高。不管它的话，它会慢慢往左走丢，会断连击。后面几关数量更多，跑得也更快。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),TOP=132,BED=332,FX=486,GA=186,GB=278
+  let px=250,py=230,tx=250,ty=230,face=1,herd=[],wait=.4,last=-9,inPen=[]
+  const many=()=>2+s.wave,quick=()=>(1+.14*s.wave)*min(1.25,s.speed)
+  function fresh(){herd.push({x:150+s.rnd()*170,y:TOP+26+s.rnd()*(BED-TOP-52),vx:0,vy:0,ph:s.rnd()*6,t:0})}
+  return {
+   tap(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},move(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},
+   key(q){const d={ArrowLeft:[-46,0],ArrowRight:[46,0],ArrowUp:[0,-46],ArrowDown:[0,46],a:[-46,0],d:[46,0],w:[0,-46],s:[0,46]}[q];if(!d)return false;tx=cap(px+d[0],24,FX-14);ty=cap(py+d[1],TOP+8,BED-8);return true},
+   wave(){wait=min(wait,.4)},
+   step(dt){
+    if(!dt)return
+    const dx=tx-px,dy=ty-py,far=Math.hypot(dx,dy),go=min(far,265*dt);if(far>1){px+=dx/far*go;py+=dy/far*go;if(abs(dx)>2)face=dx>0?1:-1}
+    if(herd.length<many()&&(wait-=dt)<=0){fresh();wait=.7-.15*s.wave}
+    for(const a of herd){
+     a.t+=dt
+     const ex=a.x-px,ey=a.y-py,near=Math.hypot(ex,ey)||1,scare=cap((92-near)/92,0,1)
+     // Run from the player, otherwise drift for the far side of the field.
+     const wx=-(6+4*s.wave)+12*sin(s.age*.9+a.ph),wy=16*cos(s.age*.7+a.ph*2)
+     const gx=scare?ex/near*(60+150*scare)*quick():wx,gy=scare?ey/near*(60+150*scare)*quick():wy
+     a.vx+=(gx-a.vx)*min(1,dt*5);a.vy+=(gy-a.vy)*min(1,dt*5)
+     let nx=a.x+a.vx*dt,ny=cap(a.y+a.vy*dt,TOP+10,BED-10)
+     if(nx>FX-12&&!(ny>GA+8&&ny<GB-8)&&a.x<=FX-12){nx=FX-12;a.vx=0}
+     a.x=nx;a.y=ny
+     if(a.x>FX+10){a.gone=true;const pair=s.age-last<2.2;last=s.age;s.add(pair?22:15,FX-8,a.y-24,pair?s.tr('Two together!','连着两个！'):'');inPen.push({y:a.y,ph:a.ph});if(inPen.length>7)inPen.shift()}
+     else if(a.x<10){a.gone=true;s.slip(30,a.y-20,s.tr('It wandered off','走丢了'))}
+    }
+    herd=herd.filter(a=>!a.gone)
+   },
+   bot(){
+    // The one about to wander off first, otherwise the one nearest the gate.
+    const a=herd.filter(o=>o.x<120).sort((p,q)=>p.x-q.x)[0]||herd.slice().sort((p,q)=>q.x-p.x)[0]
+    if(!a){tx=300;ty=230;return}
+    const mid=(GA+GB)/2,close=a.x>FX-80,gx=close?FX+24:FX-70,gy=close?cap(a.y,GA+18,GB-18):mid
+    const ux=gx-a.x,uy=gy-a.y,u=Math.hypot(ux,uy)||1,nx=ux/u,ny=uy/u
+    const rx=px-a.x,ry=py-a.y,along=rx*nx+ry*ny,side=rx*-ny+ry*nx
+    let qx,qy
+    // In front of it or beside it: walk round, well clear. Behind it: lean in.
+    if(along>-14){const k2=side>=0?1:-1;qx=a.x-ny*k2*74-nx*30;qy=a.y+nx*k2*74-ny*30}
+    else if(abs(side)>22){qx=a.x-nx*46;qy=a.y-ny*46}
+    else{qx=a.x-nx*24;qy=a.y-ny*24}
+    tx=cap(qx,24,FX-14);ty=cap(qy,TOP+8,BED-8)
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,TOP-6)
+    rect(0,TOP,600,BED-TOP+30,'#8fd18a');for(let j=0;j<14;j++){const x=(j*83)%600,y=TOP+14+(j*47)%(BED-TOP-20);rect(x,y,14,4,'#7cc47a',2);rect(x+6,y-5,4,5,'#7cc47a',2)}
+    // The pen and its gate.
+    rect(FX+6,TOP,114,BED-TOP+30,'#a6dba0')
+    for(const o of inPen)k.prop(FX+34+(o.ph*17)%60,cap(o.y,TOP+20,BED-14),24,0,t)
+    for(const [a,b] of [[TOP-4,GA],[GB,BED+8]]){rect(FX-5,a,10,b-a,base,3);rect(FX-2.5,a+2,5,b-a-4,'#d9a066',2);for(let y=a+10;y<b-4;y+=22)rect(FX-9,y,18,5,base,2)}
+    rect(FX-9,GA-12,18,14,base,4);rect(FX-6,GA-9,12,8,sun,3);rect(FX-9,GB-2,18,14,base,4);rect(FX-6,GB+1,12,8,sun,3)
+    poly('#ffffff55',FX-40,(GA+GB)/2-10,FX-40,(GA+GB)/2+10,FX-20,(GA+GB)/2)
+    const all=[...herd.map(a=>({y:a.y,draw:()=>{const run=Math.hypot(a.vx,a.vy)>40;oval(a.x,a.y+11,13,4,'#00000022');k.prop(a.x,a.y-(run&&!instant?abs(3*sin(t*16+a.ph)):0),30,0,t);if(a.x<70&&!instant&&sin(t*10)>0)fitInk('!',a.x,a.y-26,14,16,ruby)}})),
+     {y:py,draw:()=>{oval(px,py+12,15,4.5,'#00000022');pilot(px,py+12,1.15,Math.hypot(tx-px,ty-py)>6?'run':'idle',face)}}]
+    for(const o of all.sort((a,b)=>a.y-b.y))o.draw()
+    pilot(FX+62,TOP+60,1.1,s.joy>.4?'cheer':'idle',-1,true)
+    look.front(t,true)
+   }
+  }
+ }})
+
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
 arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
