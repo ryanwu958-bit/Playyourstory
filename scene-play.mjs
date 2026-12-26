@@ -2772,7 +2772,7 @@ arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
 // A pile carried on a tray. It stands by itself and sways when the tray
 // moves: the taller it is, the less of a jerk it forgives. Each piece is
 // tossed to a marked spot, and the pile has to be under it in time.
-arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[250,600,1000],hover:true,
+arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[300,750,1200],hover:true,
  names:k.tr(['Keep it up','A bit of wind','Higher and higher'],['别让它倒','起风了','越叠越高']),
  tip:k.tr('Slide the tray under the marked spot before '+k.name+' lands. Move smoothly: a jerk tips the pile.','在'+k.name+'落下之前，把托盘移到标记的位置下面。动作要稳：猛一下就会倒。'),
  goal:k.tr('Move the pointer or drag, or use the arrow keys, to slide the tray. Each '+k.name+' is tossed to the ringed spot: have the top of the pile there when it lands. The pile sways when you move, and a taller pile sways more, so glide rather than jerk. Every catch makes the pile taller and worth more. If it topples you lose half of it and your combo. From the second wave the wind pushes it.',
@@ -2782,7 +2782,7 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[250,600,1000],hover
   let hx=300,vx=0,tx=300,a=0,w=0,n=3,item=null,wait=1.2,safe=0,gust=4,blow=0,fallen=[],glide=300
   const L=()=>18+15*n,stiff=()=>40/(1+.25*n),pull=()=>.0133+(n-3)*.003,top=()=>[hx+L()*sin(a),HY-L()*cos(a)],LO=60,HI=520,FROM=[566,FLOOR-52]
   // The other one tosses the next piece to a marked spot. Be under it when it lands.
-  function drop(){const [x]=top(),T=(2.1-.15*s.wave)/min(1.15,s.speed);let to=x+(s.rnd()<.5?-1:1)*(45+s.rnd()*(70+15*s.wave))/(1+.12*(n-3));if(to<130||to>450)to=2*x-to;item={x:cap(to,130,450),t:T,T,y:HY-L()-4}}
+  function drop(){const [x]=top(),T=(1.9-.12*s.wave)/min(1.15,s.speed);let to=x+(s.rnd()<.5?-1:1)*(45+s.rnd()*(70+15*s.wave))/(1+.12*(n-3));if(to<130||to>450)to=2*x-to;item={x:cap(to,130,450),t:T,T,y:HY-L()-4}}
   const flight=()=>{const q=1-item.t/item.T;return [FROM[0]+(item.x-FROM[0])*q,FROM[1]+(item.y-FROM[1])*q-110*4*q*(1-q)]}
   return {
    tap(x){tx=cap(x,LO,HI)},move(x){tx=cap(x,LO,HI)},
@@ -2805,7 +2805,7 @@ arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[250,600,1000],hover
       const [x,y]=top()
       if(abs(item.x-x)<30){const dead=abs(item.x-x)<9;n=min(6+s.wave,n+1);s.add(8+3*n+(dead?6:0),x,y-30,dead?s.tr('Dead centre!','正中间！'):n>5?s.tr('So tall!','好高！'):'')}
       else{s.note(item.x,item.y-24,s.tr('Missed','没接到'));fallen.push({x:item.x,y:item.y,vx:0,vy:40,t:0})}
-      item=null;wait=.5
+      item=null;wait=.3
      }
     }else if((wait-=dt)<=0)drop()
    },
@@ -2903,7 +2903,7 @@ arcadeBook.dive=k=>({id:'dive',waves:[20,21,22],goals:[300,650,1000],
 // ------------------------------------------------------------------- herd
 // They run from you, so get behind them. Walk them through the gate before
 // they wander off the other way.
-arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[150,300,450],hover:true,
+arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[200,400,600],hover:true,
  names:k.tr(['Through the gate','More of them','They scatter'],['赶进门里','越来越多','四处乱跑']),
  tip:k.tr('They run away from you. Get behind '+k.name+' and walk it through the gate.',k.name+'会躲着你跑。绕到它后面，把它赶进门里。'),
  goal:k.tr('Move the pointer or drag, or use the arrow keys, to walk. Each '+k.name+' runs away from you, so get on the far side of it and walk it to the gate in the fence on the right. Every one through the gate scores, and two close together score more. Leave one alone and it wanders off to the left, which costs your combo. Later waves bring more of them, and they are quicker.',
@@ -2912,7 +2912,7 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[150,300,450],hover:true,
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),TOP=132,BED=332,FX=486,GA=186,GB=278
   let px=250,py=230,tx=250,ty=230,face=1,herd=[],wait=.4,last=-9,inPen=[]
   const many=()=>2+s.wave,quick=()=>(1+.14*s.wave)*min(1.25,s.speed)
-  function fresh(){herd.push({x:150+s.rnd()*170,y:TOP+26+s.rnd()*(BED-TOP-52),vx:0,vy:0,ph:s.rnd()*6,t:0})}
+  function fresh(){herd.push({x:190+s.rnd()*170,y:TOP+26+s.rnd()*(BED-TOP-52),vx:0,vy:0,ph:s.rnd()*6,t:0})}
   return {
    tap(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},move(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},
    key(q){const d={ArrowLeft:[-46,0],ArrowRight:[46,0],ArrowUp:[0,-46],ArrowDown:[0,46],a:[-46,0],d:[46,0],w:[0,-46],s:[0,46]}[q];if(!d)return false;tx=cap(px+d[0],24,FX-14);ty=cap(py+d[1],TOP+8,BED-8);return true},
@@ -2925,13 +2925,13 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[150,300,450],hover:true,
      a.t+=dt
      const ex=a.x-px,ey=a.y-py,near=Math.hypot(ex,ey)||1,scare=cap((92-near)/92,0,1)
      // Run from the player, otherwise drift for the far side of the field.
-     const wx=-(6+4*s.wave)+12*sin(s.age*.9+a.ph),wy=16*cos(s.age*.7+a.ph*2)
+     const wx=-(6+2*s.wave)+12*sin(s.age*.9+a.ph),wy=16*cos(s.age*.7+a.ph*2)
      const gx=scare?ex/near*(60+150*scare)*quick():wx,gy=scare?ey/near*(60+150*scare)*quick():wy
      a.vx+=(gx-a.vx)*min(1,dt*5);a.vy+=(gy-a.vy)*min(1,dt*5)
      let nx=a.x+a.vx*dt,ny=cap(a.y+a.vy*dt,TOP+10,BED-10)
      if(nx>FX-12&&!(ny>GA+8&&ny<GB-8)&&a.x<=FX-12){nx=FX-12;a.vx=0}
      a.x=nx;a.y=ny
-     if(a.x>FX+10){a.gone=true;const pair=s.age-last<2.2;last=s.age;s.add(pair?22:15,FX-8,a.y-24,pair?s.tr('Two together!','连着两个！'):'');inPen.push({y:a.y,ph:a.ph});if(inPen.length>7)inPen.shift()}
+     if(a.x>FX+10){a.gone=true;const pair=s.age-last<2.2;last=s.age;s.add(pair?30:20,FX-8,a.y-24,pair?s.tr('Two together!','连着两个！'):'');inPen.push({y:a.y,ph:a.ph});if(inPen.length>7)inPen.shift()}
      else if(a.x<10){a.gone=true;s.slip(30,a.y-20,s.tr('It wandered off','走丢了'))}
     }
     herd=herd.filter(a=>!a.gone)
