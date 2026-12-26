@@ -21,8 +21,11 @@ export function framingGame(k){
  })()
  // Match only the stated subject. A photo of three toys is a different
  // problem from taking three photos of one toy.
+ const moon=photography&&!portrait&&(
+  /\b(?:(?:took|snapped|shot) (?:just )?(?:one|a single|a|1) (?:photo|picture|shot|snapshot) of (?:the |a )?(?:full )?moon|photographed the (?:full )?moon)\b|(?:给|对着|拍下|拍了|拍到)(?:一[张張])?(?:月亮|[满滿]月)/u.test(m)
+  &&!/\b(?:didn't|did not|missed|failed|forgot|wished|dreamed|never|almost|not the|another|again|twice|many|several|photos|pictures|shots|moon (?:cake|landing|festival|on|and|with a face|poster|sticker))\b|没拍|沒拍|差点|[两兩二三四五六七八九2-9][张張]/u.test(m))
  const group=(()=>{
-  if(!photography||portrait||!k.prop||!k.item||['camera','phone','photo','ticket','album'].includes(k.item))return null
+  if(!photography||portrait||moon||!k.prop||!k.item||['camera','phone','photo','ticket','album'].includes(k.item))return null
   const token=k.item==='memento'?k.p.illustration?.icon?.source:k.item
   if(!token||!/^[a-z]+(?:[ -][a-z]+){0,3}$/i.test(token))return null
   // Only accept direct objects, and leave comparisons, repeated exposures
@@ -41,7 +44,7 @@ export function framingGame(k){
   return {number:hit[1],label:hit[2]+noun,color,token,noun:simple}
  })()
  if(action==='beat'&&!portrait)return null
- if(!portrait&&!group&&!/jellyfish|meduses?\b|basil(?:ic)?\b|水母|[罗羅]勒|九[层層]塔/.test(m))return null
+ if(!portrait&&!moon&&!group&&!/jellyfish|meduses?\b|basil(?:ic)?\b|水母|[罗羅]勒|九[层層]塔/.test(m))return null
  const amounts={one:1,two:2,three:3,four:4,five:5,six:6,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6}
  const n=String.raw`(?:\b(one|two|three|four|five|six|un|une|deux|trois|quatre|cinq|[1-6])\s+|(?<![\d十])([一二两兩三四五六1-6]))`
  const jelly=new RegExp(n+String.raw`(?:(?:(?:glowing|tiny|little|pink|blue|translucent|luminescent|purple|violet|white|golden|orange|green|petites?|grandes?) ){0,2}(?:jellyfish(?:es)?|meduses?)\b|[只隻条條个個]?(?:小|[蓝藍粉紫白橙黄黃绿綠]色?的?)?水母)`)
@@ -62,8 +65,8 @@ export function framingGame(k){
   if(/\b(?:drawing|sketch|poster|sticker|costume|plush|toy|figurine|balloon|painting)s?\b|海报|海報|玩具|玩偶/.test(clause))return null
   match=p||j;plant=!!p
  }
- if(!!match===!!(portrait||group))return null
- const number=portrait?'one':group?.number||match[1]||match[2],count=amounts[number]||Number(number)
+ if(!!match===!!(portrait||group||moon))return null
+ const number=portrait||moon?'one':group?.number||match[1]||match[2],count=amounts[number]||Number(number)
  const zh=/[\u3400-\u9fff]/.test(m)||!!k.zh,fr=/\b(?:meduses?|basilic)\b/.test(m)
  const tr=(en,cn,other)=>zh?cn:fr?other:en
  const balcony=/\bbalco(?:n|ny)\b|[阳陽]台/.test(m)
@@ -78,9 +81,13 @@ export function framingGame(k){
  const hue=m.match(/\b(pink|blue|purple|violet|white|golden|orange|green) jellyfish\b|\bmeduses? (rose|bleue|violette|blanche|doree|orange|verte)s?\b|([蓝藍粉紫白橙黄黃绿綠])色?的?水母/)
  const shade=hue?.[1]||({rose:'pink',bleue:'blue',violette:'purple',blanche:'white',doree:'golden',orange:'orange',verte:'green',蓝:'blue',藍:'blue',粉:'pink',紫:'purple',白:'white',橙:'orange',黄:'golden',黃:'golden',绿:'green',綠:'green'})[hue?.[2]||hue?.[3]]||''
  const together=/\b(?:our|we|both|together|nous|ensemble)\b|我们|我們|一起/.test(m)
- const facts={subject:portrait?'jump':group?.token||(plant?'basil':'jellyfish'),count,exposures:1,camera,shade:group?.color||shade,balcony,morning,lightChange}
+ const facts={subject:moon?'moon':portrait?'jump':group?.token||(plant?'basil':'jellyfish'),count,exposures:1,camera,shade:group?.color||shade,balcony,morning,lightChange}
+ if(moon){
+  facts.telescope=/\btelescope\b|望[远遠][镜鏡]/u.test(m)&&!/\bwithout (?:a |the |our )?telescope\b/.test(m)
+  facts.blur=/\b(?:it|photo|shot|picture|moon) (?:was|looked|came out|turned out|is|went) (?:completely |so |a little |very |really )?(?:blurry|blurred|out of focus|fuzzy)\b|拍糊了|照片(?:很|有点|有點)?模糊/u.test(m)
+ }
  if(portrait)Object.assign(facts,{subjectRole:portrait.sender?'sender':'recipient',pier:portrait.pier})
- const subjects=portrait?(k.friendOf?.[portrait.sender?1:0]||tr('the jump','腾空瞬间','le saut')):group?count+' '+group.label:tr(count+' '+(plant?(count===1?'basil pot':'basil pots'):'jellyfish'),count+(plant?'盆罗勒':'只水母'),count+' '+(plant?(count===1?'pot':'pots')+' de basilic':count===1?'méduse':'méduses'))
+ const subjects=moon?tr('the moon','月亮','la lune'):portrait?(k.friendOf?.[portrait.sender?1:0]||tr('the jump','腾空瞬间','le saut')):group?count+' '+group.label:tr(count+' '+(plant?(count===1?'basil pot':'basil pots'):'jellyfish'),count+(plant?'盆罗勒':'只水母'),count+' '+(plant?(count===1?'pot':'pots')+' de basilic':count===1?'méduse':'méduses'))
  const tip=portrait?tr('Frame '+subjects+'. Press the shutter at the top of the jump, when the corners turn green.',
   '框住'+subjects+'。跳到最高处，边角变绿时按快门。','Cadre '+subjects+' et déclenche au sommet du saut quand les coins sont verts.'):tr('Drag to frame '+subjects+'. Press the round shutter when the corners turn green.',
   '拖动取景框，框住'+subjects+'。边角变绿时，点圆形快门。','Cadre '+subjects+' en glissant. Quand les coins sont verts, appuie sur le bouton rond.')
@@ -102,6 +109,7 @@ export function framingGame(k){
   [[-109,14,.85],[-55,-32,.9],[0,20,1.03],[55,-29,.91],[109,15,.85]],
   [[-120,18,.81],[-72,-27,.8],[-24,20,.91],[24,-32,.88],[72,19,.8],[120,-18,.84]]][count]
  function size(help){
+  if(moon)return {w:184+help*14,h:164+help*12}
   if(portrait)return {w:172+help*15,h:183+help*7}
   const z=plant?min(1,4.1/count):1
   const width=plant?count===1?154:round(81*z*count+48):[0,160,216,274,294,316,338][count]
@@ -110,7 +118,10 @@ export function framingGame(k){
  function layout(t,help){
   let light=lightChange&&!reduced?.5-.5*cos(t*.77):1
   let targets
-  if(portrait){
+  if(moon){
+   const x=300+118*sin(.38*t+1.2),y=145+32*cos(.52*t+.64)
+   targets=[{x,y,index:0,z:1,left:x-53,right:x+53,top:y-53,bottom:y+53}]
+  }else if(portrait){
    const u=reduced?.5:clamp(((t%3.3)/3.3-.15)/.7),lift=4*u*(1-u)
    light=lift>.73?1:0
    const x=300+(seed&1?1:-1)*58,y=254-67*lift
@@ -523,8 +534,58 @@ export function framingGame(k){
    }
   }
  }
+ function throughLens(a,scene){
+  const {g,box,glow,oval,line,wash}=a
+  wash(0,300,['#0f1128','#22224b','#485788'])
+  for(let j=0;j<114;j++){
+   const x=12+(j*197)%576,y=11+j*59%254
+   const light=sin(scene.t+j*.82)
+   if(j%12===0){
+    glow(x,y,10,'#f2b4ff','38')
+    line([x-4,y,x+4,y],ivory,1);line([x,y-4,x,y+4],ivory,1)
+   }else box(x,y,1+j%2,1+j%2,light>.35?'#d9faff':'#8694ce')
+  }
+  const {x,y}=scene.targets[0]
+  glow(x,y,107,'#ede1aa','66')
+  function disc(x,y){
+   oval(x,y,53,53,'#eddaaa')
+   oval(x+4,y-3,49,49,'#fff1c4')
+   for(let j=0;j<20;j++){
+    const a=j*1.655,r=18+j*13%26
+    const dx=round(x+cos(a)*r),dy=round(y+sin(a)*r)
+    const w=3+j*7%6,h=w*.85
+    oval(dx,dy,w,h,'#fff9d6')
+    oval(dx-1,dy-1,w,h,'#e4cb9a')
+    box(dx-w/2,dy+h*.2,w*1.1,2,'#f4dfad')
+   }
+   for(let j=0;j<12;j++){
+    const Y=y-46+j*8,X=x-Math.sqrt(53*53-(Y-y)**2)
+    box(X+1,Y,5+(j*7)%8,4,'#bfb2889d')
+   }
+  }
+  // A soft, doubled exposure belongs to the print, not the live view.
+  if(scene.print&&facts.blur){
+   g.save()
+   const distance=10
+   for(let j=0;j<16;j++){
+    g.globalAlpha=.135
+    disc(x+cos(j*2.4)*distance*(j/16),y+sin(j*2.4)*distance*(j/16))
+   }
+   g.restore()
+  }else disc(x,y)
+  if(!scene.print&&facts.telescope){
+   for(const d of [-1,1]){
+    const x=d===1?594:6
+    line([x,0,x-52*d,0,x-10*d,60,x-10*d,209,x-52*d,285,x,285],ink,1)
+    for(let i=0;i<19;i++)box(d===1?568:23,27+13*i,i%3?5:10,1,'#b0cbda')
+   }
+   line([300,19,300,38],ivory,2);line([300,250,300,269],ivory,2)
+   line([44,145,68,145],ivory,2);line([532,145,556,145],ivory,2)
+  }
+ }
  let mural=null,captured=null
  function picture(a,scene,back=false){
+  if(moon){throughLens(a,scene);return}
   if(portrait||group){subjectInPlace(a,scene);return}
   const {g}=a
   if(!mural){
@@ -630,7 +691,7 @@ export function framingGame(k){
   plate(-w/2-16,-h/2-16,w+32,h+65,4,'#fffae9','#ffeac0',2)
   g.save();g.beginPath();g.rect(-w/2,-h/2,w,h);g.clip()
   g.scale(scale,scale);g.translate(-frame.x,-frame.y)
-  picture(a,scene)
+  picture(a,moon?{...scene,print:true}:scene)
   g.restore()
   plate(-w/2,-h/2,w,h,0,null,'#181b384d',2)
   if(!review){
@@ -684,7 +745,7 @@ export function framingGame(k){
   const g=k.framingCtx||c,a=brushes(g)
   g.save();g.beginPath();g.rect(0,0,600,360);g.clip()
   picture(a,scene,mode==='finale'&&(elapsed>.14||reduced))
-  if(mode==='intro'&&!portrait&&!group)entrance(a)
+  if(mode==='intro'&&!portrait&&!group&&!moon)entrance(a)
   if(mode==='finale')print(a,scene,frame,elapsed,review)
   if(mode==='play'){
    const measure=check(scene,frame)
@@ -768,6 +829,6 @@ export function framingGame(k){
      light:scene.light,aimed,focus,shots:shot?1:0,quality:shot?quality:meter.quality,ready:!shot&&focused()&&meter.ready}
    }}
  }
- return {id:'framingGame',artScope:portrait?'stage':group?'main':'local',ownSet:true,noBurst:true,noRush:true,tip,goal,facts,names:[''],goals:[150,300,450],waves:[reduced?28:24],
+ return {id:'framingGame',artScope:moon?'local':portrait?'stage':group?'main':'local',ownSet:true,noBurst:true,noRush:true,tip,goal,facts,names:[''],goals:[150,300,450],waves:[reduced?28:24],
   make,cameo:(t,end=false)=>end&&captured?paint(captured.scene,captured.frame,{mode:'finale',elapsed:2.4}):sample(end?'finale':'intro',t),inspect:()=>sample('play')}
 }

@@ -190,3 +190,47 @@ test('The portable factory runs with the host canvas, pilots and no DOM',()=>{
  assert(calls>2000)
  assert.deepEqual([...drawn].sort(),[false,true])
 })
+
+test('The racket stays with its user. An outfit or a ball cannot lend it a color.',()=>{
+ const facts=text=>sportRally({memory:'We played squash. '+text}).facts
+ for(const [text,sender,recipient,ball=''] of [
+  ['I wore blue. On squash court three I taught you to play with my orange racket. You won when my last shot hit the tin.','orange',''],
+  ['You wore a yellow jersey and held your bright blue racket.','','blue'],
+  ['We both had orange rackets.','orange','orange'],
+  ['I lent you my old orange racket.','','orange'],
+  ['I used your pink racket and you used my black racket.','pink','black'],
+  ['You used a red ball and I used my green racquet.','green','','red'],
+  ['I used my red racket, not your blue racket.','red',''],
+  ['I wore a blue jersey with a plain racket.','',''],
+  ['我用我的橙色球拍，你用你的绿色球拍。','orange','green'],
+  ['你借了我的藍色球拍。','','blue']
+ ]){
+  const f=facts(text)
+  assert.deepEqual(f.rackets,{sender,recipient},text)
+  assert.equal(f.ballColor,ball,text)
+ }
+})
+
+test('A shutout can be played from the serving side without ever returning a serve',()=>{
+ const text='You beat me 11 to 0 in our first game of table tennis. I never returned a single serve.'
+ for(const memory of [text,'I beat you 11–0 at table tennis. You never returned a single serve.']){
+  const q=sportRally({memory})
+  assert.deepEqual(q.facts.matchScore,memory===text?{sender:0,recipient:11}:{sender:11,recipient:0})
+  assert.equal(q.facts.unreturned,memory===text?'sender':'recipient')
+  for(const assist of [0,3]){
+   let won=0
+   const s={live:true,assist,speed:assist?.76:1,note(){},add(){},finishWave(){won++;s.live=false}}
+   const w=q.make(s)
+   for(let i=0;i<21*20&&s.live;i++){
+    const a=w.status()
+    if(a.phase==='aim'&&Math.abs(a.x-a.target)<15)w.key('Enter')
+    w.step(.05)
+   }
+   assert.equal(won,1);assert.equal(w.status().serves,3);assert.equal(w.status().returns,0)
+  }
+ }
+ for(const extra of ['You beat me 11 to 4. I returned a single serve.','You almost beat me 11–0.',
+  'You beat me at 11. I never returned a single serve.','I beat you 11–0. I never returned a single serve.']){
+  assert.equal(sportRally({memory:'We played table tennis. '+extra}).facts.unreturned,undefined)
+ }
+})

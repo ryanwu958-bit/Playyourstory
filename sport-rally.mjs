@@ -47,12 +47,27 @@ export function sportRally(k){
  const surface=wall?'front-wall':table?'table-net':shuttle?'badminton-net':pickle?'pickleball-net':'tennis-net'
  const projectile=wall?'squash-ball':table?'ping-pong-ball':shuttle?'shuttlecock':pickle?'pickleball':'tennis-ball'
  const tone={orange:'#ff8336',yellow:'#fbe740',blue:'#3d86e7',red:'#ec454c',green:'#59c869',purple:'#a475da',pink:'#ff83a4',black:'#332d43',white:'#fff9e4'}
- function color(item){
-  const names=Object.keys(tone),han='橙黄蓝红绿紫粉黑白'
-  const m=memory.match(new RegExp('\\b('+names.join('|')+')\\s+(?:[a-z]+[ -]){0,2}(?:'+item[0]+')s?\\b|(['+han+'])色?(?:的)?(?:'+item[1]+')'))
-  return m?.[1]||m?.[2]&&names[han.indexOf(m[2])]||''
+ // Owner and player can differ. Only change hands when the words say so.
+ // A shirt color is never evidence about a racket or a ball.
+ const colors=Object.keys(tone),han='橙黄蓝红绿紫粉黑白'
+ const rackets={sender:'',recipient:''}
+ let racketColor='',ballColor=''
+ const tools=/\b(?:(my|your|our|both|two|matching)(?: (?:matching|same|two|old|new|favorite|favourite|first|little|spare|borrowed|bright|dark|light)){0,3} )?(orange|yellow|blue|red|green|purple|pink|black|white) (?:(?:old|new|little|squash|tennis|table[ -]tennis|badminton|ping[ -]pong|pickleball|plastic|wooden|rubber|junior) ){0,2}(racket|racquet|paddle|bat|ball|shuttlecock)(s?)\b|([我你])?(?:的)?(?:那|一)?(?:把|支|个)?(?:旧|新)?([橙黄蓝红绿紫粉黑白])色?(?:的)?((?:羽毛|网|壁|乒乓|匹克)?球拍|拍子|(?:羽毛|网|壁|乒乓|匹克)?球)/gu
+ const normalized=memory.replace(/[黃藍紅綠網舊個]/gu,ch=>'黄蓝红绿网旧个'['黃藍紅綠網舊個'.indexOf(ch)])
+ for(const m of normalized.matchAll(tools)){
+  const before=normalized.slice(max(0,m.index-70),m.index).split(/[,.;!?，。；！？]|\b(?:but|then)\b|但是|后来/).at(-1)
+  if(/\b(?:not|without|instead of|didn't|never|forgot|left behind|lost|hoped to|wished for)\b.{0,25}$|没带|没用|不是|忘了|没有|丢了/u.test(before))continue
+  const color=m[2]||colors[han.indexOf(m[6])],noun=m[3]||m[7]
+  if(/^(?:ball|shuttlecock)$|球$/.test(noun)){ballColor=color;continue}
+  const who=m[1]||m[5]
+  let side=who==='my'||who==='我'?'sender':who==='your'||who==='你'?'recipient':''
+  if(/\b(?:you (?:used|borrowed|held|swung|played with)|i (?:lent|handed|gave|passed) you) $|你(?:用|拿|借)(?:了|着)?$|我(?:借给|递给)你$/u.test(before))side='recipient'
+  if(/\b(?:i (?:used|borrowed|held|swung|played with)|you (?:lent|handed|gave|passed) me) $|我(?:用|拿|借)(?:了|着)?$|你(?:借给|递给)我$/u.test(before))side='sender'
+  racketColor||=color
+  if(!side&&!(who||m[4]||/(?:两|兩)把$|各用|都用/.test(before)))side='recipient'
+  if(side)rackets[side]=color
+  else rackets.sender=rackets.recipient=color
  }
- const racketColor=color(['racket|racquet|paddle|bat','(?:羽毛|网|網|壁|乒乓|匹克)?球拍|拍子']),ballColor=color(['ball|shuttlecock','(?:羽毛|网|網|壁|乒乓|匹克)?球(?!拍)'])
  const courtWord=memory.match(/\bcourt\s*(?:no\.?\s*|#)?(\d{1,2}\b|one|two|three|four|five|six|seven|eight|nine)\b|(?:第)?([0-9]{1,2}|[一二三四五六七八九])(?:号|號|区|區)(?:球场|球場|场|場)/)
  const num=courtWord?.[1]||courtWord?.[2]||''
  const court=Number(num)||max(0,['','one','two','three','four','five','six','seven','eight','nine'].indexOf(num),' 一二三四五六七八九'.indexOf(num))
@@ -74,8 +89,22 @@ export function sportRally(k){
   /\b(?:hit|touch(?:ed)?|tip(?:ped)?|clip(?:ped)?|caught|brushed|into|struck|kissed|in) (?:the )?(?:top of the )?net\b|(?:碰|撞|触|觸|擦|挂|掛|下|落在|卡在|打在|撞上|撞到)[网網]/.test(v)).at(-1)||''
  const tin=wall&&!!contact,net=!wall&&!!contact
  const lastShotSender=/\b(?:my |i )(?:last |final )?(?:shot|ball|serve|smash|return|hit|sent|clipped|drove).{0,28}\b(?:net|tin)\b|我(?:的|打的)?.{0,10}(?:擦|[触觸]|下|撞|[挂掛])[网網]/.test(contact)
- const facts={sport:id,surface,setting:wall?'squash-court':table?'table-tennis':shuttle?'badminton-court':pickle?'pickleball-court':'tennis-court',projectile,court,ballColor,racketColor,hand:left?(leftFriend?'sender':'recipient'):'',lost,
+ const facts={sport:id,surface,setting:wall?'squash-court':table?'table-tennis':shuttle?'badminton-court':pickle?'pickleball-court':'tennis-court',projectile,court,ballColor,racketColor,rackets,hand:left?(leftFriend?'sender':'recipient'):'',lost,
   end:tin?'tin':net?'net':lost?lost+'-lost':left?'left-return':'rally'}
+ // Anchor a score to an explicit result. Dates and practice targets are
+ // not final scores. Keep arcade points separate from the remembered result.
+ const resultRows=[...memory.matchAll(/\b(you beat me|i beat you|i won|you won|you lost|i lost) (?:the (?:game|match) )?(?:by )?([0-9]{1,2})\s*(?:[-–—]|to)\s*([0-9]{1,2})\b|([我你])(?:以)?([0-9]{1,2})(?:比|[-–—:])([0-9]{1,2})(?:战胜|打败|赢了|贏了)/gu)]
+ if(table&&resultRows.length===1&&!/\b(?:almost|nearly|if|maybe|would|imagined|thought|dreamed|wished|hoped|pretended|wanted|another game|doubles|rematch|next game)\b|差点|双打|假如|希望|想象|差點/u.test(memory)){
+  const hit=resultRows[0],a=Number(hit[2]||hit[5]),b=Number(hit[3]||hit[6])
+  const high=max(a,b),low=min(a,b)
+  const first=hit[4]?hit[4]==='我':/^(?:i beat you|i won|you lost)$/.test(hit[1])
+  const missed=/\bi (?:never returned|couldn't return|didn't return|did not return|missed every) (?:a single |any |one |your |of your )?serves?\b|我(?:一个|一個|连一个|連一個)?发球(?:都|也)?没接(?:到|住)/u.test(memory)?'sender':
+   /\byou (?:never returned|couldn't return|didn't return|did not return|missed every) (?:a single |any |one |my |of my )?serves?\b|你(?:一个|一個|连一个|連一個)?发球(?:都|也)?没接(?:到|住)/u.test(memory)?'recipient':''
+  if(high>low&&high<=40&&(!lost||lost===(first?'recipient':'sender'))){
+   facts.matchScore={sender:first?high:low,recipient:first?low:high}
+   if(!low&&high>=5&&missed===(first?'recipient':'sender'))facts.unreturned=missed
+  }
+ }
  const title=sports[id],prefix=tr(wall?'Watch it hit the wall, then bounce.':shuttle?'Catch the shuttle in midair.':table?'Wait for the bounce on your side.':pickle?'Bounce first. Stay out of the kitchen.':'Let it bounce inside the baseline.',
   wall?'先碰前墙，再落地一次。':shuttle?'趁羽毛球还在空中回击。':table?'等球在你这边弹起。':pickle?'先落地，站在禁区线后。':'让球在底线内弹起。')
  const tip=prefix+tr(' Tap the arrow when it turns gold.','箭头变金色时点击！')
@@ -285,6 +314,7 @@ export function sportRally(k){
   const r={x:mix(a.x-dir*rx,349,meet),y:mix(a.y,wall?285:shuttle?265:289,meet),dir:meet>.6?-1:dir,swing:fromUs?clamp(1-u*5):0,cheer:meet>.8}
   const o={x:mix(b.x-other*(table?28:38),251,meet),y:mix(b.y,wall?285:table?154:183,meet),dir:meet>.6?1:other,swing:!fromUs?clamp(1-u*5):failure?0:clamp(1-abs(f-1)*4),cheer:meet>.8}
   render(t,r,o,ball,trail,[],null,null)
+  if(end)finalBoard()
  }
  let g,layer,hasStage=false
  function box(x,y,w,h,color){g.fillStyle=color;g.fillRect(round(x),round(y),round(w),round(h))}
@@ -505,9 +535,9 @@ export function sportRally(k){
    box(x-8,midY+2,16,6,ink)
   }
  }
- function actor(q,friend){
+ function actor(q,far,friend=far){
   const draw=k.drawPilot||(typeof pilot!=='undefined'?pilot:null)
-  const z=friend?(wall?1.36:1.27):1.5,x=q.x,y=q.y+(table?(friend?-6:23):7)
+  const z=far?(wall?1.36:1.27):1.5,x=q.x,y=q.y+(table?(far?-6:23):7)
   const leap=still?0:shuttle?(q.jump||0)*9:0,dir=q.dir
   oval(x,y,23*z,5.1*z,'#3217365a')
   draw?.(x,y-leap,z,q.cheer?'cheer':leap>4?'jump':q.run&&!still?'run':'idle',dir,friend)
@@ -516,7 +546,8 @@ export function sportRally(k){
   }
   if(q.cheer)return
   g.save();g.translate(x,y-leap);g.scale(dir*z,z)
-  const col=tone[racketColor]||(friend?'#ff6850':'#3eafe6')
+  const col=tone[friend?rackets.sender:rackets.recipient]||
+   (friend?['red','orange'].includes(rackets.recipient)?'#32d4c5':'#ff6850':rackets.sender==='blue'?'#ffcd55':'#3eafe6')
   g.translate(11,-10)
   const swing=still?0:q.swing||0
   g.rotate((table?.84:pickle?.81:shuttle?.61:.89)+(swing?.52*sin((1-swing)*tau):0))
@@ -601,7 +632,90 @@ export function sportRally(k){
   if(s.mult>1)word('×'+s.mult,564,22,15,gold,30)
 
  }
- function render(t,r,o,ball,trail,dust,cue,s){
+ function finalBoard(){
+  if(!facts.matchScore||!g)return
+  const {sender,recipient}=facts.matchScore
+  const a=k.friendOf?.[0]||tr('You','你'),b=k.friendOf?.[1]||tr('Me','我')
+  g.save()
+  box(175,157,250,81,ink)
+  box(179,161,119,73,'#31538c');box(302,161,119,73,'#703444')
+  for(const x of [183,306])box(x,184,111,3,'#281e38')
+  word(a,239,175,15,cream,108);word(b,361,175,15,cream,108)
+  word(recipient,239,211,35,recipient>sender?gold:cream,99);word(sender,361,211,35,sender>recipient?gold:cream,99)
+  g.restore()
+ }
+ // Replay three representative serves from the winner’s side. The ball
+ // bounces on both halves of the table. The receiver never hits it back.
+ function serves(){
+  const reverse=facts.unreturned==='recipient'
+  const player=k.friendOf?.[reverse?1:0]
+  const tip=tr('Tap when the ball crosses the gold zone. Land three serves.','球经过金色区域时轻点，发好三个球。')
+  const goal=tr((player?'Serve as '+player+'. ':'')+'Press Space or tap in the gold zone to aim. The ball bounces on both sides. The final score is the one you remember.',
+   (player?'替'+player+'发球。':'')+'白球经过金色区域时轻点或按空格。两边各弹一次后得分，最后会显示那场比赛的比分。')
+  const targets=[219,384,249]
+  const from={x:319,y:279,z:31}
+  function draw(t,phase,turn,x,zone,age,review=false){
+   const focus=targets[min(2,turn)],moving=phase==='flight',finish=phase==='done'
+   const u=moving?clamp(age/1.23):finish?1:0
+   // Project the two bounces to the near and far halves. The middle
+   // arc rises over the net even when viewed on a small screen.
+   const point=v=>{
+    const gap=v<.23?v/.23:v<.74?(v-.23)/.51:(v-.74)/.26
+    return {x:mix(from.x,x,v),y:mix(279,94,v),z:v<.23?31*(1-gap*gap):v<.74?38*4*gap*(1-gap):28*gap*(2-gap)}
+   }
+   const r={x:282,y:nearY,dir:1,swing:moving&&u<.25?1-u*4:0,cheer:finish}
+   const o={x:300+(x<300?1:-1)*(moving?26:8),y:farY,dir:x<300?-1:1,swing:0}
+   const dust=[.23,.74].filter(a=>moving&&u>=a&&u<a+.16).map(a=>({point:point(a),t:u-a,clean:true}))
+   render(t,r,o,point(u),moving&&!still?[.025,.05,.075].map(h=>point(max(0,u-h))):[],dust,null,null,reverse)
+   if(!g)return
+   if(finish){finalBoard();return}
+   g.save()
+   if(!moving){
+    const ready=abs(x-focus)<zone
+    oval(focus,171,zone,12,ready?'#84ebbd':'#ffc04b',ink,3)
+    pen([focus-zone*.65,171,focus+zone*.65,171],'#ffffb5',2)
+    oval(x,171,9,9,cream,ink,2)
+    pen([x,150,x,157],gold,3)
+   }
+   if(!review){
+    box(401,311,156,38,ink)
+    for(let j=0;j<3;j++)star(430+j*48,330,12,j<turn?gold:'#78637a')
+   }
+   g.restore()
+  }
+  function makeSet(s){
+   const zone=34+min(3,s.assist||0)*5
+   let phase='aim',turn=0,x=434,age=0,precision=0
+   function serve(){
+    if(!s.live||phase!=='aim')return
+    const error=abs(x-targets[turn])/zone
+    if(error>=1){s.note(x,123,tr('Wait for gold','等金色区域'),cream);return}
+    precision+=1-error
+    phase='flight';age=0
+   }
+   return {
+    tap:serve,key(q){if(q===' '||q==='Enter')serve();else return false;return true},
+    bot(){if(phase==='aim'&&abs(x-targets[turn])<8)serve()},
+    status:()=>({phase,serves:turn,returns:0,zone,x,target:targets[turn],matchScore:facts.matchScore}),
+    step(dt){
+     if(!s.live||!dt||phase==='done')return
+     age+=dt
+     if(phase==='aim')x=300+134*(turn%2?-1:1)*cos(age*(still?.99:1.4+turn*.33)*clamp(s.speed||1,.64,1.2))
+     else if(age>1.4){
+      turn++;age=0
+      if(turn===3){phase='done';s.add(round(190+120*precision),172,211);s.finishWave()}
+      else{phase='aim';x=turn===1?166:434}
+     }
+    },
+    inspect(){draw(0,'aim',0,218,34,0,true)},
+    paint(t){draw(t,phase,turn,x,zone,age)},finale:3.4
+   }
+  }
+  return {id,artScope:'stage',ownSet:true,showHeader:true,noRush:true,noBurst:true,names:[''],waves:[30],goals:[175,360,490],
+   tip,goal,facts,make:makeSet,inspect(){draw(0,'aim',0,213,34,0,true)},
+   cameo(t,end=false){draw(t,end?'done':'flight',end?3:0,219,34,still?.52:t%1.4,true)}}
+ }
+ function render(t,r,o,ball,trail,dust,cue,s,reverse=false){
   const ctx=k.sportCtx||(typeof c==='undefined'?null:c)
   if(!ctx)return
   const bg=!!(k.stage?.complete&&k.stage.naturalWidth)
@@ -616,10 +730,10 @@ export function sportRally(k){
   g=ctx;g.save();g.lineJoin='round';g.lineCap='round'
   if(layer){g.imageSmoothingEnabled=false;g.drawImage(layer,0,0,600,360)}
   else terrain()
-  actor(o,true)
+  actor(o,true,!reverse)
   if(!wall&&ball.y<midY)drawBall(ball,trail)
   if(!wall)netting()
-  actor(r,false)
+  actor(r,false,reverse)
   if(wall||ball.y>=midY)drawBall(ball,trail)
   if(!still)for(const v of dust){
    const q=v.point,x=q.x,y=q.y-q.z,u=v.t/.27
@@ -632,5 +746,5 @@ export function sportRally(k){
   if(s)hud(s)
   g.restore()
  }
- return spec
+ return facts.unreturned?serves():spec
 }

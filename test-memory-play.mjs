@@ -105,3 +105,8 @@ for(const options of [{},{who:'recipient',kind:'save',memory:'I saved the croiss
  assert.equal(idle.out().wins,0);assert(idle.h.state.assist>0)
 }
 console.log('Sharing passed. Verified who gets which serving, four languages, unequal and equal splits, keeping one whole, loose snacks, matching names, idle retries, touch, keyboard, reduced motion and old gifts.')
+assert.equal(tableDetails('你在海边把最后一片披萨切成了一样大的两份。').beach,true)
+assert.equal(tableDetails('Dans le train, tu as coupé notre sandwich en deux.').train,true)
+assert.equal(tableDetails('I missed the last train. We ate on the train platform.').train,false)
+assert.equal(tableDetails('We were never at the beach. We ate at home.').outside,false)
+assert.equal(tableDetails('At the ice rink I split a chocolate bar into quarters.').rink,true)

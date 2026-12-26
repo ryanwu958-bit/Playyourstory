@@ -107,7 +107,7 @@ function journey({width=390,touch=true,reduced=false,ids=['photo','train','chase
  const list=()=>buttons.map(q=>q.textContent)
  const start=()=>{draw();for(const q of ['Open my gift','Skip intro','Start playing','Start game']){click(q);draw(2)}}
  const events={blur:()=>winEvents.blur(),hide(){doc.hidden=true;event.visibilitychange()},show(){doc.hidden=false;event.visibilitychange()},pagehide:()=>winEvents.pagehide()}
- return {draw,click,key,pointer,tap,state,active,start,events,get nodes(){return nodes},setWidth(w){width=w}}
+ return {draw,click,key,pointer,tap,state,active,start,events,get nodes(){return nodes},get markup(){return markup},setWidth(w){width=w}}
 }
 
 // Start by keyboard so focus starts on the scene heading. The virtual key
@@ -204,7 +204,32 @@ function garden(count,attempt){
  }
  assert.fail('unreachable garden attempt')
 }
+function launch(useDemo){
+ const t=journey({width:300,reduced:useDemo})
+ t.draw()
+ for(const label of ['Open my gift','Skip intro','Start playing']){t.click(label);t.draw(2)}
+ assert.equal(t.draw(40).cine,'intro')
+ const tip=t.markup.match(/id="lf-previewline">.*?<\/span>\s*([^<]*)/s)?.[1]
+ const notes=t.markup.split('class="round-notes">')[1]?.split('<details')[0]
+ assert.ok(tip&&notes&&!notes.includes(tip),'repeat of the demo instruction')
+ const preview=t.nodes.world
+ if(useDemo)preview.onclick()
+ else t.click('Start game')
+ assert.equal(t.draw().phase,'count')
+ assert.equal(t.state().age,0)
+ t.events.hide();t.draw(5,1500);t.events.show()
+ assert.equal(t.state().age,0)
+ assert.equal(t.state().paused,true)
+ t.click('Resume')
+ assert.equal(t.draw(36).phase,'play','needs a second start tap')
+ preview.onclick()
+ assert.equal(t.state().phase,'play','detached demo restarted play')
+ t.click('Reset')
+ assert.equal(t.draw(40).phase,'ready','Reset should let the player get ready')
+}
 const checks=[
+ ['Start game begins its countdown',()=>launch(false)],
+ ['demo tap begins its countdown',()=>launch(true)],
  ['one basil pot can earn three stars',()=>garden(1,0)],
  ['two pots can earn three even on a shorter retry',()=>garden(2,3)],
  ['Resume button + Enter',()=>focusCase('Enter','click')],

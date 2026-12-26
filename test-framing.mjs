@@ -192,3 +192,12 @@ const offline=Function('c','return ('+framingGame.toString()+')')(virtual)
 offline({memory:five}).inspect()
 assert.equal(virtual.depth,0)
 console.log('Framing passed. Exact counts, three languages, a single frozen exposure, light, camera color, touch, drag, keyboard, retry, reduced motion and offline rendering.')
+const telescope='We took one photo of the moon through the telescope. It came out completely blurry and we kept it anyway.'
+assert.equal(shot(telescope).facts.blur,true)
+assert.equal(shot(telescope).facts.telescope,true)
+assert.equal(shot(telescope.replace('completely blurry','crystal clear')).facts.blur,false)
+for(const text of ['We took one photo of the moon cake.','We took two photos of the moon.','We almost took one photo of the moon.'])assert.equal(shot(text),null)
+for(const mode of ['tap','key','bot','drag','idle']){
+ play(telescope,mode,{paint:mode==='bot'})
+ play(telescope,mode,{still:true,retry:2})
+}

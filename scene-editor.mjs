@@ -625,7 +625,7 @@ export function createDesigner(){
    // same underlying control must still be selectable on the first tap.
    const ways=playAs(plan)
    if(ways.length>1){
-    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',framingGame:'One photograph',memoryGarden:'Water the pots',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
+    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',fixedGrill:'Cook each piece',oneCoin:'One claw grab',riverCast:'Casting a line',bookStack:'Stack books',smallHerd:'Through the gate',framingGame:'One photograph',memoryGarden:'Water the pots',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
      pickleball:'Pickleball',squash:'Squash',badminton:'Badminton'}
     let special=names[card.specialist]?{mode:plan.mode,play:plan.play,id:card.specialist}:null
     // Reopening an explicit choice should also allow the sender to go

@@ -4,6 +4,96 @@ export function transitRideFacts(memory){
  if(typeof memory!=='string')return null
  const raw=memory.normalize('NFKC').slice(0,2800).trim().replace(/\s+/g,' ')
  const t=raw.toLowerCase()
+ // French and Spanish express the rider in auxiliaries, clitics and
+ // conjugations. Read the local syntax before the English/Chinese rules.
+ if(/\b(?:tren|autob[uú]s|autocar|métro)\b|(?:^|\s)(?:le|du|au|un|mon|ton|notre|ce|dernier|mauvais|el|al|del|en|mi|nuestro|[uú]ltimo) (?:train|bus|metro)\b/i.test(t)){
+  const folded=t.normalize('NFD').replace(/\p{M}/gu,'').replace(/[’‘]/g,"'")
+  const es=/\b(?:tren|autobus|tomamos|tomaste|corri(?:mos|ste)?|perdimos|bajamos|nos pasamos|(?:el|al|del|en|mi|nuestro|ultimo) (?:bus|metro))\b/.test(folded)
+  const fr=/\b(?:train|bus|metro|autocar)\b/.test(folded)&&/\b(?:le|du|au|mon|ton|notre|ce|dernier|mauvais|couru|nous avons|on a|tu as|je suis|nous sommes|on est|j'ai)\b/.test(folded)
+  if(es||fr)return journeyInWords(folded,es)
+ }
+ function journeyInWords(v,es){
+  const names={tren:'train',train:'train',metro:'subway',autobus:'bus',bus:'bus',autocar:'bus'}
+  const vehicles=[...v.matchAll(/\b(tren|train|metro|autobus|bus|autocar)\b/g)]
+  const vehicle=names[vehicles[0]?.[0]]
+  if(!vehicle||vehicles.some(m=>names[m[0]]!==vehicle))return null
+  if(/\b(?:jouet|miniature|maquette|miniatura|juguete|lego|en papier|de papel|en train de|tren de aterrizaje|tren de mercancias|peluche|tapis roulant|teleserie|pelicula|film|simulation|videojuego|jeu video)\b/.test(v))return null
+  const noun=vehicle==='train'?'(?:tren|train)':vehicle==='bus'?'(?:autobus|bus|autocar)':'metro'
+  const object="(?:(?:le|un|mon|ton|notre|ce|du|au|el|al|del|mi|tu|nuestro|ese|este) |l')?(?:(?:dernier|ultimo|mauvais|proximo|primer|premier) )?"+noun+'\\b'
+  const match=(s,pattern)=>s.match(new RegExp('\\b(?:'+pattern+')\\b'))
+  const direct=(s,verb)=>match(s,'(?:'+verb+') '+object)
+  const parts=v.split(/[.!?;,]|\b(?:mais|pero|et|y)\b/).map(s=>s.trim()).filter(Boolean)
+  const possible=/\b(?:si|jamais|nunca|presque|failli|casi|apenas|imagine|imagino|imaginamos|sonamos|queriamos|queria|reve|voulait|voulais|voulions|aurais|aurait|aurions|pensamos|esperabamos|au lieu de|en vez de|sin quererlo)\b/
+  const positive=parts.map(s=>s.split(/\b(?:sans|sin)\b/)[0].trim()).filter(s=>!possible.test(s)&&!/(?:\b(?:pas|no|ni|nada|ne)\b|\bn')/.test(s))
+  const aux="(?:j'ai|tu as|on a|nous avons|vous avez)"
+  const etre='(?:je suis|tu es|on est|nous sommes|vous etes)'
+  const run=es?'(?:corri|corriste|corrimos|salimos corriendo|sali corriendo|saliste corriendo) (?:deprisa |rapido )?(?:para (?:alcanzar|tomar|coger|subir a)|tras|a por|detras(?: de)?|a alcanzar)':aux+" (?:couru|sprinte|fonce) (?:vite |jusqu'a la gare |a la gare )?(?:pour (?:attraper|prendre|rattraper|monter dans)|apres|vers)"
+  const ride=es?'(?:tome|tomaste|tomamos|cogi|cogiste|cogimos|viaje en|viajaste en|viajamos en|fuimos en|fui en|fuiste en)':aux+' pris|(?:'+etre+') alle(?:e?s?) en'
+  const catchIt=es?'(?:alcance|alcanzaste|alcanzamos|subi|subiste|subimos|logramos subir)':'(?:'+aux+' (?:attrape|rattrape)|'+etre+' monte[e]?s? dans)'
+  const lose=es?'(?:perdi|perdiste|perdimos|se (?:me|te|nos) escapo)':aux+' (?:rate|manque|loupe)'
+  const stop=es?'(?:paradas?|estacion(?:es)?)':'(?:arrets?|stations?)'
+  const quantity=es?'un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce':'un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze'
+  const amount='('+quantity+'|[0-9]{1,4}) '+stop
+  const count=m=>m?Number(m[1])||Math.max(1,quantity.split('|').indexOf(m[1])):0
+  const stopVerb=es?'(?:nos pasamos|me pase|te pasaste|nos saltamos|se (?:me|te|nos) paso|perdimos|perdi|perdiste)':aux+' (?:rate|manque|depasse|loupe|laisse passer)'
+  const intended=es?'(?:de |de la |la |mi |tu |nuestra )?':"(?:notre |mon |ton |ma |ta |la |l')?"
+  const exit=es?'(?:nos bajamos|me baje|te bajaste|bajamos|baje|bajaste)(?=$| (?:junt[oa]s|en|del (?:autobus|tren|metro|bus)|a la|al anden|por fin|dos paradas|una parada))':etre+' descendu[e]?s?(?! (?:de|du|des) (?!(?:train|bus|metro|autocar)\\b))'
+  const actor=m=>!m?'':/\b(?:on|nous|nos|ensemble|junt[oa]s|[a-z]+mos)\b/.test(m[0])?'both':/\b(?:vous|tu|te|[a-z]+ste)\b/.test(m[0])?'recipient':'sender'
+  let ran,rideEvent,missed,caught,overshot,alight,extra=0
+  for(const s of positive){
+   ran ||= direct(s,run)
+   rideEvent ||= direct(s,ride)
+   missed ||= direct(s,lose)
+   caught ||= direct(s,catchIt)
+   const past=match(s,stopVerb+' '+amount)
+   const further=match(s,amount+(es?' (?:de mas|mas alla)':' (?:de trop|trop loin)'))
+   overshot ||= past||match(s,stopVerb+' '+intended+stop)||further
+   if(!overshot&&rideEvent&&es)overshot=match(s,'(?:nos pasamos la nuestra|me pase la mia|te pasaste la tuya)')
+   alight ||= match(s,exit)
+   if(overshot&&!extra){
+    extra=count(past||further||match(s,amount+(es?' (?:despues|mas tarde)':' (?:apres|plus loin|plus tard)')))
+    if(!extra&&alight&&/\b(?:a la siguiente|en la siguiente|a la prochaine|a la station suivante|a l'arret suivant)\b/.test(s))extra=1
+   }
+   if(ran||missed||caught){
+    missed ||= match(s,es?'(?:lo|la) (?:perdi|perdiste|perdimos)':"(?:je l'ai|tu l'as|on l'a|nous l'avons|vous l'avez) (?:rate|loupe|manque)")
+    caught ||= match(s,es?'(?:lo (?:alcance|alcanzaste|alcanzamos)|(?:subi|subiste|subimos) a tiempo)':"(?:je l'ai|tu l'as|on l'a|nous l'avons|vous l'avez) (?:attrape|rattrape)|"+etre+' monte[e]?s? a temps')
+   }
+  }
+  for(const s of parts.filter(s=>!possible.test(s))){
+   missed ||= direct(s,es?'no (?:alcance|alcanzaste|alcanzamos|pude subir|pudiste subir|pudimos subir)':"(?:je n'ai|tu n'as|on n'a|nous n'avons|vous n'avez) pas (?:pu |reussi a )?(?:attraper|prendre|rattraper)")
+   missed ||= match(s,object+' (?:[0-9]{1,3} )?'+(es?'(?:se fue|salio|partio) sin (?:mi|ti|nosotros|nosotras)$':'est parti sans (?:moi|toi|nous)'))
+   if(ran)missed ||= match(s,es?'no (?:lo (?:alcance|alcanzaste|alcanzamos)|pudimos subir|pude subir|pudiste subir)|se fue sin (?:mi|ti|nosotros|nosotras)$':"(?:je ne l'ai|on ne l'a|tu ne l'as|nous ne l'avons) pas (?:attrape|rattrape)|est parti sans (?:moi|toi|nous)")
+  }
+  if(missed&&(caught||alight||overshot||rideEvent))return null
+  if(!ran&&!missed&&!caught&&!rideEvent&&!overshot&&!alight)return null
+  if(!rideEvent&&!caught&&!ran&&!missed&&!new RegExp('\\b(?:dans |en |a bord de |du |del |sur )'+object).test(v))return null
+  if(/\b(?:photo|selfie|foto|ticket|billet|boleto|mapa|affiche|maquette|partage|compartimos|embrasse|besamos|mariage|demande en mariage|gouter|bocadillo|sandwich)\b/.test(v)&&!ran&&!overshot&&!missed)return null
+  if(/\b(?:conducteur|chofer|conductora|chauffeur|quai|anden|cartel|plan de|panneau|horaire|modelo)\b/.test(v)&&!ran&&!missed&&!rideEvent&&!caught)return null
+  const past=!!overshot,off=!!alight
+  const subject=actor(alight||ran||rideEvent||caught||missed||overshot)
+  const plural=positive.some(s=>/\b(?:ensemble|junt[oa]s|toi et moi|tu y yo|los dos|las dos)\b/.test(s))
+  const runner=plural||subject==='both'||/\bsin nosotr[oa]s\b/.test(v)?'both':subject==='recipient'||/\b(?:sin ti|sans toi)\b/.test(v)?'recipient':'sender'
+  const evidence=positive.concat(missed?.[0]||'').join('. ')
+  const line=evidence.match(new RegExp('\\b'+noun+' (?:n[°o] ?|numero )?([a-z]?\\d{1,3}[a-z]?)\\b(?! (?:paradas?|arrets?|stations?|estaciones|minutes?|minutos?))'))
+  const number=(line?.[1]||'').toUpperCase()
+  if(vehicle==='bus'&&!ran&&!missed&&!caught&&!past&&!off&&!number)return null
+  const last=!!match(evidence,'(?:dernier|ultimo) '+noun)
+  const wrong=!!match(evidence,'mauvais '+noun+'|'+noun+' equivocado')
+  const wrongStop=off&&/\b(?:mauvais arret|mauvaise station|parada equivocada|estacion equivocada)\b/.test(evidence)
+  const night=/\b(?:noche|nocturno|medianoche|nuit|minuit|nocturne)\b/.test(evidence)
+  const rain=/\b(?:pluie|pleuvait|lluvia|llovia|lloviendo)\b/.test(evidence)&&!/\b(?:sans pluie|sin lluvia|no llovia|pleuvait pas)\b/.test(evidence)
+  const snow=/\b(?:neige|nieve|nevaba|neigeait)\b/.test(evidence)
+  const sunset=/\b(?:atardecer|crepuscule|puesta del sol|coucher du soleil)\b/.test(evidence)
+  const lights=/\b(?:luces|lumieres|neones|neons)\b/.test(evidence)
+  const landmarks=[['bridge',/\b(?:pont|puente)\b/],['river',/\b(?:riviere|fleuve|rio|mer|mar|lac|lago)\b/],['mountain',/\b(?:montanas?|montagnes?)\b/],['trees',/\b(?:arbres?|arboles?|parque|parc)\b/],['tunnel',/\b(?:tunnel|tunel)\b/]].filter(([,re])=>re.test(evidence)).map(([item])=>item)
+  const colors={rojo:'red',rouge:'red',azul:'blue',bleu:'blue',vert:'green',verde:'green',amarillo:'yellow',jaune:'yellow',blanco:'white',blanc:'white',noir:'black',negro:'black'}
+  const color=colors[match(evidence,noun+' ('+Object.keys(colors).join('|')+')')?.[1]]||''
+  const cities=[...raw.matchAll(/(?:^|[\s,])(?:[ÀàAa]|[Dd]e|[Dd]esde|[Ee]n|[Vv]ers|[Hh]asta|[Pp]our|[Pp]ara) (\p{Lu}[\p{L}’'-]{1,17}(?: \p{Lu}[\p{L}’'-]{1,15})?)(?=$|[\s.,;!?])/gu)].map(m=>m[1]).filter(n=>n.length<=24)
+  const departure=cities[0]||'',arrival=cities.at(-1)||''
+  return {lang:es?'es':'fr',vehicle,runner,joint:runner==='both',last,night,rain,snow,sunset,lights,landmarks,number,color,departure,arrival,
+   wave:false,laugh:positive.some(s=>/\b(?:avons ri|a ri|riendo|reimos)\b/.test(s)),suitcase:'',wrong,wrongStop,
+   mode:ran&&!past&&!off?'run':missed?'platform':'ride',outcome:missed?'missed':caught?'caught':'unsaid',missedStop:past,extra,alight:off}
+ }
  const rail=/\b(?:train|bullet train|commuter train|high speed train|express train|shinkansen)\b|火[车車]|列[车車]|高[铁鐵]|[动動][车車]|新[干幹][线線]/i
  const metro=/\b(?:subway|metro|underground|tube|mrt|mtr|bart)\b|地[铁鐵]|捷[运運]|[轻輕][轨軌]/i
  const bus=/\b(?:bus|double[- ]decker)\b|巴士|公交(?:[车車])?|公[车車]|大巴/i
@@ -136,7 +226,20 @@ export function transitRide(k){
  if(!f)return null
  const {round,floor,min,max,abs,sin,cos,PI}=Math,tau=2*PI
  const clamp=(u,a=0,b=1)=>max(a,min(u,b)),mix=(a,b,u)=>a+(b-a)*u,ease=u=>clamp(u)**2*(3-2*clamp(u))
- const tr=k.tr||((a,b)=>k.zh?b:a),still=!!(k.reducedMotion??(typeof instant!=='undefined'&&instant))
+ const translate=k.tr||((a,b)=>k.zh?b:a),still=!!(k.reducedMotion??(typeof instant!=='undefined'&&instant))
+ const fr=f.lang==='fr',es=f.lang==='es'
+ const labels=fr?{
+  train:'train',bus:'bus',subway:'métro','Last ':'Dernier ','Wrong ':'Mauvais ','Wrong stop':'Mauvais arrêt','Past our stop':'Arrêt dépassé','Past the stop':'Arrêt dépassé','Missed it':'Déjà parti',
+  'Off together':'Descente à deux','Getting off':'La descente','On board':'À bord',stop:'arrêt',stops:'arrêts',Exit:'Sortie',
+  'OUR STOP':'NOTRE ARRÊT','THE STOP':'L’ARRÊT','Our stop':'Notre arrêt','The stop':'L’arrêt',up:'haut',down:'bas',right:'droite',
+  'Slide, tap or press Enter':'Glisse, touche ou Entrée','Trace the gold arrows':'Suis les flèches dorées','Too late':'Trop tard','Wrong turn':'Mauvais sens',Drifted:'Écart'
+ }:es?{
+  train:'tren',bus:'autobús',subway:'metro','Last ':'Último ','Wrong ':'Otro ','Wrong stop':'Otra parada','Past our stop':'Nos pasamos','Past the stop':'Parada pasada','Missed it':'Ya se fue',
+  'Off together':'Bajamos juntos','Getting off':'Al bajar','On board':'A bordo',stop:'parada',stops:'paradas',Exit:'Salida',
+  'OUR STOP':'NUESTRA PARADA','THE STOP':'LA PARADA','Our stop':'Nuestra parada','The stop':'La parada',up:'arriba',down:'abajo',right:'derecha',
+  'Slide, tap or press Enter':'Desliza, toca o pulsa Intro','Trace the gold arrows':'Sigue las flechas doradas','Too late':'Tarde','Wrong turn':'Otro giro',Drifted:'Desvío'
+ }:null
+ const tr=(a,b)=>labels?.[a]??translate(a,b)
  const bus=f.vehicle==='bus',service=f.vehicle==='service',sub=f.vehicle==='subway',run=f.mode==='run',ride=f.mode==='ride'
  const mapped=ride&&f.missedStop
  const missed=f.outcome==='missed',caught=f.outcome==='caught'
@@ -145,9 +248,13 @@ export function transitRide(k){
  const sign=typeof k.place==='string'&&String(k.memory).toLowerCase().includes(k.place.toLowerCase())?k.place:''
  const source=f.departure||sign,dest=f.arrival||sign
  const joint=f.runner==='both',who=f.runner==='sender',station=f.missedStop?tr(joint?'Past our stop':'Past the stop','坐过站了'):missed?tr('Missed it','没赶上'):f.alight?tr(joint?'Off together':'Getting off',joint?'一起下车':'下车'):caught?tr('On board','上车了'):''
- const intro=run?tr('Keep pace with the '+route.toLowerCase()+'.','跟上'+route+'。'):f.missedStop?tr('Follow the ride '+(f.extra?f.extra+(f.extra===1?' stop ':' stops '):'')+'past '+(joint?'our':'the')+' stop.','重走坐过'+(f.extra||'')+'站的那段路。'):tr('Follow the light along the '+route.toLowerCase()+' route.','跟着'+route+'的灯光走。')
- const tip=mapped?tr('Trace ahead of the '+noun+' or tap each gold arrow. On a keyboard, start with Up.','沿线画到车前面，或点金色箭头。用方向键时，先按向上键。'):tr('Hold to move right. Release to go left. Keep the arrow inside the gold light.','按住向右，松开向左。让箭头留在金色光圈里。')
- const instructions=intro+' '+tip+(mapped?(f.alight?tr(' At the end, slide or tap the doors, or press Enter.','最后滑开或轻点车门，也可以按回车键。'):''):tr(' Or use the left and right arrow keys.','也可以使用左右方向键。'))
+ const beyondNumber=f.extra?f.extra+' '+tr(f.extra===1?'stop':'stops','站'):''
+ const intro=fr?(run?'Suis le '+route.toLowerCase()+'.':mapped&&beyondNumber?'Encore '+beyondNumber+' après notre arrêt.':'Suis le trajet du '+noun+'.'):
+  es?(run?'Sigue al '+route.toLowerCase()+'.':mapped&&beyondNumber?beyondNumber+' de más.':'Sigue el trayecto del '+noun+'.'):run?tr('Keep pace with the '+route.toLowerCase()+'.','跟上'+route+'。'):f.missedStop?tr('Follow the ride '+(f.extra?f.extra+(f.extra===1?' stop ':' stops '):'')+'past '+(joint?'our':'the')+' stop.','重走坐过'+(f.extra||'')+'站的那段路。'):tr('Follow the light along the '+route.toLowerCase()+' route.','跟着'+route+'的灯光走。')
+ const tip=fr?(mapped?'Suis le tracé ou touche les flèches dorées. Au clavier, commence par ↑.':'Garde la flèche dans la lumière. Appuie pour aller à droite, relâche pour aller à gauche.'):
+  es?(mapped?'Traza la ruta o toca cada flecha dorada. Con el teclado, empieza con ↑.':'Mantén la flecha en la luz. Pulsa para ir a la derecha y suelta para ir a la izquierda.'):mapped?tr('Trace ahead of the '+noun+' or tap each gold arrow. On a keyboard, start with Up.','沿线画到车前面，或点金色箭头。用方向键时，先按向上键。'):tr('Hold to move right. Release to go left. Keep the arrow inside the gold light.','按住向右，松开向左。让箭头留在金色光圈里。')
+ const instructions=intro+' '+tip+(fr?(mapped?f.alight?' À la fin, touche les portes ou appuie sur Entrée.':'':' Au clavier, utilise ← et →.'):
+  es?(mapped?f.alight?' Al final, toca las puertas o pulsa Intro.':'':' En el teclado, usa ← y →.'):mapped?(f.alight?tr(' At the end, slide or tap the doors, or press Enter.','最后滑开或轻点车门，也可以按回车键。'):''):tr(' Or use the left and right arrow keys.','也可以使用左右方向键。'))
  const colors={
   red:['#ff9474','#df4454','#882b52'],blue:['#80dbff','#418bdf','#334d9c'],yellow:['#ffe58c','#fcbb4d','#bf5a38'],orange:['#ffcf84','#ff8850','#b84445'],
   green:['#86e3a8','#30b48d','#157277'],teal:['#8dfde5','#31bfc2','#216287'],purple:['#d3adff','#9261d5','#5b368d'],pink:['#ffd2cf','#ff799f','#b44071'],
@@ -710,7 +817,7 @@ export function transitRide(k){
  })):[]
  // The player also exposes this full sequence as the canvas's text label.
  const arrows=bends.slice(1).map(({key})=>key==='ArrowUp'?tr('up','上'):key==='ArrowDown'?tr('down','下'):tr('right','右'))
- const goal=instructions+(mapped?tr(' The arrows go '+arrows.join(', ')+'.','方向键顺序为'+arrows.join('、')+'。'):'')
+ const goal=instructions+(mapped?fr?' Ordre : '+arrows.join(', ')+'.':es?' Orden: '+arrows.join(', ')+'.':tr(' The arrows go '+arrows.join(', ')+'.','方向键顺序为'+arrows.join('、')+'。'):'')
  function mapPosition(u){
   const v=still?floor(u*7):u*7,j=min(6,floor(v)),p=bends[j],q=bends[j+1]
   return {x:mix(p.x,q.x,v-j),y:mix(p.y,q.y,v-j)-4}

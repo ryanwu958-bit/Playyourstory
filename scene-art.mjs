@@ -1828,7 +1828,7 @@ function castProp(im,spare=null){
 // A painted piece of furniture is drawn into a box: as large as fits, standing
 // on the bottom edge by default. It answers false until its picture is ready,
 // and the game draws its own shape that frame.
-function castBox(im){
+function castBox(im,serving=false){
  // A picture is kept square with its object in the middle. Only the object
  // itself is fitted into the box, so a long board or a wide plate fills it.
  let part=null
@@ -1848,8 +1848,10 @@ function castBox(im){
  }
  return function(x,y,w,h,foot=true,flip=false){
   if(!im.complete||!im.naturalWidth)return false
-  const [sx,sy,sw,sh]=trimmed(),s=min(w/sw,h/sh),dw=sw*s,dh=sh*s
+  const [sx,sy,sw,sh]=trimmed(),turn=serving&&sh>sw
+  const s=turn?min(w/sh,h/sw):min(w/sw,h/sh),dw=sw*s,dh=sh*s
   c.save();c.imageSmoothingEnabled=false;c.translate(round(x),round(foot?y+h/2-dh/2:y));if(flip)c.scale(-1,1)
+  if(turn)c.rotate(-Math.PI/2)
   c.drawImage(im,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);c.restore()
   return true
  }
@@ -2746,7 +2748,9 @@ function illustratedBeat(t,finish){
  // The game's own furniture, painted for this memory. A game asks for a piece
  // by its place ('basket', 'cart') and draws it into the box it gives.
  const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
- const kit={paintedMain:!!lead,part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ // Only the portion game cuts the trimmed sprite along its long side.
+ const servingArt=lead&&mode==='share'?castBox(lead.im,true):null
+ const kit={paintedMain:!!lead,servingArt,part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
