@@ -38,11 +38,13 @@ export function transitRideFacts(memory){
  // 差点没赶上 is a near miss. Resolve the actual boarding independently.
  const near=(s)=>s.replace(/(?:差[点點][儿兒]?|[险險]些)(?:就)?(?:[没沒](?:有|能)?)?[赶趕]上了?/g,'')
  const missed=passedVehicle||leftWithout||ran&&/\b(?:it (?:pulled away|drove away|left without|was gone|had (?:already )?left)|missed it|didn['’]t make it|couldn['’]t catch it)\b|[车車]已[经經]走|[没沒](?:有|能)?[赶趕]上/.test(near(positive))||ran&&/[没沒](?:有|能)?[赶趕]上(?=$|[，。！？；.?!,;])/.test(near(t))||action(String.raw`\b(?:(?:didn['’]t|couldn['’]t|did not|could not|failed to|never managed to)\s+(?:make|catch|board|get on)|too late for)\b|(?:[没沒](?:有|能)?[赶趕]上|[没沒]坐上|[赶趕]不上)`).test(near(t))
- const caught=action(String.raw`\b(?:caught|made it (?:onto|to)|made|boarded|got on|stepped (?:onto|on)|hopped (?:on|onto)|managed to catch|jumped (?:on|onto))\b|(?:[赶趕]上|登上|跳上|坐上|搭上|上了)`).test(near(positive).replace(/[没沒][赶趕]上/g,''))
+ const boardAction=action(String.raw`\b(?:caught|made it (?:onto|to)|made|boarded|got on|stepped (?:onto|on)|hopped (?:on|onto)|managed to catch|jumped (?:on|onto))\b|(?:[赶趕]上|登上|跳上|坐上|搭上|上了)`)
+ const caught=boardAction.test(near(positive).replace(/[没沒][赶趕]上/g,''))
   ||action(String.raw`\b(?:didn['’]t|did not)\s+miss\b`).test(t)
   ||ran&&/\b(?:made it|caught it|got on|boarded|just in time)\b|(?<![没沒有能])[赶趕]上了|(?<![没沒])上了[车車]/.test(near(positive))
  const alight=wrongStop||/\b(?:got off|got out of|hopped off|stepped off|alighted|disembarked|jumped off|stepped out of the carriage|exited the train)\b(?! (?:[a-z]+ )?(?:work|school|duty|shift|phone|call|bike|bicycle|car|taxi|sofa|bed|couch|plane|boat|stage)\b)|(?:下了?[车車]|出站|下了?(?:地[铁鐵]|火[车車]|列[车車]|高[铁鐵]|公交[车車]?|巴士|公[车車]))/.test(positive.replace(/(?:忘了|忘[记記]了?)下[车車]/g,''))
- const ride=action(String.raw`\b(?:rode|took|travelled on|traveled on|went on|riding|taking|travelled by|traveled by)\b|(?:一起坐|坐了?|乘[坐搭]?|搭[乘上]?|坐著|坐着)`).test(positive)
+ const rideAction=action(String.raw`\b(?:rode|took|travelled on|traveled on|went on|riding|taking|travelled by|traveled by)\b|(?:一起坐|坐了?|乘[坐搭]?|搭[乘上]?|坐著|坐着)`)
+ const ride=rideAction.test(positive)
  const wrong=action(String.raw`\bwrong\b|坐[错錯](?:了)?|搭[错錯](?:了)?`,concrete,17).test(positive)
  if(!ran&&!missedStop&&!missed&&!caught&&!alight&&!ride&&!wrong)return null
  if(missed&&caught||missed&&(alight||missedStop))return null
@@ -79,12 +81,36 @@ export function transitRideFacts(memory){
  const count=far?.[1]||past?.[1]||later?.slice(1).find(Boolean)||(next?'1':'')
  const tens=count.match(/^([一二三四五六七八九]?)十([一二三四五六七八九]?)$/)
  const extra=missedStop?(tens?(counts[tens[1]]||1)*10+(counts[tens[2]]||0):counts[count]||Number(count)):0
+ // Bind a landmark to a boarded service, excluding missed destinations,
+ // posters and station names. A second leg by bike is a different journey.
+ const halted=/\b(?:never (?:made it|got there|arrived|reached)|(?:didn['’]t|did not|couldn['’]t|could not) (?:make it|reach|get there|arrive)|missed it|turned back|cancell?ed|got off early)\b|[没沒](?:有|能)?[到去]|取消|折返/.test(t)
+ const onboard=(ride||caught)&&!(ran||missed||wrong||wrongStop||missedStop)
+ const leg=onboard&&!halted&&positive.split(/[,.!?;，。！？；]/).map(s=>s.trim()).find(s=>(rideAction.test(s)||boardAction.test(s))&&!/\b(?:ticket|poster|almost|nearly|picture|photo|model)\b|差[点點]|照片|海[报報]/.test(s))
+ const bound=leg&&leg.match(new RegExp('(?:'+vehicleRe.source+')'+String.raw`(?: #?\d{1,3})?(?: (?:from|out of)(?: (?!and |then |but |we |i |you |after |before |walked |walking |rode |biked |biking |cycled |cycling |drove |driving )[a-z'-]+){1,3})? (?:to|all the way to) (?:the |a |an )?(?:old |little )?(lighthouse|windmill)(?=$| (?:and|at|with|by|in|near|on|before|after|where|for)\b)`))
+ const cnBound=leg&&leg.match(new RegExp('(?:'+vehicleRe.source+')'+String.raw`(?:一起|一路|直接)?(?:去|到了?|[开開]到|前往)(?:了|那座|一座)?([灯燈]塔|[风風][车車])(?=$|附近|[旁边邊下了看时時])`))
+ const landmark=bound?.[1]||cnBound?.[1]||''
+ const destination=/^(?:lighthouse|[灯燈]塔)$/.test(landmark)?'lighthouse':landmark?'windmill':''
+ if(destination)landmarks.push(destination)
  const colors='red|green|yellow|blue|orange|teal|purple|silver|pink|white|black'
  const pigment=new RegExp('(?:\\b('+colors+')\\s+(?:(?:city|little|local|double[- ]decker|night|last)\\s+){0,2}|([红紅绿綠黄黃蓝藍紫橙白黑粉银銀])色?(?:的)?)'+'(?:'+vehicleRe.source+')','i').exec(t)
  const colorOf=m=>m?.[1]||({红:'red',紅:'red',绿:'green',綠:'green',黄:'yellow',黃:'yellow',蓝:'blue',藍:'blue',紫:'purple',橙:'orange',白:'white',黑:'black',粉:'pink',银:'silver',銀:'silver'})[m?.[2]]||''
  const color=colorOf(pigment)
  const carried=(ran||missed)&&new RegExp('(?:\\b(?:rolling|pulling|dragging|pulled|wheeled|dragged|rolled|with) (?:a |the |my |your |our )?(?:('+colors+') )?(?:suitcase|roller bag)\\b|(?:拖|拉|提|推|[带帶])[着著了]?(?:[我你]的)?(?:一[个個])?(?:([红紅绿綠黄黃蓝藍紫橙白黑粉银銀])色?的?)?(?:行李箱|拉[杆桿]箱))').exec(positive)
- const suitcase=carried?colorOf(carried)||'plain':''
+ // Only add a scarf to onboard luggage when it is attached to the bag.
+ // Bind each color to its own noun, including on a shared suitcase.
+ const tie='(?:tied|knotted|looped|wrapped|fastened|secured)'
+ const scarfName='(?:(?:a|my|your|our|the) )?(?:('+colors+') )?scarf'
+ const enKnot=new RegExp('\\b(?:'+scarfName+' (?:was )?'+tie+'|'+tie+' '+scarfName+') (?:to|on|around) (?:the handle of )?(?:(my|your|our|the|a) )?(?:('+colors+') )?(?:suitcase|roller bag)\\b(?! (?:tag|label))')
+ const tint='(?:([红紅绿綠黄黃蓝藍紫橙白黑粉银銀])色?的?)?'
+ const cnKnot=new RegExp(tint+'[围圍]巾(?:被[我你])?[系繫绑綁拴扎缠纏]了?(?:在|到)([我你]的|我[们們]的)?'+tint+'(?:行李箱|拉[杆桿]箱)')
+ const leftBehind=/\b(?:left (?:it|the (?:bag|suitcase)) (?:at home|behind)|untied|left behind)\b|[落留]在家|解[开開]/.test(t)
+ const tieClause=onboard&&!leftBehind&&positive.split(/[,.!?;，。！？；]/).find(s=>!/\b(?:not|almost|nearly|left|forgot|missing|lost|photo|picture|poster|packed away|stayed)\b|[没沒不忘丢丟]|留在|差[点點]|照片/.test(s)&&(enKnot.test(s)||cnKnot.test(s)))
+ const en=tieClause&&tieClause.match(enKnot),cnTie=tieClause&&tieClause.match(cnKnot)
+ const scarf=en?(en[1]||en[2]||'plain'):cnTie?(colorOf([0,'',cnTie[1]])||'plain'):''
+ const bagColor=en?.[4]||colorOf([0,'',cnTie?.[3]])
+ const owner=en?.[3]||cnTie?.[2]
+ const bagOwner=({my:'sender',your:'recipient',our:'both',我的:'sender',你的:'recipient',我们的:'both',我們的:'both'})[owner]
+ const suitcase=scarf?bagColor||'plain':carried?colorOf(carried)||'plain':''
  const line=raw.match(/\b(?:bus|train|route|line|number)\s+(?:no\.? ?|#)?([A-Z]?\d{1,3}[A-Z]?)\b(?! (?:hours?|minutes?|stops?|days?|times?|stations?)\b)|\b(?:number |#)?([A-Z]?\d{1,3}[A-Z]?)\s+(?:train|bus|line)\b|(\d{1,3}(?:路|[号號][线線]))/i)
  const number=line?.slice(1).find(Boolean)||''
  // Preserve written place names. Never use a generated place as evidence.
@@ -95,8 +121,10 @@ export function transitRideFacts(memory){
  const places=[...raw.matchAll(/\b(?:[Aa]t|[Ff]rom|to|[Ii]n|past|near|through|off at|called|for|missed) (?:the )?([A-Z][\p{L}’'-]{1,14}(?: (?:[A-Z][\p{L}’'-]{1,14}|de|of)){0,3})\b/gu)].map(v=>name(v[1])).filter(Boolean)
  const cn=[...raw.matchAll(/(?:在|从|從|到了?|经过|經過|过了|過了|错过|錯過|到达)(?:了)?([\u3400-\u9fff]{2,7}?)站/gu)].map(v=>name(v[1])).filter(Boolean)
  const labels=Array.from(new Set([...places,...cn]))
- const departure=labels[0]||'',arrival=labels.at(-1)||''
+ const departure=landmark&&labels.length===1&&labels[0].toLowerCase()===landmark?'':labels[0]||''
+ const arrival=landmark||labels.at(-1)||''
  return {vehicle,runner,last,night,rain,snow,sunset,wave,laugh,lights,landmarks,number,color,suitcase,departure,arrival,
+  ...(destination?{destination}:{}),...(scarf?{scarf}:{}),...(bagOwner?{bagOwner}:{}),
   mode:ran&&!alight&&!missedStop?'run':missed?'platform':'ride',outcome:missed?'missed':caught?'caught':'unsaid',missedStop,extra:extra||0,alight,wrong,wrongStop,joint}
 }
 
@@ -203,7 +231,7 @@ export function transitRide(k){
    path([x-z,164,x,h,x-z*.21,126,x+z*.11,164],dark?'#545485':'#889bca',null)
    path([x-36,h+24,x,h,x+34,h+22,x+14,h+16,x+5,h+21,x-8,h+14],dark?'#aaa5d8':'#f4eedb',null)
   }
-  const quiet=has('trees')||has('mountain')
+  const quiet=has('trees')||has('mountain')||!!f.destination
   const windows=night||f.lights?['#ff9255','#feef99','#9deaed','#df6188']:['#def8ff','#ffe6a3','#c5ecee','#a9b5d0']
   for(let layer=0;layer<2;layer++){
    for(let x=0;x<width;){
@@ -219,7 +247,13 @@ export function transitRide(k){
    }
   }
   box(0,184,width,176,dark?'#201e42':'#454b72')
-  if(has('river')){
+  if(has('lighthouse')){
+   wash(0,154,width,56,dark?['#8d7391','#366a8a','#263354']:['#67b4c6','#4586b6','#344f87'])
+   for(let j=0;j<394;j++)box(q()*width,155+q()*31,1+q()*21,1+q(),j%4?'#ffdc9a9c':'#a0f7ffab')
+  }else if(has('windmill')){
+   wash(0,157,width,50,dark?['#546180','#334662']:['#b9ca74','#528a70'])
+   for(let j=0;j<44;j++)oval(q()*width,170+q()*21,q()*50,3+q()*14,dark?'#293c56':'#609475')
+  }else if(has('river')){
    wash(0,173,width,88,['#724f81','#327d9e','#263354'])
    for(let j=0;j<370;j++)box(q()*width,174+q()*54,1+q()*24,1+2*q(),j%4?'#ffb2818c':'#7beaeaab')
   }
@@ -261,6 +295,44 @@ export function transitRide(k){
    }
   }
  }
+ // The final stretch of a confirmed route passes the right window.
+ // Keep the silhouette clear of the grab handles and the controls.
+ function approach(g,a,u,t){
+  if(!f.destination||u<.23)return
+  const {box,line,path,oval,light}=a
+  g.save()
+  g.globalAlpha=still?1:ease((u-.23)/.15)
+  g.translate(still?520:530-12*ease((u-.24)/.76),0)
+  if(f.destination==='lighthouse'){
+   path([-61,175,-41,164,-23,166,-15,157,12,155,24,163,35,161,58,174,19,180,-47,179],'#51466d',ink,2)
+   line([-46,169,-24,168,-16,160,9,159,29,166],'#b58082',3)
+   path([-17,161,-11,111,11,111,17,161],pale,ink,3)
+   path([4,113,10,113,16,159,7,159],'#bfa7ae',null)
+   for(const y of [115,140])box(-11-(y-115)/10,y,22+(y-115)/5,10,'#d4434c')
+   box(-3,129,6,7,ink);box(-2,130,3,5,'#ffbe58')
+   box(-4,151,8,9,ink)
+   const offset=still?0:9*sin(t*1.7)
+   path([0,104,-89,85+offset,-89,115+offset],dark?'#ffe17c90':'#fff6a867',null)
+   box(-17,110,34,5,ink);box(-10,95,20,15,ink);box(-7,97,14,12,'#ffad48')
+   path([-14,95,0,85,14,95],'#e05354',ink,2)
+   box(-1,81,3,5,ink);light(0,103,3,'#ffe268')
+   for(let j=0;j<7;j++)box(-59+j*17+3*sin(t+j),176+j%3*2,12,2,'#daf6ff')
+  }else{
+   oval(0,169,70,10,'#558776',ink);oval(-6,166,55,7,'#90ac72')
+   path([-20,166,-9,115,9,115,20,166],'#ffcf88',ink,3)
+   path([-13,118,0,104,13,118],'#c55252',ink,3)
+   box(-4,149,8,16,ink)
+   box(-11,140,5,7,ink);box(6,140,5,7,ink)
+   g.translate(0,123);g.rotate(.6+(still?0:t*.53))
+   for(let j=0;j<4;j++){
+    g.rotate(PI/2)
+    line([0,0,37,0],ink,4);box(11,-8,23,9,pale)
+    for(let n=0;n<4;n++)box(11+n*6,-8,2,10,'#b67d66')
+   }
+   oval(0,0,5,5,gold,ink)
+  }
+  g.restore()
+ }
  function distance(g,a,u,t){
   const {box,oval,line,slab,light,text,wash}=a,offset=still?0:u*710
   if(!horizon){
@@ -287,6 +359,7 @@ export function transitRide(k){
    for(let j=0;j<6;j++){const x=(j*120-offset*2%120);box(x,97,58,6,'#fa9559');box(x,99,54,2,pale)}
    g.restore()
   }
+  approach(g,a,u,t)
   const shift=still?51:u*2140
   for(let j=0;j<4;j++){
    const x=212*j-shift%212
@@ -710,6 +783,15 @@ export function transitRide(k){
   box(-8,-21,16,2,glint);box(-8,-6,16,3,trim)
   for(const j of [-6,-2,2,6]){box(j,-17,2,10,trim);box(j,-17,1,10,glint)}
   box(2,-19,6,5,pale);box(3,-18,4,1,ink)
+  if(f.scarf){
+   const [light,cloth,shade]=colors[f.scarf]||colors.red
+   for(const [end,drop] of [[-15,15],[-8,19]]){
+    const path=[-4,-27,-10,-25,end,-27+drop]
+    line(path,ink,6);line(path,shade,4);line([end,-31+drop,end,-28+drop],light,4)
+   }
+   line([-6,-26,-3,-29,2,-28],ink,7);line([-6,-26,-3,-29,2,-28],cloth,5)
+   box(-5,-30,4,2,light)
+  }
   g.restore()
  }
  function frame(T,state,s,finish=0,card=false,review=false){
@@ -738,6 +820,10 @@ export function transitRide(k){
   }else if(ride){
    const leave=f.alight?out:0,open=max(state.open||0,ease(leave*3))
    cabin(g,a,u,t,open,max(open,leave))
+   if(f.scarf){
+    const right=(f.bagOwner||f.runner)==='recipient'
+    luggage(g,a,mix(right?598:107,right?398:268,leave),288-55*leave,mix(2.14,1.32,leave),leave>0&&leave<1)
+   }
    const lift=mapped?1-out:0
    const z=mix(1.75,1.2,leave)-lift*.27,shift=still?0:sin(t*2)*2
    const actor=(x,y,z,alt,d,delta)=>{

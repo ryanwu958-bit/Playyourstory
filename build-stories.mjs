@@ -23,12 +23,15 @@ import * as clothesGames from './memory-outfits.mjs'
 import * as memoryGames from './memory-play.mjs'
 import * as sportGames from './sport-rally.mjs'
 import * as transitGames from './transit-ride.mjs'
+import * as gardenGames from './memory-garden.mjs'
+import * as photoGames from './memory-photo.mjs'
 import * as echoGames from './memory-echo.mjs'
+import * as instrumentGames from './memory-instrument.mjs'
 import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
