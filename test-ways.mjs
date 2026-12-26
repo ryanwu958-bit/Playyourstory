@@ -112,6 +112,11 @@ assert.equal(cupOf({})?.plan.play,'pour')
 assert.equal(cupOf({title:'The perfect pour',name:'Pour'})?.plan.play,'pour')
 assert.equal(cupOf({intro:'Elle, can you pour it to the line?'},'Elle made me bubble tea and poured it so full it ran over the table.')?.plan.play,'pour')
 assert.equal(cupOf({intro:'Avec nous pour toujours'}),undefined)
+// A city the sender named is not another language, however often the design repeats it.
+const kite={...pot,id:0,play:'glide',item:'kite',name:'Kite',color:'blue',scene:'city',evidence:'flew a kite'}
+for(const town of ['Los Angeles','Las Vegas','El Paso','Des Moines'])
+ assert.equal(playableDraft({...kite,title:town+' Kite',place:town,intro:'Remember '+town+'?',ending:'It got stuck on the pier'},'We flew a kite in '+town+' and it got stuck on the pier.',null)?.plan.play,'glide',town)
+assert.equal(playableDraft({...kite,title:'El cometa',place:'En la playa',intro:'Remember los cometas?',ending:'It got stuck on the pier'},'We flew a kite on the beach and it got stuck on the pier.',null),undefined)
 assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.'),'catalog trace')
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')

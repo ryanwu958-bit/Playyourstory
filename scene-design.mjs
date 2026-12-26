@@ -495,8 +495,11 @@ function factCheck(plan,evidence,memory){
   // Words that give away another language, unless the sender wrote them: a
   // friend called Elle is not French. Pour is an English verb, and a drink
   // poured for somebody was losing its game to this list.
-  if(((plan.intro+' '+plan.ending).match(/\b(?:una|otra|ficha|más|pena|nous|vous|avec|elle|quiero|vale|valió|somos|nuestro|última)\b/giu)||[]).some(w=>!raw.includes(w.toLowerCase())))return false
-  if((copy.match(/\b(?:el|los|las|una|última|frita|mesa|en|con|por|dans|une|les|avec|des|und|der|die|das)\b/gi)||[]).length>=3)return false
+  // The sender's own words never count: Los Angeles in the title, the place
+  // and the intro is a city named three times, not Spanish.
+  const wrote=w=>{const v=w.toLowerCase();return /^[a-z]+$/.test(v)?new RegExp('\\b'+v+'\\b').test(raw):raw.includes(v)}
+  if(((plan.intro+' '+plan.ending).match(/\b(?:una|otra|ficha|más|pena|nous|vous|avec|elle|quiero|vale|valió|somos|nuestro|última)\b/giu)||[]).some(w=>!wrote(w)))return false
+  if((copy.match(/\b(?:el|los|las|una|última|frita|mesa|en|con|por|dans|une|les|avec|des|und|der|die|das)\b/gi)||[]).filter(w=>!wrote(w)).length>=3)return false
   const words=raw.match(/[a-z]{4,}/g)||[]
   if(words.length>3&&!words.some(w=>norm(copy).includes(w.slice(0,Math.max(4,w.length-1)))))return false
  }
