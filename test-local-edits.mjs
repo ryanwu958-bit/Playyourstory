@@ -348,3 +348,17 @@ console.log('Drawing passed for fast strokes, coalesced touch, second fingers, c
  assert.deepEqual(opened.requests,[])
  console.log('Unresolved search survives a saved manual choice and restoration.')
 }
+{
+ const plan={...base,mode:'catalog',play:'snap',name:'Camera',item:'camera',scene:'aquarium'}
+ const words='At the aquarium I photographed three jellyfish.'
+ const f=await open(plan,words)
+ assert.equal(f.game().specialist,'framingGame')
+ const controls=['Setting','Time of day','Weather','Object picture','Object color']
+ for(const key of controls)assert(f.get('label',key).hidden,key)
+ f.change('Way to play','snap')
+ for(const key of controls)assert(!f.get('label',key).hidden,key)
+ const again=await open(f.save(),words)
+ again.change('Way to play','remembered')
+ assert.equal(again.game().specialist,'framingGame')
+ assert.deepEqual(again.requests,[])
+}

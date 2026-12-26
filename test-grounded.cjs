@@ -169,3 +169,18 @@ test('An exchange of two knocks, pause, three knocks runs without a score',()=>{
  assert.equal(g.specialist,'knockBack')
  for(const still of [true,false])assert.equal(run(text,plan,{still}).result,null)
 })
+test('Jump on the pier, then a group portrait of three red balloons. Both take one exposure.',()=>{
+ const memory='On the pier that evening you aimed the old red camera at me. I jumped right as the shutter clicked.'
+ const photo={...day,id:77,play:'snap',name:'old red camera',item:'camera',color:'red',scene:'pier'}
+ const group={...photo,item:'balloon',name:'red balloons',count:3,scene:'park'}
+ for(const [body,plan,name] of [[memory,photo,/Leo/],['I photographed three red balloons at the park.',group,/3 red balloons/]]){
+  const g=app.storyGame({id:77,fixed:true,body,plan})
+  assert.equal(g.specialist,'framingGame');assert.match(g.tip,name)
+  for(const still of [false,true]){
+   const {result,state}=run(body,plan,{still})
+   assert.equal(result.stars,3);assert.equal(state.hits,1)
+  }
+  const old={...plan};delete old.edition
+  assert.notEqual(app.storyGame({id:77,fixed:true,body,plan:old}).specialist,'framingGame')
+ }
+})

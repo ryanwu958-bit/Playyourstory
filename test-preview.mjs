@@ -307,6 +307,19 @@ const {journey:path,...plain}=journey[1]
  checkArt(old);assert.deepEqual(old.kinds(),['plan','backdrop','cast','sprite','check'])
  assert.equal(old.app.route.preview.artScope,'all')
 }
+{
+ const camera={...plain,edition:2,mode:'catalog',play:'snap',scene:'aquarium',item:'camera',name:'Camera'}
+ const words='At the aquarium, our game was to get all five jellyfish in the frame before taking one photo.'
+ const test=await run({story:[words,camera]})
+ assert.equal(test.app.api.sceneArt(camera,words),'local')
+ assert.equal(test.app.route.preview.specialist,'framingGame')
+ checkArt(test,false,false)
+ assert.deepEqual(test.kinds(),['plan'])
+ test.app.route.use()
+ const stop=test.load().draft.stops[0]
+ assert.deepEqual(stop.plan,camera)
+ assert(!stop.cast&&!stop.stage)
+}
 const ski=await run({story:['We skied together.',{...plain,mode:'catalog',play:'ski'}]})
 checkArt(ski,false,true);assert.deepEqual(ski.kinds(),['plan','cast','sprite','check'])
 if(player.includes('function petCircuit(')){

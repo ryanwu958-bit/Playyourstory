@@ -265,19 +265,20 @@ export function createDesigner(){
    const updateControls=(next=view)=>{
     view=next
     const id=view.specialist,scope=view.artScope
-    const ride=id==='transitRide',chase=id==='petCircuit',rescue=['memoryRescue','memorySearch'].includes(id),sport=scope==='stage'&&!ride&&!chase
-    const scene=!!stage?.get(),fixed=scope==='stage',custom=copy.item==='memento'
+    const local=scope==='local',ride=id==='transitRide',chase=id==='petCircuit',rescue=['memoryRescue','memorySearch'].includes(id),sport=scope==='stage'&&!ride&&!chase
+    const scene=!!stage?.get(),fixed=local||scope==='stage',custom=copy.item==='memento'
     const hide=(key,off)=>{if(controls[key])controls[key].hidden=!!off}
     hide('Object color',fixed||custom)
     hide('Object picture',fixed||custom)
     hide('Main picture',fixed||!mainArt())
     if(menus['Main picture'])menus['Main picture'].value=copy.chosenArt||'painted'
+    hide('backdrop',local)
     hide('casts',fixed)
     hide('drawing',fixed)
     if(fixed)hide('sheet',true)
-    hide('Setting',chase||ride||sport||scene&&(rescue||id==='passing'))
-    hide('Weather',ride||sport||rescue||scene&&id==='passing')
-    hide('Time of day',id==='knockBack'||ride||scene&&(chase||rescue||id==='passing'))
+    hide('Setting',local||chase||ride||sport||scene&&(rescue||id==='passing'))
+    hide('Weather',local||ride||sport||rescue||scene&&id==='passing')
+    hide('Time of day',local||id==='knockBack'||ride||scene&&(chase||rescue||id==='passing'))
     for(const key of ['Time of day','Weather']){
      const select=menus[key]
      if(!select)continue
@@ -296,6 +297,7 @@ export function createDesigner(){
    const painted=add('div',editor,'','scene-painted');painted.setAttribute('role','status');painted.hidden=true
    const showPainted=()=>{
     updateControls()
+    if(artScope(copy,source.trim())==='local'){painted.replaceChildren();painted.hidden=true;return}
     const words=source.trim(),place=stage&&canPaintStage(copy)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
     const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
     painted.replaceChildren()
@@ -337,11 +339,14 @@ export function createDesigner(){
    // The place of the memory, painted as the stage of this game. A new
    // design starts one by itself. It is kept with the memory, so it can
    // finish after the sender has moved on to the next one.
-   const canPaintStage=p=>stageWays.includes(way(p))||artScope(p,source.trim())==='stage'
+   const canPaintStage=p=>{
+    const scope=artScope(p,source.trim())
+    return scope!=='local'&&(stageWays.includes(way(p))||scope==='stage')
+   }
    const way=p=>p.mode==='catalog'?p.play:p.mode
    if(stage&&canPaintStage(plan)){
     const words=source.trim()
-    const box=add('div',editor,'','scene-drawn scene-stage')
+    const box=controls.backdrop=add('div',editor,'','scene-drawn scene-stage')
     const shot=add('img',box);shot.alt='';shot.hidden=true
     const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
     const again=add('button',tools,'','bare'),plain=add('button',tools,'Use a library scene','bare');again.type=plain.type='button'
@@ -382,7 +387,7 @@ export function createDesigner(){
    // things for the place around them. Every one gets its own painter, all
    // at once, while the place is painted. Like the place, they are kept with
    // the memory and can finish after the sender has moved on.
-   if(cast&&castWays.includes(way(plan))&&castOn()&&artScope(plan,source.trim())!=='stage'){
+   if(cast&&castWays.includes(way(plan))&&castOn()&&!['local','stage'].includes(artScope(plan,source.trim()))){
     const words=source.trim()
     const box=controls.casts=add('div',editor,'','scene-drawn scene-cast')
     const strip=add('div',box,'','scene-cast-strip')
@@ -620,13 +625,13 @@ export function createDesigner(){
    // same underlying control must still be selectable on the first tap.
    const ways=playAs(plan)
    if(ways.length>1){
-    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
+    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',framingGame:'One photograph',memoryGarden:'Water the pots',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
      pickleball:'Pickleball',squash:'Squash',badminton:'Badminton'}
     let special=names[card.specialist]?{mode:plan.mode,play:plan.play,id:card.specialist}:null
     // Reopening an explicit choice should also allow the sender to go
     // back. Test only local game dispatch, without requesting new art.
     if(!special&&plan.chosenPlay){
-     for(const k of new Set([plan.chosenPlay,'rally','drive','find','echo'])){
+     for(const k of new Set([plan.chosenPlay,'rally','drive','find','echo','snap','tend'])){
       const auto=playAs(plan,k)
       if(!auto)continue
       delete auto.chosenPlay
@@ -652,7 +657,7 @@ export function createDesigner(){
      copy.mode=next.mode;copy.play=next.play
      if(next.chosenPlay)copy.chosenPlay=next.chosenPlay
      else delete copy.chosenPlay
-     updateControls(view);goal.textContent=view.goal;peek(copy);status.textContent='';event('way_changed')
+     updateControls(view);showPainted();goal.textContent=view.goal;peek(copy);status.textContent='';event('way_changed')
     }
    }
    const details=add('details',editor)
@@ -860,6 +865,7 @@ export function createDesigner(){
   }
   // A game that was kept while the sender was elsewhere is painted the same way.
   function paintAfter(words,plan){
+   if(artScope(plan,words)==='local')return
    const kind=plan.mode==='catalog'?plan.play:plan.mode
    if(stage&&(stageWays.includes(kind)||artScope(plan,words)==='stage')&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage,plan)
    // As in drawPlan, keep the sender's choice when the game and object
@@ -1292,7 +1298,11 @@ export function createDesigner(){
   // The original design is always playable, even during a slow image request.
   async function tryArt(plan,words,signal,current){
    const kind=plan.mode==='catalog'?plan.play:plan.mode
-   const onlyPlace=artScope(plan,words)==='stage'
+   // A procedural camera scene owns every pixel of the subject and its
+   // setting. A second painter could duplicate the subjects in the shot.
+   const scope=artScope(plan,words)
+   if(scope==='local')return {}
+   const onlyPlace=scope==='stage'
    const place=stageWays.includes(kind)||onlyPlace,subject=castWays.includes(kind)&&kind!=='vigil'&&!onlyPlace
    const art={}
    if(!castOn()||(!place&&!subject)||signal.aborted||!current())return art

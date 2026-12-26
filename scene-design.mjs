@@ -430,7 +430,7 @@ play: twenty-six purpose-built arcade games. When the memory's VERB is one of th
  maze = being lost and finding the way: lost in a city, a mall, a forest, a festival crowd or a car park, a wrong turn, hunting for the right street, door or each other. item is what they were looking for or found.
  rally = sending one thing back and forth between the two of them: tennis, ping-pong, badminton, volleyball, playing catch, a frisbee, a snowball fight, a pillow fight. item is the thing that flew (ball, shuttlecock, frisbee, snowball).
  glide = being in the air or floating along: a flight, a hot-air balloon, a kite, a swing, a paraglider, a zip line, a bird or butterfly they followed. item is something from that day to collect on the way.
- snap = taking pictures: a photo booth, selfies, photographing a sunset, an animal or each other, a camera that was always out. item is what they photographed.
+ snap = taking pictures: a photo booth, selfies, photographing a sunset, an animal or each other, a camera that was always out. item is what they photographed. Keep the exact count of visible subjects separate from the number of photos. For a portrait timed to a jump, prefer snap with the camera and its stated color. Keep who jumped, who took the shot and whether the shutter was on time.
  trace = drawing one line with care: stargazing and naming constellations, writing or drawing something for each other, icing a cake, a sparkler in the dark, a tattoo, a signature, a route on a map. item is what the line leads to.
  dance = dancing together: in the kitchen, at a wedding, a party, a club or a concert, a routine they learned, figure skating. item is the music or the thing they danced around.
  row = rowing or paddling together: a rowing boat, kayak, canoe, pedalo, raft, punt or gondola. item is something from that day to pick up on the water.
@@ -1063,6 +1063,38 @@ export function wholeLine(ending,memory,limit=90){
  }
  return ending
 }
+// In French, j'ai and je t’ai are contractions of the verb avoir. Exempt
+// only the lowercase auxiliary immediately following an elided pronoun.
+// The separate word AI, product names and unsafe markup stay blocked.
+function unsafeExcerpt(x){
+ return /[<>@\p{Cc}]|https?:|www\.|\b(?:openai|chatgpt|ai)\b|人工智能/iu.test(x.replace(/\b[JjTtLlNn]['’‘]ai\b/gu,''))
+}
+// These hints affect the clarification only. They must not opt other
+// languages into the English or Chinese gameplay validation rules.
+function detailLocale(text){
+ if(/[\u3040-\u30ff]/u.test(text))return 'ja'
+ if(/[\uac00-\ud7af]/u.test(text))return 'ko'
+ if(/\p{Script=Han}/u.test(text))return 'zh'
+ const s=text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’‘]/g,"'")
+ if(s.includes('¿')||/\b(?:ese dia|aquella noche|nuestro viaje|mis recuerdos|mi boda|que hicimos)\b/.test(s))return 'es'
+ if(/^(?:quel|quelle|quels|quelles|qu'as-tu|qu'avez-vous)\b/.test(s)||/\b(?:[jtln]'ai|je pense|je me|notre voyage|notre mariage|ce jour-la|tu te souviens|qu'est-ce)\b/.test(s))return 'fr'
+ const words=s.match(/[a-z]+/g)||[]
+ const score=rx=>words.filter(w=>rx.test(w)).length
+ const fr=score(/^(?:je|nous|vous|tu|notre|avec|dans|ensemble|qui|quel|quelle|souviens|rappelle|souvent|geste|fait|cette|quand|avons|etaient|etait|journee|soiree)$/)
+ const es=score(/^(?:yo|tu|nosotros|esa|ese|aquel|aquella|juntos|contigo|nuestro|nuestra|hicimos|paso|dia|fue|recuerdo|siempre|momento|hiciste|como|cuando|donde|hizo|quien)$/)
+ if(fr>=2&&fr>es)return 'fr'
+ if(es>=2&&es>fr)return 'es'
+ if(/^(?:i|we|you|my|our|what|when|which|who|where|how|tell me)\b/.test(s)||narrativeLanguage(text)==='English')return 'en'
+ return ''
+}
+const detailDefaults={
+ en:['What did one of you do that day that you still remember?','We took the wrong bus and found the best noodles.','You saved me the last bite.','You spilled soda all over my white shoes.'],
+ zh:['那天谁做了什么，让你到现在还记得？','我们坐错了车，结果找到一家很好吃的面馆。','你把最后一口留给了我。','你把可乐洒在了我的白鞋上。'],
+ fr:['Quel geste de l’un de vous te rappelle cette journée ?','On s’est trompés de bus et on a découvert un petit restaurant.','Tu m’as gardé la dernière bouchée.','Tu as renversé du soda sur mes chaussures blanches.'],
+ es:['¿Qué hizo uno de los dos ese día que todavía recuerdas?','Nos equivocamos de autobús y descubrimos un restaurante.','Me guardaste el último bocado.','Derramaste refresco sobre mis zapatos blancos.'],
+ ja:['その日、二人のどんな行動が今でも心に残っていますか？','バスを乗り間違えて、おいしい麺のお店を見つけた。','最後のひと口を残しておいてくれた。','私の白い靴にソーダをこぼした。'],
+ ko:['그날 두 사람 중 한 명이 한 행동 중에 지금도 기억나는 게 있나요?','버스를 잘못 타서 맛있는 국숫집을 찾았어요.','마지막 한 입을 저한테 남겨 줬어요.','제 흰 신발에 탄산음료를 쏟았어요.']
+}
 // A game cannot be personal when the memory is not. Hold it back, ask one
 // question and offer examples. The sender decides whether any is true.
 export function detailNeeded(gap,memory,language,answered=false){
@@ -1070,11 +1102,19 @@ export function detailNeeded(gap,memory,language,answered=false){
  const bare=words<8
  if(answered&&!bare)return null
  if(!bare&&(gap?.needed!=='yes'||memory.length>=240))return null
- const zh=/\p{Script=Han}/u.test(memory)
- const safe=(x,n)=>typeof x==='string'&&x.trim().length>=6&&x.length<=n&&!/[<>@\p{Cc}]|https?:|www\.|\b(?:openai|chatgpt|ai)\b|人工智能/iu.test(x)&&(!zh||/\p{Script=Han}/u.test(x))
- const question=safe(gap?.question,120)&&/[?？]$/u.test(gap.question.trim())?gap.question.trim():zh?'那天谁做了什么，让你到现在还记得？':'What did one of you do that day that you still remember?'
- const ideas=(Array.isArray(gap?.ideas)?gap.ideas:[]).filter(x=>safe(x,80)).map(x=>x.trim())
- return {question,ideas:ideas.length?[...new Set(ideas)].slice(0,3):zh?['我们坐错了车，结果找到一家很好吃的面馆。','你把最后一口留给了我。','你把可乐洒在了我的白鞋上。']:['We took the wrong bus and found the best noodles.','You saved me the last bite.','You spilled soda all over my white shoes.']}
+ const safe=(x,n)=>typeof x==='string'&&x.trim().length>=6&&x.length<=n&&!unsafeExcerpt(x)
+ const offered=safe(gap?.question,120)&&/[?？]$/u.test(gap.question.trim())?gap.question.trim():''
+ const locale=({English:'en',Chinese:'zh',French:'fr',Spanish:'es',Japanese:'ja',Korean:'ko'})[language]||detailLocale(memory)||detailLocale(offered)
+ const [fallback,...examples]=detailDefaults[locale]||detailDefaults.en
+ const fits=s=>{
+  const guess=detailLocale(s)
+  return !locale||guess===locale||!guess&&!['zh','ja','ko'].includes(locale)
+ }
+ const question=offered&&fits(offered)?offered:fallback
+ const ideas=(Array.isArray(gap?.ideas)?gap.ideas:[]).filter(x=>safe(x,80)&&fits(x)).map(x=>x.trim())
+ // For an unfamiliar language keep the writer's own question without
+ // attaching unrelated English examples to it.
+ return {question,ideas:ideas.length?[...new Set(ideas)].slice(0,3):offered&&!locale?[]:examples}
 }
 // Keep the parts of a rule that this game can perform and that are proven.
 function provenRule(raw,plan,memory,note=''){
@@ -1560,8 +1600,7 @@ function contextFor(brief,memory){
  const quotes=brief.anchors.filter(s=>typeof s==='string'&&s.trim()&&s.length<=48&&memory.includes(s))
  const lines=[brief.mission,brief.play,brief.payoff,brief.alternate]
  if(!quotes.length||!lines.every(x=>typeof x==='string'&&x.length<=120))return ''
- const literal=(x,n)=>typeof x==='string'&&x.trim().length>0&&x.length<=n&&memory.includes(x)&&
-  !/[<>@\p{Cc}]|https?:|www\.|\b(?:chatgpt|openai|ai)\b|人工智能/iu.test(x)
+ const literal=(x,n)=>typeof x==='string'&&x.trim().length>0&&x.length<=n&&memory.includes(x)&&!unsafeExcerpt(x)
  const out={}
  const e=recoveryObject(brief.event,memory)
  if(e&&literal(e.trigger,54)&&literal(e.source,42)&&typeof e.name==='string'&&e.name.trim()&&e.name.length<=18&&
