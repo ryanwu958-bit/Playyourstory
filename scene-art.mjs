@@ -1868,6 +1868,14 @@ function composeScene(g,m){
  const {item,actor,mode}=p
  const claw=mode==='claw',guard=mode==='guard',basket=mode==='catch',aim=mode==='aim',train=claw&&p.scene==='station'
  const name=trimLabel(String(p.name||item),18),place=trimLabel(String(p.place||m.place||g.title),22)
+ // Replayed gifts keep the actor chosen in the saved plan. Extra scene
+ // details only apply when both the item and the actor agree with the text.
+ const incident=guard&&p.edition===2&&petTheft(m.body,p.item)
+ const theft=incident&&incident.actor===actor?incident:null
+ if(theft?.sleeping){
+  const shade=sceneCoat(theft.sleeping,m.body,'')
+  theft.sleepCoat={grey:'gray',tux:'blackwhite'}[shade]||shade
+ }
  const petName=guard&&p.illustration?.culprit?p.illustration.culprit.name:guard&&actor!=='hand'?scenePet(actor,m.body):''
  const find=mode==='find',repair=mode==='repair',share=mode==='share'
  const motif=sceneMotif(p,m.body,mode==='catalog'?g.look:null)
@@ -1896,7 +1904,7 @@ function composeScene(g,m){
  const base='#381b39',milk='#fff6dc',sun='#ffd064',ruby='#e74e65',pool='#43cfc7',plum='#713556'
  const N=cap(round(+p.count||3),1,5),need=claw||find||share?1:repair?N>=4?6:4:N
  const thief=['cat','dog'].includes(actor)?actor:'hand'
- const petTint=thief==='hand'?'brown':sceneCoat(thief,m.body||'',thief==='cat'?'orange':'brown')
+ const petTint=thief==='hand'?'brown':theft?.tint||sceneCoat(thief,m.body||'',thief==='cat'?'orange':'brown')
  const [,furColor,furShadow]=sceneFur(petTint)
  const number=need===1?'once':need+' times'
  const puzzleTip=p.challenge&&(find?'Drag the lens. Tap the starred clue.':repair?'Tap two pieces to swap. Tap a red piece twice to turn it.':share?'Drag to 50/50. Split, then serve both plates.':'')
@@ -2739,7 +2747,7 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=p.edition===2&&p.play==='drive'||['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover'].includes(p.mode==='catalog'?p.play:p.mode)
+ const staged=p.edition===2&&(p.play==='drive'||p.play==='herd')||['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover'].includes(p.mode==='catalog'?p.play:p.mode)
  // Painted things come first, so a game that shows a few of the memory's
  // things shows these before any library picture.
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
@@ -2750,17 +2758,19 @@ function illustratedBeat(t,finish){
  const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
  // Only the portion game cuts the trimmed sprite along its long side.
  const servingArt=lead&&mode==='share'?castBox(lead.im,true):null
- const kit={paintedMain:!!lead,servingArt,part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ const kit={theft,paintedMain:!!lead,servingArt,part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
  const supper=guard?guardCast():null
  function guardCast(){
-  const info=paperArt?.culprit,coat=info?.coat||'natural'
+  const info=paperArt?.culprit
+  const coat=theft&&(!info?.coat||info.coat==='natural')?({grey:'gray',yellow:'golden',tux:'blackwhite'}[petTint]||petTint):info?.coat||'natural'
   const cat=thief==='cat',hand=thief==='hand',bbq=p.id===130
   const zh=/[\u3400-\u9fff]/.test(name+place+p.ending),tr=(a,b)=>zh?b:a
   const who=petName||tr(hand?'the hand':cat?'the cat':'the dog',hand?'小手':cat?'猫咪':'小狗')
   const steal=info?.outcome==='stole'
+  if(theft&&bbq)kit.guardGrill=t=>pit(163,169,.6,t)
   const creamInk='#ffefc4',ink='#301935',white='#fff8df',gold='#ffce59',blush='#ff9692',cherry='#c53052',shade='#40203c55'
   const dark=coat==='black'||coat==='blackwhite',patchy=coat==='blackwhite'||coat==='brownwhite'||coat==='calico'
   const [light,fur,deep]=({
@@ -2772,7 +2782,7 @@ function illustratedBeat(t,finish){
    tabby:['#fac685','#df965d','#9c4a39']
   })[coat]||['#ffce85','#ed995e','#b9553e']
   const sock=patchy||coat==='white'?white:fur
-  const detail=bits.filter(q=>q.item!==item&&q.item!==thief&&(q.draw||q.item==='lemonade'))
+  const detail=bits.filter(q=>q.item!==item&&q.item!==thief&&q.item!==theft?.sleeping&&(q.draw||q.item==='lemonade'))
   const lemon=s=>/(?:lemonade|лимонад|柠檬水|檸檬水|柠檬汁|柠檬茶|檸檬茶|レモネード|limonade)/iu.test(s||'')
   const citrus=detail.find(q=>q.item==='lemonade'||lemon(q.source))
   const iconLemon=lemon(paperArt?.icon?.source)
@@ -2958,15 +2968,18 @@ function illustratedBeat(t,finish){
    t=instant?2.6:floor(t*24)/24
    stage(g.id,t,i,0,paperArt?.sky);worldInk(t,true)
    rect(0,0,600,360,'#34122533')
-   const take=finish&&steal,tryIt=smooth((t-.46)/.72),pull=smooth((t-1.17)/.68)
+   // The opening stops at the reach. Only the last shot reveals the outcome.
+   const resolved=finish&&(steal||info?.outcome==='missed')
+   const take=finish&&steal,tryIt=smooth((t-.46)/.72),pull=theft&&!resolved?0:smooth((t-1.17)/.68)
    const leap=sin(PI*pull),hop=sin(PI*tryIt),right=take?pull:0
    const x=460-39*tryIt+48*pull,y=152-13*hop-8*leap+3*sin(3*t)
    if(bbq)pit(259,190,1.09,t)
    const reach=sin(PI*min(1,t/1.7))
-   dockPilot(117,268-12*leap,3.12,-1,false,0,0,side?reach:0,finish?pull:0)
+   dockPilot(117,268-12*leap,3.12,-1,!!theft?.senderLap,0,0,side?reach:0,finish?pull:0)
+   if(theft?.sleeping)petCircuitArt(c).sleep(117,240,1.16,instant?0:t,{animal:theft.sleeping,coat:theft.sleepCoat,landmark:''})
    if(!hand){
     petBody(x,y,1.41,t,1)
-    face(x,y,1.47,t,-.09*tryIt+.15*right+.033*sin(4*t),-2,finish&&pull>.53)
+    face(x,y,1.47,t,-.09*tryIt+.15*right+.033*sin(4*t),-2,finish&&pull>.53&&(!theft||steal))
    }else pilot(x,267-10*hop,3.02,'grip',-1,true)
    table(239)
    const snatch=tryIt-pull
@@ -2977,7 +2990,20 @@ function illustratedBeat(t,finish){
    oval(plate,296,115,28,shade);oval(plate,285,111,34,ink);oval(plate,283,106,31,milk)
    oval(plate,283,96,25,pool);oval(plate,283,90,21,creamInk)
    const u=take?mix(292,x-18,pull):plate,v=242-42*right-42*leap+2*sin(t*4)
-   glow(u,v,85,'#ffcd48');prop(u,v,119-17*right,.25*right+.12*leap)
+   glow(u,v,85,'#ffcd48');prop(u,v,119-(theft?54:17)*right,.25*right+.12*leap)
+   if(resolved&&theft?.cover){
+    // A late cover lands on an empty plate. An on-time one protects the food.
+    const z=smooth((t-(take?1.63:1.05))/.47)
+    if(z>0){
+     c.save();c.translate(plate,285-127*(1-z));c.globalAlpha*=z
+     c.beginPath();c.arc(0,0,97,PI,2*PI);c.fillStyle='#b6edff48';c.fill()
+     c.lineWidth=8;c.strokeStyle=ink;c.stroke();c.lineWidth=4;c.strokeStyle='#9ed8e7';c.stroke()
+     c.beginPath();c.arc(0,0,86,PI*1.17,PI*1.33);c.strokeStyle='#fff9dd';c.stroke()
+     rect(-14,-111,28,17,ink,8);rect(-10,-107,20,9,sun,5)
+     rect(-105,-6,210,14,ink,7);rect(-101,-2,202,6,'#80c4ce',3)
+     c.restore()
+    }
+   }
    if(side){
     side(67-6*reach,257-30*reach,81,-.17*reach)
    }

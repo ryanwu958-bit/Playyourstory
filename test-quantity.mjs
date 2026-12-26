@@ -39,3 +39,27 @@ test('One through six books stay whole, including after a miss. No seventh objec
   assert(score>=q.goals[2])
  }
 })
+test('Match a pancake tower to the bottle when the height was actually the challenge',()=>{
+ const challenge='We stacked pancakes as tall as the syrup bottle.'
+ const read=memory=>memoryQuantity(kit(memory,'pancake'),'stack')
+ assert.deepEqual(read(challenge),{syrup:true,count:6,explicit:false})
+ assert.equal(read('We piled four pancakes level with the bottle of maple syrup.').count,4)
+ assert.equal(read('我们把五块松饼叠到和糖浆瓶一样高。').count,5)
+ for(const text of ['We flipped the pancakes as high as the syrup bottle.','We took a photo of a stack of pancakes and a syrup bottle.',
+  'We never stacked pancakes as tall as the syrup bottle.','We stacked eight pancakes as high as the syrup bottle.',
+  'We stacked pancakes as tall as the syrup bottle. They fell over.', 'We could only see the pancake stack on the syrup bottle.']){
+  assert.equal(read(text),null,text)
+ }
+ const k=kit(challenge,'pancake')
+ for(const count of [3,4,5,6,7])for(const fps of [20,30,60]){
+  let win=0,points=0
+  const tower=stackVolumes(k,{count,syrup:true}),s={live:true,speed:1,note(){},slip(){},finishWave(){win++;s.live=false},add(n){points+=n}}
+  const run=tower.make(s)
+  assert.equal(tower.id,'breakfastStack')
+  assert.match(tower.tip,/syrup bottle/)
+  for(let j=0;j<fps*45&&!win;j++){run.bot();run.step(1/fps)}
+  assert.equal(run.status().stacked,count)
+  assert.equal(win,1)
+  assert(points>=tower.goals[0])
+ }
+})

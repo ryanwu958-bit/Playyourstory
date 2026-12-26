@@ -313,3 +313,15 @@ test('a deliberate helper correction supersedes pronouns, without weakening obje
  spill.p.chosenHelper=spill.p.recovery.helper='together'
  assert.equal(play(spill).ready().acting,'together')
 })
+test('A mitten rescued at a French Christmas market keeps its place and instructions',()=>{
+ const k=kit('mitten','mon gant est tombé','Tu l’as ramassé pour moi',{name:'gant',memory:'Au marché de Noël, mon gant est tombé. Tu l’as ramassé pour moi.'})
+ const game=memoryRescue(k)
+ assert.equal(game.facts.setting,'market')
+ assert.match(game.tip,/Fais glisser/)
+ assert.match(game.goal,/Rends-le à Leo/)
+ for(const x of ['In the kitchen','After we bought stock on the market','At the supermarket']){
+  const g=memoryRescue(kit('key','I dropped my key','You picked it up',{memory:x+', I dropped my key. You picked it up.'}))
+  assert.notEqual(g.facts.setting,'market')
+  assert.match(g.tip,/Drag/)
+ }
+})

@@ -604,7 +604,7 @@ function arcadeRun(api,k,spec,auto=false){
  // Announce the wave in the score strip. Matching cards, rhythm targets
  // and incoming hazards are already live when a wave starts.
  const dock=k.p.edition===2&&!spec.ownSet&&!unscored
- const clearField=dock&&['find','merge','ski','maze','row','herd','dive','glide','rhythm','dance','match','fish','share','trace'].includes(spec.id)
+ const clearField=dock&&(!!k.theft||['find','merge','ski','maze','row','herd','dive','glide','rhythm','dance','match','fish','share','trace'].includes(spec.id))
  const inStrip=()=>dock&&spec.id!=='echo'&&banner&&bannerAge<1.05&&phase!=='tally'&&!(instant&&auto)
  // A line of the memory before each wave. The demo stays wordless.
  const tale=auto||spec.quiet?null:k.tale||null
@@ -1063,7 +1063,9 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
  goal:k.tr('Tap '+k.who+' as soon as it pops up. Faster boops score more. If it gets away with food, tap it as it runs to win the food back. On a keyboard, press the number shown at each spot.',
   k.who+'一冒头就点它，越快分越高。要是它叼着吃的跑了，趁它跑的时候再点一下就能抢回来。用键盘时，按位置上的数字。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),{thief,animal,petTint}=k
+  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),{thief,animal,petTint,theft}=k
+  const single=theft?.single,lap=!!theft?.senderLap
+  const friend=lap?k.friendOf[0]:k.friend
   // Behind the table, then from under its front edge.
   const holes=[[96,196],[232,192],[368,192],[504,196],[88,332],[300,338],[512,332]]
   const FOOD=9;let food=FOOD,pops=[],next=.4,run=null,boops=[],calm=0
@@ -1077,16 +1079,16 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
   function strike(p){
    const [x,y]=holes[p.hole]
    if(p.hit||p.gone)return
-   if(p.kind==='friend'){p.hit=.01;s.slip(x,y-52,s.tr('That’s '+k.friend+'!','那是'+k.friend+'！'));return}
+   if(p.kind==='friend'){p.hit=.01;s.slip(x,y-52,s.tr('That’s '+friend+'!','那是'+friend+'！'));return}
    if(--p.need>0){s.note(x,y-58,s.tr('Again!','再来一下！'),sun);p.bump=.2;api_boop(x,y);return}
    p.hit=.01;const quick=1-cap(p.t/p.span)
    s.add(10+round(14*quick),x,y-54,p.kind==='fake'?s.tr('Too fast for you!','眼疾手快！'):quick>.62?s.tr('Boop!','点中！'):'');api_boop(x,y)
   }
   const api_boop=(x,y)=>boops.push({x,y,t:0})
-  function draw(p){
+  function draw(p,lead){
    const [x,y]=holes[p.hole],front=p.hole>3,u=instant?1:p.hit?1-cap(p.hit/.22):min(smooth(p.t/.16),cap((p.span-p.t)/.12))
    const rise=(1-u)*62,Y=y+rise,shy=p.hit?-.2:0
-   if(p.kind==='friend'){pilot(x,Y+(front?14:20),front?2:1.72,'cheer',x>300?-1:1,true);return}
+   if(p.kind==='friend'){pilot(x,Y+(front?14:20),front?2:1.72,'cheer',x>300?-1:1,!lap);return}
    const s1=front?62:54
    if(thief==='hand'){
     const reach=cap(p.t/p.span),a=Math.atan2(222-Y,300-x);c.save();c.translate(x,Y);c.rotate(p.hit?a+PI:a)
@@ -1094,10 +1096,19 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
     for(let j=-1;j<2;j++){rect(4+20*reach,j*7-4,17,7,base,3);rect(4+20*reach,j*7-2.4,15,4.4,'#f7c19b',2)}c.restore()
    }else{
     if(p.kind==='tough')glow(x,Y-20,48,'#ff7a5a')
-    animal(x,Y-18,s1,thief,petTint,shy+(instant?0:.08*sin(p.t*14)),!!p.hit)
+    if(!theft||lead)animal(x,Y-18,s1,thief,petTint,shy+(instant?0:.08*sin(p.t*14)),!!p.hit)
+    else{
+     // Multiple simultaneous targets belong to the same pet.
+     dot(x,Y-18,29,base);dot(x,Y-18,26,milk)
+     oval(x,Y-10,14,10,base);oval(x,Y-11,10,7,k.fur)
+     for(const d of [-1,1])for(const j of [0,1]){
+      const X=x+d*(6+11*j),v=Y-30+5*j
+      oval(X,v,5,6,base);oval(X,v,3,4,k.fur)
+     }
+    }
     if(p.kind==='tough'){rect(x-23,Y-58,46,9,base,4);rect(x-14,Y-74,28,19,base,5);rect(x-12,Y-72,24,15,p.need>1?'#6b3f86':'#a5405f',4);rect(x-21,Y-57,42,5,p.need>1?'#6b3f86':'#a5405f',2)}
     if(p.hit)for(let j=0;j<3;j++)star(x+22*cos(p.hit*15+j*2.1),Y-48+7*sin(p.hit*15+j*2.1),5,sun)
-    else for(const d of [-1,1]){oval(x+d*21,Y+10,9.5,7,base);oval(x+d*21,Y+9.4,7.4,5,k.fur)}
+    else if(!theft||lead)for(const d of [-1,1]){oval(x+d*21,Y+10,9.5,7,base);oval(x+d*21,Y+9.4,7.4,5,k.fur)}
    }
    // A shrinking ring says how long is left before it grabs.
    if(!p.hit){const z=1-cap(p.t/p.span);c.beginPath();c.arc(x,Y-20,s1*.62,-PI/2,-PI/2+2*PI*z);c.lineWidth=5;c.strokeStyle=z<.35?ruby:sun;c.stroke()}
@@ -1127,22 +1138,37 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
     if(!food){food=4;s.combo=0;s.score=round(s.score*.85);s.shout(s.tr('Plate empty! Refill','盘子空了！补一点'))}
    },
    bot(){const p=pops.filter(p=>!p.hit&&p.kind!=='friend'&&p.t>.3).sort((a,b)=>(a.span-a.t)-(b.span-b.t))[0];if(p)strike(p);else if(run&&run.t>.3)this.tap(run.x,run.y-14)},
-   paint(t){
+   // A single representative reach for the disposable reviewer. No
+   // countdown, extra pets, miss effects or random bystanders.
+   inspect:theft?function(){this.paint(1.45,0,0,true)}:undefined,
+   paint(t,dt,finish,review=false){
+    const shown=review?[{kind:'thief',hole:theft?.under?6:3,t:.45,span:1.45,hit:0}]:pops
     look.sky(t);look.garland(t);look.crowd(t,152,s.joy,0,600,.74)
-    pilot(300,k.sceneExtras?203:196,1.5,s.joy>.5?'cheer':'idle',1)
-    for(const p of pops)if(p.hole<4)draw(p)
-    if(run&&run.y<250){runner(t)}
+    pilot(300,k.sceneExtras?203:196,1.5,s.joy>.5?'cheer':'idle',1,lap)
+    k.guardGrill?.(instant?0:t)
+    const lead=theft&&!run?shown.find(p=>p.kind!=='friend'&&!p.hit):null
+    if(theft?.sleeping)petCircuitArt(c).sleep(300,201,.86,instant?0:t,{animal:theft.sleeping,coat:theft.sleepCoat,landmark:''})
+    for(const p of shown)if(p.hole<4)draw(p,p===lead)
+    if(run&&!single&&run.y<250){runner(t)}
     // Table, cloth, and everything on it.
     rect(0,204,600,156,base);rect(0,208,600,152,'#fff0d6');for(let j=0;j<16;j++)rect(j*40,208,20,152,'#e2667359');for(let j=0;j<4;j++)rect(0,214+j*40,600,20,'#e2667347');rect(0,208,600,4,'#ffffffb0')
     for(let j=0;j<20;j++){dot(15+j*30,205,8,base);dot(15+j*30,205,5.6,milk)}
-    const extra=k.bits.filter(b=>b.draw&&b.item!==k.item);const spot=[[118,262],[482,262],[196,300],[404,300]]
+    const extra=k.bits.filter(b=>b.draw&&b.item!==k.item&&(!theft||b.item!==thief&&b.item!==theft.sleeping));const spot=[[118,262],[482,262],[196,300],[404,300]]
     spot.forEach(([x,y],j)=>{if(k.sceneExtras&&j>=extra.length)return;oval(x,y+15,34,12,'#6c1e4044');oval(x,y+12,32,11,base);oval(x,y+11,29.6,9,milk);const e=extra[j%max(1,extra.length)];(extra.length&&j<extra.length*2?e.draw:charmProp(['strawberry','cup','flower','bread'][j],['red','blue','pink','brown'][j]))(x,y-2,36)})
     oval(300,276,98,33,'#6c1e4055');if(!k.part('plate')?.(300,267,198,70,false)){oval(300,268,96,33,base);oval(300,266,92,30,milk);oval(300,265,78,24,'#8ed9d2');oval(300,264,73,21.5,milk)}
-    for(let j=0;j<food;j++){const row=j<4?0:j<7?1:2,n=[4,3,2][row],q=j-[0,4,7][row];k.prop(300+(q-(n-1)/2)*33,258-row*21,37)}
-    if(run&&run.y>=250)runner(t)
-    for(const p of pops)if(p.hole>3)draw(p)
+    // Preserve the existing nine chances without multiplying the last
+    // cookie. With the food in a runner's mouth, the plate stays empty.
+    if(single){
+     if(!run)k.prop(300,245,69)
+     if(!review)for(let j=0;j<FOOD;j++){
+      const x=244+j*14
+      dot(x,282,5.5,base);dot(x,282,3.4,j<food?sun:'#865975')
+     }
+    }else for(let j=0;j<food;j++){const row=j<4?0:j<7?1:2,n=[4,3,2][row],q=j-[0,4,7][row];k.prop(300+(q-(n-1)/2)*33,258-row*21,37)}
+    if(run&&(single||run.y>=250))runner(t)
+    for(const p of shown)if(p.hole>3)draw(p,p===lead)
     for(const b of boops){const u=b.t/.3;c.beginPath();c.arc(b.x,b.y-18,12+34*u,0,2*PI);c.lineWidth=6*(1-u)+1;c.strokeStyle=b.miss?'#ffffff66':sun;c.stroke()}
-    if(s.age<.1||s.keys)holes.forEach(([x,y],j)=>fitInk(j+1,x,y,20,16,milk))
+    if(!review&&(s.age<.1||s.keys))holes.forEach(([x,y],j)=>fitInk(j+1,x,y,20,16,milk))
    }
   }
   function runner(t){
@@ -2009,7 +2035,7 @@ arcadeBook.stack=k=>({id:'stack',waves:[18,19,20],goals:[300,750,1500],
 // Drop, bump, and watch two of a kind become something bigger.
 arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:k.p.edition===2?[455,960,1600]:[1600,3200,5000],noRush:k.p.edition===2,hover:true,
  names:k.tr(['Drop and match','It’s getting full','Make the big one'],['两个变一个','快装满了','合成最大的']),
- tip:k.p.edition===2?k.tr('Aim for a glowing match. Tap its column to drop.','对准发光的同类，点一下放下。'):k.tr('Drop things in the box. Two of the same merge into a bigger one. Make '+k.name+'!','往盒子里放东西，两个一样的会合成更大的。最后合成'+k.name+'！'),
+ tip:k.p.edition===2?k.tr('Tap a glowing match or its column to drop.','点发光的同类或它所在的一列。'):k.tr('Drop things in the box. Two of the same merge into a bigger one. Make '+k.name+'!','往盒子里放东西，两个一样的会合成更大的。最后合成'+k.name+'！'),
  goal:k.p.edition===2?k.tr('Land directly on a matching piece to score. If none is glowing, leave space for the next piece. Build up to '+k.name+' before the pile spills. Use the arrows and Space or tap a column.','瞄准发光的同类，直接落在上面才能得分。没有可配对的，就给下一块留出位置。用方向键和空格，或轻点一列。'):k.tr('Move to choose where to drop, then tap. Two matching things that touch turn into the next, bigger thing. The biggest is '+k.name+' and it is worth the most by far. If the pile crosses the line it spills and takes a fifth of your score with it. On a keyboard, use the arrows and Space.','移动选位置，点一下放下。两个一样的碰到一起会变成更大的，最大的是'+k.name+'，也最值钱。堆过线就会满出来，扣掉五分之一的分数。用键盘时，方向键移动，空格放下。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),L=178,R=422,F=346,TOP=124,own=k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw)
@@ -2032,7 +2058,19 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:k.p.edition===2?[455,960
    balls.push({x:X,y:TOP-24,vx:0,vy:40,n:cur,t:0,target})
    cur=nxt;nxt=pickNext();cool=.62
   }
-  return {tap(a){x=a;drop()},move(a){x=a},aim(a){x=a},key(q){if(q==='ArrowLeft')x-=18;else if(q==='ArrowRight')x+=18;else if(q===' '||q==='Enter'||q==='ArrowDown')drop();else return false;x=cap(x,L+14,R-14);return true},wave(){},
+  return {tap(a,y){
+    x=a
+    // On a small screen a fingertip can land on the lit piece while
+    // missing its narrow column. Snap only inside the nearer glow.
+    if(precise&&Number.isFinite(y)){
+     let best=min(20,rad[cur]+4)
+     for(const b of balls)if(visible(b)){
+      const d=Math.hypot(a-b.x,y-b.y)
+      if(d<best){best=d;x=b.x}
+     }
+    }
+    drop()
+   },move(a){x=a},aim(a){x=a},key(q){if(q==='ArrowLeft')x-=18;else if(q==='ArrowRight')x+=18;else if(q===' '||q==='Enter'||q==='ArrowDown')drop();else return false;x=cap(x,L+14,R-14);return true},wave(){},
    step(dt){
     if(!dt)return
     if(chain2>0&&(chain2-=dt)<=0)s.combo=0
@@ -2066,7 +2104,11 @@ arcadeBook.merge=k=>({id:'merge',waves:[22,22,24],goals:k.p.edition===2?[455,960
      balls=balls.filter(b=>!b.gone)
     }
     if(balls.some(b=>b.t>1.2&&b.y-rad[b.n]<TOP))over+=dt;else over=max(0,over-dt*2)
-    if(over>1.5){over=0;const gone=round(s.score*.2);s.score-=gone;s.lost+=gone;s.slip(300,150,s.tr('Spilled over!','满出来了！')+(gone?' −'+gone:''));balls.sort((a,b)=>a.y-b.y).splice(0,max(3,floor(balls.length*.4)))}
+    if(over>1.5){over=0;const gone=round(s.score*.2);s.score-=gone;s.lost+=gone;s.slip(300,150,s.tr('Spilled over!','满出来了！')+(gone?' −'+gone:''));balls.sort((a,b)=>a.y-b.y).splice(0,max(3,floor(balls.length*.4)))
+     // A few large pieces can still block the entire drop after a spill.
+     // Keep the penalty, but leave one diameter for the incoming piece.
+     if(precise)balls=balls.filter(b=>b.y-rad[b.n]>=TOP+2*rad[cur])
+    }
    },
    bot(dt){this.w=(this.w||.4)-dt;if(this.w>0||cool>0)return;const m=balls.filter(b=>b.n===cur&&!balls.some(o=>o!==b&&abs(o.x-b.x)<rad[o.n]*.8&&o.y<b.y-8)).sort((a,b)=>a.y-b.y)[0];x=m?m.x:cur<2?L+30+s.rnd()*80:R-40-s.rnd()*90;drop();this.w=.52},
    paint(t){
@@ -2309,7 +2351,11 @@ arcadeBook.match=k=>({id:'match',waves:[22,30,34],goals:[200,450,750],
    step(dt){
     if(!dt)return
     if(peek>0&&(peek-=dt)<=0)for(const q of cards)q.open=false
-    if(wait>0&&(wait-=dt)<=0){for(const q of open)q.open=false;open=[]}
+    if(wait>0&&(wait-=dt)<=0){
+     // The preview player tests this timer before taking its next turn.
+     if(k.p.edition===2)wait=0
+     for(const q of open)q.open=false;open=[]
+    }
     if(ended>0&&(ended-=dt)<=0)s.finishWave()
     if(s.wave===2&&!open.length&&peek<=0&&(swap-=dt)<=0){const l=cards.filter(q=>!q.home&&!q.open);if(l.length>3){const a=l[floor(s.rnd()*l.length)],b=l.filter(q=>q!==a)[floor(s.rnd()*(l.length-1))];[a.slot,b.slot]=[b.slot,a.slot];s.note((a.x+b.x)/2,(a.y+b.y)/2,s.tr('Swap!','换！'),'#ffe28a')}swap=5}
     for(const q of cards){q.up=mix(q.up,q.open||q.home?1:0,min(1,dt*13));const [x,y]=place(q.slot);q.x=mix(q.x,x,min(1,dt*6));q.y=mix(q.y,y,min(1,dt*6))}
@@ -2418,6 +2464,10 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
   // Foods painted for this memory are what goes into the pot. The director
   // is asked for three of them for this game, so things painted for another
   // game stay out of it.
+  // The link carries the chosen plan, not the draft's artist brief. Only
+  // infer its game for automatic edition 2 plans. groundPlayArt has already
+  // limited the props to distinct names in the original memory.
+  const paintedFor=k.cast?.way||(k.p.edition===2&&!k.p.chosenPlay?k.p.play:'')
   // With one remembered food, vary portion size instead of filling the
   // other two plates with ingredients that were never on the table.
   const menu=k.p.edition===2?mine.filter((q,i)=>mine.findIndex(v=>v.item===q.item)===i).slice(0,3):[]
@@ -2431,7 +2481,7 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
    for(let j=0;j<3;j++)if(!kinds[j])kinds[j]={...(remaining.shift()||menu[j%menu.length]),own:true}
   }else if(k.p.edition===2&&k.item==='memento'&&k.p.illustration?.icon?.source){
    for(let j=0;j<3;j++)kinds[j]={item:k.item,draw:k.prop,own:true}
-  }else if(k.cast?.way==='simmer'&&k.cast.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
+  }else if(paintedFor==='simmer'&&k.cast?.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
   // Seconds to the gold, seconds of gold, and what a piece is worth.
   const COOK=[[1.6,.95,14],[3.1,1.15,22],[4.9,1.4,32]],LATE=.9
   const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318
@@ -4039,6 +4089,7 @@ function remaster(card,kit){
    try{stage(kit.g.id,t,kit.i,0,p.illustration?.sky)}finally{stageArt=null}
   }
   if(!spec&&mode==='simmer')spec=fixedGrill(k)
+  if(!spec&&(mode==='kitchen'||mode==='stack'))spec=pancakeFlip(k)
   if(!spec&&mode==='tend'&&(k.garden=memoryGarden(k)))spec=arcadeBook.tend(k)
   if(!spec&&['snap','find','aim','catch','beat'].includes(mode)){
    k.cameraBackdrop=t=>stage(kit.g.id,t,kit.i,0,p.illustration?.sky)
@@ -4101,6 +4152,22 @@ function remaster(card,kit){
    card.worldInk?.(t,true)
   })
   spec=arcadeBook[mode](k)
+  if(mode==='guard'&&k.theft){
+   const {lang}=k.theft
+   if(lang==='es'){
+    const who=k.petName||'la mascota'
+    spec.tip='Toca a '+who+' o sus huellas. Evita a tu acompañante.'
+    spec.goal='Toca a '+who+' o sus huellas cuando aparezcan. Si huye con la comida, toca a '+who+' para recuperarla. Con el teclado, usa el número de cada sitio.'
+    spec.names=['¡Ya viene!','Más sigilo','Última ronda']
+   }else if(lang==='fr'){
+    const who=k.petName||'la mascotte'
+    spec.tip='Touche '+who+' ou ses empreintes. Évite ton partenaire.'
+    spec.goal='Touche '+who+' ou ses empreintes dès leur apparition. En cas de fuite, touche encore '+who+' pour récupérer le repas. Au clavier, utilise le numéro affiché.'
+    spec.names=['Attention !','En douce','Dernière manche']
+   }else{
+    spec.tip=k.tr('Tap '+k.who+' or the paw prints. Avoid your friend!','点'+k.who+'或爪印，不要点到同伴！')
+   }
+  }
   if(k.ensemble)spec={...spec,cameo:k.ensemble.cameo,facts:k.ensemble.facts}
   if(p.edition===2){
    // First star should require purposeful input. Two and three stars

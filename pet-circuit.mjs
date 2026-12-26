@@ -1,8 +1,12 @@
+import {petTheft} from './scene-design.mjs'
+
 // A lap is a circuit of a real landmark. The animal can be either the
 // pursuer or the one being chased. Don't infer either from a pet keyword.
-// Kept self-contained so the planner and offline player can use the same rules.
+// Uses the same theft evidence as the planner and offline player.
 export function petCircuitFacts(memory){
  if(typeof memory!=='string')return null
+ // An older standalone player may have just the circuit recognizer.
+ const evidence=typeof petTheft==='function'?petTheft:null
  const raw=memory.normalize('NFKC').slice(0,2500).replace(/\s+/g,' ').trim(),t=raw.toLowerCase()
  // Bind the person directly to the chase. Possessives such as "tu gata"
  // or "ton chien" say whose pet it is, not who is running.
@@ -43,7 +47,9 @@ export function petCircuitFacts(memory){
     clean.match(new RegExp('^'+pet+" (m'|t'|nous |vous |me |te )"+chasing+'$'))||clean.match(new RegExp('^'+pet+" (m'|t'|nous |vous |me |te )(?:a couru|courait) apres$"))
    const agent=es?'(persegui|perseguiste|perseguimos|corrimos (?:tras|detras de)|corri (?:tras|detras de)|corriste (?:tras|detras de))':"((?:j'ai|tu as|on a|nous avons|vous avez) (?:poursuivi|couru apres)|(?:(?:je|tu) courais|on courait|nous courions|vous couriez) apres)"
    const pursuit=clean.match(new RegExp('^(?:(?:yo|tu|nosotr[oa]s) )?'+agent+' (?:a )?'+pet+'$'))
-   const prior=j>0&&new RegExp('^'+pet+'(?: |$)').test(parts[j-1])
+   // A short outcome can sit between “la gata ...” and “la perseguí”.
+   const reply=/^(?:(?:tapaste|tape) el plato (?:a tiempo|demasiado tarde) y )?(?:no )?se (?:la|lo) llevo$|^(?:il|elle) (?:ne l'a pas |l'a )(?:prise?|emportee?)$/
+   const prior=j>0&&new RegExp('^'+pet+'(?: |$)').test(parts[j-1-(j>1&&reply.test(parts[j-1])?1:0)])
    const pronoun=prior&&(es?clean.match(/^(?:lo|la) (persegui|perseguiste|perseguimos)$/):clean.match(/^(je l'ai|tu l'as|on l'a|nous l'avons|vous l'avez) poursuivie?s?$/))
    if(!caught&&!pursuit&&!pronoun)continue
    const person=(caught||pursuit||pronoun)[1].trim()
@@ -64,7 +70,11 @@ export function petCircuitFacts(memory){
   const laugh=/\b(?:reimos|riendo|me rei|te reiste|a ri|avons ri|ai ri|as ri|de rire|en riant)\b/.test(final)
   const props={calcetin:'sock',chaussette:'sock',bufanda:'scarf',echarpe:'scarf',galleta:'cookie',biscuit:'cookie',pelota:'ball',balle:'ball',ala:'chicken',aile:'chicken'}
   const held=chase==='person'&&stolen.match(new RegExp('\\b('+Object.keys(props).join('|')+')\\b(.*)$'))
-  const carries=held?props[held[1]]:'',carryColor=held?color(held[2]):''
+  // 'Intentó robar' alone doesn't put food in its mouth. A later
+  // explicit success can, even when the object is then just a pronoun.
+  const event=chase==='person'&&!held&&evidence?.(raw.slice(0,v.search(/\b(?:persigui|persegu|poursuiv|couru|courai|corri)/)))
+  const took=event&&event.actor===animal&&event.outcome==='stole'&&Object.values(props).includes(event.item)
+  const carries=held?props[held[1]]:took?event.item:'',carryColor=held?color(held[2]):''
   const ground=/\b(?:playa|plage|sable|arena)\b/.test(v)?'sand':/\b(?:cocina|salon|cuisine|maison|casa)\b/.test(v)?'floor':'grass'
   return {lang:es?'es':'fr',animal,petName,coat,chaser:chase,runner:run,laps,explicitLaps:!!lap,landmark,landmarkColor,plate:false,plateColor:'',
    carries,carryColor,wing:carries==='chicken',ending:laugh?'laugh':sit?'sit':'pause',sit,ground,stole:!!carries,grill:/\b(?:barbecue|barbacoa|parrilla)\b/.test(v)}
@@ -132,8 +142,10 @@ export function petCircuitFacts(memory){
  const thief=theft?t.slice(0,theft.index).split(/[,.!?;，。；！？]|\b(?:then|and|but)\b/).pop().trim():''
  const denied=/\b(?:didn['’]t|did not|not|never|without|refused to|stopped|almost|nearly)\b|没|沒|不|别|別|[从從]未|差[点點]|[险險]些/.test(thief)
  const stolen=!denied&&(!thief||petRef(thief))?theft?.[1]||theft?.[2]||'':''
+ const attempt=chaser==='person'&&!stolen&&evidence?.(raw.slice(0,chase.index))
+ const carriedLater=attempt&&attempt.actor===animal&&attempt.outcome==='stole'?attempt.item:''
  const carries=chaser==='person'&&stolen?(/\b(?:chicken|wing|drumstick)\b|鸡翅|鸡腿|雞翅|雞腿/.test(stolen)?'chicken':
-  /\b(?:cookie|biscuit)\b|饼干|餅乾/.test(stolen)?'cookie':/\b(?:tennis )?ball\b|球/.test(stolen)?'ball':/\b(?:sock|socks)\b|袜|襪/.test(stolen)?'sock':/\bscarf\b|围巾|圍巾/.test(stolen)?'scarf':'object'):''
+  /\b(?:cookie|biscuit)\b|饼干|餅乾/.test(stolen)?'cookie':/\b(?:tennis )?ball\b|球/.test(stolen)?'ball':/\b(?:sock|socks)\b|袜|襪/.test(stolen)?'sock':/\bscarf\b|围巾|圍巾/.test(stolen)?'scarf':'object'):['chicken','cookie','sock','scarf','ball'].includes(carriedLater)?carriedLater:''
  const carried=/\b(?:sock|socks|scarf|ball|wing|chicken|drumstick|cookie|biscuit)\b|袜|襪|围巾|圍巾|球|雞|鸡|饼干|餅乾/.exec(stolen)
  const carryColor=carries&&carried?colorBefore(stolen,carried.index):'',wing=carries==='chicken'&&/\bwing\b|翅/.test(stolen)
  const plate=/\bplate\b|盘|盤/.exec(t),mixed=before.slice(-25)
