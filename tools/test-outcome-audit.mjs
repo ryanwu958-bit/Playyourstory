@@ -49,6 +49,10 @@ test('the player probes reject swapped facts even when the game finishes',async(
   change(game.chapters[0],game)
   assert(checkPlay(r,game).issues.some(x=>x.label===label),id+' did not reject '+label)
  }
+ altered('32a','stack.completed',a=>a.status.stacked=0)
+ altered('32b','flip.height',a=>a.status.target='flip')
+ altered('32b','flip.caught',a=>a.status.caught=false)
+ altered('32b','flip.input',a=>a.status.selected=null)
  altered('04b','guard.epilogue',a=>a.epilogue='missed')
  altered('06a','portion.beneficiary',a=>a.beneficiary='sender')
  altered('08a','recovery.helper',a=>a.status.helper='sender')
