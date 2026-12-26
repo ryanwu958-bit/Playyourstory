@@ -99,6 +99,13 @@ assert.equal(old(100,'scarf','Scarf','We went ice skating and you held my scarf 
 assert.equal(old(186,'heart','Radio','We danced in the kitchen in our socks to the radio.'),'catalog dance')
 assert.equal(old(70,'coffee','Coffee','You made me coffee every morning that winter.'),'catalog pour')
 assert.equal(old(188,'heart','Bell','We knocked our secret code on the wall and rang the little bell.'),'catalog echo')
+// The English verb pour is not French, and a friend called Elle is not either. French still is.
+const tea='You made me bubble tea at home for my birthday and poured it so full it ran over the table.'
+const cupOf=(more,m=tea)=>playableDraft({...pot,id:0,play:'pour',item:'boba',name:'Bubble tea',title:'Too full',scene:'kitchen',place:'Home',intro:'Can you pour it to the line?',ending:'It ran over the table',evidence:'bubble tea',...more},m,null)
+assert.equal(cupOf({})?.plan.play,'pour')
+assert.equal(cupOf({title:'The perfect pour',name:'Pour'})?.plan.play,'pour')
+assert.equal(cupOf({intro:'Elle, can you pour it to the line?'},'Elle made me bubble tea and poured it so full it ran over the table.')?.plan.play,'pour')
+assert.equal(cupOf({intro:'Avec nous pour toujours'}),undefined)
 assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.'),'catalog trace')
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
