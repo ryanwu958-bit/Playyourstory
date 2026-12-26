@@ -3,9 +3,9 @@
 // built around one event (a chase, a recipe, a rescue, a quiet night) have
 // no other way to be played, so they offer none.
 export function playAs(plan,kind){
- const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace dance row sneak pour echo dash balance'.split(' '),plain='catch aim find repair claw'.split(' ')
+ const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace dance row sneak pour echo dash balance dive herd'.split(' '),plain='catch aim find repair claw'.split(' ')
  const titles={catch:'Catch and carry',aim:'Slingshot toss',find:'Seek and find',repair:'Jigsaw',claw:'Claw machine',rhythm:'Rhythm lanes',match:'Memory cards',
-  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars',dance:'Dance the arrows',row:'Row the boat',sneak:'Don’t get caught',pour:'Pour to the line',echo:'Watch and repeat',dash:'Run and jump',balance:'Carry the pile'}
+  stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars',dance:'Dance the arrows',row:'Row the boat',sneak:'Don’t get caught',pour:'Pour to the line',echo:'Watch and repeat',dash:'Run and jump',balance:'Carry the pile',dive:'Dive for it',herd:'Round them up'}
  const now=plan?.mode==='catalog'?plan.play:plan?.mode
  if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
  if(!kind)return [...plain,...arcade].map(k=>[k,titles[k],k===now])
@@ -20,7 +20,7 @@ export function createDesigner(){
  const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','share','kitchen','vigil','mishap'],stageJobs=new Map()
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
- const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','sneak','share','kitchen','recover','vigil','mishap','journey'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
+ const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','sneak','share','kitchen','recover','vigil','mishap','journey'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
  let trayTimer=0
  // Painted things are being tried out. They are on for a browser that opened
  // the site once with ?paint=all, and off again with ?paint=off.
