@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {playAs} from './scene-editor.mjs'
-import {playableDraft} from './scene-design.mjs'
+import {playableDraft,validStory} from './scene-design.mjs'
 const src=readFileSync('.wrangler/story/dist/pixel-flight.js','utf8')
 const noop=()=>{},gradient=()=>({addColorStop:noop});let depth=0
 const ctx=new Proxy({canvas:{width:600,height:360},createLinearGradient:gradient,createRadialGradient:gradient,measureText:t=>({width:10*String(t).length}),save(){depth++},restore(){assert(--depth>=0)}},{get(o,k){return k in o?o[k]:(...args)=>{for(const x of args)if(typeof x==='number')assert(Number.isFinite(x),'Bad coordinate in '+String(k))}}})
@@ -86,14 +86,14 @@ assert.equal(routed(pot,finals),'catalog simmer');assert.equal(routed({...pot,id
 assert.equal(routed({...pot,title:'Curry night',name:'Curry',evidence:'curry'},'We made curry together and nearly burnt the pot.'),'catalog simmer')
 assert.equal(routed({...pot,id:74,title:'火锅',place:'成都',name:'火锅',intro:'还记得那顿火锅吗？',ending:'我们点了太多',evidence:'火锅'},'期末考完我们第一次一起吃火锅，点了太多，一直坐到店打烊。'),'catalog simmer')
 assert.equal(routed({...pot,id:74,mode:'guard',actor:'hand',item:'steak',name:'Beef',evidence:'stealing the beef'},'We had hotpot in Chengdu and you kept stealing the beef from my side of the pot.'),'guard ')
-assert.equal(routed({...pot,id:0,item:'ball',name:'Ball',evidence:'basketball'},'We played basketball until the lights went out.'),'catalog ')
-// An older catalog puzzle gives way to the tested game with the same verb. Hoops keeps its own.
+assert.equal(routed({...pot,id:0,item:'ball',name:'Ball',evidence:'basketball'},'We played basketball until the lights went out.'),'aim ')
+// Every older catalog activity gives way to the tested game with the same verb. None keeps its own.
 const old=(id,item,name,m)=>routed({...pot,id,item,name,title:name,intro:'Remember?',ending:'We laughed',evidence:name.toLowerCase()},m)
 assert.equal(old(4,'racket','Racket','We played tennis badly all summer with one racket between us.'),'catalog rally')
 assert.equal(old(3,'ball','Ball','You scored the penalty with my ball and ran a lap of the garden.'),'aim ')
 assert.equal(old(93,'star','Star','You showed me Orion from the roof with a star map.'),'catalog trace')
 assert.equal(old(62,'camera','Camera','We took a hundred photos with your old camera.'),'catalog snap')
-assert.equal(old(51,'guitar','Guitar','We played the old guitar together.'),'catalog ')
+assert.equal(old(51,'guitar','Guitar','We played the old guitar together.'),'catalog rhythm')
 assert.equal(old(33,'boat','Boat','We took a little boat down the canal and nearly hit a bridge.'),'catalog row')
 assert.equal(old(100,'scarf','Scarf','We went ice skating and you held my scarf the whole time.'),'catalog dance')
 assert.equal(old(186,'heart','Radio','We danced in the kitchen in our socks to the radio.'),'catalog dance')
@@ -121,9 +121,27 @@ assert.equal(playableDraft({...kite,title:'El cometa',place:'En la playa',intro:
 assert.equal(playableDraft({...kite,title:'Ai and the Kite',place:'The beach',intro:'Remember the kite, Ai?',ending:'It got stuck on the pier'},'Ai and I flew a kite on the beach and it got stuck on the pier.',null)?.plan.play,'glide')
 assert.equal(playableDraft({...kite,title:'AI Kite',place:'The beach',intro:'An AI remembers the kite',ending:'It got stuck on the pier'},'We flew a kite on the beach and it got stuck on the pier.',null),undefined)
 assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.'),'catalog trace')
-// Lost is a maze. Losing a thing is not.
+// Lost is a maze. Losing a thing is not: it plays what its activity plays.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
-assert.equal(routed({...pot,id:26,title:'The keys',place:'Home',name:'Key',item:'key',intro:'Remember the keys?',ending:'You found them',evidence:'lost my keys'},'I lost my keys and you found them in the fridge.'),'catalog ')
+assert.equal(routed({...pot,id:26,title:'The keys',place:'Home',name:'Key',item:'key',intro:'Remember the keys?',ending:'You found them',evidence:'lost my keys'},'I lost my keys and you found them in the fridge.'),'catalog climb')
+// No older activity is left for a new memory. Whatever the designer names,
+// what is played is one of the tested games, or the quiet one.
+{
+ const tested=new Set(['catch','aim','find','repair','claw','guard','share','kitchen','recover','vigil','mishap','journey','sequence'])
+ let seen=0
+ for(let id=0;id<206;id++){
+  const made=playableDraft({...pot,id,item:'cup',name:'Cup',title:'Cup',intro:'Remember?',ending:'We laughed',evidence:'cup'},'We shared one cup on the long way home.',null)
+  if(!made)continue
+  seen++
+  const r=made.plan
+  assert(r.mode==='catalog'?!!r.play:tested.has(r.mode),'Activity '+id+' still plays an older game: '+r.mode)
+  assert(validStory(r,r.id),'Activity '+id+' is not a valid plan')
+ }
+ assert(seen>190,'Only '+seen+' activities were routed')
+ // A quiet heart gets the quiet game, never an older one.
+ const quiet=playableDraft({...pot,id:34,item:'candle',name:'Candle',title:'Candle',intro:'Remember?',ending:'We sat there',evidence:'candle'},'We sat by one candle and said nothing for an hour.',{heart:{feeling:'quiet'}})
+ assert.equal(quiet.plan.mode,'vigil')
+}
 console.log('Thirty-one ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
 
 // A place and things painted for the memory: every way to play draws with

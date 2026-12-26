@@ -105,7 +105,7 @@ Every run also says the moment a star is earned, and the last six seconds of the
 
 `node tools/playable.cjs` checks that no game strands a player: it prints the seconds to the first point, the longest stretch with none and the points in each wave. It found ledges out of reach in `climb`, which now puts each ledge within one jump of the last.
 
-The older catalog games (a catalog plan with no `play`) run on their own rules, outside the shared run: no waves, no goals and no way to fall short. `scored` in scene-design.mjs sends 142 of the 206 to the tested game with the same verb (tennis to `rally`, darts to `aim`, a photo to `snap`, ramen to `simmer`), unless the planner verified a rescue, a theft or a share. Hoops, the duet, the umbrella and the hand-built scenes keep their own games. The rest still play the older game until a tested one fits.
+No new memory is given one of the 206 older catalog games. They ran on their own rules, outside the shared run, with no waves, no goals and no way to fall short, and they stay in the player only so that gifts already made keep opening. The designer still names one of them, because the activity carries the place and the look, and `scored` in scene-design.mjs sends every one to the tested game with the same verb (tennis to `rally`, darts and hoops to `aim`, a photo to `snap`, ramen to `simmer`, the piano duet to `rhythm`, folding paper to `trace`, the grill to `simmer`, which cooks over coals on a grate when the memory is a grill, a barbecue or skewers). A rescue, a theft or a share that the planner verified keeps its own tested game. Whatever is still an older game at the end of `playableDraft` becomes the quiet game (`vigil`) when the memory is quiet, tender or sad, and otherwise its tested game; the late call (104) and the shared blanket (105) are always the quiet game. `node test-ways.mjs` checks all 206. The storefront no longer offers a ready-made older game when a design does not come back: the memory is kept, the button tries again, and the simple hold-to-stay version made from the sender's own words is still offered.
 
 ## The memory in play
 
@@ -140,7 +140,7 @@ On for everyone. Open the site once with `?paint=off` to turn it off in that bro
 
 **Played with the memory's things.** Decorations fill the room, but a game feels full when its own pieces are the memory's. The tipping board (`mishap`) is the first rebuilt this way: three painted things at a time drop onto the board from above and are saved by rolling the main object over them, each saved thing flies to a pile beside the player on that side, and from the second round the thing that got in the way lands on the board too and knocks the object back. Its rules are unchanged (tilt, roll, do not fall off); with no pictures it falls back to stars. The director is told this in `castWays.mishap`, so it names five things that could fall there.
 
-Eighteen more games are played this way. Their rules, speeds and scores are the ones that were tested; what changed is what the player sees and wins. Three small tools in `scene-play.mjs` do it:
+Twenty-three more games are played this way. Their rules, speeds and scores are the ones that were tested; what changed is what the player sees and wins. Three small tools in `scene-play.mjs` do it:
 
 - `playPics(k)` is the memory's things as pictures: the painted ones, or else the library's other things for this memory. A game shows them in turn wherever it used to show a star, a note or the main object again.
 - `haulOf(pics, spots)` keeps what was won in sight. Each thing flies from where it was won to a pile, and the piles grow through the run.
@@ -166,6 +166,10 @@ Eighteen more games are played this way. Their rules, speeds and scores are the 
 | `fish` | what swims under the water and what is pulled out | a pile on the dock |
 | `dive` | what lies under the water; the bother drifts where the jellyfish were | a line behind the diver, then into the boat |
 | `row` | what floats down the river | a line behind the boat |
+| `aim` | what is tossed, one thing after another | a pile on the floor under the baskets |
+| `herd` | what runs loose on the field | the pen |
+| `ski`, `drive` | what is picked up on the way | the score |
+| `claw` | every prize in the machine | the prize |
 
 More furniture is painted too (`castParts`): the rows of `stack`, the ledges of `climb` and the walls of `maze` are laid from `plank` pieces, the posts of `glide` are stacked from `post` pieces, `balance` carries a painted `plate`, `dash` jumps a painted `hurdle` and ducks a painted `hang`, `rally` sends a painted `ball`, `sneak` has a painted `watcher` on a painted `stand`, and `dive` has a painted `boat`. A piece that matters for play (a wall, a ledge, a post) keeps a plain dark shape under its painted pieces, so the game reads whatever the painter drew. On a painted place `rally`, `glide` and `dash` no longer cover the floor with their own court, grass and path. These games keep nothing standing at the back (`row: []` in `castSpots`), because their things are in play.
 

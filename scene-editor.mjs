@@ -37,7 +37,7 @@ export function createDesigner(){
  const endpoint='/api/scene',checkpoint='/api/check',reviewpoint='/api/review'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
   if(!input||!anchor)return
   const panel=document.createElement('section')
   panel.className='scene-studio'
@@ -221,21 +221,15 @@ export function createDesigner(){
    }
   }
   // Never leave someone stuck on one memory because a service is busy.
+  // Every game is made for its memory, so there is no ready-made one to
+  // offer here any more. The memory is kept, and the button tries again.
   function offerReady(){
-   const ready=!trial&&fallback()
    if(trial){
     const row=add('div',editor,'','scene-ready')
     add('span',row,'Meanwhile, see what a finished gift feels like.')
     const link=add('a',row,'Play the demo');link.href='#demo'
     return
    }
-   if(!ready)return
-   editor.replaceChildren()
-   const row=add('div',editor,'','scene-ready')
-   add('strong',row,ready.title)
-   add('span',row,'A ready-made game that fits your words. You can redesign it later.')
-   const use=add('button',row,'Use this for now','green')
-   use.onclick=()=>{if(eligibility()&&!flight)ready.accept()}
    button.textContent='Try again'
   }
   const wrong=()=>status.textContent='Start with a memory. A few words about what happened are enough.'

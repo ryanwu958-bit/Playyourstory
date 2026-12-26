@@ -153,17 +153,6 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
   },
   slot:of,
   mood:{get:()=>m.mood||'',set(value){if(value)m.mood=value;else delete m.mood;save()}},
-  // A local match from the built-in games keeps the gift moving.
-  fallback(){
-   if(!canDesign()||!written())return null
-   const g=shortlist()[0]
-   return g?{title:g.title,accept(){
-    if(!canDesign())return
-    delete m.plan;delete m.pick;pick=null
-    Object.assign(m,{id:g.id,fixed:true,manual:false,feel:-1})
-    save();edit(step,fromReview)
-   }}:null
-  },
   avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
   // A game that finished being designed after the sender went on to another
   // memory is kept for this one, as long as its words have not changed. If
