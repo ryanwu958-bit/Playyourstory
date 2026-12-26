@@ -137,7 +137,7 @@ function airFx(kind,t,seed){
 // floor wherever a game puts its ground line, and the rest drift in the air.
 // A spot is [x, y, size].
 const castSpots={
- any:{hang:[[26,118,32],[574,118,32]],near:[]},
+ any:{hang:[[26,114,32],[574,114,32],[26,184,30],[574,184,30]],near:[]},
  catch:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[36,326,54],[100,340,36]]},
  aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]]},
  stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]]},
@@ -150,14 +150,14 @@ const castSpots={
  repair:{hang:[[40,102,30],[108,114,30],[560,102,30],[492,114,30]]},
  guard:{hang:[[36,104,30],[98,122,30],[564,104,30],[502,122,30]]},
  maze:{hang:[[578,150,30]]},
- simmer:{hang:[[230,84,30],[370,84,30]]},
+ simmer:{hang:[[230,84,32],[370,84,32]],near:[[34,328,44],[566,328,44]]},
  share:{hang:[]},
  kitchen:{hang:[]},
  mishap:{hang:[[574,118,32]]},
 }
 function castDressing(k,seed){
  const cast=k.cast
- if(!cast||!cast.decor.length&&!cast.air)return null
+ if(!cast||!cast.decor.length&&!cast.air&&!cast.props?.length)return null
  const {base}=playInk,now=t=>instant?0:t,by=m=>cast.decor.filter(d=>d.motion===m)
  const way=k.p.mode==='catalog'?k.p.play:k.p.mode,spots={...castSpots.any,...castSpots[way]}
  const hang=by('hang'),near=by('corner'),cross=by('cross'),drift=by('float')
@@ -165,7 +165,9 @@ function castDressing(k,seed){
  for(const d of cast.decor)if(!['hang','corner','cross','float'].includes(d.motion))(hang.length<=near.length?hang:near).push(d)
  // A game with no room near the camera hangs those things too, and the other way round.
  const up=[...hang,...(spots.near.length?near.slice(spots.near.length):near)].slice(0,spots.hang.length)
- const low=[...near,...hang.slice(spots.hang.length)].slice(0,spots.near.length)
+ // A place near the camera that no decoration took goes to one of the
+ // memory's own things, so a short list still fills the picture.
+ const stood=[...near,...hang.slice(spots.hang.length)],low=[...stood,...(cast.props||[]).slice(0,max(0,spots.near.length-stood.length))].slice(0,spots.near.length)
  // A game that never draws a ground line has nowhere for a thing to walk,
  // so after its first frames those things hang with the others.
  let walked=false,frames=0
@@ -1890,6 +1892,9 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
   const kinds=(sweet?[['strawberry','red'],['donut','pink'],['bread','brown']]:[['steak','red'],['shrimp','orange'],['corn','yellow']]).map(([item,col])=>({item,draw:charmProp(item,col)||plain}))
   const mine=[...(table.includes(k.item)?[{item:k.item,draw:k.prop}]:[]),...k.bits.filter(b=>b.draw&&table.includes(b.item)&&b.item!==k.item).map(b=>({item:b.item,draw:b.draw}))]
   for(const m of mine){let j=kinds.findIndex(q=>q.item===m.item);if(j<0){j=quick.includes(m.item)?0:slow.includes(m.item)?2:1;if(kinds[j].own)j=kinds.findIndex(q=>!q.own)}if(j>=0)kinds[j]={...m,own:true}}
+  // Foods painted for this memory are what goes into the pot. The director
+  // is asked for three of them for this game.
+  if(k.cast?.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
   // Seconds to the gold, seconds of gold, and what a piece is worth.
   const COOK=[[1.6,.95,14],[3.1,1.15,22],[4.9,1.4,32]],LATE=.9
   const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318

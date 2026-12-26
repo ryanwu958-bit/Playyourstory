@@ -22,6 +22,7 @@ import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,OR
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 cpSync('look-design.mjs',out+'look-design.mjs')
+cpSync('cast-check.mjs',out+'cast-check.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
 write(out+'dist/reactions.js',body(feedbackUI))
 let code,name
@@ -32,8 +33,8 @@ function replace(a,b){
 }
 function finish(){write(out+name,code)}
 start('worker.js')
-code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\nimport {look} from './look-design.mjs'\n"+code
-replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/look')return await look(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
+code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\nimport {look} from './look-design.mjs'\nimport {check} from './cast-check.mjs'\n"+code
+replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/look')return await look(request,env,ORIGIN,readBody)\n      if(path==='/api/check')return await check(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
 finish()
 for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
