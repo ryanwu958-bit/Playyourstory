@@ -1,0 +1,379 @@
+// Run with Node 24 after node build-stories.mjs. Optional first argument is
+// the local repository. No browser, service, credentials or draft are used.
+// The test mounts the bundled editor, submits the real try form, and drives
+// the bundled player and gift encoder. The screen and service are local fakes.
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {createRequire} from 'node:module'
+import assert from 'node:assert/strict'
+
+const root=resolve(process.argv[2]||'.')
+const read=file=>readFileSync(resolve(root,file),'utf8')
+const built=file=>read('.wrangler/story/dist/'+file)
+const editor=built('pixel-store.js'),player=built('pixel-flight.js')
+const links=new Function(built('flight-links.js')+'\nreturn FlightLinks')()
+const [journey,guard,vigil]=JSON.parse(read('example-stories.json'))
+const [words,plan]=guard,noop=()=>{},next=()=>new Promise(r=>setImmediate(r))
+const key='lantern.flight.3'
+const ready=()=>{let send;const wait=new Promise(resolve=>{send=resolve});return {send,wait}}
+const marker='if(payload){\n d=payload;'
+assert(player.includes(marker))
+assert(editor.includes('function tryArt(')||editor.includes('function trialArt('))
+const playerCode=player.replace(marker,()=>`intro=()=>{};edit=step=>record(step)
+return {api:storefront(),generated(m){return typeof designSessions!=='undefined'&&designSessions.get(m)?.generatedStage},get draft(){return draft},get route(){return route},get stop(){return d.stops[0]}}
+`+marker)
+const loadPlayer=new Function('document','requestAnimationFrame','localStorage','Image','FlightLinks','record',playerCode+'\nreturn lantern(null,{})')
+const editorStart=editor.indexOf('function createDesigner('),editorEnd=editor.indexOf('const quietPlan=',editorStart)
+const formStart=editor.indexOf('function memoryWindow('),formEnd=editor.indexOf('\n}',formStart)+2
+assert(editorStart>=0&&editorEnd>editorStart&&formStart>editorEnd&&formEnd>formStart)
+const functions=editor.slice(editorStart,editorEnd)+'\n'+editor.slice(formStart,formEnd)
+const mount=new Function('FlightLinks','document','MutationObserver','fetch','setTimeout','clearTimeout','Image','localStorage','location','studio','$','render',functions+`
+const host={scenes:createDesigner()}
+const mount=host.scenes.mount
+let request
+host.scenes.mount=options=>{
+ const reset=mount(options),start=reset.request
+ reset.request=()=>request=start()
+ return reset
+}
+memoryWindow()
+return ()=>request`)
+
+// Run the browser's cut-out and JPEG fitting functions against a real
+// in-memory canvas where available. The ordinary repository test has no
+// dependencies, so it also works with a synthetic pixel buffer.
+let native
+if(!process.argv.includes('--mock'))try{native=createRequire(import.meta.url)('@napi-rs/canvas')}catch{}
+let jpeg=read('test-recovery.cjs').match(/const photo='data:image\/jpeg;base64,([^']+)'/)[1]
+let png='iVBORsynthetic'
+if(native){
+ const scene=native.createCanvas(240,144),bg=scene.getContext('2d')
+ bg.fillStyle='#654882';bg.fillRect(0,0,240,144);bg.fillStyle='#ffae43';bg.fillRect(0,92,240,52)
+ jpeg=scene.toDataURL('image/jpeg',.8).split(',')[1]
+ const small=native.createCanvas(96,96),ctx=small.getContext('2d')
+ ctx.fillStyle='#924428';ctx.fillRect(20,20,56,56);ctx.fillStyle='#fbbb62';ctx.fillRect(25,25,46,46)
+ png=small.toDataURL('image/png').split(',')[1]
+}
+class TestImage{
+ async decode(){
+  assert.match(this.src,/^data:image\/(?:jpeg|png);base64,/)
+  this.naturalWidth=320;this.naturalHeight=320
+ }
+}
+function canvas(){
+ if(native)return native.createCanvas(300,150)
+ const ctx={drawImage:noop,putImageData:noop,fillRect:noop,fillText:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,
+  getImageData(x,y,w,h){
+   const data=new Uint8ClampedArray(4*w*h)
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(i>w*.2&&i<w*.8&&j>h*.2&&j<h*.8)data.set([200,137,81,255],(j*w+i)*4)
+   return {data}
+  }}
+ return {getContext:()=>ctx,toDataURL:type=>type==='image/jpeg'?'data:image/jpeg;base64,'+jpeg:'data:image/png;base64,'+png}
+}
+function node(){
+ const fields=new Map(),listeners=new Map(),attr=new Map()
+ return {isConnected:true,textContent:'',value:'',children:[],dataset:{},focus:noop,scrollIntoView:noop,
+  querySelector(s){if(!fields.has(s))fields.set(s,node());return fields.get(s)},
+  get childElementCount(){return this.children.length},
+  get childNodes(){return this.children},
+  append(...items){for(const child of items){child.parent=this;this.children.push(child)}},
+  replaceChildren(...items){this.children=[];this.append(...items)},
+  remove(){this.isConnected=false;if(this.parent)this.parent.children=this.parent.children.filter(q=>q!==this)},
+  after(item){this.panel=item},
+  setAttribute(k,v){attr.set(k,v)},removeAttribute(k){attr.delete(k)},hasAttribute(k){return attr.has(k)},
+  addEventListener(k,v){listeners.set(k,[...(listeners.get(k)||[]),v])},
+  dispatchEvent(e){this['on'+e.type]?.(e);for(const fn of listeners.get(e.type)||[])fn(e)}
+ }
+}
+function setup({story=guard,fail='',hold=[],failAll=false,paintOff=false}={}){
+ const calls=[],accepted=[],writes=[],edited=[],events=[],store=new Map(),timers=new Map(),observers=new Set()
+ const map={'try-one':node(),'try-note':node(),'try-memory':node()},$=id=>map[id]
+ const form=$('try-one'),note=$('try-note'),field=$('try-memory')
+ form.querySelector('button[type=submit]').textContent='Design my game'
+ field.value='  '+story[0]+' '
+ const gate=ready(),waiting=new Map()
+ const localStorage={getItem:k=>store.get(k)??null,setItem(k,v){writes.push(k);store.set(k,v)},removeItem:k=>store.delete(k)}
+ if(paintOff)store.set('pys.cast','0')
+ const document={body:node(),getElementById:id=>id==='lantern'?node():null,addEventListener:noop,
+  createElement:tag=>tag==='canvas'?canvas():node(),dispatchEvent:e=>events.push(e.detail)}
+ class Observer{
+  constructor(cb){this.cb=cb}
+  observe(){observers.add(this)}
+  disconnect(){observers.delete(this)}
+ }
+ class Plate{
+  set src(v){assert.match(v,/^(?:pixel\/[\w-]+\.webp|data:image\/(?:png|jpeg);base64,)/);this.address=v}
+  get src(){return this.address}
+ }
+ const load=()=>loadPlayer(document,noop,localStorage,Plate,links,n=>edited.push(n))
+ const app=load()
+ const studio={wake:noop,cameo:noop,isScene:app.api.isScene,sceneArt:app.api.sceneArt,tryMemory(...args){accepted.push(args);return app.api.tryMemory(...args)}}
+ const mockFetch=async(url,init)=>{
+  const body=JSON.parse(init.body),kind=url==='/api/check'?'check':body.action||'plan'
+  calls.push({url,body,init,kind})
+  if(waiting.has(kind))waiting.get(kind).send()
+  if(hold.includes(kind))await gate.wait // Deliberately complete even on abort.
+  if(failAll&&kind!=='plan')throw Error('offline')
+  if(fail===kind)return Response.json({reason:'visitor'},{status:429})
+  const result={
+   plan:{plan:story[1]},
+   backdrop:{image:fail==='badStage'?'broken':jpeg},
+   cast:{cast:{main:{name:story[1].name,look:'A left-facing test object'},air:'sparkles'}},
+   sprite:{image:fail==='badSprite'?'broken':png},
+   check:fail==='noVerdict'?{}:{redo:fail==='reject'?[{n:1,why:'cut'}]:[]}
+  }
+  return Response.json(result[kind]||{}, {status:result[kind]?200:500})
+ }
+ const schedule=(fn,ms)=>{timers.set(fn,ms);return fn}
+ const request=mount(links,document,Observer,mockFetch,schedule,fn=>timers.delete(fn),native?.Image||TestImage,localStorage,{search:''},studio,$,noop)
+ const click=()=>{form.onsubmit({preventDefault:noop});return request()}
+ const until=async kind=>{
+  if(calls.some(c=>c.kind===kind))return
+  const r=ready();waiting.set(kind,r)
+  let timer
+  try{await Promise.race([r.wait,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Missing '+kind)),2000)})])}
+  finally{clearTimeout(timer)}
+ }
+ const skip=()=>{
+  const b=note.panel.querySelector('.memory-output').children.flatMap(c=>c.children).find(q=>q.textContent==='Play now')
+  assert.equal(typeof b?.onclick,'function');b.onclick()
+ }
+ const expire=()=>{const timer=[...timers].find(([fn,ms])=>ms===26000);assert(timer);timer[0]()}
+ const leave=()=>{form.isConnected=note.panel.isConnected=false;for(const obs of observers)obs.cb()}
+ const settled=()=>{
+  assert(!timers.size&&!observers.size,'cleans up timers and observers')
+  assert.equal(note.panel.querySelector('.memory-output').childElementCount,0)
+  for(const {url,body,init} of calls){
+   assert(['/api/scene','/api/check'].includes(url))
+   assert.equal(body.consent,true);assert.equal(init.credentials,'omit');assert.equal(init.referrerPolicy,'no-referrer')
+   assert.equal(body.memory,story[0])
+   for(const k of ['letter','photo','note','to','from','crew','stage','frame'])assert(!Object.hasOwn(body,k),k)
+  }
+ }
+ return {click,until,skip,expire,leave,field,settled,release:gate.send,calls,accepted,events,writes,edited,store,app,load,kinds:()=>calls.map(c=>c.kind)}
+}
+const run=async options=>{const test=setup(options);await test.click();test.settled();return test}
+function checkArt(test,hasStage=true,hasCast=true){
+ assert.equal(test.accepted.length,1)
+ const [body,back,custom,stage,cast]=test.accepted[0]
+ assert.equal(typeof back,'function');assert.equal(body,test.calls[0].body.memory)
+ assert.equal(!!stage,hasStage);assert.equal(!!cast,hasCast)
+ assert.equal(test.app.route.solo,true);assert.equal(test.app.route.own,true)
+ assert.deepEqual(test.app.route.preview.plan,custom)
+ assert.equal(test.app.stop.body,body);assert.deepEqual(test.app.stop.plan,custom)
+ assert.equal(test.app.stop.stage||null,stage)
+ if(hasStage){assert.equal(test.app.stop.stageOf,body);assert(links.validPhoto(stage))}
+ if(hasCast){
+  assert.deepEqual(test.app.stop.cast,{...cast,of:body})
+  assert.equal(cast.parts.length,1);assert.equal(cast.parts[0].role,'main')
+  assert.match(cast.parts[0].art,/^data:image\/png;base64,iVBOR/);assert(cast.parts[0].art.length<=6000)
+ }else assert(!test.app.stop.cast)
+ assert.deepEqual(test.writes,[],'a trial stays out of storage')
+}
+{
+ const test=await run()
+ checkArt(test)
+ assert.deepEqual(test.kinds(),['plan','backdrop','cast','sprite','check'])
+ assert.deepEqual(test.events,['scene_request','scene_ready'])
+ assert.deepEqual(test.calls.at(-1).body.names,[plan.name])
+ assert.match(test.calls.at(-1).body.sheet,/^\/9j\//)
+ assert.equal(test.app.route.preview.kit.stage.src,test.app.stop.stage)
+ assert.equal(test.app.route.useLabel,'Use this memory')
+ const {stage,cast}=test.app.stop
+ test.app.route.use()
+ assert.deepEqual(test.writes,[key]);assert.deepEqual(test.edited,[1])
+ assert.equal(test.events.at(-1),'scene_accepted')
+ const restored=test.load(),draft=restored.draft,stop=draft.stops[0]
+ if(player.includes('const designSessions=new WeakMap()')){
+  assert.equal(test.app.generated(test.app.draft.stops[0]),stage)
+  assert.equal(restored.generated(stop),undefined,'trust is never restored from storage')
+  assert(!test.store.get(key).includes('generatedStage'))
+  assert.equal(stop.stageWay,plan.mode)
+ }
+ assert.equal(stop.body,words);assert.deepEqual(stop.plan,plan)
+ assert(stop.manual&&stop.fixed)
+ assert.equal(stop.stage,stage);assert.equal(stop.stageOf,words);assert.deepEqual(stop.cast,cast)
+ Object.assign(draft,{from:'Sender',to:'Recipient',note:'A fictional note'})
+ for(const other of draft.stops.slice(1))Object.assign(other,{id:10,body:'A different memory.'})
+ const roundTrip=async()=> (await links.decode(await links.encode(draft))).stops[0]
+ const received=await roundTrip()
+ assert.deepEqual(received.plan,plan);assert.equal(received.stage,stage)
+ assert.equal(received.cast.parts[0].art,cast.parts[0].art);assert(!received.cast.parts[0].look)
+ stop.body='The sender rewrote this memory.'
+ const changed=await roundTrip();assert(!changed.stage&&!changed.cast)
+}
+for(const [fail,stage,cast] of [['backdrop',false,true],['badStage',false,true],['cast',true,false],['sprite',true,false],['badSprite',true,false],['check',true,false],['noVerdict',true,false],['reject',true,false]]){
+ const test=await run({fail})
+ checkArt(test,stage,cast)
+ assert.equal(new Set(test.kinds()).size,test.calls.length,'no paid retries')
+}
+checkArt(await run({failAll:true}),false,false)
+const off=await run({paintOff:true});checkArt(off,false,false);assert.deepEqual(off.kinds(),['plan'])
+const quiet=await run({story:vigil});checkArt(quiet,true,false);assert.deepEqual(quiet.kinds(),['plan','backdrop'])
+// The first-run try form never requests a composition check.
+{
+ const steps=[{item:'map',name:'Map',color:'white',gesture:'guide',action:'Trace the map'},
+  {item:'boat',name:'Boat',color:'blue',gesture:'guide',action:'Row the boat'}]
+ const p={...journey[1],edition:2,mode:'sequence',item:'map',name:'Map',color:'white',journey:null,
+  sequence:{version:2,objective:'From the map to the boat.',steps}}
+ const sample=await run({story:['I traced the map and we rowed the boat.',p]})
+ checkArt(sample,true,false)
+ assert.deepEqual(sample.kinds(),['plan','backdrop'])
+ assert.equal(sample.app.route.preview.stageArt.src,sample.app.stop.stage)
+ // Reuse the actual plan and control tips in the full editor. Its stage
+ // watcher should ask once after fitting a fresh image, never on restore.
+ const {storySchema}=await import(resolve(root,'scene-design.mjs'))
+ const tips=sample.app.route.preview.chapterTips
+ const input=node(),anchor=node(),tray=node(),calls=[],events=[],renders=[]
+ input.value=sample.app.stop.body
+ const dom={body:node(),querySelector:()=>tray,dispatchEvent:e=>events.push(e.detail),createElement(tag){
+  if(tag==='canvas')return canvas()
+  const el=node()
+  if(tag==='section'){
+   const draft=el.querySelector('.scene-draft'),find=draft.querySelector
+   draft.querySelector=q=>q.includes('aria-pressed')?null:find(q)
+   draft.insertBefore=child=>draft.append(child)
+  }
+  return el
+ }}
+ const reply=async(url,options)=>{
+  const body=JSON.parse(options.body),kind=url==='/api/review'?'review':body.action||'plan'
+  calls.push({kind,body})
+  return Response.json(kind==='plan'?{plan:p}:kind==='backdrop'?{image:jpeg}:{status:'pass',reasons:[],repairs:[]})
+ }
+ let enabled=true
+ const create=new Function('document','MutationObserver','fetch','setTimeout','clearTimeout','Image','FlightLinks','localStorage',
+  editor.slice(editor.indexOf('function playAs('),editorEnd)+'\nreturn createDesigner()')
+ const designer=create(dom,class {observe(){}disconnect(){}},reply,(fn,ms)=>{if(ms<1000)queueMicrotask(fn)},noop,native?.Image||TestImage,links,{getItem:()=>enabled?null:'0'})
+ let background=''
+ const options={anchor,input,current:()=>true,cast:{get:()=>null},stage:{get:()=>background,set(src){background=src;return true}},
+  show:()=>({goal:p.sequence.objective,limits:storySchema().properties,chapterTips:tips}),
+  async reviewGame(plan,words,cast,stage){
+   renders.push([plan,words,cast,stage])
+   return {toDataURL:()=>stage}
+  }}
+ const live=designer.mount(options)
+ await live.request()
+ const active=anchor.panel.querySelector('.scene-draft')
+ const list=active.children.find(q=>q.className==='scene-journey')
+ assert.deepEqual(list?.children.map(q=>q.textContent),steps.map(q=>q.action))
+ assert.deepEqual(list.children.map(q=>q.children[0].textContent),tips)
+ for(let j=0;j<200&&!events.includes('game_review_good');j++)await new Promise(r=>setTimeout(r,5))
+ assert.deepEqual(calls.map(q=>q.kind),['plan','backdrop','review'])
+ assert.deepEqual(calls[2].body,{consent:true,memory:input.value,names:steps.map(q=>q.item),frame:background.split(',')[1],layout:'steps2'})
+ assert.deepEqual(renders,[[p,input.value,null,background]])
+ assert(events.includes('game_review_good'))
+ designer.mount({...options,existing:p})
+ await next();await next()
+ assert.equal(calls.length,3)
+ enabled=false;background=''
+ await designer.mount(options).request()
+ for(let j=0;j<200&&!background;j++)await new Promise(r=>setTimeout(r,5))
+ await next()
+ assert(background)
+ assert.equal(renders.length,1)
+ assert.deepEqual(calls.map(q=>q.kind),['plan','backdrop','review','plan','backdrop'])
+}
+checkArt(await run({story:journey}))
+const {journey:path,...plain}=journey[1]
+// Only the backgrounds of the specialized court and transit scenes are
+// used in play. Manual overrides keep the regular art path.
+{
+ const train={...journey[1],edition:2,name:'Ticket',item:'ticket',scene:'platform',
+  journey:{...path,travel:'train',destination:'Home',pursuer:null}}
+ const sport={...plain,edition:2,mode:'catalog',scene:'court',item:'racket',name:'Racket',play:'rally'}
+ for(const story of [
+  ['We played tennis at the blue court. My last serve hit the net.',sport],
+  ['We chased the last train at sunset. We made it just in time.',train]
+ ]){
+  const test=await run({story})
+  assert.equal(test.app.api.sceneArt(story[1],story[0]),'stage')
+  assert.equal(test.app.route.preview.artScope,'stage')
+  checkArt(test,true,false)
+  assert.deepEqual(test.kinds(),['plan','backdrop'])
+  const {stage}=test.app.stop
+  assert.equal(test.app.route.preview.kit.stage.src,stage)
+  test.app.route.use()
+  const saved=test.load().draft.stops[0]
+  assert.deepEqual(saved.plan,story[1])
+  assert.equal(saved.stage,stage);assert.equal(saved.stageOf,story[0])
+  assert(!saved.cast)
+  const unavailable=await run({story,fail:'backdrop'})
+  checkArt(unavailable,false,false);assert.deepEqual(unavailable.kinds(),['plan','backdrop'])
+  const declined=await run({story,paintOff:true})
+  checkArt(declined,false,false);assert.deepEqual(declined.kinds(),['plan'])
+ }
+ const old=await run({story:['We played tennis in a park.',{...sport,chosenPlay:'rally'}]})
+ checkArt(old);assert.deepEqual(old.kinds(),['plan','backdrop','cast','sprite','check'])
+ assert.equal(old.app.route.preview.artScope,'all')
+}
+const ski=await run({story:['We skied together.',{...plain,mode:'catalog',play:'ski'}]})
+checkArt(ski,false,true);assert.deepEqual(ski.kinds(),['plan','cast','sprite','check'])
+if(player.includes('function petCircuit(')){
+ const pet=await run({story:['Our dog stole a cookie. We chased him around a chair twice.',{...plan,edition:2}]})
+ checkArt(pet,true,false);assert.deepEqual(pet.kinds(),['plan','backdrop'])
+ const object=await run({story:['Our dog stole a key. We chased him around a chair twice.',{...plan,edition:2,item:'key',name:'Key'}]})
+ checkArt(object);assert.equal(object.app.route.preview.artScope,'main')
+ const sharing={...plain,edition:2,id:85,mode:'share',item:'cake',name:'Cake',sharing:{kind:'larger',who:'recipient'},challenge:{...plain.challenge,twist:'portion'}}
+ checkArt(await run({story:['I gave you the bigger slice of cake.',sharing]}))
+}
+for(const action of ['skip','expire','cancel','edit','leave']){
+ const test=setup({hold:['cast','backdrop']})
+ const playing=test.click()
+ await test.until('cast')
+ if(action==='edit'){test.field.value='Other words';test.field.dispatchEvent(new Event('input'))}
+ else if(action==='cancel')await test.click()
+ else test[action]()
+ await playing;test.settled()
+ if(action==='skip'||action==='expire')checkArt(test,false,false)
+ else assert.equal(test.accepted.length,0)
+ assert(test.calls.slice(1).every(r=>r.init.signal.aborted))
+ test.release();await next();await next()
+ assert.deepEqual(test.kinds(),['plan','backdrop','cast'])
+ assert.equal(test.accepted.length,['skip','expire'].includes(action)?1:0)
+ assert.deepEqual(test.writes,[])
+}
+{
+ const test=setup({hold:['check']})
+ const running=test.click()
+ await test.until('check');await next();test.skip();await running;test.settled()
+ const before=JSON.stringify(test.app.stop)
+ assert(test.app.stop.stage,'keep the stage that was ready when the sender skipped')
+ assert(!test.app.stop.cast)
+ test.release();await next();await next()
+ assert.equal(JSON.stringify(test.app.stop),before,'late check did not modify the running trial')
+}
+{
+ const test=setup({hold:['check']})
+ const running=test.click()
+ await test.until('check')
+ test.field.value='A corrected note';test.field.dispatchEvent(new Event('input'))
+ await running;test.release();await next()
+ assert.equal(test.accepted.length,0);assert.equal(test.writes.length,0);test.settled()
+}
+{
+ const test=setup({hold:['plan']})
+ const running=test.click()
+ test.field.value='A different draft';test.field.dispatchEvent(new Event('input'))
+ test.release();await running
+ assert.equal(test.accepted.length,0);assert.deepEqual(test.kinds(),['plan']);test.settled()
+}
+{
+ const test=setup()
+ test.app.draft.stops[0].place='Reserved already'
+ await test.click();test.settled();checkArt(test)
+ test.app.draft.stops[1].body='Written during the trial'
+ test.app.route.use()
+ assert.equal(test.app.draft.stops[1].body,'Written during the trial')
+ assert.equal(test.app.draft.stops[0].place,'Reserved already')
+ assert(!test.writes.length)
+}
+{
+ const test=setup()
+ for(const stop of test.app.draft.stops)stop.body='Existing note'
+ await test.click();test.settled();checkArt(test)
+ assert.equal(test.app.route.useLabel,'Back to sample')
+ test.app.route.use()
+ assert(test.app.draft.stops.every(stop=>stop.body==='Existing note'));assert(!test.writes.length)
+}
+console.log('Trial preview passed. Verified parallel artwork, errors, skipped and cancelled requests, stale notes, card handoff, draft restore and gift round trip ('+(native?'native canvas':'synthetic pixels')+').')

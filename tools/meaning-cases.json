@@ -1,0 +1,2698 @@
+[
+  {
+    "id": "P01a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "I ran after the kitten around our oak table three times.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "3",
+      "anchor": "table"
+    }
+  },
+  {
+    "id": "P01a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我追着小猫绕橡木桌跑了三圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "3",
+      "anchor": "table"
+    }
+  },
+  {
+    "id": "P01b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "The kitten ran after me around our oak table three times.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "pet",
+      "who": "sender",
+      "laps": "3",
+      "anchor": "table"
+    }
+  },
+  {
+    "id": "P01b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小猫追着我绕橡木桌跑了三圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "pet",
+      "who": "sender",
+      "laps": "3",
+      "anchor": "table"
+    }
+  },
+  {
+    "id": "P02a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You chased the terrier once around a maple tree.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "recipient",
+      "laps": "1",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P02a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你追着小狗绕枫树跑了一圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "recipient",
+      "laps": "1",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P02b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You never chased the terrier around the maple tree. I had mixed up the story.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P02b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你从未追着小狗绕枫树跑过，是我记错了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P03a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "A puppy grabbed the pink sock. We chased it around a rock twice.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "both",
+      "anchor": "rock",
+      "laps": "2",
+      "carry": "sock",
+      "color": "pink"
+    }
+  },
+  {
+    "id": "P03a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小狗叼走了粉色袜子，我们追着它绕石头跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "both",
+      "anchor": "rock",
+      "laps": "2",
+      "carry": "sock",
+      "color": "pink"
+    }
+  },
+  {
+    "id": "P03b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You grabbed the pink sock. We chased the puppy around a rock twice.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "both",
+      "anchor": "rock",
+      "laps": "2",
+      "carry": "none"
+    }
+  },
+  {
+    "id": "P03b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你拿走了粉色袜子，我们追着小狗绕石头跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "both",
+      "anchor": "rock",
+      "laps": "2",
+      "carry": "none"
+    }
+  },
+  {
+    "id": "P04a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You were chased twice around a stone bench by my cat.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "pet",
+      "who": "recipient",
+      "laps": "2",
+      "anchor": "bench"
+    }
+  },
+  {
+    "id": "P04a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你被我的猫追着绕石凳跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "pet",
+      "who": "recipient",
+      "laps": "2",
+      "anchor": "bench"
+    }
+  },
+  {
+    "id": "P04b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "My cat was chased twice around a stone bench by you.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "recipient",
+      "laps": "2",
+      "anchor": "bench"
+    }
+  },
+  {
+    "id": "P04b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我的猫被你追着绕石凳跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "recipient",
+      "laps": "2",
+      "anchor": "bench"
+    }
+  },
+  {
+    "id": "P05a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "I chased our puppy around the fountain four times and laughed.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "4",
+      "anchor": "fountain",
+      "ending": "laugh"
+    }
+  },
+  {
+    "id": "P05a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我追着小狗绕喷泉跑了四圈，然后笑了。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "4",
+      "anchor": "fountain",
+      "ending": "laugh"
+    }
+  },
+  {
+    "id": "P05b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "I chased our puppy around the fountain four times and did not laugh.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "4",
+      "anchor": "fountain",
+      "ending": "pause"
+    }
+  },
+  {
+    "id": "P05b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我追着小狗绕喷泉跑了四圈，一点都没笑。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "4",
+      "anchor": "fountain",
+      "ending": "pause"
+    }
+  },
+  {
+    "id": "P06a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "We chased the orange kitten around the folding chair twice.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "both",
+      "laps": "2",
+      "anchor": "chair"
+    }
+  },
+  {
+    "id": "P06a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我們追著橘貓繞折疊椅跑了兩圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "both",
+      "laps": "2",
+      "anchor": "chair"
+    }
+  },
+  {
+    "id": "P06b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "We chased a moth around the folding chair twice. The orange kitten watched.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P06b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "我們追著飛蛾繞折疊椅跑了兩圈，橘貓只是在看。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P07a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "Your kitten snatched my green scarf, so I chased her twice around the chair.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "2",
+      "anchor": "chair",
+      "carry": "scarf",
+      "color": "green"
+    }
+  },
+  {
+    "id": "P07a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你的小猫叼走了我的绿色围巾，于是我追着它绕椅子跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "2",
+      "anchor": "chair",
+      "carry": "scarf",
+      "color": "green"
+    }
+  },
+  {
+    "id": "P07b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "Your kitten almost snatched my green scarf, so I chased her twice around the chair.",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "2",
+      "anchor": "chair",
+      "carry": "none"
+    }
+  },
+  {
+    "id": "P07b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "你的小猫差点叼走我的绿色围巾，于是我追着它绕椅子跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "cat",
+      "pursuer": "person",
+      "who": "sender",
+      "laps": "2",
+      "anchor": "chair",
+      "carry": "none"
+    }
+  },
+  {
+    "id": "P08a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "The dog chased us around a pine tree three times, then barked twice.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "both",
+      "laps": "3",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P08a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小狗追着我们绕松树跑了三圈，又叫了两声。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "both",
+      "laps": "3",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P08b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "The dog barked three times, then chased us around a pine tree twice.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "both",
+      "laps": "2",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P08b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小狗叫了三声，又追着我们绕松树跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "both",
+      "laps": "2",
+      "anchor": "tree"
+    }
+  },
+  {
+    "id": "P09a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "Our puppy chased you around a traffic cone once.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "recipient",
+      "laps": "1",
+      "anchor": "cone"
+    }
+  },
+  {
+    "id": "P09a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小狗追着你绕路锥跑了一圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "pet",
+      "who": "recipient",
+      "laps": "1",
+      "anchor": "cone"
+    }
+  },
+  {
+    "id": "P09b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "Our puppy chased your ball around a traffic cone once.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P09b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "小狗追着你的球绕路锥跑了一圈。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P10a-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You chased the dog twice around the park bench after my tennis lesson.",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "recipient",
+      "anchor": "bench",
+      "laps": "2"
+    }
+  },
+  {
+    "id": "P10a-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "网球课后你追着小狗绕公园长椅跑了两圈。",
+    "want": {
+      "kind": "pet",
+      "pet": "dog",
+      "pursuer": "person",
+      "who": "recipient",
+      "anchor": "bench",
+      "laps": "2"
+    }
+  },
+  {
+    "id": "P10b-en",
+    "topic": "P",
+    "language": "en",
+    "memory": "You almost chased the dog twice around the park bench after my tennis lesson.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "P10b-zh",
+    "topic": "P",
+    "language": "zh",
+    "memory": "网球课后你差点追着小狗绕公园长椅跑两圈。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B01a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "I sank the basketball shot from the corner while you waved.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "sender",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B01a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我在底角投进了篮球，你在旁边挥手。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "sender",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B01b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "You sank the basketball shot from the corner while I waved.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B01b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "你在底角投进了篮球，我在旁边挥手。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B02a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "You took one basketball free throw and missed it.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "missed"
+    }
+  },
+  {
+    "id": "B02a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "你在篮球场罚球一次，没投进。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "missed"
+    }
+  },
+  {
+    "id": "B02b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "You took one basketball free throw and made it.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B02b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "你在篮球场罚球一次，投进了。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "recipient",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B03a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played tennis on the wet court until the floodlights went out.",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B03a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们在湿漉漉的球场上打网球，直到灯灭了。",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B03b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We watched tennis beside the wet court until the floodlights went out.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B03b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们在湿漉漉的球场边看网球比赛，直到灯灭了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B04a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played badminton under the trees behind our school.",
+    "want": {
+      "kind": "sport",
+      "sport": "badminton",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B04a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们在学校后面的树下打羽毛球。",
+    "want": {
+      "kind": "sport",
+      "sport": "badminton",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B04b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We planned to play badminton under the trees but never did.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B04b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们打算在树下打羽毛球，最后没打。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B05a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played table tennis on the pier after the rain eased.",
+    "want": {
+      "kind": "sport",
+      "sport": "tabletennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B05a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "雨小了，我们在码头打乒乓球。",
+    "want": {
+      "kind": "sport",
+      "sport": "tabletennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B05b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played tennis on the pier after the rain eased.",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B05b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "雨小了，我们在码头打网球。",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B06a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "I kicked the football into the goal as you cheered.",
+    "want": {
+      "kind": "sport",
+      "sport": "soccer",
+      "who": "sender",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B06a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我把足球踢进球门，你给我加油。",
+    "want": {
+      "kind": "sport",
+      "sport": "soccer",
+      "who": "sender",
+      "result": "made"
+    }
+  },
+  {
+    "id": "B06b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "I kicked the football wide of the goal as you cheered.",
+    "want": {
+      "kind": "sport",
+      "sport": "soccer",
+      "who": "sender",
+      "result": "missed"
+    }
+  },
+  {
+    "id": "B06b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我把足球踢偏了，没进球门，你给我加油。",
+    "want": {
+      "kind": "sport",
+      "sport": "soccer",
+      "who": "sender",
+      "result": "missed"
+    }
+  },
+  {
+    "id": "B07a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We shot hoops by the train station before dinner.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B07a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "晚饭前，我们在火车站旁的篮球场练投篮。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B07b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We shot photos by the basketball court at the train station before dinner.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B07b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "晚饭前，我们在火车站旁的篮球场边拍照。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B08a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "You served the first tennis ball and I dropped my racket.",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "recipient"
+    }
+  },
+  {
+    "id": "B08a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "你發出第一個網球時，我的球拍掉了。",
+    "want": {
+      "kind": "sport",
+      "sport": "tennis",
+      "who": "recipient"
+    }
+  },
+  {
+    "id": "B08b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "You served tea at the tennis club and I put away my racket.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B08b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "你在網球俱樂部端來一壺茶，我收起了球拍。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B09a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played basketball in our driveway while a beagle slept.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B09a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们在车道上打篮球，旁边的比格犬睡着了。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B09b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We did not play basketball in our driveway. A beagle slept on the ball.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B09b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们没有在车道上打篮球，比格犬趴在球上睡着了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B10a-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We played badminton with a blue shuttlecock.",
+    "want": {
+      "kind": "sport",
+      "sport": "badminton",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B10a-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们用蓝色羽毛球打了一场球。",
+    "want": {
+      "kind": "sport",
+      "sport": "badminton",
+      "who": "both"
+    }
+  },
+  {
+    "id": "B10b-en",
+    "topic": "B",
+    "language": "en",
+    "memory": "We painted a blue shuttlecock on a badminton poster.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "B10b-zh",
+    "topic": "B",
+    "language": "zh",
+    "memory": "我们在羽毛球海报上画了一只蓝色羽毛球。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T01a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We sprinted for the last train at dusk and caught it.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "mode": "run",
+      "outcome": "caught",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T01a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "黄昏时我们跑去赶最后一班火车，赶上了。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "mode": "run",
+      "outcome": "caught",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T01b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We sprinted for the last train at dusk and missed it.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "mode": "run",
+      "outcome": "missed",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T01b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "黄昏时我们跑去赶最后一班火车，没赶上。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "mode": "run",
+      "outcome": "missed",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T02a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We rode the subway past our stop and got off together.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes",
+      "alight": "yes",
+      "who": "both"
+    }
+  },
+  {
+    "id": "T02a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们坐地铁坐过站了，后来一起下车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes",
+      "alight": "yes",
+      "who": "both"
+    }
+  },
+  {
+    "id": "T02b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We rode the subway to our stop and got off together.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "no",
+      "alight": "yes",
+      "who": "both"
+    }
+  },
+  {
+    "id": "T02b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们坐地铁到站后一起下车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "no",
+      "alight": "yes",
+      "who": "both"
+    }
+  },
+  {
+    "id": "T03a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "I missed the bus at the corner while you watched.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "platform",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "T03a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "你看着我在街角错过了公交车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "platform",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "T03b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "I missed you at the bus stop on the corner.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T03b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我在街角的公交站想念你。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T04a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "Our train was warm. We went three stops too far.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "past": "yes",
+      "extra": "3"
+    }
+  },
+  {
+    "id": "T04a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "车厢里很暖和，我们坐火车坐过了三站。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "past": "yes",
+      "extra": "3"
+    }
+  },
+  {
+    "id": "T04b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "Our train was warm. We rode the train for three stops.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "past": "no"
+    }
+  },
+  {
+    "id": "T04b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "车厢里很暖和，我们坐火车坐了三站。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "past": "no"
+    }
+  },
+  {
+    "id": "T05a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "Last winter I boarded the green train at dawn.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "caught",
+      "last": "no"
+    }
+  },
+  {
+    "id": "T05a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "去年冬天，我在黎明时登上绿色列车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "caught",
+      "last": "no"
+    }
+  },
+  {
+    "id": "T05b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "I boarded the last green train at dawn.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "caught",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T05b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我在黎明时登上最后一班绿色列车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "caught",
+      "last": "yes"
+    }
+  },
+  {
+    "id": "T06a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We raced after a bus in the rain. Its driver waved.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run",
+      "wave": "yes",
+      "outcome": "unsaid"
+    }
+  },
+  {
+    "id": "T06a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们在雨里追公交车，司机挥了挥手。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run",
+      "wave": "yes",
+      "outcome": "unsaid"
+    }
+  },
+  {
+    "id": "T06b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We raced after a bus in the rain. We waved to its driver.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run",
+      "wave": "no",
+      "outcome": "unsaid"
+    }
+  },
+  {
+    "id": "T06b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们在雨里追公交车，朝司机挥了挥手。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run",
+      "wave": "no",
+      "outcome": "unsaid"
+    }
+  },
+  {
+    "id": "T07a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "I stepped off the train in the market district. You stayed aboard.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "who": "sender",
+      "alight": "yes"
+    }
+  },
+  {
+    "id": "T07a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我在市场附近下了火车，你留在车上。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "who": "sender",
+      "alight": "yes"
+    }
+  },
+  {
+    "id": "T07b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "You stepped off the train in the market district. I stayed aboard.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "who": "recipient",
+      "alight": "yes"
+    }
+  },
+  {
+    "id": "T07b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "你在市场附近下了火车，我留在车上。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "who": "recipient",
+      "alight": "yes"
+    }
+  },
+  {
+    "id": "T08a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "Our train left without us while we looked for the platform.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "T08a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们还在找站台时，火车已经开走了。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "train",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "T08b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We photographed the empty platform at the train station.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T08b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们在火车站拍了空荡荡的站台。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T09a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We took the subway in the rain and missed our stop.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes",
+      "alight": "no"
+    }
+  },
+  {
+    "id": "T09a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们冒雨乘地铁，坐过了站。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes",
+      "alight": "no"
+    }
+  },
+  {
+    "id": "T09b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "We took the subway in the rain and almost missed our stop.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "no",
+      "alight": "no"
+    }
+  },
+  {
+    "id": "T09b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "我们冒雨乘地铁，差点坐过了站。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "no",
+      "alight": "no"
+    }
+  },
+  {
+    "id": "T10a-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "You caught bus 63 on the bridge.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "outcome": "caught",
+      "who": "recipient"
+    }
+  },
+  {
+    "id": "T10a-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "你在橋上趕上了六十三路公車。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "outcome": "caught",
+      "who": "recipient"
+    }
+  },
+  {
+    "id": "T10b-en",
+    "topic": "T",
+    "language": "en",
+    "memory": "You caught a ball by the bus stop on the bridge.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "T10b-zh",
+    "topic": "T",
+    "language": "zh",
+    "memory": "你在橋上的公車站接住了一個球。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H01a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I cut the apple pie and slid the larger piece to you.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "pie"
+    }
+  },
+  {
+    "id": "H01a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我切开苹果派，把比较大的那块推给了你。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "pie"
+    }
+  },
+  {
+    "id": "H01b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You cut the apple pie and slid the larger piece to me.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "pie"
+    }
+  },
+  {
+    "id": "H01b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "你切开苹果派，把比较大的那块推给了我。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "pie"
+    }
+  },
+  {
+    "id": "H02a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "We split one chocolate cookie equally at the bus stop.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cookie"
+    }
+  },
+  {
+    "id": "H02a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们在公交站平分了一块巧克力饼干。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cookie"
+    }
+  },
+  {
+    "id": "H02b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "We bought two chocolate cookies at the bus stop and ate one each.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H02b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们在公交站买了两块巧克力饼干，各吃一块。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H03a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I saved the last dumpling for you at the table.",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "recipient",
+      "food": "dumpling"
+    }
+  },
+  {
+    "id": "H03a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我在饭桌上把最后一个饺子留给你。",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "recipient",
+      "food": "dumpling"
+    }
+  },
+  {
+    "id": "H03b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You saved the last dumpling for me at the table.",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "sender",
+      "food": "dumpling"
+    }
+  },
+  {
+    "id": "H03b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "你在饭桌上把最后一个饺子留给我。",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "sender",
+      "food": "dumpling"
+    }
+  },
+  {
+    "id": "H04a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You gave me the bigger piece of the steamed bun after we missed the bus.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "bun"
+    }
+  },
+  {
+    "id": "H04a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "错过公交车以后，你把馒头比较大的一半给了我。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "bun"
+    }
+  },
+  {
+    "id": "H04b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You ate the whole steamed bun after we missed the bus.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "H04b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "错过公交车以后，你吃掉了一整个馒头。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "outcome": "missed"
+    }
+  },
+  {
+    "id": "H05a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "We split a slice of cake evenly. Our kitten slept under a purple chair.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "cat"
+    }
+  },
+  {
+    "id": "H05a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们平分了一块蛋糕。小猫在紫色椅子底下睡觉。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "cat"
+    }
+  },
+  {
+    "id": "H05b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "We split a slice of cake evenly. Our kitten never slept under the purple chair.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "none"
+    }
+  },
+  {
+    "id": "H05b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们平分了一块蛋糕。小猫从来不在紫色椅子底下睡觉。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "none"
+    }
+  },
+  {
+    "id": "H06a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I kept the last strawberry for you.",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "recipient",
+      "food": "strawberry"
+    }
+  },
+  {
+    "id": "H06a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我把最后一颗草莓留给了你。",
+    "want": {
+      "kind": "share",
+      "split": "save",
+      "who": "recipient",
+      "food": "strawberry"
+    }
+  },
+  {
+    "id": "H06b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I almost kept the last strawberry for you, but I ate it myself.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H06b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我差点把最后一颗草莓留给你，还是自己吃了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H07a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I gave you the bigger sandwich half and kept the smaller one.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "sandwich"
+    }
+  },
+  {
+    "id": "H07a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我把三明治大的那半给你，小的留给自己。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "sandwich"
+    }
+  },
+  {
+    "id": "H07b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I gave you the smaller sandwich half and kept the bigger one.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "sandwich"
+    }
+  },
+  {
+    "id": "H07b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我把三明治小的那半给你，大的留给自己。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "sandwich"
+    }
+  },
+  {
+    "id": "H08a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You split the cookie down the middle and handed me half.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cookie"
+    }
+  },
+  {
+    "id": "H08a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "你從中間掰開餅乾，分給我一半。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cookie"
+    }
+  },
+  {
+    "id": "H08b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You split the bill down the middle after we each ordered a cookie.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H08b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我們各自點了一塊餅乾，你把帳單對半分了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "H09a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "I got the larger half of the waffle from you.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "waffle"
+    }
+  },
+  {
+    "id": "H09a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我从你那里拿到比较大的那半块华夫饼。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "sender",
+      "food": "waffle"
+    }
+  },
+  {
+    "id": "H09b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "You got the larger half of the waffle from me.",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "waffle"
+    }
+  },
+  {
+    "id": "H09b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "你从我这里拿到比较大的那半块华夫饼。",
+    "want": {
+      "kind": "share",
+      "split": "larger",
+      "who": "recipient",
+      "food": "waffle"
+    }
+  },
+  {
+    "id": "H10a-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "Our puppy napped under the deck chair as we split a cake equally.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "dog"
+    }
+  },
+  {
+    "id": "H10a-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们平分蛋糕时，小狗在躺椅下面打盹。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "dog"
+    }
+  },
+  {
+    "id": "H10b-en",
+    "topic": "H",
+    "language": "en",
+    "memory": "Our puppy chased its tail by the deck chair as we split a cake equally.",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "none"
+    }
+  },
+  {
+    "id": "H10b-zh",
+    "topic": "H",
+    "language": "zh",
+    "memory": "我们平分蛋糕时，小狗在躺椅旁边追着自己的尾巴。",
+    "want": {
+      "kind": "share",
+      "split": "equal",
+      "food": "cake",
+      "sleeper": "none"
+    }
+  },
+  {
+    "id": "Q01a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "I fell asleep against your shoulder on the train.",
+    "want": {
+      "kind": "quiet",
+      "who": "sender",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q01a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我在列车上靠着你的肩膀睡着了。",
+    "want": {
+      "kind": "quiet",
+      "who": "sender",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q01b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You fell asleep against my shoulder on the train.",
+    "want": {
+      "kind": "quiet",
+      "who": "recipient",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q01b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "你在列车上靠着我的肩膀睡着了。",
+    "want": {
+      "kind": "quiet",
+      "who": "recipient",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q02a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We stayed on the phone in silence until the sun came up.",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q02a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我们一直通着电话，安静地等到了日出。",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q02b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We stayed side by side in silence until the sun came up.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q02b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我们肩并肩坐着，安静地等到了日出。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q03a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You stayed on a video call with me all night while I studied.",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q03a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我复习时你整夜开着视频通话陪我。",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q03b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You planned a video call while I studied but we never connected.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q03b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我复习时你计划打视频电话，可是我们一直没接通。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q04a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You dozed off on my shoulder beside the basketball court.",
+    "want": {
+      "kind": "quiet",
+      "who": "recipient",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q04a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "你在篮球场边靠着我的肩膀睡着了。",
+    "want": {
+      "kind": "quiet",
+      "who": "recipient",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q04b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We played basketball beside the bench where you usually dozed off.",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "Q04b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我们在你平时打盹的长凳旁边打篮球。",
+    "want": {
+      "kind": "sport",
+      "sport": "basketball",
+      "who": "both"
+    }
+  },
+  {
+    "id": "Q05a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "At the hospital I held your hand and sat by your bed until dawn.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q05a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "在医院里，我握着你的手，在床边一直坐到天亮。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q05b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "At the hospital I signed a form and went straight home.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q05b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我在医院签了表格就直接回家了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q06a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "I took the subway with you and fell asleep on your shoulder.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near",
+      "who": "sender"
+    }
+  },
+  {
+    "id": "Q06a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我和你一起坐地铁，靠着你的肩膀睡着了。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near",
+      "who": "sender"
+    }
+  },
+  {
+    "id": "Q06b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "I took the subway with you and slept through our stop.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes"
+    }
+  },
+  {
+    "id": "Q06b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我和你一起坐地铁，睡过了站。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "subway",
+      "past": "yes"
+    }
+  },
+  {
+    "id": "Q07a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We sat quietly together under the bus shelter and listened to rain.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q07a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我们一起静静地坐在公交站的雨棚下听雨。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q07b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We ran out of the shelter together to catch the bus in the rain.",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run"
+    }
+  },
+  {
+    "id": "Q07b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我们冒雨一起冲出雨棚去赶公交车。",
+    "want": {
+      "kind": "transit",
+      "vehicle": "bus",
+      "mode": "run"
+    }
+  },
+  {
+    "id": "Q08a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You kept me company over a voice call until my train arrived.",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q08a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "你一直打着语音电话陪我，直到我的列车到站。",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q08b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "You kept me company on the platform until my train arrived.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q08b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "你一直在站台上陪我，直到我的列车到站。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q09a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We left the video call on and drifted off across two time zones.",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q09a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我們隔著兩個時區，開著視訊通話慢慢睡著了。",
+    "want": {
+      "kind": "quiet",
+      "distance": "far"
+    }
+  },
+  {
+    "id": "Q09b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "We ended the video call after two seconds because the sound failed.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q09b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我們視訊通話兩秒後就掛斷了，因為聽不到聲音。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q10a-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "I sat by you in silence while you read the old letter twice.",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q10a-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "你把旧信读了两遍，我就安静地坐在你身边。",
+    "want": {
+      "kind": "quiet",
+      "distance": "near"
+    }
+  },
+  {
+    "id": "Q10b-en",
+    "topic": "Q",
+    "language": "en",
+    "memory": "I mailed the old letter to you and went back to work.",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "Q10b-zh",
+    "topic": "Q",
+    "language": "zh",
+    "memory": "我把旧信寄给你，又回去工作了。",
+    "want": {
+      "kind": "other"
+    }
+  },
+  {
+    "id": "S01a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I wrote your initials on the sand, then photographed them.",
+    "want": {
+      "kind": "steps",
+      "acts": "write,photo"
+    }
+  },
+  {
+    "id": "S01a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我先在沙滩上写下你的姓名缩写，然后拍了照片。",
+    "want": {
+      "kind": "steps",
+      "acts": "write,photo"
+    }
+  },
+  {
+    "id": "S01b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I photographed the sand, then wrote your initials on it.",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,write"
+    }
+  },
+  {
+    "id": "S01b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我先拍了沙滩的照片，然后在上面写下你的姓名缩写。",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,write"
+    }
+  },
+  {
+    "id": "S02a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We rowed across the pond and then took a photo of the pier.",
+    "want": {
+      "kind": "steps",
+      "acts": "row,photo"
+    }
+  },
+  {
+    "id": "S02a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先划船过池塘，然后给码头拍了照。",
+    "want": {
+      "kind": "steps",
+      "acts": "row,photo"
+    }
+  },
+  {
+    "id": "S02b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We did not row across the pond. We only took a photo of the pier.",
+    "want": {
+      "kind": "single",
+      "acts": "photo"
+    }
+  },
+  {
+    "id": "S02b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们没有划船过池塘，只给码头拍了照。",
+    "want": {
+      "kind": "single",
+      "acts": "photo"
+    }
+  },
+  {
+    "id": "S03a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I poured the tea, then watered the basil on your windowsill.",
+    "want": {
+      "kind": "steps",
+      "acts": "pour,water"
+    }
+  },
+  {
+    "id": "S03a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我先倒茶，后来给你窗台上的罗勒浇水。",
+    "want": {
+      "kind": "steps",
+      "acts": "pour,water"
+    }
+  },
+  {
+    "id": "S03b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I poured the tea beside the basil on your windowsill but never watered it.",
+    "want": {
+      "kind": "single",
+      "acts": "pour"
+    }
+  },
+  {
+    "id": "S03b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我在你窗台上的罗勒旁倒茶，但没有给它浇水。",
+    "want": {
+      "kind": "single",
+      "acts": "pour"
+    }
+  },
+  {
+    "id": "S04a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We stacked the blue cups before we danced in the kitchen.",
+    "want": {
+      "kind": "steps",
+      "acts": "stack,dance"
+    }
+  },
+  {
+    "id": "S04a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先把蓝杯子叠起来，然后在厨房跳舞。",
+    "want": {
+      "kind": "steps",
+      "acts": "stack,dance"
+    }
+  },
+  {
+    "id": "S04b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We danced in the kitchen before we stacked the blue cups.",
+    "want": {
+      "kind": "steps",
+      "acts": "dance,stack"
+    }
+  },
+  {
+    "id": "S04b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先在厨房跳舞，然后把蓝杯子叠起来。",
+    "want": {
+      "kind": "steps",
+      "acts": "dance,stack"
+    }
+  },
+  {
+    "id": "S05a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "First we took a selfie outside the train station, then we danced.",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,dance"
+    }
+  },
+  {
+    "id": "S05a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先在火车站外自拍，然后跳了一支舞。",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,dance"
+    }
+  },
+  {
+    "id": "S05b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "First we took a selfie outside the train station. We almost danced.",
+    "want": {
+      "kind": "single",
+      "acts": "photo"
+    }
+  },
+  {
+    "id": "S05b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先在火车站外自拍，差点跳起舞来。",
+    "want": {
+      "kind": "single",
+      "acts": "photo"
+    }
+  },
+  {
+    "id": "S06a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "You jumped across a puddle and threw a paper plane to me.",
+    "want": {
+      "kind": "steps",
+      "acts": "jump,throw"
+    }
+  },
+  {
+    "id": "S06a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "你先跳过水坑，然后把纸飞机扔给我。",
+    "want": {
+      "kind": "steps",
+      "acts": "jump,throw"
+    }
+  },
+  {
+    "id": "S06b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "You jumped across a puddle and carried the paper plane instead of throwing it.",
+    "want": {
+      "kind": "single",
+      "acts": "jump"
+    }
+  },
+  {
+    "id": "S06b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "你跳过水坑，拿着纸飞机，没有把它扔出去。",
+    "want": {
+      "kind": "single",
+      "acts": "jump"
+    }
+  },
+  {
+    "id": "S07a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "You traced a heart on the fogged glass, then stacked two red books.",
+    "want": {
+      "kind": "steps",
+      "acts": "write,stack"
+    }
+  },
+  {
+    "id": "S07a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "你先在起雾的玻璃上画了颗心，然后把两本红书叠起来。",
+    "want": {
+      "kind": "steps",
+      "acts": "write,stack"
+    }
+  },
+  {
+    "id": "S07b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "You saw a heart on the fogged glass, then stacked two red books.",
+    "want": {
+      "kind": "single",
+      "acts": "stack"
+    }
+  },
+  {
+    "id": "S07b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "你看见起雾的玻璃上有颗心，然后把两本红书叠起来。",
+    "want": {
+      "kind": "single",
+      "acts": "stack"
+    }
+  },
+  {
+    "id": "S08a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We took a photo of the café and poured the coffee into two mugs.",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,pour"
+    }
+  },
+  {
+    "id": "S08a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我們先拍了咖啡館的照片，再把咖啡倒進兩只杯子。",
+    "want": {
+      "kind": "steps",
+      "acts": "photo,pour"
+    }
+  },
+  {
+    "id": "S08b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "A photo of the café hung on the wall as we poured the coffee into two mugs.",
+    "want": {
+      "kind": "single",
+      "acts": "pour"
+    }
+  },
+  {
+    "id": "S08b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "牆上掛著咖啡館的照片，我們把咖啡倒進兩只杯子。",
+    "want": {
+      "kind": "single",
+      "acts": "pour"
+    }
+  },
+  {
+    "id": "S09a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We rowed a little boat together, then danced on shore.",
+    "want": {
+      "kind": "steps",
+      "acts": "row,dance"
+    }
+  },
+  {
+    "id": "S09a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们先一起划小船，后来在岸上跳舞。",
+    "want": {
+      "kind": "steps",
+      "acts": "row,dance"
+    }
+  },
+  {
+    "id": "S09b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "We watched a little boat bob beside the pier, then danced on shore.",
+    "want": {
+      "kind": "single",
+      "acts": "dance"
+    }
+  },
+  {
+    "id": "S09b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我们看着码头边的小船摇晃，后来在岸上跳舞。",
+    "want": {
+      "kind": "single",
+      "acts": "dance"
+    }
+  },
+  {
+    "id": "S10a-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I watered the roses and then wrote a note to you.",
+    "want": {
+      "kind": "steps",
+      "acts": "water,write"
+    }
+  },
+  {
+    "id": "S10a-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我先给玫瑰浇水，再给你写了一张字条。",
+    "want": {
+      "kind": "steps",
+      "acts": "water,write"
+    }
+  },
+  {
+    "id": "S10b-en",
+    "topic": "S",
+    "language": "en",
+    "memory": "I forgot to water the roses, so I wrote a note to you.",
+    "want": {
+      "kind": "single",
+      "acts": "write"
+    }
+  },
+  {
+    "id": "S10b-zh",
+    "topic": "S",
+    "language": "zh",
+    "memory": "我忘了给玫瑰浇水，于是给你写了一张字条。",
+    "want": {
+      "kind": "single",
+      "acts": "write"
+    }
+  }
+]
