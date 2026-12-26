@@ -228,7 +228,7 @@ export const pages=[
   'A letter that opens when all three games are won.']],
  faqs:[
   ['How is a game made from a memory?','You write what happened. The editor picks the heart of it, chooses a game that fits, and stages it with your characters. You can ask for another design or pick a game by hand.'],
-  ['How many games are there?','There are more than 200 built-in games and two dozen playable templates that are redrawn around your memory.'],
+  ['How many games are there?','Every game is made for your memory. Its rules come from one of 40 tested games, and its place and its pieces are drawn new for what you wrote.'],
   ['Can I see an example first?','Yes. Play a full sample gift on the site, or type one memory on the home page and get a free preview game.'],
   ['What does it cost?','$PRICE USD plus any tax, once, when you send it. Making and previewing are free.']]},
 

@@ -140,9 +140,9 @@ const castSpots={
  // row: places on the floor at the back, behind the players, for what is left over.
  any:{hang:[[26,114,32],[574,114,32],[26,184,30],[574,184,30]],near:[],row:[[112,262,38],[204,258,36],[396,258,36],[488,262,38]]},
  catch:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[36,326,54],[100,340,36]]},
- aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]]},
+ aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]],row:[]},
  stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]],row:[]},
- slice:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[]},
+ slice:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[],row:[]},
  match:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]]},
  beat:{hang:[[36,118,32],[98,162,32],[564,118,32],[502,162,32]],row:[]},
  merge:{hang:[[38,152,30],[100,192,30],[562,152,30],[500,192,30]]},
@@ -785,6 +785,9 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
   const {base,milk,sun,ruby,pool,plum}=playInk,G=640,O=[104,258],look=dressing(k)
   const treat=k.bits.find(b=>b.draw&&b.item!==k.item)
   let from=null,pull=[-78,52],shots=[],reload=0,wind=0,gust=0,aimAge=0
+  // What is tossed is the memory's things, one after another, with the main object first.
+  // What goes in lands in a pile on the floor below.
+  const set=[k.prop,...playPics(k)],haul=haulOf(set.length>1?set:[],[[250,348],[420,348]],{size:27,cols:4,most:12});let turn=0
   const spots=[[262,292,36,10],[352,236,31,15],[448,292,33,15],[468,178,27,25],[552,232,25,30],[330,150,26,25],[548,142,22,40]]
   let baskets=[]
   function place(b,j){
@@ -795,7 +798,7 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
   }
   const at=(b,t)=>[b.x0+b.swing*sin(t*b.rate+b.phase),b.y0+(b.slot>2?b.swing*.35*cos(t*b.rate*.8+b.phase):0)]
   const speed=()=>{const m=min(120,Math.hypot(...pull))||1;const f=m/Math.hypot(...pull);return [-pull[0]*f*5.35,-pull[1]*f*5.35]}
-  function fire(){if(reload>0)return;const [vx,vy]=speed();if(Math.hypot(vx,vy)<120)return;shots.push({x:O[0],y:O[1],vx,vy,t:0,bank:0});reload=.32;s.threw=(s.threw||0)+1}
+  function fire(){if(reload>0)return;const [vx,vy]=speed();if(Math.hypot(vx,vy)<120)return;shots.push({x:O[0],y:O[1],vx,vy,t:0,bank:0,pic:turn++%set.length});reload=.32;s.threw=(s.threw||0)+1}
   const blocker=()=>s.wave?[318+60*sin(s.age*.9),190+44*cos(s.age*1.25)]:null
   return {
    tap(x,y){from=[x,y];pull=[0,0];aimAge=0},
@@ -810,7 +813,7 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
    wave(n){if(!n){baskets=[{},{},{}];baskets.forEach(place)}else baskets.forEach(place);wind=n===2?(s.rnd()>.5?1:-1)*70:0},
    step(dt){
     if(!dt)return
-    reload=max(0,reload-dt);aimAge+=dt
+    reload=max(0,reload-dt);aimAge+=dt;haul.step(dt)
     if(s.wave===2&&(gust+=dt)>6){gust=0;wind=-wind;s.shout(wind>0?s.tr('Wind →','风 →'):s.tr('← Wind','← 风'))}
     for(const b of baskets)b.born+=dt
     const wall=blocker()
@@ -823,7 +826,7 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
        const [x,y]=at(b,s.age)
        if(b.born>.15&&q.vy>0&&oy<y&&q.y>=y&&abs(q.x-x)<b.r){
         q.done=true;const clean=abs(q.x-x)<b.r*.36
-        s.add(b.v*(b.treat?1.6:1)*(clean?1.5:1)*(q.bank?1.5:1),x,y-26,q.bank?s.tr('Off the bounce!','反弹进！'):clean?s.tr('Swish!','空心！'):b.treat?trimLabel(treat?.source||s.tr('Bonus','奖励'),12):'')
+        haul.take(q.pic,x,y);s.add(b.v*(b.treat?1.6:1)*(clean?1.5:1)*(q.bank?1.5:1),x,y-26,q.bank?s.tr('Off the bounce!','反弹进！'):clean?s.tr('Swish!','空心！'):b.treat?trimLabel(treat?.source||s.tr('Bonus','奖励'),12):'')
         place(b,baskets.indexOf(b));break
        }
        if(q.vy>0&&oy<y+3&&q.y>=y-3&&abs(abs(q.x-x)-b.r)<7){q.vy*=-.42;q.vx+=q.x>x?60:-60;q.y=y-4}
@@ -847,7 +850,7 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
    },
    paint(t){
     look.sky(t);look.garland(t);look.crowd(t,300,s.joy,150,600,.86)
-    look.ground(t,306)
+    look.ground(t,306);haul.paint(t)
     for(let j=0;j<9;j++)rect(j*70-((j*13)%9),326+j%3*9,38,2,'#ffe0b033')
     if(wind)for(let j=0;j<16;j++){const x=((j*97+s.age*wind*3.4)%640+640)%640-20,y=74+(j*53)%210;line(x,y,x-(wind>0?18:-18),y+2,'#fff5dfaa',2)}
     const wall=blocker()
@@ -870,8 +873,8 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
     if(ready&&Math.hypot(vx,vy)>120&&s.phase==='play')for(let j=1;j<=9;j++){const T=j*.055,x=O[0]+vx*T+.5*wind*T*T,y=O[1]+vy*T+.5*G*T*T;dot(x,y,6-j*.35,base);dot(x,y,4-j*.28,Math.hypot(...pull)>=118?'#ffb48c':milk)}
     if(!from&&s.phase==='play'&&!shots.length&&!s.threw){const u=instant?.6:(t*.7)%1;const x=O[0]+30-70*u,y=O[1]-6+44*u;dot(x,y,14,'#381b3999');dot(x,y,11,'#fff3dccc')}
     pilot(62,322,1.72,from||shots.some(q=>q.t<.25)?'throw':s.joy>.6?'cheer':'idle',1);pilot(24,330,1.32,s.joy>.35?'cheer':'idle',1,true)
-    if(!shots.some(q=>q.t<.2)){const f=from?min(1,Math.hypot(...pull)/120):0,[a,b]=from?[pull[0]*.22*f,pull[1]*.22*f]:[0,0];line(O[0]-7,O[1]+8,O[0]+a,O[1]+b,base,4);k.prop(O[0]+a,O[1]+b,38+4*f,0,t)}
-    for(const q of shots){for(let j=1;j<4;j++)dot(q.x-q.vx*.018*j,q.y-q.vy*.018*j,7-j*1.6,'#fff2c477');k.prop(q.x,q.y,36,q.t*7,t)}
+    if(!shots.some(q=>q.t<.2)){const f=from?min(1,Math.hypot(...pull)/120):0,[a,b]=from?[pull[0]*.22*f,pull[1]*.22*f]:[0,0];line(O[0]-7,O[1]+8,O[0]+a,O[1]+b,base,4);set[turn%set.length](O[0]+a,O[1]+b,38+4*f,0,t)}
+    for(const q of shots){for(let j=1;j<4;j++)dot(q.x-q.vx*.018*j,q.y-q.vy*.018*j,7-j*1.6,'#fff2c477');set[q.pic](q.x,q.y,36,q.t*7,t)}
     look.front(t,true)
    }
   }
@@ -989,8 +992,8 @@ arcadeBook.claw=k=>({id:'claw',waves:[20,21,22],goals:[220,500,900],
   const extra=k.bits.filter(b=>b.draw&&b.item!==k.item)
   const L=92,R=508,TOP=92,FLOOR=258,CHUTE=126;let prizes=[],x=300,goal=300,v=0,ang=0,va=0,state='aim',y=TOP,got=null,grip=0,t0=0,holding=false,won=[],taps=0,offset=0
   function toy(at,main){
-   const r=s.rnd(),e=extra.length&&r<(k.cast?.things>=3?.8:.3)?extra[floor(s.rnd()*extra.length)]:null,o=others[floor(s.rnd()*others.length)]
-   return {x:at,main,draw:main?k.prop:e?e.draw:charmProp(...o),v:main?45:e?28:15,size:main?56:44,back:s.rnd()>.5,turn:(s.rnd()-.5)*.5,label:e?trimLabel(e.source,12):''}
+   const r=s.rnd(),e=extra.length&&(k.cast?.things>=3||r<.3)?extra[floor(s.rnd()*extra.length)]:null,o=others[floor(s.rnd()*others.length)]
+   return {x:at,main,draw:main?k.prop:e?e.draw:charmProp(...o),v:main?45:e&&r<.8?28:15,size:main?56:44,back:s.rnd()>.5,turn:(s.rnd()-.5)*.5,label:e?trimLabel(e.source,12):''}
   }
   function fill(){prizes=[];for(let j=0;j<9;j++)prizes.push(toy(178+j*38,j%4===1+s.wave%2))}
   const belt=()=>s.wave?(s.wave===2?52:34)*(sin(s.age*.5)>0?1:-1):0
@@ -2037,13 +2040,20 @@ arcadeBook.fish=k=>({id:'fish',waves:[21,22,23],goals:[180,380,600],
 // skill is keeping several going at once, and the greed is in the pot: the
 // more there is cooking, the more each piece is worth and the easier it is
 // to leave one in too long.
-arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
+// A grill is cooked on the same way as a pot is cooked in: pieces go on,
+// each at its own speed, and come off while the ring is in the gold.
+const overCoals=k=>/\bgrill|barbecue|barbeque|\bbbq\b|skewers?|satay|kebab|yakitori|campfire|烧烤|燒烤|烤肉|烤串|篝火/iu.test(String(k.memory||'')+' '+k.name)&&!/hot ?pot|fondue|shabu|火锅|火鍋/iu.test(String(k.memory||''))
+arcadeBook.simmer=k=>overCoals(k)?(spec=>({...spec,names:k.tr(['First plates','Hot coals','Last round'],['第一盘','炭火旺了','最后一轮']),
+  tip:k.tr('Tap a plate to put a piece on the grill. Take it off while its ring is in the gold.','点盘子把食材放上烤架。圈转到金色时，点它拿下来。'),
+  goal:k.zh?spec.goal.replaceAll('下锅','上烤架').replace('锅里同时煮得越多','烤架上同时烤得越多').replaceAll('捞起','拿下'):spec.goal.replace('drop a piece into the pot','put a piece on the grill').replace('lift it out','take it off').replace('The fuller the pot','The fuller the grill').replace('to lift the one','to take off the one')}))(simmerGame(k)):simmerGame(k)
+const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
  names:k.tr(['First plates','Rolling boil','Last round'],['第一盘','汤滚了','最后一轮']),
  tip:k.tr('Tap a plate to drop a piece in. Lift it out while its ring is in the gold.','点盘子下锅。圈转到金色时，点它捞起来。'),
  goal:k.tr('Tap a plate to drop a piece into the pot. Each kind cooks at its own speed. Tap a piece to lift it out while its ring is in the gold: too soon is raw, too late is overcooked. The fuller the pot, the more each piece scores. When the flame flares, everything cooks faster. On a keyboard, press 1, 2 or 3 to add and Space to lift the one that is ready.',
   '点盘子把食材下锅，每种熟得快慢不一样。圈转到金色时点它捞起来：太早没熟，太晚就老了。锅里同时煮得越多，每块分数越高。火一旺，全都熟得更快。用键盘时，按 1、2、3 下锅，按空格捞起熟了的那块。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),said=String(k.memory||'')+' '+k.name
+  const coals=overCoals(k)
   const sweet=/fondue|chocolate|巧克力/iu.test(said),split=!sweet&&/hot ?pot|shabu|malatang|steamboat|火锅|火鍋|涮|麻辣|打边炉|打邊爐/iu.test(said)
   const table='steak chicken shrimp dumpling fish egg bun sushi corn noodles skewer hotdog strawberry bread cookie donut tart croissant candy macaron cake waffle'.split(' ')
   const quick='steak chicken strawberry candy macaron'.split(' '),slow='corn noodles bread egg bun cake waffle croissant'.split(' ')
@@ -2067,7 +2077,7 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
   function add(j){
    if(cool>0)return
    const i=pot.findIndex((o,n)=>!o&&n<open())
-   if(i<0){s.note(300,128,s.tr('The pot is full','锅满了'));return}
+   if(i<0){s.note(300,128,coals?s.tr('The grill is full','烤架满了'):s.tr('The pot is full','锅满了'));return}
    pot[i]={j,p:0,gold:goldPile===j,age:0};cool=.16;if(goldPile===j){goldPile=-1;goldT=4+s.rnd()*3}
    api_plop(SP[i][0],SP[i][1])
   }
@@ -2135,14 +2145,21 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     for(let j=0;j<8;j++){const x=244+j*16,h=(hot?25:warn?(instant||sin(t*30)>0?19:9):8)+(instant?0:3*sin(t*11+j*1.9));poly(hot||warn?'#ff6a3c':'#ff9a4c',x-7,272,x+7,272,x,272-h);poly('#ffe08a',x-3.4,272,x+3.4,272,x,272-h*.55)}
     if(hot||warn)glow(300,262,150,'#ff8a3c')
     // The pot.
-    const body=sweet?'#d9584a':'#9aa1b6',lip=sweet?'#f0a79a':'#d9dde9'
+    const body=sweet?'#d9584a':coals?'#4a3a4e':'#9aa1b6',lip=sweet?'#f0a79a':coals?'#8d8496':'#d9dde9'
     poly(base,118,198,482,198,450,268,150,268);poly(body,124,200,476,200,446,264,154,264);poly('#ffffff33',132,204,178,204,196,260,160,260)
     for(const d of [-1,1]){rect(300+d*186-14,190,28,13,base,5);rect(300+d*186-10,193,20,7,lip,3)}
     oval(300,197,184,61,base);oval(300,196,178,56,lip);oval(300,198,165,50,base)
     c.save();c.beginPath();c.ellipse?.(300,199,160,46,0,0,2*PI);c.clip?.()
     if(split){rect(138,150,162,100,'#d8452f');rect(300,150,162,100,'#f4e2b6');for(let j=0;j<9;j++){const x=156+(j*37)%132,y=166+(j*23)%66;oval(x,y,5,2.4,'#8f2018');dot(x+9,y+7,1.8,'#ffd98a')}for(let j=0;j<6;j++)oval(318+(j*41)%128,168+(j*29)%62,4,2.6,'#8fbf6a')}
+    else if(coals){
+     // Coals under a grate, in place of broth.
+     rect(138,150,324,100,'#2b1d2c')
+     for(let j=0;j<22;j++){const x=150+(j*61)%300,y=160+(j*37)%80,lit=instant?.6:.5+.5*sin(t*(hot?7:3)+j*1.7);oval(x,y,9+j%3*2,5,'#5a2f33');oval(x,y,6+j%3,3,lit>.55||hot?'#ff8a3c':'#b8452f');if(lit>.8)dot(x,y,2,'#ffe08a')}
+     for(let x=148;x<456;x+=18){line(x,150,x,250,base,4.6);line(x,150,x,250,'#a8a2b4',2)}
+     line(140,199,460,199,base,4.6);line(140,199,460,199,'#a8a2b4',2)
+    }
     else rect(138,150,324,100,sweet?'#7a4a32':'#eda94a')
-    for(let j=0;j<(hot?26:14);j++){const x=150+(j*83)%300,y=162+(j*47)%76,u=instant?.5:((t*(hot?2.6:1.1)+j*.37)%1);c.globalAlpha=1-u;dot(x,y-5*u,2+4*u,'#ffffffaa');c.globalAlpha=1}
+    for(let j=0;j<(coals?0:hot?26:14);j++){const x=150+(j*83)%300,y=162+(j*47)%76,u=instant?.5:((t*(hot?2.6:1.1)+j*.37)%1);c.globalAlpha=1-u;dot(x,y-5*u,2+4*u,'#ffffffaa');c.globalAlpha=1}
     c.restore()
     if(split){line(300,154,300,246,base,9);line(300,155,300,245,lip,4)}
     for(let j=0;j<3&&!instant;j++){const x=236+j*64,u=(t*.5+j*.33)%1;c.save();c.globalAlpha=.3*(1-u);oval(x+8*sin(t*1.4+j*2),150-46*u,10+9*u,7+5*u,'#ffffff');c.restore()}
@@ -2160,7 +2177,7 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     })
     for(const f of smoke){const u=f.t/(f.splash?.35:.9);c.save();c.globalAlpha=1-u;if(f.splash)for(let j=0;j<6;j++)dot(f.x+(14+16*u)*cos(j*1.05),f.y-8*sin(PI*u)+(8+8*u)*sin(j*1.05)*.5,3.2*(1-u)+1,'#fffbe8');else for(let j=0;j<3;j++)dot(f.x+(j-1)*9,f.y-40*u-j*6,9+8*u,'#4a3550');c.restore()}
     // The fuller the pot, the more the next piece is worth.
-    if(n>1){rect(264,236,72,22,base,9);rect(267,239,66,16,n>3?ruby:'#ef7d3f',7);fitInk(s.tr('Pot ×','满锅 ×')+(1+.25*(n-1)),300,248,60,13,milk)}
+    if(n>1){rect(264,236,72,22,base,9);rect(267,239,66,16,n>3?ruby:'#ef7d3f',7);fitInk((coals?s.tr('Grill ×','烤架 ×'):s.tr('Pot ×','满锅 ×'))+(1+.25*(n-1)),300,248,60,13,milk)}
     // Three plates, slower to the right, and a gold one now and then.
     PX.forEach((X,j)=>{
      if(goldPile===j){glow(X,PY-4,58,'#ffd23f');star(X-30,PY-22,7,sun)}
@@ -3175,8 +3192,10 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[200,400,600],hover:true,
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),TOP=132,BED=332,FX=486,GA=186,GB=278
   let px=250,py=230,tx=250,ty=230,face=1,herd=[],wait=.4,last=-9,inPen=[]
+  // What runs loose on the field is the memory's things, one after another, and the pen fills with them.
+  const set=[k.prop,...playPics(k)];let turn=0
   const many=()=>2+s.wave,quick=()=>(1+.14*s.wave)*min(1.25,s.speed)
-  function fresh(){herd.push({x:190+s.rnd()*170,y:TOP+26+s.rnd()*(BED-TOP-52),vx:0,vy:0,ph:s.rnd()*6,t:0})}
+  function fresh(){herd.push({x:190+s.rnd()*170,y:TOP+26+s.rnd()*(BED-TOP-52),vx:0,vy:0,ph:s.rnd()*6,t:0,pic:turn++%set.length})}
   return {
    tap(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},move(x,y){tx=cap(x,24,FX-14);ty=cap(y,TOP+8,BED-8)},
    key(q){const d={ArrowLeft:[-46,0],ArrowRight:[46,0],ArrowUp:[0,-46],ArrowDown:[0,46],a:[-46,0],d:[46,0],w:[0,-46],s:[0,46]}[q];if(!d)return false;tx=cap(px+d[0],24,FX-14);ty=cap(py+d[1],TOP+8,BED-8);return true},
@@ -3195,7 +3214,7 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[200,400,600],hover:true,
      let nx=a.x+a.vx*dt,ny=cap(a.y+a.vy*dt,TOP+10,BED-10)
      if(nx>FX-12&&!(ny>GA+8&&ny<GB-8)&&a.x<=FX-12){nx=FX-12;a.vx=0}
      a.x=nx;a.y=ny
-     if(a.x>FX+10){a.gone=true;const pair=s.age-last<2.2;last=s.age;s.add(pair?30:20,FX-8,a.y-24,pair?s.tr('Two together!','连着两个！'):'');inPen.push({y:a.y,ph:a.ph});if(inPen.length>7)inPen.shift()}
+     if(a.x>FX+10){a.gone=true;const pair=s.age-last<2.2;last=s.age;s.add(pair?30:20,FX-8,a.y-24,pair?s.tr('Two together!','连着两个！'):'');inPen.push({y:a.y,ph:a.ph,pic:a.pic});if(inPen.length>12)inPen.shift()}
      else if(a.x<10){a.gone=true;s.slip(30,a.y-20,s.tr('It wandered off','走丢了'))}
     }
     herd=herd.filter(a=>!a.gone)
@@ -3219,11 +3238,11 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[200,400,600],hover:true,
     rect(0,TOP,600,BED-TOP+30,'#8fd18a');for(let j=0;j<14;j++){const x=(j*83)%600,y=TOP+14+(j*47)%(BED-TOP-20);rect(x,y,14,4,'#7cc47a',2);rect(x+6,y-5,4,5,'#7cc47a',2)}
     // The pen and its gate.
     rect(FX+6,TOP,114,BED-TOP+30,'#a6dba0')
-    for(const o of inPen)k.prop(FX+34+(o.ph*17)%60,cap(o.y,TOP+20,BED-14),24,0,t)
+    for(const o of inPen)set[o.pic](FX+34+(o.ph*17)%60,cap(o.y,TOP+20,BED-14),26,0,t)
     for(const [a,b] of [[TOP-4,GA],[GB,BED+8]]){rect(FX-5,a,10,b-a,base,3);rect(FX-2.5,a+2,5,b-a-4,'#d9a066',2);for(let y=a+10;y<b-4;y+=22)rect(FX-9,y,18,5,base,2)}
     rect(FX-9,GA-12,18,14,base,4);rect(FX-6,GA-9,12,8,sun,3);rect(FX-9,GB-2,18,14,base,4);rect(FX-6,GB+1,12,8,sun,3)
     poly('#ffffff55',FX-40,(GA+GB)/2-10,FX-40,(GA+GB)/2+10,FX-20,(GA+GB)/2)
-    const all=[...herd.map(a=>({y:a.y,draw:()=>{const run=Math.hypot(a.vx,a.vy)>40;oval(a.x,a.y+11,13,4,'#00000022');k.prop(a.x,a.y-(run&&!instant?abs(3*sin(t*16+a.ph)):0),30,0,t);if(a.x<70&&!instant&&sin(t*10)>0)fitInk('!',a.x,a.y-26,14,16,ruby)}})),
+    const all=[...herd.map(a=>({y:a.y,draw:()=>{const run=Math.hypot(a.vx,a.vy)>40;oval(a.x,a.y+11,13,4,'#00000022');set[a.pic](a.x,a.y-(run&&!instant?abs(3*sin(t*16+a.ph)):0),32,0,t);if(a.x<70&&!instant&&sin(t*10)>0)fitInk('!',a.x,a.y-26,14,16,ruby)}})),
      {y:py,draw:()=>{oval(px,py+12,15,4.5,'#00000022');pilot(px,py+12,1.15,Math.hypot(tx-px,ty-py)>6?'run':'idle',face)}}]
     for(const o of all.sort((a,b)=>a.y-b.y))o.draw()
     pilot(FX+62,TOP+60,1.1,s.joy>.4?'cheer':'idle',-1,true)
@@ -3309,7 +3328,7 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
  tip:k.tr('Hold to drive. Let go in the air to land flat. Jumps and flips pay!','按住踩油门，空中松手才能平稳落地。飞跃和翻转有加分！'),
  goal:k.tr('Hold to accelerate and lean back, let go to coast and lean forward. Fly off the hills for air time, land on your wheels, and pick up '+k.name+' on the way. On a keyboard, press the right arrow for gas and the left arrow to ease off.','按住加速并后仰，松开滑行并前倾。从坡上飞起来有滞空分，用轮子落地，沿路捡'+k.name+'。用键盘时，右键加油，左键松开。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),seed=k.arrangement%50;let x=0,y=0,vx=70,vy=0,a=0,va=0,air3=0,gas=false,spin=0,items=[],nextItem=260,hurt=0,puffs=[],best=0
+  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),seed=k.arrangement%50,picks=[k.prop,...playPics(k)];let picked=0,x=0,y=0,vx=70,vy=0,a=0,va=0,air3=0,gas=false,spin=0,items=[],nextItem=260,hurt=0,puffs=[],best=0
   const hill=q=>{const amp=.62+.3*min(2,q/2600);return 66*sin(q*.0062+seed)*amp+30*sin(q*.0137+1.7*seed)*amp+9*sin(q*.031)},slope=q=>(hill(q+4)-hill(q-4))/8
   return {tap(){gas=true},up(){gas=false},cancel(){gas=false},key(q){if(q==='ArrowRight'||q==='ArrowUp'||q===' ')gas=!gas||q!==' ';else if(q==='ArrowLeft'||q==='ArrowDown')gas=false;else return false;return true},wave(){},
    step(dt){
@@ -3324,7 +3343,7 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
        else{hurt=1;s.slip(230,190,s.tr('Oof!','翻车了！'));vx=60;a=Math.atan(slope(x))}
        for(let n=0;n<6;n++)puffs.push({x:x+(n-3)*9,y,t:0});air3=0;vy=slope(x)*vx;va=0;spin=0}}
     }
-    if(x>nextItem){for(let j=0;j<4;j++)items.push({x:nextItem+520+j*46,h:30+(s.rnd()<.4?56:0),big:j===3&&s.rnd()<.3});nextItem+=330+s.rnd()*150}
+    if(x>nextItem){for(let j=0;j<4;j++){const h=30+(s.rnd()<.4?56:0),big=j===3&&s.rnd()<.3;items.push({x:nextItem+520+j*46,h,big,pic:big?0:picked++%picks.length})}nextItem+=330+s.rnd()*150}
     for(const o of items){const dx=o.x-x,dy=hill(o.x)+o.h-(y+26);if(!o.got&&abs(dx)<38&&abs(dy)<40){o.got=true;s.add(o.big?30:9,170+dx,Y(hill(o.x)+o.h)-12,o.big?s.tr('Golden','金色的'):'')}}
     items=items.filter(o=>!o.got&&o.x>x-260);if(x>best+400){best=x;s.score+=5}
     if(gas&&air3<=0&&s.rnd()<.4)puffs.push({x:x-34,y:y+3,t:0});for(const p of puffs)p.t+=dt;puffs=puffs.filter(p=>p.t<.5)
@@ -3339,7 +3358,7 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
     path();c.fillStyle=['#8a5a5e','#6d6a90','#7a5a80'][seed%3];c.fill();c.save();path();c.clip();for(let j=0;j<40;j++){const w=floor((x-190)/27)+j,q=w*27-x+170,y2=Y(hill(w*27))+22+((w*47)%60+60)%60;rect(q,y2,12+w%3*4,4,'#00000022',2)}c.restore()
     for(const [w,col,o] of [[13,base,0],[8,{nature:'#7fc98a',water:'#f3d9a0',inside:'#e4a878'}[look.kind]||'#c9b2c9',0],[2.4,'#ffffff77',-3]]){c.beginPath();for(let q=-5;q<=605;q+=6){const y2=Y(hill(x+q-170))+o;q<0?c.moveTo(q,y2):c.lineTo(q,y2)}c.lineWidth=w;c.strokeStyle=col;c.stroke()}
     for(let j=0;j<16;j++){const w=floor((x-200)/52)+j,q=w*52-x+170,y2=Y(hill(w*52));const z=((w*7+seed)%9+9)%9;if(z<2)folk(q,y2-2,.76,w+99,t,s.joy);else if(z===3)setPieces.pot(q,y2,.6,w);else if(z<6)setPieces.grass(q,y2+2,.7,((w%20)+20)%20)}
-    for(const o of items){const q=o.x-x+170,y2=Y(hill(o.x)+o.h);if(q>-30&&q<630){glow(q,y2,o.big?34:20,'#ffe07a');k.prop(q,y2+(instant?0:2*sin(t*4+q*.05)),o.big?40:29)}}
+    for(const o of items){const q=o.x-x+170,y2=Y(hill(o.x)+o.h);if(q>-30&&q<630){glow(q,y2,o.big?34:20,'#ffe07a');picks[o.pic](q,y2+(instant?0:2*sin(t*4+q*.05)),o.big?40:31)}}
     for(const p of puffs)dot(p.x-x+170,Y(p.y)-12*p.t*2,(4+9*p.t)*(1-p.t),'#fff3dc99')
     c.save();c.translate(170,Y(y)-13);c.rotate(-a);if(hurt&&!instant)c.translate(3*sin(t*50),0)
     for(const d of [-1,1])pilot(d*17-4,-10,.8,air3>.2||s.joy>.5?'cheer':'idle',1,d<0)
@@ -3360,10 +3379,12 @@ arcadeBook.ski=k=>({id:'ski',waves:[17,18,20],goals:[1800,3800,6200],hover:true,
  goal:k.tr('Move left and right with your finger, mouse or arrow keys. Pass between the flags, avoid trees and rocks, and grab '+k.name+'. Ramps launch you over everything.','用手指、鼠标或方向键左右移动。从两面旗中间穿过，躲开树和石头，拿到'+k.name+'。跳台能让你飞过所有东西。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,snow=!['water','inside'].includes(sceneKind(k.p.scene))||k.p.illustration?.sky==='snow',wet=sceneKind(k.p.scene)==='water'&&k.p.illustration?.sky!=='snow';let x=300,goal=300,vx=0,things=[],next=0,lane=300,jump=0,hurt=0,run=0,trail=[]
+  // What is picked up on the way down is the memory's things, one after another.
+  const picks=[k.prop,...playPics(k)];let picked=0
   const v=()=>(178+32*s.wave)*min(1.45,s.speed)*(hurt>0?.45:1)*(jump>0?1.18:1)
   function lay(){
    const r=s.rnd();lane=cap(lane+(s.rnd()-.5)*(210+40*s.wave),110,490)
-   if(r<.52)things.push({kind:'gate',x:lane,w:56-7*s.wave,y:380});else if(r<.64)things.push({kind:'ramp',x:lane,y:380});else for(let j=0;j<4;j++)things.push({kind:'item',x:lane+22*sin(j*1.1),y:380+j*30,big:j===3&&s.rnd()<.3})
+   if(r<.52)things.push({kind:'gate',x:lane,w:56-7*s.wave,y:380});else if(r<.64)things.push({kind:'ramp',x:lane,y:380});else for(let j=0;j<4;j++){const big=j===3&&s.rnd()<.3;things.push({kind:'item',x:lane+22*sin(j*1.1),y:380+j*30,big,pic:big?0:picked++%picks.length})}
    for(let j=0;j<3+s.wave;j++){const X=20+s.rnd()*560;if(abs(X-lane)>68)things.push({kind:s.rnd()<.7?'tree':'rock',x:X,y:380+s.rnd()*90,s:.8+s.rnd()*.4})}
    next=112-6*s.wave
   }
@@ -3388,7 +3409,7 @@ arcadeBook.ski=k=>({id:'ski',waves:[17,18,20],goals:[1800,3800,6200],hover:true,
     for(const d of [0,1])for(let j=0;j<8;j++){const y=((j*52-run)%416+416)%416+36;folk(d?590:10,y,.8,j*7+d*31,t,s.joy);line(d?572:28,y-20,d?572:28,y+32,'#e8505f',4)}
     for(const o of things.slice().sort((a,b)=>a.y-b.y)){
      if(o.kind==='gate'){for(const d of [-1,1]){const X=o.x+d*o.w,col=o.ok?'#43c08a':o.no?'#a99ab5':d>0?'#4f8fd6':'#ef5350';rect(X-2.5,o.y-37,5,42,base,1);poly(base,X-1,o.y-39,X+d*-27,o.y-29,X-1,o.y-18);poly(col,X,o.y-36,X+d*-21,o.y-29,X,o.y-21)}if(!o.ok&&!o.no)for(let j=-2;j<=2;j++)dot(o.x+j*o.w*.33,o.y,2.6,'#ffb34d')}
-     else if(o.kind==='item'){glow(o.x,o.y,o.big?36:20,'#ffd25a');k.prop(o.x,o.y,o.big?42:29)}
+     else if(o.kind==='item'){glow(o.x,o.y,o.big?36:20,'#ffd25a');picks[o.pic](o.x,o.y,o.big?42:31)}
      else if(o.kind==='ramp'){poly(base,o.x-37,o.y+15,o.x+37,o.y+15,o.x+28,o.y-13,o.x-28,o.y-13);poly('#ffb052',o.x-32,o.y+11,o.x+32,o.y+11,o.x+24,o.y-10,o.x-24,o.y-10);for(let j=0;j<2;j++){const y=o.y+4-j*9;poly(milk,o.x-9,y,o.x,y-6,o.x+9,y,o.x+9,y+4,o.x,y-2,o.x-9,y+4)}}
      else if(o.kind==='tree'&&!wet){const z=o.s*(o.hit?1+.06*sin(t*40):1);oval(o.x,o.y+4,17*z,5,'#24324e44');rect(o.x-4*z,o.y-9*z,8*z,13*z,base);for(let j=0;j<3;j++){const w=(23-j*5)*z,y=o.y-(7+j*14)*z;poly(base,o.x-w-3,y+3,o.x,y-25*z,o.x+w+3,y+3);poly('#2f7d68',o.x-w,y,o.x,y-21*z,o.x+w,y);if(snow)poly('#ffffffdd',o.x-w*.55,y-9*z,o.x,y-21*z,o.x+w*.55,y-9*z)}}
      else{oval(o.x,o.y+3,19*o.s,6,'#24324e44');poly(base,o.x-20*o.s,o.y+4,o.x-13*o.s,o.y-15*o.s,o.x+4*o.s,o.y-21*o.s,o.x+19*o.s,o.y-5*o.s,o.x+20*o.s,o.y+4);poly('#8b83a5',o.x-16*o.s,o.y+1,o.x-10*o.s,o.y-12*o.s,o.x+3*o.s,o.y-17*o.s,o.x+15*o.s,o.y-3*o.s,o.x+16*o.s,o.y+1)}

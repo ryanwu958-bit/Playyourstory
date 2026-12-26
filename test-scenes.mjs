@@ -106,11 +106,10 @@ for(const id of [63,105]){
  fixture=[{...filmPlan,id,scene:id===63?'original':'cinema'}]
  const [ok,result]=await send({consent:true,memory:film})
  assert.equal(ok,200)
- assert.equal(result.plan.scene,'cinema')
- assert.equal(result.plan.challenge.twist,'reels')
- assert(validStory(result.plan,id))
- assert(!validStory({...result.plan,id:68},68))
- assert(!validStory({...result.plan,scene:'kitchen'},id))
+ // No new memory is given the older cinema scene: a film night is a tested
+ // game, and the shared blanket is the quiet one.
+ assert.equal(result.plan.mode,id===63?'catch':'vigil')
+ assert(validStory(result.plan,result.plan.id))
 }
 fixture=[good]
 for(const [bad,expected] of [['incomplete',503],['failure',503],['busy',429],['decline',422],[{...good,id:-1},422],[{...good,id:206},422],[{...good,count:99},422],[{...good,title:'<script>'},422],[{...good,intro:'Only 7727 attempts!'},422],[{...good,scene:'arbitrary'},422],[{...good,extra:1},422],[{...good,evidence:'red balloon'},422]]){
@@ -229,12 +228,11 @@ assert.equal((await send({consent:true,memory:dropMemory}))[1].plan.mode,'catalo
 event={...principal,move:'grill',trigger:'grilled',reply:''}
 pictures=[{item:'corn',color:'yellow',source:'corn',motion:'perch'},{item:'steak',color:'brown',source:'missing',motion:'perch'},{item:'shell',color:'blue',source:'the lake',motion:'glide'}]
 const grilled=(await send({consent:true,memory:cooked}))[1].plan
-assert.equal(grilled.mode,'catalog')
-assert.equal(grilled.scene,'river')
+// A grill is no longer its own older scene. It is the tested cooking game, over coals, with the same food.
+assert.equal(grilled.mode,'catalog');assert.equal(grilled.play,'simmer')
 assert.equal(grilled.item,'chicken')
-assert.equal(grilled.challenge.twist,'grill')
 assert.deepEqual(grilled.illustration.details,[pictures[0]])
-assert(!validStory({...grilled,id:68},68))
+assert(validStory(grilled,grilled.id))
 // Test claims the art reviewer can get wrong, even when quoted literally.
 const grillTest=async(text,claimed=[])=>{
  pictures=claimed.map(([source,item])=>({source,item,color:'yellow',motion:'perch'}))
@@ -262,8 +260,8 @@ illustration.scorch={source:'burned my finger',item:'chicken'}
 assert(!(await send({consent:true,memory:cooked+' I burned my finger.'}))[1].plan.illustration.scorch)
 illustration.scorch={source:'I burned the first one',item:'chicken'}
 const burnt=(await send({consent:true,memory:cooked+' I burned the first one.'}))[1].plan
-assert.deepEqual(burnt.illustration.scorch,illustration.scorch)
-assert(!validStory({...burnt,illustration:{...burnt.illustration,scorch:{...illustration.scorch,item:'steak'}}},130))
+// The scorch mark belonged to the older grill scene, which no new memory is given.
+assert(!burnt.illustration.scorch);assert.equal(burnt.play,'simmer')
 assert(!(await send({consent:true,memory:cooked}))[1].plan.illustration.scorch)
 delete illustration.scorch
 event=revision=pictures=null
@@ -401,12 +399,12 @@ const paperDraft={...good,id:80,mode:'catalog',item:'ticket',scene:'rainstreet',
 fixture=[paperDraft]
 reviewOverride={stageNotes:{place:'In the rain',targetColor:'yellow',objective:''},challenge:{...challenge,setup:'Rotation keeps the fold honest.',twist:'rotation',payoff:'A swan from a ticket!'},illustration:detailed,gestures:[]}
 const folded=(await send({consent:true,memory:swan}))[1].plan
-assert(validStory(folded,80))
+// The older folding scene is not given to a new memory. It is the tested careful-line game.
+assert(validStory(folded,folded.id));assert.equal(folded.play,'trace')
 assert.equal(folded.color,'pink')
 assert.equal(folded.name,'Pink ticket')
 assert.equal(folded.illustration.pose,'make')
 assert(!/huh/i.test(folded.intro))
-assert.match(folded.challenge.setup,/Turn a piece/)
 fixture=[good]
 const details=[{source:'the green frog',item:'bear',color:'pink',motion:'perch'}]
 reviewOverride={stageNotes:{place:'Kyoto',targetColor:'pink',objective:''},challenge,illustration:{...detailed,details,pose:'near'},gestures:[]}
