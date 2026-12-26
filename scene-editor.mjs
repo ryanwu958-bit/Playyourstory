@@ -254,6 +254,40 @@ export function createDesigner(){
    peek(plan)
    editor.replaceChildren()
    const copy={...plan}
+   // Controls describe what is actually visible. A change of game or the
+   // arrival of a painting can change which controls are useful.
+   const controls={},menus={}
+   let view=card
+   const mainArt=()=>!!cast?.get()?.parts?.some(part=>part.role==='main')
+   const useLocal=p=>{
+    if(p.edition===2&&(mainArt()||castJobs.get(source.trim())?.busy))p.chosenArt='local'
+   }
+   const updateControls=(next=view)=>{
+    view=next
+    const id=view.specialist,scope=view.artScope
+    const ride=id==='transitRide',chase=id==='petCircuit',rescue=['memoryRescue','memorySearch'].includes(id),sport=scope==='stage'&&!ride&&!chase
+    const scene=!!stage?.get(),fixed=scope==='stage',custom=copy.item==='memento'
+    const hide=(key,off)=>{if(controls[key])controls[key].hidden=!!off}
+    hide('Object color',fixed||custom)
+    hide('Object picture',fixed||custom)
+    hide('Main picture',fixed||!mainArt())
+    if(menus['Main picture'])menus['Main picture'].value=copy.chosenArt||'painted'
+    hide('casts',fixed)
+    hide('drawing',fixed)
+    if(fixed)hide('sheet',true)
+    hide('Setting',chase||ride||sport||scene&&(rescue||id==='passing'))
+    hide('Weather',ride||sport||rescue||scene&&id==='passing')
+    hide('Time of day',id==='knockBack'||ride||scene&&(chase||rescue||id==='passing'))
+    for(const key of ['Time of day','Weather']){
+     const select=menus[key]
+     if(!select)continue
+     for(const opt of select.children){
+      const unsupported=key==='Time of day'?(chase||sport||rescue)&&(['dawn','noon'].includes(opt.value)||rescue&&opt.value==='dusk'):
+       chase&&['fog','stars'].includes(opt.value)
+      opt.hidden=opt.disabled=unsupported&&opt.value!==select.value
+     }
+    }
+   }
    const head=add('div',editor,'','scene-title')
    add('strong',head,plan.title).dir='auto'
    add('span',head,plan.place+' · '+plan.name).dir='auto'
@@ -261,6 +295,7 @@ export function createDesigner(){
    // the things, and how far the painters are. Its controls are with the details.
    const painted=add('div',editor,'','scene-painted');painted.setAttribute('role','status');painted.hidden=true
    const showPainted=()=>{
+    updateControls()
     const words=source.trim(),place=stage&&canPaintStage(copy)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
     const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
     painted.replaceChildren()
@@ -349,7 +384,7 @@ export function createDesigner(){
    // the memory and can finish after the sender has moved on.
    if(cast&&castWays.includes(way(plan))&&castOn()&&artScope(plan,source.trim())!=='stage'){
     const words=source.trim()
-    const box=add('div',editor,'','scene-drawn scene-cast')
+    const box=controls.casts=add('div',editor,'','scene-drawn scene-cast')
     const strip=add('div',box,'','scene-cast-strip')
     const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
     const again=add('button',tools,'','bare'),plain=add('button',tools,'Use library pictures','bare'),one=add('button',tools,'Paint this one again','bare'),drop=add('button',tools,'Leave it out','bare')
@@ -428,6 +463,7 @@ export function createDesigner(){
    if(card.inks&&plan.illustration&&(art||show(mine(plan)))){
     const original={item:plan.item,illustration:plan.illustration}
     const box=add('div',editor,'','scene-drawn')
+    controls.drawing=box
     const pad=add('canvas',box);pad.width=pad.height=96;pad.setAttribute('role','img')
     const side=add('div',box)
     const title=add('strong',side,''),label=add('span',side,'');label.dir='auto'
@@ -435,7 +471,7 @@ export function createDesigner(){
     const again=add('button',tools,'Redraw','bare');again.type='button'
     const fix=add('button',tools,'','bare');fix.type='button'
     const told2=add('small',side,'');told2.setAttribute('aria-live','polite')
-    const sheet=add('div',editor,'','scene-pixels');sheet.hidden=true
+    const sheet=add('div',editor,'','scene-pixels');sheet.hidden=true;controls.sheet=sheet
     const grid=add('canvas',sheet);grid.width=grid.height=288;grid.setAttribute('role','img');grid.setAttribute('aria-label','Drawing grid, twelve by twelve squares')
     const pots=add('div',sheet,'','scene-pots')
     const acts=add('div',sheet,'','scene-drawn-tools')
@@ -468,9 +504,11 @@ export function createDesigner(){
      if(why){told2.textContent=why;return false}
      // A first drawing of their own takes the place of the library picture.
      const from=icon()?copy:mine(copy)
-     const next={...from,illustration:{...from.illustration,icon:{source:from.illustration.icon.source,rows:rows.slice()}}},seen=show(next)
+     const next={...from,illustration:{...from.illustration,icon:{source:from.illustration.icon.source,rows:rows.slice()}}}
+     if(next.item==='memento')useLocal(next)
+     const seen=show(next)
      if(!seen){told2.textContent='That drawing can’t be used. Undo the last change.';return false}
-     copy.item=next.item;copy.illustration=next.illustration;peek(copy)
+     Object.assign(copy,next);updateControls(seen);peek(copy)
      told2.textContent=seen.drawn===false?'Join it up into one shape and it will show in the game.':'Saved to the game.'
      return true
     }
@@ -527,9 +565,12 @@ export function createDesigner(){
     back.onclick=()=>{
      if(stroke)return
      const next={...copy,item:original.item,illustration:{...copy.illustration,icon:original.illustration.icon}}
-     if(!show(next))return
+     if(plan.chosenArt)next.chosenArt=plan.chosenArt
+     else delete next.chosenArt
+     const seen=show(next)
+     if(!seen)return
      revision++
-     copy.item=next.item;copy.illustration=next.illustration;rows=(icon()?.rows||blank).slice();undo.length=0
+     delete copy.chosenArt;Object.assign(copy,next);updateControls(seen);rows=(icon()?.rows||blank).slice();undo.length=0
      sheet.hidden=true;told2.textContent='';peek(copy);refresh();fix.focus()
     }
     fix.onclick=()=>{
@@ -564,8 +605,9 @@ export function createDesigner(){
       const fresh=(await response.json())?.icon?.rows
       if(!valid())return
       const next={...copy,illustration:{...copy.illustration,icon:{source:icon().source,rows:fresh}}}
+      if(next.item==='memento')useLocal(next)
       if(!Array.isArray(fresh)||!show(next)){told2.textContent='That didn’t work this time. The first drawing is still here.';return}
-      remember(rows.slice());copy.illustration=next.illustration;rows=fresh.slice();peek(copy);event('icon_redrawn')
+      remember(rows.slice());Object.assign(copy,next);rows=fresh.slice();updateControls();peek(copy);event('icon_redrawn')
       if(!sheet.hidden)paint(grid,288,true)
       told2.textContent='Here’s another try. Redraw again, or touch it up yourself.'
      }catch{if(valid())told2.textContent='That didn’t work this time. The first drawing is still here.'}
@@ -574,20 +616,43 @@ export function createDesigner(){
     if(art)told2.textContent='If it doesn’t look right, redraw it or fix it yourself.'
     refresh()
    }
-   // Another way to play the same moment, without a new design.
+   // A sport, chase or ride is its own choice. The plain game with the
+   // same underlying control must still be selectable on the first tap.
    const ways=playAs(plan)
    if(ways.length>1){
-    const way=add('select',add('label',editor,'Way to play','scene-way'))
-    for(const [kind,title,mine] of ways){
-     const opt=add('option',way,mine?title+' (designed for you)':title)
-     opt.value=kind;opt.selected=mine
+    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
+     pickleball:'Pickleball',squash:'Squash',badminton:'Badminton'}
+    let special=names[card.specialist]?{mode:plan.mode,play:plan.play,id:card.specialist}:null
+    // Reopening an explicit choice should also allow the sender to go
+    // back. Test only local game dispatch, without requesting new art.
+    if(!special&&plan.chosenPlay){
+     for(const k of new Set([plan.chosenPlay,'rally','drive','find','echo'])){
+      const auto=playAs(plan,k)
+      if(!auto)continue
+      delete auto.chosenPlay
+      const id=show(auto)?.specialist
+      if(names[id]){special={mode:auto.mode,play:auto.play,id};break}
+     }
     }
-    way.onchange=()=>{
-     const next=playAs(copy,way.value),card=next&&show(next)
-     if(!card){way.value=copy.mode==='catalog'?copy.play:copy.mode;status.textContent='That one doesn’t suit this memory. Try another.';return}
+    const select=add('select',add('label',editor,'Way to play','scene-way'))
+    const selected=()=>special&&!copy.chosenPlay?'remembered':way(copy)
+    if(special)ways.unshift(['remembered',names[special.id]])
+    for(const [kind,title] of ways){
+     const opt=add('option',select,title)
+     opt.value=kind;opt.selected=kind===selected()
+    }
+    select.onchange=()=>{
+     const restore=special&&select.value==='remembered'
+     const next=restore?{...copy,mode:special.mode,play:special.play}:playAs(copy,select.value)
+     if(restore)delete next.chosenPlay
+     const view=next&&show(next)
+     if(!view||restore&&view.specialist!==special.id){
+      select.value=selected();status.textContent='That one doesn’t suit this memory. Try another.';return
+     }
      copy.mode=next.mode;copy.play=next.play
      if(next.chosenPlay)copy.chosenPlay=next.chosenPlay
-     goal.textContent=card.goal;peek(copy);status.textContent='';event('way_changed')
+     else delete copy.chosenPlay
+     updateControls(view);goal.textContent=view.goal;peek(copy);status.textContent='';event('way_changed')
     }
    }
    const details=add('details',editor)
@@ -610,30 +675,42 @@ export function createDesigner(){
      status.textContent=''
     }
    }
-   const color=add('select',add('label',details,'Object color'))
+   const color=add('select',controls['Object color']=add('label',details,'Object color'))
    for(const value of card.limits.color.enum){
     const opt=add('option',color,value[0].toUpperCase()+value.slice(1))
     opt.value=value;opt.selected=value===plan.color
    }
-   color.onchange=()=>{copy.color=color.value;peek(copy)}
+   color.onchange=()=>{copy.color=color.value;useLocal(copy);updateControls();peek(copy)}
    // Where and when it happened. The sender was there and the designer
    // only guessed, so the place, the hour, the weather and the picture of
    // the object are theirs to set. Nothing here needs a new design.
    const pick=(caption,options,read,write)=>{
-    const el=add('select',add('label',details,caption))
+    const el=menus[caption]=add('select',controls[caption]=add('label',details,caption))
     for(const [value,title] of options){const opt=add('option',el,title);opt.value=value;opt.selected=value===read()}
     el.onchange=()=>{
-     const before=read();write(el.value)
+     const before=read(),prior={...copy}
+     write(el.value)
      const next=show(copy)
-     if(!next){write(before);el.value=before;status.textContent='That one doesn’t suit this game. Try another.';return}
-     goal.textContent=next.goal;peek(copy);status.textContent='';event('setting_changed')
+     if(!next||['memoryRescue','memorySearch'].includes(view.specialist)&&next.specialist!==view.specialist){
+      for(const key of Object.keys(copy))if(!(key in prior))delete copy[key]
+      Object.assign(copy,prior);el.value=before
+      status.textContent=next?'That picture would change the rescue. Try a matching object or draw your own.':'That one doesn’t suit this game. Try another.'
+      return
+     }
+     updateControls(next);goal.textContent=next.goal;peek(copy);status.textContent='';event('setting_changed')
     }
    }
    // These choices change who plays a role. They live in the validated
    // plan that travels in the gift. Editing one never requests a new design.
+   if(copy.edition===2&&cast){
+    pick('Main picture',[['painted','The painting'],['local','My edits']],()=>copy.chosenArt||'painted',value=>{
+     if(value==='local')copy.chosenArt='local'
+     else delete copy.chosenArt
+    })
+   }
    if(copy.edition===2&&card.rememberedOutfit){
     pick('What were you wearing?',[
-     ['memory','Use the clothes in this memory'],['usual','Keep our usual outfits']
+     ['memory','Memory outfits'],['usual','Usual outfits']
     ],()=>copy.outfit||'memory',value=>{
      if(value==='usual')copy.outfit='usual'
      else delete copy.outfit
@@ -642,8 +719,8 @@ export function createDesigner(){
    if(copy.edition===2&&copy.mode==='share'&&copy.sharing){
     pick('How did you share it?',[
      ['equal/both','We split it evenly'],
-     ['larger/recipient','I gave them the bigger piece'],
-     ['larger/sender','They gave me the bigger piece'],
+     ['larger/recipient','They got more'],
+     ['larger/sender','I got more'],
      ['save/recipient','I saved it for them'],
      ['save/sender','They saved it for me']
     ],()=>copy.sharing.kind+'/'+copy.sharing.who,value=>{
@@ -654,11 +731,14 @@ export function createDesigner(){
    if(copy.edition===2&&copy.mode==='recover'&&copy.recovery){
     pick('Who came to the rescue?',[
      ['sender','I helped them'],['recipient','They helped me'],['together','We did it together']
-    ],()=>copy.recovery.helper,helper=>{copy.recovery={...copy.recovery,helper}})
+    ],()=>copy.chosenHelper||card.helper||copy.recovery.helper,helper=>{
+     copy.recovery={...copy.recovery,helper}
+     copy.chosenHelper=helper
+    })
    }
    const said=word=>word[0].toUpperCase()+word.slice(1)
    if(plan.illustration&&plan.mode!=='vigil'){
-    const places={original:'The game’s own place',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
+    const places={original:'Game default',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
      readingroom:'Reading room',snowfield:'Snowy field',parkway:'Park path',court:'Sports court',sky:'Up in the sky',city:'City street',platform:'Train platform',station:'Train station',fair:'Funfair',blossom:'Blossom trees',brook:'Brook',
      skyline:'City skyline',seaside:'Seaside town',coast:'Coast road',arcade:'Arcade',paris:'Paris',singapore:'Singapore'}
     pick('Setting',card.limits.scene.enum.map(v=>[v,places[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.scene,v=>{copy.scene=v})
@@ -667,10 +747,10 @@ export function createDesigner(){
    }
    if(plan.item!=='memento'&&!plan.sequence&&!plan.kitchen){
     const names={icecream:'Ice cream',paperplane:'Paper plane',hotdog:'Hot dog',boba:'Bubble tea',controller:'Game controller',pine:'Pine tree',skate:'Ice skate',bun:'Steamed bun',bike:'Bicycle',fries:'French fries'}
-    pick('Object picture',[...new Set(card.limits.item.enum)].filter(v=>v!=='memento').map(v=>[v,names[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.item,v=>{copy.item=v})
+    pick('Object picture',[...new Set(card.limits.item.enum)].filter(v=>v!=='memento').map(v=>[v,names[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.item,v=>{copy.item=v;useLocal(copy)})
    }
    const legacy=plan.challenge&&plan.mode==='catalog'&&!plan.play
-   const timing=plan.challenge&&plan.mode!=='vigil'&&plan.mode!=='sequence'&&(!legacy||['reels','grill'].includes(plan.challenge.twist))
+   const timing=plan.challenge&&!['memoryRescue','memorySearch','knockBack'].includes(card.specialist)&&plan.mode!=='vigil'&&plan.mode!=='sequence'&&(!legacy||['reels','grill'].includes(plan.challenge.twist))
    if(timing){
     const change=(key,caption,pairs)=>{
      const el=add('select',add('label',details,caption))
@@ -687,6 +767,7 @@ export function createDesigner(){
     change('pace','Pace',[['relaxed','Gentle'],['steady','Steady'],['brisk','Lively']])
     if(legacy)change('rounds','Rounds',[[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']])
    }
+   updateControls()
    const row=add('div',editor,'','scene-actions')
    const use=add('button',row,'Use this game','green')
    use.type='button'
@@ -909,7 +990,7 @@ export function createDesigner(){
   async function lookAtGame(words,keeper,plan,job,active,changed){
    try{
     const chapters=job.chapters||0,backgroundOnly=chapters||job.stageOnly
-    if(!reviewGame||(!backgroundOnly&&!job.approved)||job.reviewed||!active())return
+    if(plan.chosenArt||!reviewGame||(!backgroundOnly&&!job.approved)||job.reviewed||!active())return
     const placing=stageJobs.get(words)
     if(placing?.busy)await placing.done
     const have=backgroundOnly?null:job.approved,place=stage?.get()||''
@@ -1499,6 +1580,7 @@ export const designCSS=`
  body #lantern p.turn-hint:before{content:"";flex:none;width:15px;height:24px;border:2px solid #9a6a7d;border-radius:4px;transform:rotate(-28deg)}
 }
 body #lantern .scene-studio .scene-way{display:grid;gap:5px}
+body #lantern .scene-studio :is(label,.scene-drawn)[hidden]{display:none!important}
 body #lantern .scene-studio .scene-drawn{display:flex;gap:12px;align-items:center;padding:10px 12px;border:2px solid #e8cdb9;border-radius:14px;background:#fff8ea}
 body #lantern .scene-studio .scene-drawn canvas{flex:none;width:72px;height:72px;min-width:0;max-width:none;margin:0;image-rendering:pixelated;border:0;border-radius:10px;background:#f6e6d2;box-shadow:none}
 body #lantern .scene-studio .scene-drawn canvas[hidden],body #lantern .scene-studio .scene-pixels[hidden],body #lantern .scene-studio .scene-drawn [hidden],body #lantern .scene-studio .scene-pixels [hidden]{display:none}
@@ -1624,6 +1706,18 @@ body #lantern .scene-studio .scene-offer{gap:10px 14px}
 body #lantern .scene-studio:has(.scene-draft>*) .scene-offer .scene-start{box-shadow:none;background:transparent;color:#24564d;text-decoration:underline;text-underline-offset:3px;padding:4px 1px;min-height:35px}
 body #lantern .scene-studio:has(.scene-draft>*):not([aria-busy]) .scene-eta{display:none}
 @media(max-width:480px){
+ body #lantern .scene-studio :is(.scene-draft,.scene-journey,.scene-pixels,.scene-drawn>div,label){grid-template-columns:minmax(0,1fr);min-width:0}
+ body #lantern .scene-studio .scene-draft{overflow-wrap:anywhere}
+ body #lantern .scene-studio .scene-drawn{flex-wrap:wrap}
+ body #lantern .scene-studio .scene-drawn>div:not(.scene-cast-strip){flex:1 1 146px;max-width:100%}
+ body #lantern .scene-studio .scene-drawn-tools{max-width:100%}
+ body #lantern .scene-studio .scene-drawn-tools button{min-height:44px;max-width:100%;white-space:normal;padding-inline:10px}
+ body #lantern .scene-studio .scene-pots{max-width:min(300px,100%)}
+ body #lantern .scene-studio .scene-pots button{width:44px;height:44px}
+ body #lantern .scene-studio .scene-pixels canvas{box-sizing:border-box}
+ body .scene-tray{width:max-content}
+ body .scene-tray a{box-sizing:border-box;max-width:100%;border-radius:18px}
+ body .scene-tray a span{min-width:0;white-space:normal;overflow-wrap:anywhere}
  body #lantern .scene-studio .scene-offer{gap:8px}
  body #lantern .scene-studio .scene-offer .scene-start{padding-inline:12px}
  body #lantern .scene-eta{font-size:13px}

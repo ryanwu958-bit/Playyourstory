@@ -26,6 +26,7 @@ const replace=(a,b)=>{assert.equal(source.split(a).length,2,a);source=source.rep
 const before=(a,b)=>replace(a,b+a)
 before(' function begin(){if(phase===\'ready\')', 'observe(spec.id,k.item,k.action,k.color,s);')
 before('// The path still to draw, as a dotted line', 'seen.line=pts.slice(at).map(p=>p.slice());')
+before('castSprites.fly(x,y,s,pose,dir,alt)','seen.pilots?.push({x,y,alt});')
 before('const cup=(o,alpha)=>{', 'if(g)seen.glass={level:g.level,line:g.line,poured:g.poured};')
 const start=source.indexOf(' function pos(e,r=cv.getBoundingClientRect())')
 const end=source.indexOf(' onKey=e=>',start)
@@ -191,3 +192,32 @@ function exercise(width,fps,instant,idle=false){
 }
 exercise(320,20,false);exercise(390,30,true);exercise(720,60,false);exercise(360,20,false,true)
 console.log('31 explicit choices, '+cases.length+' action checks, gift round trips and three touch sizes passed.')
+
+// Verify actual poses in the lane fallback after correcting a joint role.
+// Old unmarked joint plans still use their original waiting character.
+for(const chosen of [false,true]){
+ const recovery={event:'I dropped my key',reply:'You found it',cause:'drop',helper:'together'}
+ const p={...base,mode:'recover',item:'key',name:'Key',recovery,...(chosen?{chosenHelper:'together'}:{})}
+ app.motion(false);log.length=0
+ const g=game(p,'I misplaced my keys.'),h=g.build(app.gameAPI())
+ assert.equal(log[0].id,'recover')
+ let t=0
+ const frame=()=>{seen.pilots=[];app.clock(t+=.04);h.draw(t,.04);assert.equal(depth,0)}
+ h.tap(300,180)
+ for(let n=0;n<240&&log[0].s.phase!=='play';n++)frame()
+ assert.equal(log[0].s.phase,'play')
+ frame()
+ const pair=()=>Object.fromEntries(seen.pilots.map(({x,y,alt})=>[String(alt),{x,y}]))
+ const at=pair()
+ assert(at.true&&at.false)
+ assert(h.key('ArrowUp'))
+ for(let n=0;n<5;n++)frame()
+ const after=pair()
+ assert(after.false.y<at.false.y-15)
+ if(chosen){
+  assert(after.true.y<at.true.y-15)
+  assert.equal(after.true.y,after.false.y)
+  assert(after.true.x<after.false.x)
+ }else assert.equal(after.true.y,at.true.y)
+}
+delete seen.pilots

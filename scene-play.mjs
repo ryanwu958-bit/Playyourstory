@@ -541,11 +541,16 @@ function arcadeRun(api,k,spec,auto=false){
  const goals=()=>spec.goals.map((g,j)=>j?g:max(5,round(g*ease()/5)*5))
  const nextGoal=()=>max(5,round(spec.goals[0]*[1,.75,.55,.4][min(3,s.assist+1)]/5)*5)
  // What one mistake costs: a fortieth of the first star, in fives.
- const toll=max(5,round(spec.goals[0]/40/5)*5)
+ // Keep a meaningful penalty on boards with many tappable targets,
+ // even when we lower the first-star score.
+ const toll=k.p.edition===2&&spec.id==='match'?15:k.p.edition===2&&spec.id==='find'?10:max(5,round(spec.goals[0]/40/5)*5)
  let phase='ready',clock=0,shake=0,banner='',bannerAge=9,shown=0,finished=false,after=0
  let floats=[],world=null
  // A line of the memory before each wave. The demo stays wordless.
  const tale=auto||spec.quiet?null:k.tale||null
+ const instructions=fullInk(spec.tip,37,19,4)
+ const pages=tale?.lines.map(line=>line&&fullInk(line,31,17,6))
+ const ending=tale?.last?fullInk(tale.last,40,20,4):[]
  const reading=m=>m?cap(.95+Array.from(m).length*(zh?.085:.04),1.7,3.3):0
  const page=j=>s.assist?null:tale?.lines[j]||null
  const lead=()=>reading(page(0)),pause=()=>reading(page(s.wave+1))||1.05
@@ -632,7 +637,7 @@ function arcadeRun(api,k,spec,auto=false){
  }
  function overlay(){
   for(const f of floats){c.save();c.globalAlpha=cap((.95-f.t)*3);const y=f.y-(instant?12:34*smooth(f.t/.7)),z=f.big?21:17;label(f.label,cap(f.x,60,540),max(66,y),z,f.col);c.restore()}
-  if(!spec.ownSet&&bannerAge<1.05&&banner&&phase!=='tally'){
+  if((!spec.ownSet||spec.showHeader)&&bannerAge<1.05&&banner&&phase!=='tally'){
    const u=instant?1:smooth(bannerAge/.16),out=cap((1.05-bannerAge)*5);c.save();c.globalAlpha=out
    const wide=min(470,70+Array.from(banner).length*(zh?22:13.5));rect(300-wide/2*u,112,wide*u,44,base,14);rect(300-wide/2*u+4,116,max(0,wide*u-8),36,'#c9425a',11);if(u>.8)fitInk(banner,300,135,wide-26,23,milk);c.restore()
   }
@@ -641,7 +646,7 @@ function arcadeRun(api,k,spec,auto=false){
   else if(phase==='ready'||phase==='count'&&clock-lead()<1.35){
    rect(0,52,600,308,'#2415363d')
    const go=phase==='count'&&clock-lead()>.72
-   const lines=wrapInk(spec.tip,zh?19:37).slice(0,3),tall=lines.length>2?22:0
+   const lines=instructions,tall=max(0,lines.length-2)*23
    rect(96,140-tall/2,408,98+tall,base,18);rect(100,144-tall/2,400,90+tall,'#fff3dc',15);rect(105,149-tall/2,390,3,'#ffffffb0')
    if(phase==='count'){fitInk(spec.quiet?tr('Stay a while','陪一会儿'):go?tr('Go!','开始！'):tr('Ready…','准备……'),300,193,340,38,go?'#c9425a':base)}
    else{
@@ -653,6 +658,9 @@ function arcadeRun(api,k,spec,auto=false){
    const n=s.stars(),u=instant?1:smooth(clock/.3)
    rect(0,52,600,308,'#24153670')
    c.save();c.translate(300,196);c.scale(u,u);c.translate(-300,-196)
+   // Make room below the score for the full ending, within 360 pixels.
+   const endingHeight=12+ending.length*19
+   if(closing())c.translate(0,-max(0,endingHeight-49))
    rect(128,92,344,204,base,22);rect(133,97,334,194,'#fff3dc',18);rect(133,97,334,40,'#ffe1a8',18)
    fitInk(spec.quiet?tr('Still here','一直都在'):n===3?tr('Perfect run!','完美！'):n===2?tr('So good!','太棒了！'):n?tr('You did it!','过关！'):s.score>=goals()[0]*.7?tr('So close!','差一点！'):tr('Not yet!','还没到！'),300,118,300,24,'#a22b49')
    for(let j=0;j<3;j++){
@@ -662,9 +670,9 @@ function arcadeRun(api,k,spec,auto=false){
    fitInk(round(shown),300,226,240,33,base)
    const beat=record&&s.score>record
    if(closing()&&clock>1.25){
-    const m=wrapInk(tale.last,zh?20:40).slice(0,2),a=instant?1:smooth((clock-1.25)/.3),h=20+m.length*20
-    c.save();c.globalAlpha*=a;rect(96,302+(1-a)*10,408,h+6,base,14);rect(100,306+(1-a)*10,400,h-2,'#fff3dc',11)
-    m.forEach((l,j)=>fitInk(l,300,305+(1-a)*10+h/2+(j-(m.length-1)/2)*20,384,17,'#a22b49'));c.restore()
+    c.save();c.globalAlpha*=instant?1:smooth((clock-1.25)/.3)
+    rect(96,302,408,endingHeight+6,base,14);rect(100,306,400,endingHeight-2,'#fff3dc',11)
+    ending.forEach((l,j)=>fitInk(l,300,321+j*19,384,17,'#a22b49'));c.restore()
    }
    fitInk(spec.quiet?tr('lights gathered','收集到的光'):n?beat?tr('New best!','新纪录！'):record?tr('Best ','最高 ')+record:tr('Best combo ','最高连击 ')+s.top:tr('First star at '+goals()[0]+'. ','一颗星要 '+goals()[0]+' 分。')+(s.assist>2?tr('Once more.','再来一次。'):tr('Next try: '+nextGoal()+'.','下次只要 '+nextGoal()+' 分。')),300,262,300,18,beat?'#c9425a':'#81506a')
    c.restore()
@@ -672,7 +680,7 @@ function arcadeRun(api,k,spec,auto=false){
  }
  // One line of the memory on a page of its own, while the game holds still.
  function chapter(wave,length){
-  const m=wrapInk(tale.lines[wave],zh?17:31).slice(0,3),h=50+m.length*26,y=round(196-h/2)
+  const m=pages[wave],h=50+m.length*26,y=round(196-h/2)
   const a=instant?1:min(smooth(clock/.22),smooth((length-clock)/.2)),rise=instant?0:(1-smooth(clock/.22))*12
   rect(0,52,600,308,'#24153650')
   c.save();c.globalAlpha*=cap(a);c.translate(0,rise)
@@ -696,6 +704,9 @@ function arcadeRun(api,k,spec,auto=false){
  }
  function draw(t,dt){
   dt=min(dt,.06)
+  // Demos should open on the action, not an instruction card. The real
+  // player still receives the countdown before accepting a first gesture.
+  if(auto&&spec.ownSet&&!instant&&phase==='ready'){phase='play';clock=0}
   if(instant&&auto)dt=0
   if(instant&&auto&&phase==='ready'){phase='play';for(let j=0;j<46;j++){s.age+=.05;world.bot?.(.05);world.step(.05)}}
   advance(dt)
@@ -708,7 +719,7 @@ function arcadeRun(api,k,spec,auto=false){
   decor?.front(t)
   burst(dt,t)
   c.restore()
-  if(!spec.ownSet&&!unscored)header()
+  if((!spec.ownSet||spec.showHeader)&&!unscored)header()
   if(!(instant&&auto))overlay()
  }
  return {tap,move,up,key,draw,reviewFrame,hover:!!spec.hover,cancel(){world.cancel?.()},finished:()=>finished&&after>.5,solvedView:draw,state:s,get world(){return world},begin,bot(dt){if(phase==='play')world.bot?.(dt)}}
@@ -717,6 +728,29 @@ function wrapInk(m,n){
  const words=/\s/.test(m)?m.split(' '):Array.from(m),gap=/\s/.test(m)?' ':'',out=['']
  for(const w of words){const next=out.at(-1)?out.at(-1)+gap+w:w;if(next.length>n&&out.at(-1))out.push(w);else out[out.length-1]=next}
  return out
+}
+// Keep every word of the supplied instruction or memory. Most text fits
+// unchanged. Long words, mixed scripts and emoji need a second pass.
+// Called once per card rather than once per frame.
+function fullInk(value,latin,wide,rows){
+ const text=String(value||'').trim().replace(/\s+/gu,' ')
+ const n=/[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af]/u.test(text)?wide:latin
+ const plain=wrapInk(text,n)
+ if(plain.length<=rows&&plain.every(l=>l.length<=n)&&!/[\p{Mark}\u200d\p{Extended_Pictographic}]/u.test(text))return plain
+ const chars=typeof Intl!=='undefined'&&Intl.Segmenter?
+  Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),q=>q.segment):Array.from(text)
+ const lines=[]
+ for(let start=0;start<chars.length;){
+  const left=rows-lines.length,width=max(n,Math.ceil((chars.length-start)/left))
+  let end=min(chars.length,start+width)
+  if(end<chars.length){
+   const gap=chars.lastIndexOf(' ',end)
+   if(gap>start&&chars.length-gap-1<=(left-1)*width)end=gap
+  }
+  lines.push(chars.slice(start,end).join('').trim())
+  start=end+(chars[end]===' '?1:0)
+ }
+ return lines
 }
 const arcadeBook={}
 
@@ -1380,22 +1414,27 @@ arcadeBook.share=k=>({id:'share',waves:[18,20,20],goals:[600,1500,3000],
 // Orders on the rail, a belt that will not stop, and a hot finish to time.
 arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[700,1800,3400],
  names:k.tr(['First orders','Double belt','Rush hour'],['第一批订单','两条传送带','用餐高峰']),
- tip:k.tr('Tap what the order needs as it goes by, then hit the gold to finish.','点传送带上订单要的材料，最后在金色处点一下完成。'),
- goal:k.tr('Watch the order at the top. Tap the ingredients it asks for on the moving belt and leave the rest. When the bowl is ready, tap as the marker crosses gold. On a keyboard, press the number of an ingredient, then Space to finish.',
+ tip:k.p.edition===2?k.tr('Pick the ingredients from left to right, then tap in the gold.','按订单从左往右选食材，指针到金色时点一下。'):k.tr('Tap what the order needs as it goes by, then hit the gold to finish.','点传送带上订单要的材料，最后在金色处点一下完成。'),
+ goal:k.p.edition===2?k.tr('Follow the gold square from left to right. Tap each ingredient on the belt in order. Finish by tapping as the pointer crosses gold. On a keyboard use the ingredient numbers, then Space.',
+  '按照上方的金框，从左往右在传送带上点选食材。指针划过金色时点一下。用键盘时，按食材上的数字，再按空格完成。'):k.tr('Watch the order at the top. Tap the ingredients it asks for on the moving belt and leave the rest. When the bowl is ready, tap as the marker crosses gold. On a keyboard, press the number of an ingredient, then Space to finish.',
   '看上面的订单，点传送带上需要的材料，别的不要碰。材料齐了以后，指针到金色处点一下。用键盘时，按材料的数字，再按空格完成。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),{list,draws,method,batter}=k.food
-  const junk=[['shoes','red'],['key','yellow'],['book','blue'],['phone','purple'],['cactus','green']].map(([a,b])=>charmProp(a,b))
+  // A recipe supplies its own challenge. The next step, not an
+  // unrelated obstacle, decides which of the ingredients to take.
+  const recipe=k.p.edition===2
+  const junk=recipe?[]:[['shoes','red'],['key','yellow'],['book','blue'],['phone','purple'],['cactus','green']].map(([a,b])=>charmProp(a,b))
   let belt=[],next=0,need=[],stage='add',mark=0,dir=1,zone=.5,toss=[],plate=null,done=0,patience=1,stir=0
   const verb=method==='flip'?s.tr('Flip!','翻面！'):method==='bake'?s.tr('Take it out!','出炉！'):method==='brew'?s.tr('Pour!','倒！'):s.tr('Serve!','上菜！')
   function order(){const n=min(list.length+(s.wave>1?1:0),2+s.wave+(done%2)),pool=list.map((_,j)=>j);need=[];for(let j=0;j<max(2,n);j++)need.push({j:j<pool.length?(j+done)%pool.length:floor(s.rnd()*pool.length),ok:false});stage='add';patience=1}
+  const eligible=j=>recipe?need.find(q=>!q.ok)?.j===j:need.some(q=>!q.ok&&q.j===j)
   const rowY=r=>r?325:264
   function take(o){
    if(stage!=='add'||o.gone)return
-   const slot=need.find(q=>!q.ok&&q.j===o.j)
+   const slot=eligible(o.j)&&need.find(q=>!q.ok&&q.j===o.j)
    o.gone=true
    if(slot){slot.ok=true;toss.push({o,x:o.x,y:rowY(o.row),t:0});s.add(8,o.x,rowY(o.row)-26);if(need.every(q=>q.ok)){stage='cook';mark=0;dir=1;zone=.28+s.rnd()*.46}}
-   else{s.slip(o.x,rowY(o.row)-26,o.j<0?s.tr('Not food!','这不能吃！'):s.tr('Not needed','不需要'));toss.push({o,x:o.x,y:rowY(o.row),t:0,bad:true})}
+   else{s.slip(o.x,rowY(o.row)-26,recipe?s.tr('Follow the order','按顺序来'):o.j<0?s.tr('Not food!','这不能吃！'):s.tr('Not needed','不需要'));toss.push({o,x:o.x,y:rowY(o.row),t:0,bad:true})}
   }
   function finish(){
    if(stage!=='cook')return
@@ -1417,28 +1456,53 @@ arcadeBook.kitchen=k=>({id:'kitchen',waves:[20,22,22],goals:[700,1800,3400],
     if(plate){plate.t+=dt;if(plate.t>.75){plate=null;order()}}
     if(patience<=0&&stage==='add'){s.slip(300,120,s.tr('Too slow!','太慢了！'));order()}
    },
-   bot(dt){this.w=(this.w||.5)-dt;if(stage==='cook'){if(abs(mark-zone)<.03)finish();return}if(this.w>0)return;const o=belt.find(o=>o.x>20&&o.x<580&&need.some(q=>!q.ok&&q.j===o.j));if(o){take(o);this.w=.55}},
+   bot(dt){this.w=(this.w||.5)-dt;if(stage==='cook'){if(abs(mark-zone)<.03)finish();return}if(this.w>0)return;const o=belt.find(o=>o.x>20&&o.x<580&&eligible(o.j));if(o){take(o);this.w=.55}},
    paint(t){
     look.garland(t,56,13);look.sky(t)
     // Wall shelves and a counter, both in use.
     setPieces.shelf(8,122,150);setPieces.shelf(442,122,150);const deco=[['cup','blue'],['bottle','green'],['bread','brown'],['candle','orange']];for(let j=0;j<4;j++){charmProp(...deco[j])(28+j*36,106,30);charmProp(...deco[3-j])(464+j*36,106,30)}
     rect(0,206,600,154,base);rect(0,210,600,150,'#c8835a');rect(0,210,600,5,'#ffd2a0')
     for(const r of s.wave?[0,1]:[0]){const y=rowY(r);rect(0,y-29,600,58,base);rect(0,y-26,600,52,'#54495f');for(let j=0;j<20;j++){const x=(((j*32+(r?-1:1)*stir*(74+15*s.wave))%640)+640)%640-20;rect(x,y-26,3,52,'#6d6079')}rect(0,y-28,600,4,'#d9a77c');rect(0,y+24,600,4,'#d9a77c')}
-    if(!s.wave)for(let j=0;j<7;j++)(j<list.length?draws[j]:charmProp(['strawberry','cup','bread','flower','cookie','book','candle'][j],['red','blue','brown','pink','brown','green','orange'][j]))(48+j*84,330,34)
+    if(!s.wave&&recipe){
+     const w=min(138,540/list.length)
+     draws.forEach((draw,j)=>{
+      const x=300+(j-(draws.length-1)/2)*w
+      rect(x-w/2+3,302,w-6,46,base,10);rect(x-w/2+6,305,w-12,40,'#fff0d3',8)
+      draw(x-w/2+28,325,34,0,t);fitInk(list[j].name,x+18,326,w-60,15,base)
+     })
+    }
+    if(!s.wave&&!recipe)for(let j=0;j<7;j++)(j<list.length?draws[j]:charmProp(['strawberry','cup','bread','flower','cookie','book','candle'][j],['red','blue','brown','pink','brown','green','orange'][j]))(48+j*84,330,34)
     pilot(136,212,1.72,s.joy>.5?'cheer':'idle',1);pilot(464,212,1.72,s.joy>.3?'cheer':'idle',-1,true)
     if(plate){const u=instant?1:smooth(plate.t/.35),y=170-56*sin(PI*u);if(plate.best)glow(300,y,90,'#ffd95e');oval(300,204,66,15,base);oval(300,202,62,12,milk);k.prop(300,y,92,method==='flip'&&!instant?u*2*PI:0,t)}
     else{
      const n=need.filter(q=>q.ok).length;for(let j=0;j<3;j++){if(stage==='cook'||n)dot(300+(j-1)*20+(instant?0:4*sin(t*3+j)),128-((instant?0:t*22+j*13)%26),5,'#fff6e455')}
      poly(base,234,150,366,150,342,206,258,206);poly('#3fb8ad',240,154,360,154,338,201,262,201);oval(300,152,67,16,base);oval(300,151,62,12.5,n?batter:'#d9f5ee');if(n)for(let j=0;j<n*3;j++)dot(300+40*cos(stir*2+j*1.7),151+6*sin(stir*2+j*1.7),3.4,'#fff5d8');heart(300,182,5,milk)
     }
-    for(const o of belt){if(o.gone)continue;const y=rowY(o.row),on=stage==='add'&&need.some(q=>!q.ok&&q.j===o.j);if(on&&s.wave<1)glow(o.x,y,33,'#ffe28a');oval(o.x,y+17,20,5,'#2b153366');(o.j<0?junk[o.k]:draws[o.j])(o.x,y-1,42,0,t);if(o.j>=0){dot(o.x+17,y-17,8.5,base);fitInk(o.j+1,o.x+17,y-16,12,13,milk)}}
+    for(const o of belt){if(o.gone)continue;const y=rowY(o.row),on=stage==='add'&&eligible(o.j);if(on&&s.wave<1)glow(o.x,y,33,'#ffe28a');oval(o.x,y+17,20,5,'#2b153366');(o.j<0?junk[o.k]:draws[o.j])(o.x,y-1,42,0,t);if(o.j>=0){dot(o.x+17,y-17,8.5,base);fitInk(o.j+1,o.x+17,y-16,12,13,milk)}}
     for(const f of toss){const u=f.t/.4,d=f.o.j<0?junk[f.o.k]:draws[f.o.j];d(mix(f.x,f.bad?f.x:300,u),mix(f.y,f.bad?400:150,u)-70*sin(PI*u),38*(1-.4*u),u*5)}
     // The order, with the patience of whoever is waiting.
-    const w=need.length*44+22;rect(300-w/2-5,55,w+10,58,base,12);rect(300-w/2,59,w,50,'#fff3dc',9);need.forEach((q,j)=>{const x=300+(j-(need.length-1)/2)*44;draws[q.j](x,79,33);if(q.ok){dot(x+11,68,9,base);dot(x+11,68,7,pool);line(x+7,68,x+10,71,base,2.6);line(x+10,71,x+15,64,base,2.6)}});rect(300-w/2+8,99,(w-16)*patience,5,patience<.3?ruby:pool,2)
+    const w=need.length*44+22;rect(300-w/2-5,55,w+10,58,base,12);rect(300-w/2,59,w,50,'#fff3dc',9);need.forEach((q,j)=>{const x=300+(j-(need.length-1)/2)*44
+     if(recipe){
+      if(stage==='add'&&q===need.find(v=>!v.ok)){rect(x-21,60,42,38,'#c76b12',7);rect(x-18,63,36,32,sun,5)}
+      if(!q.ok){dot(x+14,67,8,base);fitInk(q.j+1,x+14,67,12,12,milk)}
+     }
+     draws[q.j](x,79,33);if(q.ok){dot(x+11,68,9,base);dot(x+11,68,7,pool);line(x+7,68,x+10,71,base,2.6);line(x+10,71,x+15,64,base,2.6)}});rect(300-w/2+8,99,(w-16)*patience,5,patience<.3?ruby:pool,2)
     if(stage==='cook'){rect(120,220,360,48,base,14);rect(125,225,350,38,'#4d2241',11);const x=n=>137+326*n,ww=(.115-.014*s.wave)*326;rect(x(zone)-ww,229,ww*2,30,'#e59a3c',7);rect(x(zone)-ww*.35,229,ww*.7,30,sun,5);rect(x(mark)-5,222,10,44,base,4);rect(x(mark)-2.6,225,5.2,38,milk,2);fitInk(verb,300,287,150,22,milk)}
    }
   }
-  function add(x){const row=s.wave&&belt.length%2?1:0,r=s.rnd(),miss=need.filter(q=>!q.ok);const bad=r<.16+.05*s.wave,j=bad?-1:r<.62&&miss.length?miss[floor(s.rnd()*miss.length)].j:floor(s.rnd()*list.length);belt.push({x:row?600-x:x,row,j,k:floor(s.rnd()*junk.length)})}
+  function add(x){
+   const row=s.wave&&belt.length%2?1:0,r=s.rnd(),miss=need.filter(q=>!q.ok)
+   if(recipe){
+    // The second belt enters from the right and travels
+    // left. Replenish the next missing ingredient from either end.
+    const missing=miss.find(q=>!belt.some(o=>!o.gone&&o.j===q.j&&(o.row?o.x>90:o.x<510)))
+    const j=missing?missing.j:r<.3&&miss.length?miss[0].j:floor(s.rnd()*list.length)
+    belt.push({x:row?600-x:x,row,j})
+    return
+   }
+   const bad=r<.16+.05*s.wave,j=bad?-1:r<.62&&miss.length?miss[floor(s.rnd()*miss.length)].j:floor(s.rnd()*list.length)
+   belt.push({x:row?600-x:x,row,j,k:floor(s.rnd()*junk.length)})
+  }
  }})
 
 // ------------------------------------------------------------------- beat
@@ -1481,8 +1545,9 @@ arcadeBook.beat=k=>({id:'beat',waves:[15,16,17],goals:[400,950,1700],
 // Cross the busy bit, pick up what fell, and get back to the person waiting.
 arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[350,800,1500],
  names:k.tr(['Mind the traffic','Rush hour','One more trip'],['小心来往的','高峰来了','再跑一趟']),
- tip:k.tr('Tap the way you want to hop. Bring '+k.name+' back to '+k.waiting+'!','点哪边就往哪边跳。把'+k.name+'带回给'+k.waiting+'！'),
- goal:k.tr('Tap above, below or beside your pilot to hop one step, or use the arrow keys. Cross the lanes without getting bumped, pick up '+k.name+' at the top and carry it back down to '+k.waiting+'. Grab stars along the way.',
+ tip:k.jointRescue?k.tr('Hop together to bring '+k.name+' back!','一起跳过去，把'+k.name+'带回来！'):k.tr('Tap the way you want to hop. Bring '+k.name+' back to '+k.waiting+'!','点哪边就往哪边跳。把'+k.name+'带回给'+k.waiting+'！'),
+ goal:k.jointRescue?k.tr('Tap a direction or use the arrows to hop together. Dodge traffic, pick up '+k.name+' at the top and bring it back down.',
+  '点按方向或用方向键一起跳。避开来往的车，在最上面捡起'+k.name+'，再一起带回来。'):k.tr('Tap above, below or beside your pilot to hop one step, or use the arrow keys. Cross the lanes without getting bumped, pick up '+k.name+' at the top and carry it back down to '+k.waiting+'. Grab stars along the way.',
   '点小人的上下左右跳一格，也可以用方向键。穿过来往的车和人，在最上面捡起'+k.name+'，再带回最下面给'+k.waiting+'。路上的星星有加分。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),wet=look.kind==='water',ROW=r=>335-r*41,CW=46,COL=q=>24+q*CW,COLS=13
@@ -1539,10 +1604,15 @@ arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[350,800,1500],
     }
     for(const [x,row,z] of [[60,3,0],[238,3,1],[382,3,2],[548,3,1],[18,6,1],[582,6,2],[582,0,0],[18,0,2]]){if(z===0)setPieces.pot(x,ROW(row)+13,.72,row);else if(z===1)setPieces.bush(x,ROW(row)+5,.56,(row+k.arrangement)%3);else setPieces.crate(x,ROW(row)+13,.62)}
     for(let j=0;j<6;j++)folk(112+j*78+(j%2)*9,ROW(6)-3,.62,j*19+k.arrangement,t,s.joy)
-    const wait=cap(q+1.4,1,11.4);pilot(COL(wait),ROW(0)+16,1.12,sent?'cheer':got?'cheer':'idle',-1,!k.helperAlt);if(!sent&&!got){rect(COL(wait)+18,ROW(0)-37,38,30,'#381b39',9);rect(COL(wait)+21,ROW(0)-34,32,24,milk,7);k.prop(COL(wait)+37,ROW(0)-22,20)}
+    if(!k.jointRescue){const wait=cap(q+1.4,1,11.4);pilot(COL(wait),ROW(0)+16,1.12,sent?'cheer':got?'cheer':'idle',-1,!k.helperAlt);if(!sent&&!got){rect(COL(wait)+18,ROW(0)-37,38,30,'#381b39',9);rect(COL(wait)+21,ROW(0)-34,32,24,milk,7);k.prop(COL(wait)+37,ROW(0)-22,20)}}
     for(const o of coins){const x=COL(o.q),y=ROW(o.row)-2+(instant?0:2*sin(t*4+o.q));glow(x,y,20,'#ffe07a');star(x,y,12,base);star(x,y,9,sun)}
     if(!got){const x=COL(item),y=ROW(6)-4;glow(x,y,42,'#ffe27a');k.prop(x,y,36,instant?0:.1*sin(t*4));const b=instant?0:4*sin(t*6);poly(base,x-9,y-37+b,x+9,y-37+b,x,y-24+b);poly(sun,x-5,y-35+b,x+5,y-35+b,x,y-27+b)}
-    const drawMe=()=>{const u=hop/.16,Y=py+15-13*sin(PI*u),sx=hurt>.3?sin(hurt*60)*3:0;oval(px,py+17,15,4,'#1b102b55');if(got)glow(px,Y-54,28,'#ffe07a');pilot(px+sx,Y,1.1,hurt>.3?'jump':hop?'run':'idle',face,k.helperAlt);if(got)k.prop(px+sx,Y-60,27)}
+    const drawMe=()=>{const u=hop/.16,Y=py+15-13*sin(PI*u),sx=hurt>.3?sin(hurt*60)*3:0;oval(px,py+17,15,4,'#1b102b55');if(got)glow(px,Y-54,28,'#ffe07a');
+     const pose=hurt>.3?'jump':hop?'run':'idle'
+     if(k.jointRescue){pilot(px+sx-10,Y,.89,pose,face,true);pilot(px+sx+10,Y,.89,pose,face,false)}
+     else pilot(px+sx,Y,1.1,pose,face,k.helperAlt)
+     if(got)k.prop(px+sx,Y-60,27)
+    }
     for(let row=6;row>=0;row--){
      for(const m of movers)if(m.row===row){
       const y=ROW(row)+13,f=instant?0:t*10+m.seed
@@ -1978,7 +2048,12 @@ arcadeBook.climb=k=>({id:'climb',waves:[18,19,20],goals:[750,1500,2400],hover:tr
    bot(){
     // Choose a ledge at the bounce and stay with it. Changing course in the air misses both.
     if(vy>470||!this.to||this.to.gone||this.to.y>y+170||this.to.y<y-150){const reach=vy>0?vy*vy/1680:0,apex=y+reach,ok=led.filter(l=>!l.gone&&l.y<apex-10&&l.y>y-140).map(l=>{const T=(vy+Math.sqrt(max(0,vy*vy+1680*(y-l.y))))/840;return {l,slack:300*T-abs(l.x-x)}}).filter(o=>o.slack>0),up=ok.filter(o=>o.l.y>y+20),o=(up.length?up:ok).sort((a,b)=>(b.l.y-a.l.y)*.6+(b.slack-a.slack)*.25+(b.l.kind==='spring'?40:0)-(a.l.kind==='spring'?40:0))[0];this.to=o?o.l:null}
-    goal=this.to?this.to.x:x},
+    goal=this.to?this.to.x:x
+    if(k.p.edition===2&&this.to?.kind==='move'){
+     const flight=(vy+Math.sqrt(max(0,vy*vy+1680*(y-this.to.y))))/840
+     goal=cap(this.to.x0+70*sin((s.age+min(.28,flight))*1.4+this.to.ph),50,550)
+    }
+   },
    paint(t){
     const Y=v=>300-v+cam,h=cap(cam/2600)
     rect(0,50,600,310,grad(50,360,'#241a5a'+round(h*170).toString(16).padStart(2,'0'),'#8a4a7a'+round(h*110).toString(16).padStart(2,'0')))
@@ -2147,8 +2222,8 @@ arcadeBook.simmer=k=>overCoals(k)?(spec=>({...spec,names:k.tr(['First plates','H
 const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
  names:k.tr(['First plates','Rolling boil','Last round'],['第一盘','汤滚了','最后一轮']),
  tip:k.tr('Tap a plate to drop a piece in. Lift it out while its ring is in the gold.','点盘子下锅。圈转到金色时，点它捞起来。'),
- goal:k.tr('Tap a plate to drop a piece into the pot. Each kind cooks at its own speed. Tap a piece to lift it out while its ring is in the gold: too soon is raw, too late is overcooked. The fuller the pot, the more each piece scores. When the flame flares, everything cooks faster. On a keyboard, press 1, 2 or 3 to add and Space to lift the one that is ready.',
-  '点盘子把食材下锅，每种熟得快慢不一样。圈转到金色时点它捞起来：太早没熟，太晚就老了。锅里同时煮得越多，每块分数越高。火一旺，全都熟得更快。用键盘时，按 1、2、3 下锅，按空格捞起熟了的那块。'),
+ goal:k.tr('Tap a plate to drop a piece into the pot. Each plate cooks at its own speed. More dots mean a longer wait. Tap a piece to lift it out while its ring is in the gold: too soon is raw, too late is overcooked. The fuller the pot, the more each piece scores. When the flame flares, everything cooks faster. On a keyboard, press 1, 2 or 3 to add and Space to lift the one that is ready.',
+  '点盘子把食材下锅，盘子下面的圆点越多，等的时间越长。圈转到金色时点它捞起来：太早没熟，太晚就老了。锅里同时煮得越多，每块分数越高。火一旺，全都熟得更快。用键盘时，按 1、2、3 下锅，按空格捞起熟了的那块。'),
  make(s){
   const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),said=String(k.memory||'')+' '+k.name
   const coals=overCoals(k)
@@ -2163,7 +2238,20 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
   // Foods painted for this memory are what goes into the pot. The director
   // is asked for three of them for this game, so things painted for another
   // game stay out of it.
-  if(k.cast?.way==='simmer'&&k.cast.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
+  // With one remembered food, vary portion size instead of filling the
+  // other two plates with ingredients that were never on the table.
+  const menu=k.p.edition===2?mine.filter((q,i)=>mine.findIndex(v=>v.item===q.item)===i).slice(0,3):[]
+  if(menu.length){
+   const remaining=menu.slice()
+   for(let j=0;j<3;j++){
+    const i=remaining.findIndex(q=>j===0?quick.includes(q.item):j===2?slow.includes(q.item):!quick.includes(q.item)&&!slow.includes(q.item))
+    if(i>=0)kinds[j]={...remaining.splice(i,1)[0],own:true}
+    else kinds[j]=null
+   }
+   for(let j=0;j<3;j++)if(!kinds[j])kinds[j]={...(remaining.shift()||menu[j%menu.length]),own:true}
+  }else if(k.p.edition===2&&k.item==='memento'&&k.p.illustration?.icon?.source){
+   for(let j=0;j<3;j++)kinds[j]={item:k.item,draw:k.prop,own:true}
+  }else if(k.cast?.way==='simmer'&&k.cast.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
   // Seconds to the gold, seconds of gold, and what a piece is worth.
   const COOK=[[1.6,.95,14],[3.1,1.15,22],[4.9,1.4,32]],LATE=.9
   const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318
@@ -2222,7 +2310,7 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
      if(!o)return
      o.p+=dt*rate;o.age+=dt
      const [a,w]=span(o)
-     if(o.p>a+w+LATE){pot[i]=null;smoke.push({x:SP[i][0],y:SP[i][1],t:0});s.slip(SP[i][0],98,s.tr('Boiled away!','煮烂了！'))}
+     if(o.p>a+w+LATE){pot[i]=null;smoke.push({x:SP[i][0],y:SP[i][1],t:0});s.slip(SP[i][0],98,coals?s.tr('Burnt!','烤焦了！'):s.tr('Boiled away!','煮烂了！'))}
     })
    },
    bot(dt){
@@ -2231,7 +2319,9 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     if(this.w>0||cooking()>=open())return
     add(s.rnd()<.5?want:floor(s.rnd()*3));this.w=.42
    },
-   paint(t){
+   finale:k.grillMemory?(instant?.6:1.65):0,
+   paint(t,dt,end){
+    if(end&&k.grillMemory)return k.grillMemory(t,true)
     const hot=flare.state==='hot',warn=flare.state==='warn',n=cooking()
     look.sky(t);look.garland(t);look.crowd(t,150,s.joy,0,600,.72)
     // The table, two people, and a bowl each.
@@ -2281,13 +2371,19 @@ const simmerGame=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
      if(goldPile===j){glow(X,PY-4,58,'#ffd23f');star(X-30,PY-22,7,sun)}
      else if(!j&&!served&&!n&&s.live&&(instant||sin(t*7)>-.2))glow(X,PY-2,54,'#fff3b0')
      oval(X,PY+15,45,11,'#6c1e4044');if(!k.part('plate')?.(X,PY+9,96,34,false)){oval(X,PY+10,43,13,base);oval(X,PY+9,39,10.5,milk);oval(X,PY+8,30,7,'#f1dfc6')}
-     const d=kinds[j].draw;d(X-11,PY-1,27);d(X+11,PY,27);d(X,PY-9,33,0,t)
+     const d=kinds[j].draw
+     if(k.p.edition===2&&kinds.every(q=>q.own)){
+      if(j===0)d(X,PY-5,36,0,t)
+      if(j>=1){d(X-13,PY-2,32,0,t);d(X+13,PY-2,32,0,t)}
+      if(j===2)d(X,PY-13,32,0,t)
+     }else{d(X-11,PY-1,27);d(X+11,PY,27);d(X,PY-9,33,0,t)}
      dot(X+34,PY-18,9.5,base);fitInk(j+1,X+34,PY-17,12,13,milk)
      for(let q=0;q<=j;q++){const x=X+(q-j/2)*14;dot(x,PY+31,4.6,base);dot(x,PY+31,3.1,sun)}
     })
     // Somebody across the table has their eye on one of them.
     rect(480,84,62,54,base,15);rect(484,88,54,46,milk,12);poly(base,512,134,528,134,530,150);poly(milk,515,132,525,132,528,144)
     kinds[want].draw(511,111+(instant?0:1.5*sin(t*4)),33,0,t)
+    if(k.p.edition===2)for(let j=0;j<=want;j++)dot(511+(j-want/2)*10,130,3,base)
     for(const f of toss){const u=smooth(f.t/.5),bx=300+(f.to?212:-212);f.draw(mix(f.x,bx,u),mix(f.y,252,u)-64*sin(PI*u),34*(1-.25*u),u*5)}
     look.front(t,true)
    }
@@ -3434,14 +3530,79 @@ arcadeBook.tend=k=>({id:'tend',waves:[20,21,22],goals:[800,2000,3600],
 
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
-arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
- names:k.road?.beats||k.tr(['Open road','Big hills','Full send'],['上路了','大坡来了','油门到底']),
- tip:k.tr('Hold to drive. Let go in the air to land flat. Jumps and flips pay!','按住踩油门，空中松手才能平稳落地。飞跃和翻转有加分！'),
- goal:k.tr('Hold to accelerate and lean back, let go to coast and lean forward. Fly off the hills for air time, land on your wheels, and pick up '+k.name+' on the way. On a keyboard, press the right arrow for gas and the left arrow to ease off.','按住加速并后仰，松开滑行并前倾。从坡上飞起来有滞空分，用轮子落地，沿路捡'+k.name+'。用键盘时，右键加油，左键松开。'),
+// A ride has a destination and two moving riders. Keep the familiar slope
+// controls but reserve the pickup lane for game markers, not the bicycles.
+function cyclingRoute(k){
+ if(k.p.edition!==2||k.p.chosenPlay)return null
+ const route=k.p.journey,words=String(k.memory||''),target=String(route?.destination||'')
+ const bike=route?.travel==='bike'||!route&&/\b(?:cycled|pedal(?:ed|led|ing|ling)|(?:rode|riding|on) (?:our|my|your|a|the|two) (?:mountain )?(?:bi)?cycles?|(?:rode|riding|on) (?:our|my|your|a|the|two) bikes?)\b|骑.{0,6}(?:单车|自行车)|騎.{0,6}(?:單車|自行車)/iu.test(words)
+ if(!bike||route?.pursuer)return null
+ const lighthouse=/\blight\s?house\b|灯塔|燈塔|\bphare\b/iu.test(target+' '+words)
+ const scarf=/(?:scarf|écharpe|围巾|圍巾).{0,28}(?:handlebars?|guidon|车把|車把)|(?:handlebars?|guidon|车把|車把).{0,28}(?:scarf|écharpe|围巾|圍巾)/iu.test(words)
+ const hue={red:'#ec4c50',pink:'#ff92b7',blue:'#468bea',green:'#55b489',purple:'#ac85ed',yellow:'#ffcd53',orange:'#ed8837',white:'#fff7dd',black:'#40344d',brown:'#9c5d50'}
+ const color=item=>hue[item===k.item?k.color:k.bits?.find(b=>b.item===item)?.color]
+ const frames=[color('bike')||'#5ab1be',color('bike')==='#ec4c50'?'#5ab1be':'#ec6854']
+ const ribbon=color('scarf')||hue[words.match(/\b(red|blue|green|pink|purple|yellow|orange|white|brown|black) scarf\b/i)?.[1]?.toLowerCase()]||'#fa5654'
+ const {base,milk,sun}=playInk
+ function coast(t,wave,x){
+  if(!lighthouse)return
+  rect(0,126,600,234,grad(126,310,'#83c5c7','#275880'))
+  for(let j=0;j<48;j++){
+   const y=132+j*47%74,xx=((j*151-x*.036+(instant?0:6*t))%646+646)%646-32
+   rect(xx,y,8+j*13%23,2,j%3?'#d1fff453':'#317da457')
+  }
+  c.save();c.translate(513-20*wave-16*sin(x/3200),144);c.scale(.68+.14*wave,.68+.14*wave)
+  poly('#3f4a6c',-100,24,-75,8,-46,3,-19,-7,11,-6,36,3,52,2,93,24)
+  poly('#6b8e83',-75,8,-22,-9,14,-8,44,4,12,2,-13,3)
+  for(let j=0;j<8;j++)rect(-72+j*19,12+(j%3)*4,12,4,'#576581')
+  poly(base,-17,-5,-10,-53,10,-53,17,-5)
+  poly(milk,-13,-8,-7,-51,7,-51,13,-8)
+  for(const j of [0,1]){const w=9+j*2,y=-47+j*21;poly('#cc5862',-w,y,w,y,w+1,y+10,-w-1,y+10)}
+  rect(-3,-19,7,13,base);rect(-14,-56,28,5,base);rect(-10,-70,20,14,base);rect(-7,-68,14,10,sun)
+  poly(base,-15,-70,0,-81,15,-70);poly('#fa7466',-10,-72,0,-78,10,-72)
+  const dx=instant?-1:cos(t*1.4)
+  poly('#fff7a42b',0,-65,dx*176,-91,dx*176,-55,0,-60)
+  glow(0,-63,22,'#fff296');rect(-4,-66,8,7,milk)
+  c.restore()
+ }
+ function rider(cx,cy,lean,phase,rear,happy){
+  c.save();c.translate(cx,cy);c.rotate(-lean)
+  const tire=15,body=frames[+rear],offset=instant?0:phase/32
+  for(const h of [-23,23]){
+   dot(h,-tire,tire+1,base);dot(h,-tire,tire-2,'#fff2c8');dot(h,-tire,tire-4,'#5a5971')
+   for(let j=0;j<6;j++){const a=j*PI/3+offset*2;line(h,-tire,h+11*cos(a),-tire+11*sin(a),'#d2f5ee',1.4)}
+   dot(h,-tire,3,base)
+  }
+  const paths=[[-23,-15,-9,-34],[-23,-15,0,-15],[-9,-34,0,-15],[-9,-34,15,-34],[0,-15,15,-34],[15,-34,23,-15]]
+  for(const width of [6,3])for(const piece of paths)line(...piece,width===6?base:body,width)
+  line(15,-34,14,-43,base,4);line(9,-43,19,-43,base,4)
+  dot(0,-15,7,base);dot(0,-15,4,sun);rect(18,-37,7,5,milk,1)
+  const a=offset+(rear?PI/3:0)
+  castSprites.fly(-3,-17,.79,'cycle',1,rear,null,null,{pedalX:7*cos(a),pedalY:7*sin(a),happy})
+  if(scarf&&rear){
+   const ty=j=>-41+4*j+2*sin(offset+j)
+   for(let j=0;j<5;j++){
+    const xx=18-j*4
+    line(xx,ty(j),xx-4,ty(j+1),base,8);line(xx,ty(j),xx-4,ty(j+1),j===3?milk:ribbon,5)
+   }
+   dot(18,-42,6,base);dot(18,-42,4,ribbon)
+  }
+  c.restore()
+ }
+ function marker(x,y,z){
+  star(x,y,z*.42,base);star(x,y,z*.34,sun);star(x-1,y-1,z*.18,milk)
+ }
+ return {coast,rider,marker,lighthouse,scarf}
+}
+arcadeBook.drive=k=>({id:k.cycle?'cycling':'drive',ownSet:!!k.cycle,showHeader:!!k.cycle,artScope:k.cycle?'stage':'all',waves:[19,20,21],goals:[1200,2800,4800],
+ names:k.cycle?k.road?.beats||k.tr(['Pedal together','Over the hills','Last bend'],['一起出发','翻过小山','最后一个弯']):k.road?.beats||k.tr(['Open road','Big hills','Full send'],['上路了','大坡来了','油门到底']),
+ tip:k.cycle?k.tr('Hold to pedal. Release in the air to land on both wheels.','按住踩踏板，腾空时松手，双轮落地。'):k.tr('Hold to drive. Let go in the air to land flat. Jumps and flips pay!','按住踩油门，空中松手才能平稳落地。飞跃和翻转有加分！'),
+ goal:k.cycle?k.tr('Pedal over the hills together. Hold to speed up and lean back. Release to level out. Collect stars and land on both wheels. On a keyboard, press Right to pedal or Left to coast.',
+  '一起骑过山坡。按住加速后仰，松开调整车身，收集星星，双轮落地。键盘按右键踩踏，左键滑行。'):k.tr('Hold to accelerate and lean back, let go to coast and lean forward. Fly off the hills for air time, land on your wheels, and pick up '+k.name+' on the way. On a keyboard, press the right arrow for gas and the left arrow to ease off.','按住加速并后仰，松开滑行并前倾。从坡上飞起来有滞空分，用轮子落地，沿路捡'+k.name+'。用键盘时，右键加油，左键松开。'),
  make(s){
-  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),seed=k.arrangement%50,picks=[k.prop,...playPics(k)];let picked=0,x=0,y=0,vx=70,vy=0,a=0,va=0,air3=0,gas=false,spin=0,items=[],nextItem=260,hurt=0,puffs=[],best=0
+  const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),seed=k.arrangement%50,picks=k.cycle?[k.cycle.marker]:[k.prop,...playPics(k)];let camera=0,picked=0,x=0,y=0,vx=70,vy=0,a=0,va=0,air3=0,gas=false,spin=0,items=[],nextItem=260,hurt=0,puffs=[],best=0
   const hill=q=>{const amp=.62+.3*min(2,q/2600);return 66*sin(q*.0062+seed)*amp+30*sin(q*.0137+1.7*seed)*amp+9*sin(q*.031)},slope=q=>(hill(q+4)-hill(q-4))/8
-  return {tap(){gas=true},up(){gas=false},cancel(){gas=false},key(q){if(q==='ArrowRight'||q==='ArrowUp'||q===' ')gas=!gas||q!==' ';else if(q==='ArrowLeft'||q==='ArrowDown')gas=false;else return false;return true},wave(){},
+  return {status(){return {cycling:!!k.cycle,lighthouse:!!k.cycle?.lighthouse,scarf:!!k.cycle?.scarf,pedaling:gas,x,air:air3}},tap(){gas=true},up(){gas=false},cancel(){gas=false},key(q){if(q==='ArrowRight'||q==='ArrowUp'||q===' ')gas=!gas||q!==' ';else if(q==='ArrowLeft'||q==='ArrowDown')gas=false;else return false;return true},wave(){},
    step(dt){
     if(!dt)return
     const h=dt/2;hurt=max(0,hurt-dt)
@@ -3454,6 +3615,13 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
        else{hurt=1;s.slip(230,190,s.tr('Oof!','翻车了！'));vx=60;a=Math.atan(slope(x))}
        for(let n=0;n<6;n++)puffs.push({x:x+(n-3)*9,y,t:0});air3=0;vy=slope(x)*vx;va=0;spin=0}}
     }
+    if(k.cycle){
+     // Frame both riders at crests and dips. Cushion the motion and keep a
+     // margin for the wheels even when a long jump separates them.
+     const trailing=hill(x-83),low=min(y,trailing),high=max(y,trailing)
+     const desired=(y+trailing)*.5-6
+     camera=min(low+59,max(high-147,instant?desired:mix(camera,desired,min(1,dt*7))))
+    }
     if(x>nextItem){for(let j=0;j<4;j++){const h=30+(s.rnd()<.4?56:0),big=j===3&&s.rnd()<.3;items.push({x:nextItem+520+j*46,h,big,pic:big?0:picked++%picks.length})}nextItem+=330+s.rnd()*150}
     for(const o of items){const dx=o.x-x,dy=hill(o.x)+o.h-(y+26);if(!o.got&&abs(dx)<38&&abs(dy)<40){o.got=true;s.add(o.big?30:9,170+dx,Y(hill(o.x)+o.h)-12,o.big?s.tr('Golden','金色的'):'')}}
     items=items.filter(o=>!o.got&&o.x>x-260);if(x>best+400){best=x;s.score+=5}
@@ -3461,25 +3629,32 @@ arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
    },
    bot(){const flat=a-Math.atan(slope(x+vx*.25));gas=air3>0?flat<-.05:true},
    paint(t){
-    k.road?.panorama?.(x/118,s.wave);if(k.road)rect(0,126,600,234,grad(126,300,'#6a5a9a','#8a5a7a'));look.sky(t);look.garland(t)
+    k.road?.panorama?.(x/118,s.wave);if(k.road)rect(0,126,600,234,grad(126,300,'#6a5a9a','#8a5a7a'));look.sky(t);if(!k.cycle?.lighthouse)look.garland(t)
     for(const [f,h0,col] of [[.12,205,'#5b4a86aa'],[.28,236,'#4a3b70cc']]){c.beginPath();c.moveTo(0,360);for(let q=0;q<=600;q+=20)c.lineTo(q,h0-28*sin((q+x*f)*.011+seed)-13*sin((q+x*f)*.027));c.lineTo(600,360);c.closePath();c.fillStyle=col;c.fill()}
-    for(let j=0;j<22;j++){const q=((j*61-x*.2)%1342+1342)%1342-60;if(q>620)continue;const h0=18+(j*37)%34,b=262-13*sin((q+x*.2)*.011);rect(q,b-h0,30,h0+60,'#352a5e');for(let n=0;n<6;n++)if((j+n*3)%4)rect(q+5+(n%3)*8,b-h0+6+floor(n/3)*10,4,5,'#ffcf7dcc')}
-    for(let j=0;j<7;j++){const q=((j*131-x*.5)%917+917)%917-120;if(q<650){const y2=250-18*sin((q+x*.5)*.01);j%3?setPieces.bush(q,y2+12,.8,j%3):setPieces.lamp(q,y2+18,.7)}}
+    k.cycle?.coast(t,s.wave,x)
+    if(!k.cycle?.lighthouse)for(let j=0;j<22;j++){const q=((j*61-x*.2)%1342+1342)%1342-60;if(q>620)continue;const h0=18+(j*37)%34,b=262-13*sin((q+x*.2)*.011);rect(q,b-h0,30,h0+60,'#352a5e');for(let n=0;n<6;n++)if((j+n*3)%4)rect(q+5+(n%3)*8,b-h0+6+floor(n/3)*10,4,5,'#ffcf7dcc')}
+    if(!k.cycle?.lighthouse)for(let j=0;j<7;j++){const q=((j*131-x*.5)%917+917)%917-120;if(q<650){const y2=250-18*sin((q+x*.5)*.01);j%3?setPieces.bush(q,y2+12,.8,j%3):setPieces.lamp(q,y2+18,.7)}}
     const path=()=>{c.beginPath();c.moveTo(-5,365);for(let q=-5;q<=605;q+=6)c.lineTo(q,Y(hill(x+q-170)));c.lineTo(605,365);c.closePath()}
     path();c.fillStyle=['#8a5a5e','#6d6a90','#7a5a80'][seed%3];c.fill();c.save();path();c.clip();for(let j=0;j<40;j++){const w=floor((x-190)/27)+j,q=w*27-x+170,y2=Y(hill(w*27))+22+((w*47)%60+60)%60;rect(q,y2,12+w%3*4,4,'#00000022',2)}c.restore()
     for(const [w,col,o] of [[13,base,0],[8,{nature:'#7fc98a',water:'#f3d9a0',inside:'#e4a878'}[look.kind]||'#c9b2c9',0],[2.4,'#ffffff77',-3]]){c.beginPath();for(let q=-5;q<=605;q+=6){const y2=Y(hill(x+q-170))+o;q<0?c.moveTo(q,y2):c.lineTo(q,y2)}c.lineWidth=w;c.strokeStyle=col;c.stroke()}
-    for(let j=0;j<16;j++){const w=floor((x-200)/52)+j,q=w*52-x+170,y2=Y(hill(w*52));const z=((w*7+seed)%9+9)%9;if(z<2)folk(q,y2-2,.76,w+99,t,s.joy);else if(z===3)setPieces.pot(q,y2,.6,w);else if(z<6)setPieces.grass(q,y2+2,.7,((w%20)+20)%20)}
+    for(let j=0;j<16;j++){const w=floor((x-200)/52)+j,q=w*52-x+170,y2=Y(hill(w*52));const z=((w*7+seed)%9+9)%9;if(z<2&&!k.cycle)folk(q,y2-2,.76,w+99,t,s.joy);else if(z===3&&!k.cycle)setPieces.pot(q,y2,.6,w);else if(z<6)setPieces.grass(q,y2+2,.7,((w%20)+20)%20)}
     for(const o of items){const q=o.x-x+170,y2=Y(hill(o.x)+o.h);if(q>-30&&q<630){glow(q,y2,o.big?34:20,'#ffe07a');picks[o.pic](q,y2+(instant?0:2*sin(t*4+q*.05)),o.big?40:31)}}
     for(const p of puffs)dot(p.x-x+170,Y(p.y)-12*p.t*2,(4+9*p.t)*(1-p.t),'#fff3dc99')
+    if(k.cycle){
+     const delay=83,back=x-delay
+     k.cycle.rider(170-delay,Y(hill(back)),Math.atan(slope(back)),back,true,s.joy>.45)
+     k.cycle.rider(170,Y(y),a,x,false,s.joy>.45)
+    }else{
     c.save();c.translate(170,Y(y)-13);c.rotate(-a);if(hurt&&!instant)c.translate(3*sin(t*50),0)
     for(const d of [-1,1])pilot(d*17-4,-10,.8,air3>.2||s.joy>.5?'cheer':'idle',1,d<0)
     rect(-42,-20,84,24,base,9);rect(-39,-17,78,18,'#e8505f',7);rect(-39,-17,78,5,'#ff9aa0',4);rect(24,-13,13,8,sun,3);rect(-46,-6,92,9,base,4);rect(-43,-4,86,5,'#a93348',2);k.prop(-32,-32+(instant?0:abs(sin(x*.05))*3),25)
     for(const d of [-1,1]){dot(d*25,4,13,base);dot(d*25,4,8.5,'#fbe3c4');for(let j=0;j<3;j++)line(d*25,4,d*25+8*cos(x*.09+j*2.1),4+8*sin(x*.09+j*2.1),'#a5785c',2)}c.restore()
+    }
     if(air3>.4){const m=air3.toFixed(1)+' s';fitInk(m,170,Y(y)-92,80,20,sun)}
     // One pedal, always under the thumb.
-    rect(520,300,66,50,base,13);rect(524,(gas?308:304),58,40,gas?'#3fa35f':'#7fd08d',10);fitInk(s.tr('Gas','油门'),553,gas?329:325,48,17,milk)
+    rect(520,300,66,50,base,13);rect(524,(gas?308:304),58,40,gas?'#3fa35f':'#7fd08d',10);fitInk(k.cycle?s.tr('Pedal','踩踏'):s.tr('Gas','油门'),553,gas?329:325,48,17,milk)
    }}
-  function Y(v){return 268-v+min(0,(y-60)*.0)}
+  function Y(v){return 268-v+(camera)}
  }})
 
 // -------------------------------------------------------------------- ski
@@ -3534,6 +3709,7 @@ arcadeBook.ski=k=>({id:'ski',waves:[17,18,20],goals:[1800,3800,6200],hover:true,
 // --------------------------------------------------------------- sequence
 // A memory with several steps plays as several short games, back to back.
 function arcadeStory(api,steps,auto){
+ const actions=steps.map(({k})=>fullInk(k.action,22,11,4))
  let at=-1,run=null,card=0,total=0,stars=[],done=false
  const {base,milk,sun,plum}=playInk
  // A demonstration cycles through every action. Real players still have
@@ -3561,7 +3737,8 @@ function arcadeStory(api,steps,auto){
     card-=min(dt,.05);run.draw(t,0);const {k}=steps[at]
     rect(0,0,600,360,'#241536b8');rect(88,96,424,168,base,22);rect(93,101,414,158,'#fff3dc',18);rect(93,101,414,38,'#ffe1a8',18)
     steps.forEach((_,j)=>{const x=300+(j-(steps.length-1)/2)*34;dot(x,120,14,base);dot(x,120,11,j<at?'#43cfc7':j===at?sun:'#e5c6b4');fitInk(j+1,x,121,18,16,base)})
-    glow(158,200,62,'#ffd064');k.prop(158,200,78,instant?0:.08*sin(t*4));const m=wrapInk(k.action,k.zh?11:22);m.slice(0,3).forEach((l,j)=>fitInk(l,356,200+(j-(min(3,m.length)-1)/2)*27,270,23,base))
+    glow(158,200,62,'#ffd064');k.prop(158,200,78,instant?0:.08*sin(t*4));const m=actions[at]
+    m.forEach((l,j)=>fitInk(l,356,200+(j-(m.length-1)/2)*26,270,23,base))
     return
    }
    run.draw(t,dt);if(run.finished()&&!done)next()
@@ -3582,6 +3759,9 @@ function remaster(card,kit){
  const pair=same?[tr('You','你'),tr('Me','我')]:[to,from]
  const k={...kit,item:p.item,color:p.color,zh,tr,friend:pair[1],friendOf:pair,who:kit.petName||tr(kit.thief==='cat'?'the cat':kit.thief==='dog'?'the dog':'the hand',kit.thief==='cat'?'小猫':kit.thief==='dog'?'小狗':'小手')}
  k.helperAlt=p.recovery?.helper==='sender';k.waiting=k.helperAlt?to:from
+ // A joint correction also applies to the lane game when quoted evidence
+ // is too weak to stage a detailed rescue. Keep one player hitbox.
+ k.jointRescue=p.chosenHelper==='together'
  k.staged=!!kit.stage
  // Trips and quiet nights already speak in the sender's words.
  k.tale=['sequence','journey','vigil','drive'].includes(mode)&&(mode!=='drive'||k.road?.beats)?null:taleOf(kit.memory)
@@ -3590,8 +3770,11 @@ function remaster(card,kit){
   if(!['vigil','recover','mishap','sequence','share'].includes(mode))spec=petCircuit(k,k.memory)
   if(mode==='share')spec=passThePlate(k)
   if(mode==='recover')spec=memoryRescue(k)
+  if(!spec&&mode==='find')spec=memorySearch(k)
+  if(!spec&&(['echo','beat','rhythm'].includes(mode)||p.id===190&&p.mode==='catalog'))spec=knockBack(k)
   if(!spec&&mode==='rally')spec=sportRally(k)
   if(!spec&&['journey','drive','dash','maze','balance','beat'].includes(mode))spec=transitRide(k)
+  if(!spec&&mode==='drive'&&(k.cycle=cyclingRoute(k)))spec=arcadeBook.drive(k)
   if(spec){k.tale=null;k.cast=null}
  }
  if(!spec)groundPlayArt(k)
@@ -3615,13 +3798,30 @@ function remaster(card,kit){
   return {...card,stageArt:kit.stage||null,chapterTips:parts.map(q=>q.spec.tip),tip:p.sequence.objective,goal:parts.map((q,j)=>(j+1)+'. '+q.k.action+' · '+q.spec.tip).join(' '),timed:true,directed:true,preview:demo((api,auto)=>arcadeStory(api,parts,auto)),build:api=>arcadeStory(api,parts,false)}
  }
  if(!spec&&(!Object.hasOwn(arcadeBook,mode)||mode==='share'&&(['noodles_','popcorn','icecream','noodles'].includes(p.item)||p.edition===2&&p.item==='fries')||mode==='journey'&&!k.road||mode==='kitchen'&&!k.food||mode==='vigil'&&!k.night))return card
- if(!spec)spec=arcadeBook[mode](k)
+ if(!spec){
+  spec=arcadeBook[mode](k)
+  if(p.edition===2){
+   // First star should require purposeful input. Two and three stars
+   // reward consistency even when we bring the first goal closer.
+   const bands={
+    catch:[2850,5100,7500],claw:[350,950,1600],find:[165,520,1250],
+    stack:[90,375,890],beat:[145,570,1120],row:[130,420,970],
+    recover:[120,550,1060],aim:[310,800,1420],guard:[1200,4500,8600],
+    drive:[1450,3900,7800],ski:[2100,6200,11200],simmer:[1000,4500,9600],
+    maze:[800,4200,8100],snap:[500,1400,2250],pour:[365,900,1580],
+    match:[175,425,770],mishap:[650,1450,3050],
+    journey:p.journey?.pursuer?[7900,9700,13000]:[5000,9100,13000]
+   }
+   if(bands[mode])spec={...spec,goals:bands[mode]}
+  }
+ }
  if(!spec.ownSet&&!zh&&!/^(?:the|a|an|my|our|your|his|her|their|some)\b/i.test(name)&&!/^\S+['’]s\s/u.test(name)){
   // "Catch the crooked note", but "under the Eiffel Tower": a word keeps its
   // capital only when the sender wrote it that way in the middle of a sentence.
   const said=String(kit.memory||''),named=w=>{for(let at=said.indexOf(w);at>=0;at=said.indexOf(w,at+1)){const lead=said.slice(0,at).trimEnd();if(lead&&!/[.!?…:"“‘(\n]$/u.test(lead)&&!/[\p{L}\p{N}]/u.test(said[at-1]||'')&&!/[\p{L}\p{N}]/u.test(said[at+w.length]||''))return true}return false}
   const own='the '+name.split(' ').map(w=>/^\p{Lu}\p{Ll}/u.test(w)&&!named(w)&&![d.to,d.from].some(n=>n&&String(n).trim().toLowerCase()===w.toLowerCase())?w[0].toLowerCase()+w.slice(1):w).join(' ');spec={...spec,tip:spec.tip.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The '),goal:spec.goal.replaceAll(name,own).replace(/(^|[.!?] )the /g,'$1The ')}}
- return {...card,artScope:spec.artScope||(spec.ownSet?'main':'all'),cameo:spec.cameo||card.cameo,stageArt:kit.stage||null,tale:k.tale,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
+ const helper=mode==='recover'?spec.facts?.helper||(k.jointRescue?'together':k.helperAlt?'sender':'recipient'):null
+ return {...card,helper,specialist:spec.ownSet?spec.id:'',artScope:spec.artScope||(spec.ownSet?'main':'all'),cameo:spec.cameo||card.cameo,stageArt:kit.stage||null,tale:k.tale,tip:spec.tip,goal:spec.goal,timed:true,directed:true,preview:demo((api,auto)=>arcadeRun(api,k,spec,auto)),build:api=>arcadeRun(api,k,spec)}
  function demo(make){
   return ()=>{
    let run,age=0

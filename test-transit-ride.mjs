@@ -1,4 +1,7 @@
 // Offline. Run node test-transit-ride.mjs from the project root.
+import "./test-transit-route.mjs"
+import "./test-transit-service.mjs"
+import "./test-transit-counts.mjs"
 import assert from 'node:assert/strict'
 import {arcadeGames} from './scene-play.mjs'
 import {transitRide,transitRideFacts as read} from './transit-ride.mjs'
@@ -62,7 +65,15 @@ function play(memory,action,{still=false,pace='steady',fps=30,retries=0,paint=fa
    if(action==='random'&&frames%Math.max(1,Math.round(.18*fps))===0){
     if(rng()<.5)game.tap(rng()*600,rng()*360);else game.up(300,200)
    }
-   if(['tap','key','slow'].includes(action)){
+   if(state.map&&['tap','key','slow'].includes(action)){
+    if(frames%Math.max(1,Math.round((action==='slow'?1.1:.52)*fps))===0){
+     const p=state.door?{x:300,y:121,key:'Enter'}:state.point
+     if(p){
+      if(action==='key')game.key(p.key)
+      else {game.tap(p.x,p.y);game.up(p.x,p.y)}
+     }
+    }
+   }else if(['tap','key','slow'].includes(action)){
     const near=x+velocity*.08,dir=near<target
     const delay=action==='slow'?.31:.13
     if(frames%Math.max(1,Math.round(delay*fps))===0&&dir!==hold){
@@ -136,6 +147,7 @@ for(const memory of examples){
  for(const action of ['tap','key','bot','idle','held','spam'])play(memory,action)
 }
 for(const memory of [examples[0],examples[3],examples[4]])play(memory,'tap',{paint:true})
+for(const action of ['tap','key','bot','idle','held','spam'])play('We missed our stop on the train and got off together at Camden.',action)
 for(let j=0;j<20;j++){
  const options={fps:j%2?60:30,pace:['brisk','steady','relaxed'][j%3],still:j%5===0,retries:j%4}
  for(const action of ['tap','key','bot','held'])play(examples[j%examples.length],action,options)

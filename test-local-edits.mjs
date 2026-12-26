@@ -32,7 +32,7 @@ const base={edition:2,id:17,mode:'catch',play:null,count:3,color:'red',actor:'no
  title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',
  illustration:{light:'natural',sky:'clear',details:[],icon:null,pose:'auto'},
  challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
-async function open(plan,words='I drew the lantern.',{reply,painted=false}={}){
+async function open(plan,words='I drew the lantern.',{reply,painted=false,pending=null}={}){
  const requests=[],log=[],images=[]
  const doc={createElement:node,getElementById:()=>node(),addEventListener:noop,dispatchEvent:e=>log.push(e.detail)}
  const app=buildPlayer(doc,noop,class {})
@@ -47,7 +47,8 @@ async function open(plan,words='I drew the lantern.',{reply,painted=false}={}){
  }
  const studio=buildEditor(doc,send,{getItem:()=>null})
  studio.mount({input,anchor,show:app.show,existing:structuredClone(plan),current:()=>true,artScope:app.sceneArt,peek:p=>images.push(structuredClone(p)),
-  cast:painted?{get:()=>app.m.cast,set:()=>assert.fail('edit overwrote artwork')}:null})
+  work:pending?{jobs:{stageJobs:new Map(),castJobs:new Map([[words,pending]]),designJobs:new Map()}}:{},
+  cast:painted||pending?{get:()=>app.m.cast,set:()=>assert.fail('edit overwrote artwork')}:null})
  await new Promise(done=>setImmediate(done))
  const draft=anchor.panel.querySelector('.scene-draft')
  const get=(tag,text)=>[...draft.items()].find(el=>el.tag===tag&&el.textContent===text)
@@ -125,3 +126,225 @@ for(const width of [144,209,288]){
  assert.deepEqual(p.requests,[])
 }
 console.log('Drawing passed for fast strokes, coalesced touch, second fingers, cancellation, undo, save and delayed redraw.')
+
+// The visible selection must match the rendered actor, even if the quoted
+// reply corrected a bad design. Only a deliberate edit opts into an override.
+{
+ const {validStory,storySchema}=await import('./scene-design.mjs')
+ const links=new Function(read('flight-links.js')+'\nreturn FlightLinks')()
+ const words='I dropped my key on the platform. You picked it up for me.'
+ const recovery={event:'I dropped my key on the platform',reply:'You picked it up for me',cause:'drop',helper:'sender'}
+ const rescue={...base,mode:'recover',name:'Key',item:'key',recovery}
+ const role='Who came to the rescue?'
+ const selected=f=>f.label(role).children.find(el=>el.selected)?.value
+ const original=await open(rescue,words)
+ assert.equal(original.game().specialist,'memoryRescue')
+ assert.equal(selected(original),'recipient')
+ assert.match(original.game().goal,/Play as Mia/)
+ assert(!original.label('Pace'),'an untimed rescue has no pace control')
+ assert.deepEqual(original.save(),rescue)
+ assert(!Object.hasOwn(storySchema(true,true).properties,'chosenHelper'))
+ for(const actor of ['sender','recipient','together']){
+  const form=await open(rescue,words)
+  form.change(role,'together')
+  form.change(role,actor)
+  assert.equal(form.game().helper,actor)
+  assert.match(form.game().goal,actor==='sender'?/Play as Leo/:actor==='recipient'?/Play as Mia/:/Help each other/)
+  const approved=form.save()
+  assert.equal(approved.chosenHelper,actor)
+  assert.equal(approved.recovery.helper,actor)
+  assert(validStory(approved,approved.id))
+  assert.deepEqual(form.requests,[])
+  const stop={id:approved.id,plan:approved,body:words,place:''}
+  const gift={to:'Mia',from:'Leo',place:1,pet:0,suit:0,tone:0,item:0,joke:'',note:'For you.',stops:[stop,stop,stop]}
+  const saved=(await links.decode(await links.encode(gift))).stops[0]
+  const reopened=await open(saved.plan,saved.body)
+  assert.equal(selected(reopened),actor)
+  assert.equal(reopened.game().helper,actor)
+  assert.equal(reopened.game().specialist,'memoryRescue')
+  assert.deepEqual(reopened.save(),approved)
+ }
+ for(const bad of [{...rescue,chosenHelper:'recipient'},{...rescue,chosenHelper:'other'},{...rescue,edition:1,chosenHelper:'sender'},{...base,chosenHelper:'sender'}]){
+  assert(!validStory(bad,bad.id))
+  assert(!original.app.show(bad))
+ }
+ const fallback=await open({...rescue,recovery:{...recovery,helper:'together'}},'I misplaced my keys.')
+ assert(fallback.label('Pace'))
+ assert.equal(fallback.game().specialist,'')
+ assert.equal(selected(fallback),'recipient','an old joint label keeps the original solo lane game')
+ assert.equal(fallback.current().chosenHelper,undefined)
+ fallback.change(role,'together')
+ assert.match(fallback.game().goal,/hop together/i)
+ assert.equal(fallback.save().chosenHelper,'together')
+ assert.deepEqual(fallback.requests,[])
+ console.log('Rescue role choices passed the editor, link, reopening and fallback checks.')
+}
+
+{
+ const key='Way to play'
+ const labels=form=>form.label(key).children
+ const active=form=>labels(form).find(x=>x.selected)
+ const ordinary=await open(base)
+ assert.equal(labels(ordinary).length,31)
+ assert.equal(active(ordinary).value,'catch')
+ const sports={tennis:'tennis',tableTennis:'table tennis',badminton:'badminton',pickleball:'pickleball',squash:'squash'}
+ const scenarios=[
+  ['petCircuit','catch','Our dog stole a cookie. We chased him around the yellow chair twice.'],
+  ['transitRide','drive','We took the night train and got off together in Tokyo.'],
+  ...Object.keys(sports).map(kind=>[kind,'rally','We played '+sports[kind]+' and practised returns.'])
+ ]
+ for(const [special,regular,words] of scenarios){
+  const plan=regular==='catch'?{...base,item:'cookie',name:'Cookie'}:{...base,mode:'catalog',play:regular}
+  const form=await open(plan,words)
+  assert.equal(form.game().specialist,special,words)
+  assert.equal(labels(form).length,32)
+  assert.equal(active(form).value,'remembered')
+  assert(labels(form).every(q=>q.textContent.length<=21))
+  form.change(key,regular)
+  assert.equal(form.game().specialist,'',special+' must allow its underlying non-special game in one change')
+  assert.equal(form.current().chosenPlay,regular)
+  form.change('Pace','brisk')
+  form.change(key,'remembered')
+  assert.equal(form.game().specialist,special)
+  assert.equal(form.current().challenge.pace,'brisk')
+  assert(!Object.hasOwn(form.current(),'chosenPlay'))
+  form.change(key,'aim')
+  const saved=form.save()
+  assert.equal(saved.chosenPlay,'aim')
+  const reopened=await open(saved,words)
+  assert.equal(active(reopened).value,'aim')
+  assert.equal(reopened.game().specialist,'')
+  reopened.change(key,'remembered')
+  assert.equal(reopened.game().specialist,special)
+  assert.equal(reopened.current().challenge.pace,'brisk')
+  assert(!Object.hasOwn(reopened.save(),'chosenPlay'))
+  assert.deepEqual([...form.requests,...reopened.requests],[])
+ }
+ console.log('Specialist game, plain alternative and restoration after reopening passed for all seven variants.')
+}
+
+{
+ const {validStory,storySchema}=await import('./scene-design.mjs')
+ assert(!Object.hasOwn(storySchema(true,true).properties,'chosenArt'))
+ assert(!validStory({...base,chosenArt:'other'},base.id))
+ const old={...base};delete old.edition
+ assert(!validStory({...old,chosenArt:'local'},base.id))
+ const visible=(f,k)=>!f.get('label',k)?.hidden
+ const editor=await open(base,undefined,{painted:true})
+ const initial=structuredClone(editor.app.m.cast)
+ assert.equal(editor.game().kit.paintedMain,true)
+ assert(visible(editor,'Main picture'))
+ editor.change('Object color','blue')
+ assert.equal(editor.game().kit.paintedMain,false)
+ assert.equal(editor.current().chosenArt,'local')
+ assert.equal(editor.label('Main picture').value,'local')
+ editor.change('Main picture','painted')
+ assert.equal(editor.game().kit.paintedMain,true)
+ assert(!Object.hasOwn(editor.current(),'chosenArt'))
+ editor.change('Object picture','ticket')
+ assert.equal(editor.game().kit.paintedMain,false)
+ assert.equal(editor.save().chosenArt,'local')
+ assert.deepEqual(editor.app.m.cast,initial)
+ assert.deepEqual(editor.requests,[])
+ const links=new Function(read('flight-links.js')+'\nreturn FlightLinks')()
+ const stop={id:base.id,plan:editor.current(),body:editor.app.m.body,place:''}
+ const gift={to:'Mia',from:'Leo',place:1,pet:0,suit:0,tone:0,item:0,joke:'',note:'For you.',stops:[stop,stop,stop]}
+ const saved=(await links.decode(await links.encode(gift))).stops[0]
+ assert.equal(saved.plan.chosenArt,'local')
+ const reopened=await open(saved.plan,saved.body,{painted:true})
+ assert.equal(reopened.game().kit.paintedMain,false)
+ reopened.change('Main picture','painted')
+ assert.equal(reopened.game().kit.paintedMain,true)
+ const recovery={event:'I dropped my key',reply:'You picked it up',cause:'drop',helper:'sender'}
+ const rescue=await open({...base,mode:'recover',item:'key',name:'Key',recovery},'I dropped my key. You picked it up.',{painted:true})
+ rescue.change('Object picture','ticket')
+ assert.equal(rescue.save().item,'key','an unrelated picture must not replace the whole rescue')
+ assert.equal(rescue.current().chosenArt,undefined)
+ assert.equal(rescue.game().specialist,'memoryRescue')
+ let finish
+ const pending={parts:[],busy:true,watch:new Set(),finished:new Promise(done=>finish=done)}
+ const waiting=await open(base,undefined,{pending})
+ assert(!visible(waiting,'Main picture'))
+ waiting.change('Object picture','ticket')
+ assert.equal(waiting.current().chosenArt,'local')
+ waiting.app.m.cast=structuredClone(initial)
+ pending.busy=false
+ finish()
+ await new Promise(done=>setImmediate(done))
+ assert(visible(waiting,'Main picture'))
+ assert.equal(waiting.label('Main picture').value,'local')
+ assert.equal(waiting.game().kit.paintedMain,false,'a late painting must not displace an accepted local edit')
+ assert.deepEqual(waiting.requests,[])
+ const brush=await pad(180,{painted:true})
+ brush.finger('down',0,0);brush.finger('up',11,0)
+ assert.equal(brush.game().kit.paintedMain,false)
+ assert.equal(brush.save().chosenArt,'local')
+ assert(!visible(brush,'Object color'))
+ assert.deepEqual(brush.requests,[])
+ for(const [kind,words,setting,light,weather] of [
+  ['rally','We played tennis in the park.',false,true,false],
+  ['drive','We caught the last bus in the rain.',false,false,false],
+  ['catch','Our dog stole a cookie. We chased him around the yellow chair twice.',false,true,true]
+ ]){
+  const plan=kind==='catch'?{...base,item:'cookie',name:'Cookie'}:{...base,mode:'catalog',play:kind}
+  const f=await open(plan,words)
+  const box=[...f.draft.items()].find(x=>x.className==='scene-drawn')
+  assert.equal(f.game().artScope,'stage')
+  assert.equal(visible(f,'Setting'),setting)
+  assert.equal(visible(f,'Time of day'),light)
+  assert.equal(visible(f,'Weather'),weather)
+  assert(!visible(f,'Object color'))
+  assert(!visible(f,'Object picture'))
+  assert(box.hidden)
+  f.change('Way to play',kind)
+  for(const key of ['Setting','Time of day','Weather','Object picture','Object color'])assert(visible(f,key),key)
+  assert.equal(box.hidden,false)
+  f.change('Way to play','remembered')
+  assert(box.hidden)
+  assert.deepEqual(f.requests,[])
+ }
+ console.log('Only effective specialist controls are shown. Local edits override a painted main object reversibly.')
+}
+
+// Fit the complete selected value on a narrow phone. Measure with the
+// storefront's own font where the optional native canvas is installed.
+{
+ const plan={...base,mode:'share',item:'cake',name:'Cake',challenge:{...base.challenge,twist:'portion'},sharing:{kind:'equal',who:'both'}}
+ const share=await open(plan,'You wore a yellow jersey. I wore a blue sweater. We split our cake evenly.')
+ const ordinary=await open(base)
+ assert(share.label('How did you share it?'))
+ assert(share.label('What were you wearing?'))
+ share.change('How did you share it?','larger/sender')
+ share.change('What were you wearing?','usual')
+ assert.deepEqual(share.current().sharing,{kind:'larger',who:'sender'})
+ assert.equal(share.save().outfit,'usual')
+ assert.deepEqual(share.requests,[])
+ const labels=new Set([ordinary,share].flatMap(f=>[...f.draft.items()].filter(n=>n.tag==='option').map(n=>n.textContent)))
+ let canvas
+ try{canvas=(await import('node:module')).createRequire(import.meta.url)('@napi-rs/canvas')}catch{}
+ if(canvas){
+  const c=canvas.createCanvas(600,360).getContext('2d')
+  canvas.GlobalFonts.registerFromPath('.wrangler/story/dist/fonts/DMSans_400Regular.ttf','DM')
+  c.font='16px DM'
+  for(const text of labels)assert(c.measureText(text).width<=160,'Long option '+text)
+ }else for(const text of labels)assert(text.length<=21,'Long option '+text)
+ console.log(labels.size+' options fit the narrow editor'+(canvas?' using DM Sans.':' by text length.'))
+}
+
+// An unresolved search stays unscored. The opt-in to a different, scored
+// find game can be reversed even when the gift editor has been reopened.
+{
+ const memory='On the tide line, we looked for my ring for hours. We never found it.'
+ const p={...base,mode:'find',item:'ring',name:'Ring',scene:'beach'}
+ const form=await open(p,memory)
+ assert.equal(form.game().specialist,'memorySearch')
+ assert(!form.label('Pace'))
+ form.change('Way to play','find')
+ assert(!form.game().specialist)
+ const opened=await open(form.save(),memory)
+ opened.change('Way to play','remembered')
+ assert.equal(opened.game().specialist,'memorySearch')
+ assert(!opened.current().chosenPlay)
+ assert.deepEqual(opened.requests,[])
+ console.log('Unresolved search survives a saved manual choice and restoration.')
+}

@@ -23,10 +23,12 @@ import * as clothesGames from './memory-outfits.mjs'
 import * as memoryGames from './memory-play.mjs'
 import * as sportGames from './sport-rally.mjs'
 import * as transitGames from './transit-ride.mjs'
+import * as echoGames from './memory-echo.mjs'
+import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
@@ -251,7 +253,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {rememberedOutfit:!!g.rememberedOutfit,goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
+   return {rememberedOutfit:!!g.rememberedOutfit,specialist:g.specialist||'',artScope:g.artScope||'all',helper:g.helper||null,goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
    // A first sketch for a sender who wants to draw the object themselves: the
    // library picture, read back as twelve rows of the sixteen inks.
    sketch(){
@@ -448,7 +450,14 @@ replace('function paintDraw(t){',`function paintDraw(t,dt=0){
   }`)
 replace("const tag=solo?groups[g.group]", "const tag=solo?(g.plan?'Your game':groups[g.group])")
 replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let offer=false,ranking=null")
-replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(g.plan.challenge?.setup?'</p><p class=\"gold\" dir=\"auto\">'+esc(g.plan.challenge.setup):'')")
+// The final controller owns its instructions. A generated plate-guard
+// setup must never compete with a lap-based chase on the same screen.
+replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(sceneCue(g)?'</p><p class=\"gold\" dir=\"auto\">'+esc(sceneCue(g)):'')")
+replace('function quickCue(g){',`function sceneCue(g){
+ const actual=g.specialist||g.chapterTips||g.plan?.chosenPlay
+ return actual?g.tip||'':g.plan?.challenge?.setup||''
+}
+function quickCue(g){`)
 // Give the recipient the whole memory only after play. Highlight the actual
 // callback in its original sentence. Separately edited endings still appear.
 replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>'`,`
@@ -461,7 +470,7 @@ replace(`const ending=skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p
   esc(words)
  const mark=!skip&&g.plan&&route.marks?.[route.n]
  const ending=(mark?'<p class="gold run-mark" role="img" aria-label="'+mark.stars+' of 3 stars, '+mark.score+' points">'+'★'.repeat(mark.stars)+'<span style="opacity:.35">'+'★'.repeat(3-mark.stars)+'</span> &nbsp;'+mark.score+(mark.fresh?' · New best!':mark.best>mark.score?' · Best '+mark.best:'')+'</p>':'')+(g.plan?
-  ((g.plan.challenge&&!skip)?'<p class="gold" dir="auto">'+esc(g.plan.challenge.payoff)+'</p>':'')+
+  ((g.plan.challenge&&!skip&&!g.specialist&&!g.plan.chosenPlay&&!g.chapterTips)?'<p class="gold" dir="auto">'+esc(g.plan.challenge.payoff)+'</p>':'')+
   (exact||whole?'':'<p dir="auto">'+esc(g.ending)+'</p>'):
   skip||!route.solo?'':'<p class="gold">'+esc(g.ending)+'</p>')`)
 replace(`illustrated(m,n-1,'<p dir="auto" class="writing">'+esc(m.body)+'</p>')`,`illustrated(m,n-1,'<p dir="auto" class="writing">'+written+'</p>')`)
