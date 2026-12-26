@@ -21,6 +21,11 @@ export function createDesigner(){
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
  const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover']
+ // Edition 2 drive and herd also draw a stage, but only ask for one
+ // automatically when the specialist uses the backdrop without a cast.
+ // Keep a working repaint control when a sender switches to either game.
+ const usesStage=(p,kind,scope,manual=false)=>scope!=='local'&&(stageWays.includes(kind)||
+  p.edition===2&&(kind==='drive'||kind==='herd')&&(manual||scope==='stage'))
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
  const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey']
@@ -257,6 +262,7 @@ export function createDesigner(){
    // Controls describe what is actually visible. A change of game or the
    // arrival of a painting can change which controls are useful.
    const controls={},menus={}
+   const way=p=>p.mode==='catalog'?p.play:p.mode
    let view=card
    const mainArt=()=>!!cast?.get()?.parts?.some(part=>part.role==='main')
    const useLocal=p=>{
@@ -272,7 +278,7 @@ export function createDesigner(){
     hide('Object picture',fixed||custom)
     hide('Main picture',fixed||!mainArt())
     if(menus['Main picture'])menus['Main picture'].value=copy.chosenArt||'painted'
-    hide('backdrop',local)
+    hide('backdrop',!usesStage(copy,way(copy),scope,true))
     hide('casts',fixed)
     hide('drawing',fixed)
     if(fixed)hide('sheet',true)
@@ -298,7 +304,7 @@ export function createDesigner(){
    const showPainted=()=>{
     updateControls()
     if(artScope(copy,source.trim())==='local'){painted.replaceChildren();painted.hidden=true;return}
-    const words=source.trim(),place=stage&&canPaintStage(copy)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
+    const words=source.trim(),place=stage&&usesStage(copy,way(copy),view.artScope,true)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
     const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
     painted.replaceChildren()
     painted.hidden=!place&&!placing&&!things.length&&!busy
@@ -339,11 +345,7 @@ export function createDesigner(){
    // The place of the memory, painted as the stage of this game. A new
    // design starts one by itself. It is kept with the memory, so it can
    // finish after the sender has moved on to the next one.
-   const canPaintStage=p=>{
-    const scope=artScope(p,source.trim())
-    return scope!=='local'&&(stageWays.includes(way(p))||scope==='stage')
-   }
-   const way=p=>p.mode==='catalog'?p.play:p.mode
+   const canPaintStage=p=>usesStage(p,way(p),artScope(p,source.trim()))
    if(stage&&canPaintStage(plan)){
     const words=source.trim()
     const box=controls.backdrop=add('div',editor,'','scene-drawn scene-stage')
@@ -374,7 +376,7 @@ export function createDesigner(){
      })
     }
     const start=()=>watchStage(paintStage(words,way(copy),stage,copy))
-    again.onclick=()=>{if(isCurrent()&&!stageJobs.get(words)?.busy)start()}
+    again.onclick=()=>{if(!box.hidden&&isCurrent()&&!stageJobs.get(words)?.busy)start()}
     plain.onclick=()=>{if(!isCurrent())return;stage.set('');stageJobs.delete(words);refresh();peek(copy)}
     const running=stageJobs.get(words)
     if(running?.busy)watchStage(running)
@@ -625,13 +627,13 @@ export function createDesigner(){
    // same underlying control must still be selectable on the first tap.
    const ways=playAs(plan)
    if(ways.length>1){
-    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',fixedGrill:'Cook each piece',oneCoin:'One claw grab',riverCast:'Casting a line',bookStack:'Stack books',smallHerd:'Through the gate',framingGame:'One photograph',memoryGarden:'Water the pots',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
+    const names={petCircuit:'Pet chase',cycling:'Bicycle ride',fixedGrill:'Cook each piece',oneCoin:'One claw grab',riverCast:'Casting a line',bookStack:'Stack books',breakfastStack:'Stack pancakes',pancakeFlip:'Flip a pancake',smallHerd:'Through the gate',framingGame:'One photograph',memoryGarden:'Water the pots',knockBack:'Knock back',memorySearch:'Look together',transitRide:'Bus or train ride',tennis:'Tennis',tableTennis:'Table tennis',
      pickleball:'Pickleball',squash:'Squash',badminton:'Badminton'}
     let special=names[card.specialist]?{mode:plan.mode,play:plan.play,id:card.specialist}:null
     // Reopening an explicit choice should also allow the sender to go
     // back. Test only local game dispatch, without requesting new art.
     if(!special&&plan.chosenPlay){
-     for(const k of new Set([plan.chosenPlay,'rally','drive','find','echo','snap','tend'])){
+     for(const k of new Set([plan.chosenPlay,'rally','drive','find','echo','snap','tend','stack','herd','claw','fish','simmer'])){
       const auto=playAs(plan,k)
       if(!auto)continue
       delete auto.chosenPlay
@@ -844,7 +846,7 @@ export function createDesigner(){
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
     try{
      const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-      body:JSON.stringify({consent:true,action:'backdrop',memory:words,...(stageWays.includes(kind)||job.stageOnly?{play:kind}:{})})})
+      body:JSON.stringify({consent:true,action:'backdrop',memory:words,play:kind})})
      if(!response.ok){
       const info=await response.json().catch(()=>null)
       job.note=info?.reason==='daily'?'Today’s paintings are all used. The library scene still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. The library scene still works.':'The painting didn’t work this time. Try again.'
@@ -865,13 +867,14 @@ export function createDesigner(){
   }
   // A game that was kept while the sender was elsewhere is painted the same way.
   function paintAfter(words,plan){
-   if(artScope(plan,words)==='local')return
+   const scope=artScope(plan,words)
+   if(scope==='local')return
    const kind=plan.mode==='catalog'?plan.play:plan.mode
-   if(stage&&(stageWays.includes(kind)||artScope(plan,words)==='stage')&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage,plan)
+   if(stage&&usesStage(plan,kind,scope)&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage,plan)
    // As in drawPlan, keep the sender's choice when the game and object
    // still match. Navigating away is not a request for a second cast.
    const have=cast?.get()
-   if(cast&&castWays.includes(kind)&&castOn()&&artScope(plan,words)!=='stage'&&!castJobs.get(words)?.busy&&
+   if(cast&&castWays.includes(kind)&&castOn()&&scope!=='stage'&&!castJobs.get(words)?.busy&&
       (!have||have.way!==kind||have.object!==plan.name))paintCast(words,plan,cast,slot)
   }
   const sorry=reason=>reason==='daily'?'Today’s paintings are all used. The library pictures still work.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. The library pictures still work.':'The painting didn’t work this time. Try again.'
@@ -1303,7 +1306,7 @@ export function createDesigner(){
    const scope=artScope(plan,words)
    if(scope==='local')return {}
    const onlyPlace=scope==='stage'
-   const place=stageWays.includes(kind)||onlyPlace,subject=castWays.includes(kind)&&kind!=='vigil'&&!onlyPlace
+   const place=usesStage(plan,kind,scope),subject=castWays.includes(kind)&&kind!=='vigil'&&!onlyPlace
    const art={}
    if(!castOn()||(!place&&!subject)||signal.aborted||!current())return art
    const controller=new AbortController()

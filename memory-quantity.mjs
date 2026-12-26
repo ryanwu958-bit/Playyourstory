@@ -3,6 +3,22 @@
 export function memoryQuantity(k,mode){
  if(!k?.p||k.p.edition!==2||k.p.chosenPlay||!['stack','herd'].includes(mode))return null
  const body=String(k.memory||'').normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ')
+ if(mode==='stack'&&k.item==='pancake'){
+  // The height of the bottle is a rule the players made up at breakfast.
+  // Use the actual bottle as the finish line. Never infer a stack from a
+  // request to flip, decorate, photograph or simply share breakfast.
+  const english=/\b(?:stack(?:ed|ing)?|pil(?:e|ed|ing))\b.{0,56}\bpancakes?\b.{0,51}\b(?:as high as|as tall as|to the top of|the height of|level with)\b.{0,20}\b(?:syrup bottle|bottle of (?:maple )?syrup)\b/u
+  const chinese=/(?:松[饼餅]|煎[饼餅]|[热熱]香[饼餅]).{0,10}[叠疊堆].{0,24}(?:糖浆瓶|糖漿瓶).{0,7}高/u
+  const words=body.split(/[.;?!。！？；]|\b(?:but|instead)\b|但是|而是/u).find(s=>english.test(s)||chinese.test(s))
+  if(!words||/\b(?:not|never|without|didn't|couldn't|almost|hoped|wanted|planned|thought|imagined|supposed to|if|would|photo|watch(?:ing|ed)?|failed|collapsed|fell|wonky|burnt|burned|extra)\b|[没沒]|本[来來]|想要|[计計][划劃]|差[点點]|翻面|[烧燒]焦|[摔倒]/u.test(words))return null
+  if(/\b(?:fell over|toppled|knocked over|burnt|burned|collapsed|missed the mark)\b|倒了|翻倒|[烧燒]焦/u.test(body))return null
+  const quantity=words.match(/\b(?:stack(?:ed|ing)?|pil(?:e|ed|ing)) (?:exactly )?(?:(one|two|three|four|five|six|seven|[1-7]) |the |our )?pancakes?\b|(?<![零十百\d])([一二两兩三四五六七1-7])(?:[张張个個片块塊])?(?:松[饼餅]|煎[饼餅]|[热熱]香[饼餅])/u)
+  if(!quantity&&(!chinese.test(words)||/[\d零一二两兩三四五六七八九十百]/u.test(words.split(/[叠疊堆]/u)[0])))return null
+  const q=quantity?.[1]||quantity?.[2],value={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6,七:7}
+  const count=q?value[q]||Number(q):6
+  if(count<3)return null
+  return {count,syrup:true,explicit:!!q}
+ }
  const herd=mode==='herd',book=k.item==='book'
  if(herd?!['dog','cat'].includes(k.item):!book)return null
  const pet=k.item==='dog'?'(?:dogs?|pups?|puppy|puppies|beagles?|corgis?|chihuahuas?|terriers?|retrievers?)':'(?:cats?|kittens?|kitties)'
@@ -38,13 +54,41 @@ export function stackVolumes(k,facts){
  const clamp=(q,a=0,b=1)=>min(b,max(a,q)),mix=(a,b,q)=>a+(b-a)*q
  const still=!!(k.reducedMotion??(typeof instant!=='undefined'&&instant))
  const zh=k.zh||/[\u3400-\u9fff]/u.test(k.memory),tr=(en,cn)=>zh?cn:en
- const tip=tr('Tap to stack '+count+(count===1?' book.':' books.')+' Line up the spines before each drop.','看准时机轻点，叠好'+count+'本书。让书脊对齐。')
- const goal=tip+tr(' Press Space or Enter on a keyboard. A book that slips comes back for another try.','也可以按空格或回车。没放稳的书会回到手里。')
+ const syrup=facts.syrup===true
+ const tip=syrup?tr('Tap to drop each pancake. Stack them as high as the syrup bottle.','轻点放下松饼，叠到糖浆瓶盖那么高。'):tr('Tap to stack '+count+(count===1?' book.':' books.')+' Line up the spines before each drop.','看准时机轻点，叠好'+count+'本书。让书脊对齐。')
+ const goal=syrup?tip+tr(' Line up the edges. Press Space or Enter to drop, or wait for another pass.','对齐边缘，按空格或回车放下。错过了就再等一轮。'):tip+tr(' Press Space or Enter on a keyboard. A book that slips comes back for another try.','也可以按空格或回车。没放稳的书会回到手里。')
  const colors={red:['#b43252','#eb655e'],pink:['#cc506b','#f58aa3'],purple:['#67459d','#aa75bd'],blue:['#354a91','#408ada'],
   black:['#221f39','#454662'],green:['#20645c','#4ba675'],yellow:['#ac6236','#f8ba53'],orange:['#ae3d36','#fa8840'],white:['#ceb9aa','#fff5d2'],brown:['#783843','#ad6348']}
  const [spine,cover]=colors[k.color]||colors.brown
  const ink='#301e3c',paper='#ffe8c0',sun='#ffca59',mint='#88ffbe',muted='#683145'
- const ys=293,H=min(34,165/count)
+ const diner=syrup&&/\b(?:diner|restaurant|caf[eé]|cafeteria|cafetería)\b|餐厅|餐廳|餐馆|餐館|咖啡店/iu.test(k.memory)
+ const night=syrup&&/\b(?:late shift|night|midnight|evening)\b|晚上|深夜/iu.test(k.memory)
+ const ys=293,H=syrup?min(34,round(154/count)):min(34,165/count)
+ function pancake(x,y,i,rot,w){
+  const mid=round(w*.5),h=round(H),top=-h+4
+  const {oval:disc,box}=pancakeTools(c)
+  c.save();c.translate(round(x),round(y));c.rotate(rot)
+  // Keep the visible top as an oval with bubbles and a toasted rim.
+  // A different offset in each layer breaks up the repeated silhouette.
+  c.rotate(.012*sin(i*7))
+  const size=mid-3,depth=min(12,round(H*.44))
+  for(let j=2;j>=top;j-=3)disc(0,j,mid,depth+3,ink)
+  for(let j=0;j>=top;j-=3)disc(0,j,size,depth,j>top*.29?'#a74734':i%2?'#f0943b':'#df7737')
+  for(let r=0;r<11;r++){
+   const xx=round(-mid+10+(w-20)*((r*23+i*13)%81)/81)
+   box(xx,1+r%3*2,3+r%2,2,r%3?'#b74932':'#ffc769')
+  }
+  disc(0,top,size,depth,'#ffe38d')
+  disc(0,top,size-6,depth-2,'#d87528')
+  disc(0,top,size-10,depth-3,i%2?'#ffbf57':'#ffcc68')
+  for(let r=0;r<16;r++){
+   const x=(size-17)*cos(r*2.4+i*1.8),y=top+(depth-4)*sin(r*2.4+i*1.8)
+   disc(round(x*.81),round(y*.82+top*.18),3+r%4,1+(r%3?0:1),r%4?'#ed9b39':'#ffdd84')
+  }
+  box(-mid+16,top-depth+4,24,2,'#fff2a6')
+  box(-mid+29,top-depth+2,14,2,'#fff2a6')
+  c.restore()
+ }
  function book(x,y,i,rot=0,w=133){
   const W=round(w/2),h=round(H)
   c.save();c.translate(round(x),round(y));c.rotate(rot)
@@ -103,11 +147,21 @@ export function stackVolumes(k,facts){
   const time=still?0:t
   c.save()
   if(k.stage?.complete&&k.stage.naturalWidth)c.drawImage(k.stage,0,0,600,360)
+  else if(syrup){
+   pancakeRoom(c,diner,night)
+   rect(0,210,600,89,'#843e40')
+   rect(0,213,600,80,'#dc8953')
+   for(let j=0;j<17;j++){
+    rect(j*38,215,2,77,'#7c3953')
+    rect(j*38+2,215,4,77,'#fbbb79')
+   }
+   rect(0,214,600,6,'#ffe598');rect(0,220,600,5,'#ac544f')
+  }
   else if(/\b(?:book ?store|bookshop|library|bookcase|shelves)\b|书店|書店|图书馆|圖書館/u.test(k.memory.toLowerCase()))bookshop()
   else k.sceneBack?.(time)
   rect(0,0,600,306,grad(0,305,'#48283f18','#3a1e364d','#4e273833'))
   // The counter has a brass edge and warm patches cast by two lamps.
-  for(const [x,y] of [[67,98],[533,114]]){
+  if(!syrup)for(const [x,y] of [[67,98],[533,114]]){
    line(x,0,x,y,ink,5);rect(x-7,y-12,14,19,muted,2)
    glow(x,y+8,72,'#ffd08b')
    dot(x,y+6,11,'#ffe9ab')
@@ -124,12 +178,22 @@ export function stackVolumes(k,facts){
   rect(0,296,600,4,sun)
   const finished=pile.length===count
   if(typeof pilot==='function'){
-   pilot(104,294,1.73,finished?'cheer':'idle',1,true)
-   pilot(496,294,1.73,finished?'cheer':'idle',-1)
+   pilot(syrup?85:104,294,1.73,finished?'cheer':'idle',1,true)
+   pilot(syrup?532:496,294,1.73,finished?'cheer':'idle',-1)
   }
   const level=pile.length,base=pile.at(-1)?.x||300
   oval(300,298,88,8,'#391c395e')
-  pile.forEach(({x,w},j)=>book(x,ys-j*H,j,0,w))
+  if(syrup){
+   const y=ys-H*count-7
+   oval(445,297,49,8,'#391c395e')
+   oval(300,295,111,12,ink);oval(300,294,108,9,'#6680ab')
+   oval(300,291,105,8,'#f5f5d6');oval(300,291,90,5,'#bfdfec')
+   pancakeBottle(c,445,y,H*count+7)
+   for(let x=207;x<=407;x+=13)rect(x,y,8,3,finished?mint:paper)
+   poly(ink,194,y,204,y-8,204,y+8);poly(sun,197,y,202,y-4,202,y+4)
+  }
+  const layer=syrup?pancake:book
+  pile.forEach(({x,w},j)=>layer(x,ys-j*H,j,0,w))
   if(!finished&&q){
    const ok=abs(q.x-base)<=q.limit,ready=q.phase==='move'
    if(ready){
@@ -138,7 +202,7 @@ export function stackVolumes(k,facts){
     }
     line(base-55,ys-level*H-2,base+55,ys-level*H-2,ok?mint:sun,3)
    }
-   book(q.x,q.y,level,q.rot,q.w)
+   layer(q.x,q.y,level,q.rot,q.w)
    if(ready&&ok){star(q.x-q.w/2-13,q.y-H/2,7,mint);star(q.x+q.w/2+13,q.y-H/2,7,mint)}
   }
   if(!review){
@@ -193,6 +257,6 @@ export function stackVolumes(k,facts){
   const n=done?count:min(2,count-1)
   draw(t,Array.from({length:n},(_,i)=>({x:300,w:145-5*i})),{phase:'move',x:345+31*sin(still?0:t),y:101,w:145-5*n,limit:45,rot:0},review)
  }
- return {id:'bookStack',make,goal,tip,ownSet:true,showHeader:true,artScope:'stage',facts,noRush:true,noBurst:true,names:[''],
+ return {id:syrup?'breakfastStack':'bookStack',make,goal,tip,ownSet:true,showHeader:true,artScope:'stage',facts,noRush:true,noBurst:true,names:[''],
   waves:[14+5*count],goals:[180,360,490],cameo:sample}
 }

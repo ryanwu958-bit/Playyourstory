@@ -191,10 +191,17 @@ console.log('Drawing passed for fast strokes, coalesced touch, second fingers, c
  const scenarios=[
   ['petCircuit','catch','Our dog stole a cookie. We chased him around the yellow chair twice.'],
   ['transitRide','drive','We took the night train and got off together in Tokyo.'],
+  ['breakfastStack','stack','We stacked pancakes as tall as the syrup bottle.'],
+  ['pancakeFlip','stack','We flipped pancakes as high as the syrup bottle.'],
+  ['bookStack','stack','We stacked three books on the counter.'],
   ...Object.keys(sports).map(kind=>[kind,'rally','We played '+sports[kind]+' and practised returns.'])
  ]
  for(const [special,regular,words] of scenarios){
   const plan=regular==='catch'?{...base,item:'cookie',name:'Cookie'}:{...base,mode:'catalog',play:regular}
+  if(regular==='stack'){
+   plan.item=special==='bookStack'?'book':'pancake'
+   plan.name=plan.item
+  }
   const form=await open(plan,words)
   assert.equal(form.game().specialist,special,words)
   assert.equal(labels(form).length,32)

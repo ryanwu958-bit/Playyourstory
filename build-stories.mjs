@@ -14,7 +14,7 @@ function body(fn){
  const s=fn.toString()
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
-import {storySchema,validStory,memoryLines,vigilContext,quietPlan,confirmedMention,measuredPortion} from './scene-design.mjs'
+import {storySchema,validStory,memoryLines,vigilContext,quietPlan,confirmedMention,measuredPortion,petTheft} from './scene-design.mjs'
 import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
@@ -26,6 +26,7 @@ import * as transitGames from './transit-ride.mjs'
 import * as grillGames from './memory-grill.mjs'
 import * as gardenGames from './memory-garden.mjs'
 import * as quantityGames from './memory-quantity.mjs'
+import * as flipGames from './memory-flip.mjs'
 import * as attemptGames from './memory-attempts.mjs'
 import * as photoGames from './memory-photo.mjs'
 import * as echoGames from './memory-echo.mjs'
@@ -34,10 +35,12 @@ import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,measuredPortion,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({confirmedMention,measuredPortion,...petGames,petTheft,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...flipGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
+cpSync('memory-fit.mjs',out+'memory-fit.mjs')
+cpSync('transit-ride.mjs',out+'transit-ride.mjs')
 cpSync('look-design.mjs',out+'look-design.mjs')
 cpSync('cast-check.mjs',out+'cast-check.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
@@ -460,7 +463,7 @@ replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let
 // setup must never compete with a lap-based chase on the same screen.
 replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(sceneCue(g)&&sceneCue(g)!==quickCue(g)?'</p><p class=\"gold\" dir=\"auto\">'+esc(sceneCue(g)):'')")
 replace('function quickCue(g){',`function sceneCue(g){
- const actual=g.specialist||g.chapterTips||g.plan?.chosenPlay
+ const actual=g.specialist||g.chapterTips||g.plan?.chosenPlay||g.tip&&g.plan?.mode==='guard'&&g.plan.edition===2
  return actual?g.tip||'':g.plan?.challenge?.setup||''
 }
 function quickCue(g){`)

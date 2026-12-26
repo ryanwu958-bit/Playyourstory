@@ -40,7 +40,7 @@ function instrument(bundle,edges){
  after('const n='+count+',x=xs(n);','pysObserve.pots(n);')
  after('function paint(x,y,size,angle=0,growth=1){','pysObserve.decorated(item,shape,texture);')
  after('const hot=scorched?.item===show[j].item',';if(hot)pysObserve.scorch(show[j].item)')
- after('const take=finish&&steal,tryIt=smooth((t-.46)/.72),pull=smooth((t-1.17)/.68)',";if(finish)pysObserve.theft(take?'stole':'missed')")
+ after('const take=finish&&steal,tryIt=smooth((t-.46)/.72),pull=theft&&!resolved?0:smooth((t-1.17)/.68)',";if(finish)pysObserve.theft(take?'stole':'missed')")
  after('const coals=overCoals(k)',';pysObserve.stove(coals)')
  after('const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318',';pysObserve.menu(kinds.map(q=>q.item))')
  after('served++;side=1-side',';pysObserve.served(kinds[o.j].item)')
@@ -72,7 +72,7 @@ export function makePlayer({edges=false}={}){
  const dom={getElementById:()=>({addEventListener:noop}),addEventListener:noop,createElement:noPaint}
  const storage={getItem:()=>null,setItem:noop}
  let chapters=null,current=null
- const fields=('progress good total lap helper acting owner item end cause ready done marks step action outcome discovered checked spots '+
+ const fields=('complete caught peak stacked count selected target progress good total lap helper acting owner item end cause ready done marks step action outcome discovered checked spots '+
   'courtNo cycling lighthouse scarf answered leader reply rhythm played judged boarded shots lit changed setting surface sleeveColor benchColor '+
   'animal blocker mode result shot side segment wallHits bounces wave vehicle phase past started').split(' ')
  const track={

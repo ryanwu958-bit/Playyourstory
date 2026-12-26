@@ -140,7 +140,9 @@ export function memoryRescue(k){
  const bench=/\bbench\b|长椅|長椅|长凳|石凳/.test(memory)
  const cover=beach&&cause!=='spill'&&/\b(?:under|beneath|behind)\b.{0,22}\bshell\b|贝壳下|贝壳底下/.test(memory)
  const garden=/\b(?:outside|park|playground|garden|yard|backyard|cookout|barbe[cq]ue|bbq|picnic|forest|outdoors|trail|path|mountains?|snowfield)\b|花园|院子|公园|野餐|烧烤|树林|户外|雪地/.test(place)||ground==='snow'
- const setting=parking?'car':station?'station':beach?'beach':garden||bench?'park':'room'
+ const market=/\b(?:at|in|through|across|by) (?:the |a |our |that )?(?:(?:christmas|winter|night|street|farmers'?|food|flower|local|holiday) )?market\b|(?:au|du|le|un) marché(?!\p{L})|\b(?:al|el|del|un) mercado\b|夜市|集市|市集|[圣聖][诞誕]市[场場]/u.test(memory)
+ const festive=market&&/christmas|noël|navidad|[圣聖][诞誕]/iu.test(memory)
+ const setting=parking?'car':station?'station':beach?'beach':market?'market':garden||bench?'park':'room'
  const night=p.illustration?.light==='night'||/\b(?:night|midnight|evening)\b|夜|晚上/.test(memory)
  const colorMap={red:'#d95744',blue:'#4087b2',green:'#3c9471',brown:'#a45e45',pink:'#ea8490',white:'#fff1d1',orange:'#ea853c',yellow:'#dbaf43',purple:'#846bac'}
  function tint(english,han){
@@ -182,11 +184,19 @@ export function memoryRescue(k){
   label.handoff='Entrega '+object+' a '+names[owner]
   label.done='Ya está de vuelta'
  }
- const tip=label[start]+(spanish?'. Arrastra del círculo al brillo.':tr(start==='wipe'?'. Rub across every mark.':'. Drag from the ring to the glow.','。'+(start==='wipe'?'划过每一处污迹。':'从圆圈拖到发光处。')))
+ const french=!k.zh&&!spanish&&/(?:ramassé|retrouvé|récupéré|[rt]ombé|renversé|j'ai perdu|tu as perdu|marché de noël)/u.test(event+' '+reply+' '+memory)
+ if(french)Object.assign(label,{
+  uncover:'Écarte le coquillage',lift:cause==='wind'?'Tire vers le bas':jointLift?'Ramassez ensemble':'Ramasse l’objet',
+  wipe:sleeve?'Nettoie la manche':ground==='snow'?'Enlève la neige':'Essuie les traces',
+  fold:paper?'Replie le papier':'Enveloppe l’objet',mend:'Replace chaque morceau',
+  handoff:duo?'Soulevez-le ensemble':'Rends-le à '+names[owner],
+  done:cause==='spill'?'Tout est propre':duo?'Ensemble':'De retour en main'
+ })
+ const tip=label[start]+(french?(start==='wipe'?'. Frotte chaque trace.':'. Fais glisser du cercle vers la lumière.'):spanish?'. Arrastra del círculo al brillo.':tr(start==='wipe'?'. Rub across every mark.':'. Drag from the ring to the glow.','。'+(start==='wipe'?'划过每一处污迹。':'从圆圈拖到发光处。')))
  const steps=[...(cover?['uncover']:[]),...(cause==='spill'?['wipe']:['lift',...(careStage?[careStage]:[]),...(jointLift?[]:['handoff'])])]
  const gestures=cause==='spill'?tr('Rub or tap the marks. Enter wipes the next spot.','滑动或点击污迹，也能用回车键逐处擦干净。'):
   tr('Drag or tap both ends. Enter selects, arrows move.'+(care==='wipe'?' Press Enter to wipe.':''),'拖动或依次点两端，也能用回车键选择、方向键移动。'+(care==='wipe'?'按回车键擦拭。':''))
- const goal=spanish?'Juegas como '+person+'. '+label.lift+'. '+label.handoff+'. Toca ambos puntos o arrastra. Pulsa Intro y usa las flechas.':tr(assist+'. '+steps.map(stage=>label[stage]).join('. ')+'. '+gestures+' Take your time.',
+ const goal=french?((duo?'Aidez-vous':"Tu joues le rôle de "+person)+'. '+steps.map(stage=>label[stage]).join('. ')+'. '+(cause==='spill'?'Touche ou frotte les traces. Entrée les efface une à une.':'Fais glisser ou touche les deux repères. Utilise Entrée et les flèches.')):spanish?'Juegas como '+person+'. '+label.lift+'. '+label.handoff+'. Toca ambos puntos o arrastra. Pulsa Intro y usa las flechas.':tr(assist+'. '+steps.map(stage=>label[stage]).join('. ')+'. '+gestures+' Take your time.',
   assist+'。'+steps.map(stage=>label[stage]).join('。')+'。'+gestures+'不用着急。')
  const W=600,H=360
  const near=owner?1:-1
@@ -513,6 +523,90 @@ export function memoryRescue(k){
      line([x-4,y-6,x,y,x+2,y-10],'#437f55',2)
      if(!cold&&j%3===0)oval(x+2,y-10,4,3,j%2?cream:'#ff9663',ink,1)
     }
+   }else if(setting==='market'){
+    // Stagger the rooflines so the lane reads as an open square. Only the
+    // Christmas fair gets winter greens, ribbon and light strings.
+    const yellow='#ffdc8d'
+    if(festive)wash(0,175,night?'#302b58':'#5b7395',night?'#9d5680':'#f6c099')
+    for(let i=-1;i<=10;i++){
+     const x=i*61,y=40+floor(random()*44),w=58
+     box(x,y,w,139,['#795568','#865365','#785f78','#797290'][(i+4)%4])
+     box(x+6,y-18,7,21,ink)
+     shape([x-3,y,x+12,y-16,x+45,y-16,x+w+3,y],i%2?'#55364e':'#634360',ink,2)
+     for(let j=0;j<4;j++){
+      const a=x+7+12*j
+      box(a,y+6,8,14,ink)
+      box(a+2,y+8,4,9,random()>.55?yellow:'#ac96a8')
+      box(a,y+11,8,2,'#674556')
+     }
+    }
+    wash(170,190,'#6d5665',night?'#4c4058':'#ae7980')
+    for(let row=0,y=174;y<360;row++){
+     const h=6+row,w=h*2+5
+     for(let x=-(row%2)*w/2;x<W;x+=w){
+      const lit=random()
+      box(x,y,w-1,h-1,lit<.2?'#e0bb9321':lit<.7?'#ffb59217':'#26162e23')
+      box(x+1,y+1,w-4,1,'#ffdeae37')
+     }
+     y+=h
+    }
+    function stall(x,bottom,width,h,base,trim){
+     const u=x+width/2,y=bottom-h
+     oval(u,bottom+3,width*.59,7,'#37243370')
+     box(x,y,width,h,ink);box(x+4,y+3,width-8,h-6,'#864449')
+     for(let i=5;i<width-3;i+=9){
+      box(x+i,y+10,3,h-14,'#a35b45');box(x+i,y+8,1,h-13,'#dc9663')
+     }
+     const counter=bottom-h*.35
+     box(x+13,y+6,width-26,h*.59,ink)
+     box(x+16,y+14,width-32,h*.59-11,'#7b4546')
+     for(let i=0;i<4;i++){
+      const a=x+17+(width-32)*i/4
+      box(a,y+17,(width-32)/4-4,h*.39,'#ed9e5a')
+      box(a+2,y+17,4,h*.38,'#fff099')
+     }
+     for(let i=22;i<width-21;i+=9+floor(random()*5)){
+      const d=7+floor(random()*13)
+      box(x+i,counter-d,9,d,'#683040');box(x+i+1,counter-d+2,6,d-2,random()>.45?'#b34f4a':'#637769')
+      box(x+i+2,counter-d+1,4,2,yellow)
+     }
+     box(x-3,counter,width+6,8,ink);box(x-1,counter+1,width+2,3,'#efa86d')
+     if(festive){
+      shape([x-5,y+5,u,y-width*.19,x+width+5,y+5],base,ink,3)
+      line([x-7,y+5,u,y-width*.19,x+width+7,y+5],trim,6)
+      box(x-5,y+6,width+10,9,'#224e4e')
+      for(let i=0;i<width;i+=8){
+       box(x+i,y+5+i%7,6,5,'#307164')
+       box(x+i,y+10,3,4,i%3?'#ffd693':'#ff8d65')
+      }
+      oval(u,y,12,12,'#22604e',ink,2);oval(u,y,6,6,'#842e46')
+      for(let j=0;j<6;j++)box(u+8*cos(j*PI/3)-1,y+8*sin(j*PI/3)-1,3,3,yellow)
+      shape([u-8,y+5,u+8,y+13,u+8,y+5,u-8,y+13],'#ec5359')
+     }else{
+      const a=(width+10)/10
+      for(let i=0;i<10;i++){
+       const d=x-5+i*a,color=i%2?trim:base
+       box(d,y,a+1,16,color)
+       shape([d,y+14,d+a,y+14,d+a-2,y+21,d+2,y+21],color,ink,1)
+      }
+      box(x-6,y-3,width+12,4,ink)
+     }
+    }
+    stall(200,168,115,76,'#3d7069','#f6dfab')
+    stall(320,174,118,85,'#a24950','#efcd87')
+    stall(-9,192,209,107,'#b64653','#ffedc1')
+    stall(434,196,191,111,'#447569','#ffe2a0')
+    if(festive){
+     for(let j=0;j<2;j++){
+      let old=[-8,22+16*j]
+      for(let i=0;i<=30;i++){
+       const x=i*20,y=26+14*j+sin((x+90*j)*.012)*17
+       line([...old,x,y],ink,2)
+       oval(x,y+5,8,8,'#ffc8603d');box(x-2,y+1,5,6,i%4===1?'#ffab67':'#fff0ab')
+       old=[x,y]
+      }
+     }
+    }
    }else if(setting==='station'){
     // One platform, with the open carriage behind the misplaced object.
     box(0,68,600,114,'#38445d');box(0,75,600,95,'#f8e8ba')
@@ -719,7 +813,7 @@ export function memoryRescue(k){
   const key=({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓'})[q.arrow]
   panel(85,11,430,47,ink,ink,10)
   box(97,14,404,2,'#865673')
-  const instruction=q.phase==='wipe'?title:q.latched?(spanish?'Ve al brillo':tr('Move to the glow','移到发光处'))+' '+key:title
+  const instruction=q.phase==='wipe'?title:q.latched?(french?'Va vers la lumière':spanish?'Ve al brillo':tr('Move to the glow','移到发光处'))+' '+key:title
   word(instruction,300,31-hl*2,18,hl?gold:cream,396)
   const n=steps.length
   for(let i=0;i<n;i++)box(300+16*(i-(n-1)/2)-5,47,10,4,i<q.stepIndex?mint:i===q.stepIndex?gold:'#85627c')
@@ -728,7 +822,7 @@ export function memoryRescue(k){
    panel(205,319,190,15,ink,ink,5)
    box(212,324,176,5,'#705476');box(212,324,176*progress,5,mint)
   }else{
-   const keyLabel=spanish?(q.pressed?'Suelta en el brillo':q.latched?'Ve al brillo '+key:'Toca o pulsa Intro'):q.pressed?tr('Release in the glow','到发光处松开'):q.latched?tr('Tap the glow or ','点亮处或按 ')+key:tr('Drag, tap or Enter','拖动、点击或回车')
+   const keyLabel=french?(q.pressed?'Lâche sur la lueur':q.latched?'Vers la lueur '+key:'Touche ou Entrée'):spanish?(q.pressed?'Suelta en el brillo':q.latched?'Ve al brillo '+key:'Toca o pulsa Intro'):q.pressed?tr('Release in the glow','到发光处松开'):q.latched?tr('Tap the glow or ','点亮处或按 ')+key:tr('Drag, tap or Enter','拖动、点击或回车')
    panel(219,314,162,27,'#422e4c',ink,6)
    word(keyLabel,300,328,14,cream,147)
   }

@@ -104,7 +104,20 @@ export function checkPlay(row,g){
   if(expected.surface==='front-wall')check('rally.wall-and-floor',s.wallHits>0&&s.bounces>0,true)
  }
  if(['17a','31b'].includes(id))check('repair.action',a.id,'repair')
- if(plan.mode==='kitchen'){
+ // A stacking contest and a flip contest have the same props and different
+ // inputs. Verify the player actually reached the bottle or caught the toss.
+ if(id==='32a'){
+  check('stack.contest',a.id,'breakfastStack')
+  check('stack.bottle',f.syrup,true)
+  check('stack.completed',s.stacked>0&&s.stacked===s.count,true)
+ }
+ if(id==='32b'){
+  check('flip.contest',a.id,'pancakeFlip')
+  check('flip.height',s.target,'syrup-bottle')
+  check('flip.input',Number.isFinite(s.selected)&&s.peak>0,true)
+  check('flip.caught',s.complete&&s.caught,true)
+  check('flip.course',a.steps?.includes('charge')&&a.steps?.includes('flight'),true)
+ }else if(plan.mode==='kitchen'){
   const allowed=set(recipe[id]||plan.kitchen.ingredients.map(x=>x.item))
   check('recipe.offered',set(a.kitchen?.available),allowed)
   check('recipe.used',set(a.kitchen?.taken),allowed)

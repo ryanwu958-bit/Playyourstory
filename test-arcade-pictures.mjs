@@ -17,11 +17,11 @@ const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop}),cr
  canvas.getContext=()=>ink
  return canvas
 }}
-const setup="c=ctx;d.to='Mia';d.from='Leo';route={n:0};return {storyGame,validStory,gameAPI,storyMark,clock(t){now=t},motion(v){instant=v}};"
+const setup="c=ctx;d.to='Mia';d.from='Leo';route={n:0};return {storyGame,validStory,gameAPI,storyMark,seed(n){playCount=n},clock(t){now=t},motion(v){instant=v}};"
 const source=src.replace(marker,()=>setup+marker)
  .replace('  function lay(n){','  seen.search=()=>({items,wants,spot});function lay(n){')
  .replace('  const rows=()=>cards.length/cols','  seen.deck=()=>cards;const rows=()=>cards.length/cols')
- .replace('    if(s.live&&!blocked){const r=rad[cur];','    seen.drop={blocked,cur,nxt,big};if(s.live&&!blocked){const r=rad[cur];')
+ .replace('    if(s.live&&!blocked){const r=rad[cur];','    seen.drop={blocked,cur,nxt,big,balls};if(s.live&&!blocked){const r=rad[cur];')
  .replace(' function begin(){if(phase='," {const draw=k.prop,part=k.part;k.prop=(...args)=>{seen.main.push(args);draw(...args)};k.part=slot=>slot==='card'&&seen.back?()=>{seen.parts++;return true}:part(slot)}\n function begin(){if(phase=")
 const app=new Function('ctx','document','requestAnimationFrame','seen','Image',source+'\nreturn lantern(null,{})')(ctx,dom,noop,seen,class{})
 const detail=(item,color,source)=>({item,color,source,motion:'perch'})
@@ -120,4 +120,44 @@ for(const still of [false,true]){
 play('find',{legacy:true});assert(!seen.search().items.some(x=>x.mark!=null))
 play('match',{legacy:true});assert(!seen.deck().some(q=>q.f.medal))
 play('merge',{legacy:true});assert(!seen.labels.some(([title])=>title.includes('/7')))
+// A genuine mismatch should delay the preview player for the flip animation
+// only. The timer can cross zero between frames.
+{
+ const {h,frames}=play('match')
+ frames(28)
+ const cards=seen.deck(),a=cards[0],b=cards.find(q=>q.id!==a.id)
+ h.tap(a.x,a.y);h.tap(b.x,b.y)
+ assert(a.open&&b.open)
+ frames(16);assert(!a.open&&!b.open)
+ for(let i=0;i<65;i++){h.bot(.05);frames(1)}
+ assert(h.state.hits>0,'Matching resumes after a mismatch')
+}
+// A fingertip landed on the glowing edge, outside the narrow column.
+// The same horizontal error elsewhere should not earn a direct match.
+for(const [legacy,y,aimed] of [[false,333,true],[false,206,false],[true,333,false]]){
+ const {h}=play('merge',{legacy})
+ const {balls,cur}=seen.drop
+ assert.equal(cur,0)
+ const target={x:300,y:333,n:0,t:1,vx:0,vy:0}
+ balls.push(target);h.tap(316,y)
+ assert.equal(balls.at(-1).target===target,aimed)
+}
+// Reproduce the fifth expert run in the archived seed 1047 sweep.
+// It made 27 direct matches, then six spills dragged it below one star.
+{
+ app.seed(1376)
+ const plan={id:17,mode:'catalog',play:'merge',edition:2,count:3,color:'red',actor:'none',
+  scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',
+  illustration:{light:'natural',sky:'clear',details:[],icon:null,pose:'auto'},
+  challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
+ const game=app.storyGame({id:17,fixed:true,body:'We kept the last cup at the park.',plan})
+ const h=game.build(app.gameAPI()),s=h.state
+ h.tap(300,200)
+ for(let t=0;t<100&&s.phase!=='tally';t+=1/30){
+  app.clock(t);if(s.live)h.bot(1/30)
+  seen.labels=[];seen.main=[];h.draw(t,1/30)
+ }
+ assert.equal(s.phase,'tally')
+ assert(s.hits>=20&&s.lost>0&&s.score>=455&&s.stars()>0,'Plenty of direct matches survive a spill')
+}
 console.log('Arcade pictures passed. Grounded search, thirty-six distinct seals, frame pairs, custom backs, goal progress, launch visibility, bilingual cues and old gifts.')
