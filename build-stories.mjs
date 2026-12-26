@@ -14,12 +14,19 @@ function body(fn){
  const s=fn.toString()
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
-import {storySchema,validStory,memoryLines,quietPlan} from './scene-design.mjs'
+import {storySchema,validStory,memoryLines,quietPlan,confirmedMention} from './scene-design.mjs'
 import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
+import * as petGames from './pet-circuit.mjs'
+import * as memoryGames from './memory-play.mjs'
+import * as sportGames from './sport-rally.mjs'
+import * as transitGames from './transit-ride.mjs'
+// Serialize only trusted local functions. Both the hosted player and the
+// standalone gift get identical controls without a second network request.
+const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...sportGames,...transitGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
-const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+body(arcadeGames)
+const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 cpSync('look-design.mjs',out+'look-design.mjs')
 cpSync('cast-check.mjs',out+'cast-check.mjs')
@@ -40,7 +47,7 @@ for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
  if(page==='dist/index.html'){
   replace('Sample stories feature fictional people and AI-generated photos.','The people and photos in these sample stories are fictional.')
-  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. Writing help and game design send only the selected memory’s text to an external story service.')
+  replace('Your draft stays in this browser until checkout.', 'Photos and letters stay in this browser until checkout. Writing help and game design send the selected memory to an external story service. It can also check generated artwork and three wordless game views.')
   replace('This preview won’t change your gift.','Free preview. Your draft won’t change.')
   replace('<button type="submit" class="btn"><i class="tri" aria-hidden="true"></i>Play</button>', '<button type="submit" class="btn scene-start">Design my game</button>')
   replace('Lock your memory. Play the match or change it.','Design a game from each memory. Play it before you send it.')
@@ -70,17 +77,17 @@ replace('<button class="link" id="startSample">Use this story</button>', '<a hre
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
 replace('const host={','const host={\n  scenes:createDesigner(),')
 replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.value.trim()',`  const resetCustom=host.scenes.mount({
-    input:field,anchor:note,trial:true,submitButton:form.querySelector('button[type=submit]'),current:()=>form.isConnected,
-    show:plan=>studio.isScene(plan)?{accept:()=>openTrial(field.value.trim(),plan)}:null
+    input:field,anchor:note,trial:true,artScope:studio.sceneArt,submitButton:form.querySelector('button[type=submit]'),current:()=>form.isConnected,
+    show:plan=>studio.isScene(plan)?{accept:art=>openTrial(field.value.trim(),plan,art)}:null
   })
   form.onsubmit=e=>{
     e.preventDefault()
     resetCustom.request()
   }
-  function openTrial(body,plan){`)
-replace('    })\n    if(played===false){','    },plan)\n    if(played===false){')
+  function openTrial(body,plan,art){`)
+replace('    })\n    if(played===false){','    },plan,art?.stage||null,art?.cast||null)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
-replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. If you choose Paint it, the text from this memory box and your description of how you two look are sent to the same service to make a picture. It is saved with your draft only if you put it in the gift. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
+replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. The same service can check generated artwork and three wordless game views made with default characters. The check leaves out photos, letters and the names from other fields. If you choose Paint it, the text from this memory box and your description of how you two look are sent to the same service to make a picture. It is saved with your draft only if you put it in the gift. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
 replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milestones such as starting a preview or reaching checkout once per tab session (30 minutes of inactivity). These counts contain no story, photos, names or gift keys. We also count which kind of link brought a visit, such as a search engine, a social app or a gift, and never the address itself. We record gift and letter opens by order. A reply is encrypted for anyone with the full gift link. An optional rating and review are shared with PlayYourStory and linked to the order. Public quoting requires separate permission. Please keep reviews free of personal details.</p>
@@ -117,7 +124,70 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
  }
  if(!m.plan&&!active&&!m.body.trim())queueMicrotask(()=>{if(box.isConnected&&!m.body.trim())showPreview(null)})
  const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
- const resetDesign=site?.scenes?.mount({input:area,anchor:$('openers')||area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,
+ const work=designSessions.get(m)||{}
+ designSessions.set(m,work)
+ const resetDesign=site?.scenes?.mount({work,input:area,anchor:$('openers')||area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,artScope:sceneArt,
+  // Review three game frames, never the live page. Use a new game and a
+  // blank wardrobe so the player's input, photos, note and labels stay local.
+  async reviewGame(plan,words,cast,background){
+   const chapters=plan?.mode==='sequence'&&plan.sequence?.version===2?plan.sequence.steps?.length:0
+   const stageOnly=chapters||!cast&&sceneArt(plan,words)==='stage'
+   const live=()=>!payload&&canDesign()&&m.body.trim()===words&&validStory(plan,plan?.id)&&
+    (stageOnly?!cast&&m.cast?.of!==words&&!!background:m.cast===cast&&!!cast?.parts?.length)&&
+    (!background||work.generatedStage===background&&m.stage===background&&m.stageOf===words)
+   // A reopened gift or restored draft may contain an imported image.
+   // Keep that scene playable locally and skip the external review unless
+   // this editor produced its background for this stop in this session.
+   if(!live())return
+   const art=stageOnly?[]:cast.parts.map(part=>castPlate(part.art))
+   if(background)art.push(stagePlate(background))
+   try{await Promise.all(art.map(im=>im?.decode?.()))}catch{return}
+   if(!live()||art.some(im=>!im?.complete||!im.naturalWidth))return
+   const size=500,h=size*3/5,sheet=document.createElement('canvas')
+   sheet.width=size;sheet.height=h*3
+   const ink=sheet.getContext('2d'),surface=document.createElement('canvas')
+   surface.width=600;surface.height=360
+   const canvasInk=surface.getContext('2d')
+   if(!canvasInk||!ink)return
+   canvasInk.fillText=canvasInk.strokeText=()=>{}
+   const prior={c,cv,d,route,view,cine,instant,stageArt,now}
+   try{
+    c=canvasInk;cv=surface;d=blank();route={n:0,solo:true};view=normalBounds;cine='';instant=false;stageArt=null
+    const source={...newMoment(),id:plan.id,body:words,plan,cast,stage:background,stageOf:words}
+    const g=storyGame(source)
+    if(typeof g?.cameo!=='function'||typeof g.preview!=='function')return
+    if(chapters&&g.chapterTips?.length!==chapters)return
+    // Each chapter gets a play frame. In a two-step story the last frame
+    // is its closing scene, featuring the second object or authored echo.
+    const play=g.preview()
+    const beats=[()=>g.cameo(1.6,false),()=>play(5.1,.05,true),()=>g.cameo(2.55,true)]
+    for(let j=0;j<chapters;j++)beats[j]=()=>play(5.1,.05,true,j)
+    for(let i=0;i<beats.length;i++){
+     now=i<chapters?5.1:[1.6,5.1,2.55][i];c=canvasInk;c.save();c.clearRect(0,0,600,360)
+     beats[i]()
+     canvasInk.restore()
+     ink.drawImage(surface,0,i*h,size,h)
+    }
+    // Skip an empty or flat frame before calling the reviewer.
+    const sample=document.createElement('canvas');sample.width=24;sample.height=45
+    const small=sample.getContext('2d')
+    small.drawImage(sheet,0,0,24,45)
+    const pixels=small.getImageData(0,0,24,45).data
+    for(let row=0;row<3;row++){
+     let low=765,high=0
+     for(let j=row*360*4;j<(row+1)*360*4;j+=4){
+      if(pixels[j+3]<128)continue
+      const value=pixels[j]+pixels[j+1]+pixels[j+2]
+      low=Math.min(low,value);high=Math.max(high,value)
+     }
+     if(high-low<30)return
+    }
+    return sheet
+   }finally{
+    c=prior.c;cv=prior.cv;d=prior.d;route=prior.route;now=prior.now
+    view=prior.view;cine=prior.cine;instant=prior.instant;stageArt=prior.stageArt
+   }
+  },
   picture:{has:()=>!!imageSource(m),prepare:preparePrint,use(src){if(!canDesign())return;m.photo=src;save();photoEditor(m,of,meter);meter()}},
   // The stage painted for this memory. It can arrive after the sender has
   // moved on to the next memory, so it is kept as long as the memory is still
@@ -128,8 +198,9 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    way:()=>m.stage&&m.stageOf===m.body.trim()?m.stageWay||'':'',
    set(src,words,way=''){
     if(payload||!draft.stops.includes(m))return false
-    if(!src){delete m.stage;delete m.stageOf;delete m.stageWay;save();return true}
+    if(!src){delete work.generatedStage;delete m.stage;delete m.stageOf;delete m.stageWay;save();return true}
     if(m.body.trim()!==words||typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(src))return false
+    work.generatedStage=src
     m.stage=src;m.stageOf=words;m.stageWay=String(way).slice(0,12);save();return true
    }
   },
@@ -147,7 +218,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
       typeof part.art==='string'&&part.art.startsWith('data:image/png;base64,iVBOR')&&part.art.length<=6000&&(part.motion===undefined||['hang','corner','cross','float'].includes(part.motion))).slice(0,15)
      .filter(part=>part.art.length<=room&&(room-=part.art.length,true))
      // The painter's brief stays in the draft, so one picture can be painted again. It does not travel with the gift.
-     .map(part=>({role:part.role,name:part.name,...(typeof part.look==='string'&&part.look?{look:part.look.slice(0,120)}:{}),...(part.motion?{motion:part.motion}:{}),art:part.art}))
+     .map(part=>({role:part.role,name:part.name,...(typeof part.title==='string'&&part.title?{title:part.title.slice(0,32)}:{}),...(typeof part.look==='string'&&part.look?{look:part.look.slice(0,120)}:{}),...(part.motion?{motion:part.motion}:{}),art:part.art}))
     m.cast={of:words,way:String(cast.way||'').slice(0,12),object:String(cast.object||'').slice(0,32),air:typeof cast.air==='string'?cast.air.slice(0,12):'',parts};save();return true
    }
   },
@@ -178,7 +249,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:plan.sequence?g.tip:g.goal,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
+   return {goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
    // A first sketch for a sender who wants to draw the object themselves: the
    // library picture, read back as twelve rows of the sixteen inks.
    sketch(){
@@ -226,16 +297,25 @@ replace('active=false;drawing=true;tick=-1;thumbs=[]',`if(pick?.plan&&winner.pla
   }
   active=false;drawing=true;tick=-1;thumbs=[]`)
 replace('scrollPanel();plate(venues[winner.id])','scrollPanel();plate(directScene(winner.plan)??venues[winner.id])')
-replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),
+// Ask the actual player which painted objects are visible. It has
+// already chosen the game, including any manual override or fallback.
+replace('function storefront(){',`function sceneArt(plan,words){
+ if(plan?.edition!==2||!validStory(plan,plan.id))return 'all'
+ const card=storyGame({...newMoment(),body:words,id:plan.id,plan})
+ return card?.artScope||'all'
+}
+function storefront(){`)
+replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),sceneArt,
   tryMemory(body,back,custom=null,stage=null,cast=null){
    if(!custom||!validStory(custom,custom.id))return false`)
 // A trial may bring the stage painted for its memory.
-replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text}:{}),...(cast?{cast:{...cast,of:text}}:{})}')
+replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text,stageWay:(custom.mode==="catalog"?custom.play:custom.mode)||""}:{}),...(cast?{cast:{...cast,of:text}}:{})}')
 // stage() shows a painted stage in place of a library backdrop while the game
 // that owns it is drawing.
 replace("function stage(id,t,home=-1,scroll=0,sky='auto'){","function stage(id,t,home=-1,scroll=0,sky='auto'){\n if(stageArt&&paintStage(stageArt,t))return")
 replace('const match=matchingGames(source,index,stops,rank(source,index,stops))[0]', 'const match=custom')
 replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.stops[slot]={...source,fixed:true,manual:!!custom};d=draft
+    if(stage)designSessions.set(draft.stops[slot],{generatedStage:stage})
     if(custom)document.dispatchEvent(new CustomEvent('story-milestone',{detail:'scene_accepted'}))`)
 replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`function win(){if(over)return;over=true;pressed=null;fingers=[];
  if(site?.scenes&&!/^#(create|gifts|return|cancel)/.test(location.hash))document.dispatchEvent(new CustomEvent('story-milestone',{detail:'trial_win'}))`)
@@ -243,6 +323,9 @@ replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`func
 const examples=file('example-stories.json')
 JSON.parse(examples).forEach(([,p])=>{if(!validStory(p,p.id))throw Error('Invalid example story '+p.title)})
 replace('function storyGame(m){','const exampleStories='+examples.trim()+'\n'+schema+'\n'+memoryLines.toString()+'\n'+director+`
+// Ephemeral state follows the stop object, never its words or position.
+// It is not saved in local storage or shared with gift recipients.
+const designSessions=new WeakMap()
 function storyGame(m){
  const g=baseStoryGame(m)
  return validStory(m.plan,m.id)?directGame(g,m):g
@@ -461,6 +544,8 @@ const stages = new Set(['visit','trial','trial_win','editor','first_stop','three
   'icon_redrawn','icon_drawn',
   // A stage was painted for a memory.
   'stage_painted','cast_painted','scene_kept_away',
+  // Counts only. No words, frames, scores or picture names.
+  'cast_redo','game_review_good','game_review_weak','game_review_unavailable','game_repainted',
   // The sender changed the place, hour, weather or object picture.
   'setting_changed',
   // Why a design ended without a game.
@@ -743,7 +828,7 @@ function feedbackUI(){
     }
   }
   if(!recipient)document.addEventListener('story-milestone',e=>{
-    if(['scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','stage_painted','cast_painted','scene_kept_away','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
+    if(['cast_redo','game_review_good','game_review_weak','game_review_unavailable','game_repainted','scene_request','way_changed','icon_redrawn','icon_drawn','setting_changed','stage_painted','cast_painted','scene_kept_away','scene_ready','scene_accepted','scene_detail','scene_fallback','trial_win','fit_yes','fit_almost','fit_no','paint_ready','paint_kept'].includes(e.detail)||/^fall_[a-z]+$/.test(e.detail))count(e.detail)
   })
   if(!recipient)document.addEventListener('click',e=>{
     const button=e.target.closest?.('button')

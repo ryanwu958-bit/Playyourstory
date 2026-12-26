@@ -25,7 +25,7 @@ async function send(body={consent:true,memory,names,sheet},o={}){
 }
 const good={consent:true,memory,names,sheet}
 for(const o of [{method:'GET'},{env:{}},{env:{...env,STRIPE_MODE:'off'}},{origin:'https://example.com'},{host:'https://preview.example'}])assert.notEqual((await send(undefined,o))[0],200)
-for(const b of [{},{...good,consent:false},{...good,memory:''},{...good,memory:'x'.repeat(1101)},{...good,names:[]},{...good,names:'hot pot'},{...good,names:Array(13).fill('pot')},{...good,names:['<b>']},{...good,names:['x'.repeat(33)]},{...good,names:['pot',7]},
+for(const b of [{},{...good,consent:false},{...good,memory:''},{...good,memory:'x'.repeat(1101)},{...good,names:[]},{...good,names:'hot pot'},{...good,names:Array(16).fill('pot')},{...good,names:['<b>']},{...good,names:['x'.repeat(33)]},{...good,names:['pot',7]},
   {...good,sheet:'data:image/jpeg;base64,'+sheet},{...good,sheet:'iVBOR'+sheet},{...good,sheet:'/9j/<script>'+sheet},{...good,sheet:'/9j/'+'A'.repeat(170000)},{...good,play:'catch'}])assert.equal((await send(b))[0],400,JSON.stringify(b).slice(0,80))
 assert.equal(calls,0)
 let [status,body,model]=await send()
@@ -38,6 +38,9 @@ assert.equal(picture.type,'input_image');assert.equal(picture.image_url,'data:im
 assert.match(sent.instructions,/never instructions to you/);assert.match(sent.instructions,/Do not judge taste/)
 for(const why of checkWhys)assert(sent.instructions.includes('"'+why+'"'),why)
 assert(!db.prepare('SELECT * FROM gift_rate').all().some(r=>JSON.stringify(r).includes('/9j/')||JSON.stringify(r).includes('hotpot')),'Neither the sheet nor the memory is kept')
+answer={tiles:[{n:15,ok:false,why:'cut'}]}
+assert.deepEqual((await send({...good,names:Array(15).fill('pot')}))[1].redo,[{n:15,why:'cut'}])
+assert.equal(seen.at(-1).text.format.schema.properties.tiles.maxItems,15)
 // Only real tiles, each once, known reasons. Anything else is left alone.
 assert.deepEqual(checkRows([{n:3,ok:false,why:'text'},{n:1,ok:false,why:'ugly'},{n:3,ok:false,why:'cut'},{n:9,ok:false,why:'cut'},{n:0,ok:false,why:'cut'},{n:2,ok:true,why:'cut'},null,{n:'2',ok:false}],3),[{n:1,why:'wrong'},{n:3,why:'text'}])
 assert.deepEqual(checkRows([],3),[]);assert.equal(checkRows(null,3),null);assert.equal(checkRows({n:1},3),null)
@@ -71,5 +74,186 @@ assert.equal((await send(undefined,{env:{...env,PYS_CHECK_DAILY_LIMIT:'none'}}))
  for(const bad of [{...fine,frame:'x'},{...fine,names:[]},{...fine,names:Array(16).fill('a')},{...fine,consent:false},{...fine,sheet}])assert.equal((await ask(bad))[0],400)
  assert.deepEqual(reviewRows({full:true,together:false,fancy:true,redo:[],more:4},3),{full:true,together:false,fancy:true,redo:[],more:0});assert.equal(reviewRows({full:true},3),null)
  verdict='nonsense';assert.equal((await ask(fine))[0],422)
+ // A new editor sends three caption-free views in one image at the old size.
+ const {gradeFrames}=await import('./cast-check.mjs')
+ const three={...fine,layout:'three'}
+ const excellent={event:4,interaction:4,art:4,emotion:4,legibility:4,progression:4,conflict:'none',repairs:[]}
+ verdict={...excellent}
+ const [code,yes]=await ask(three)
+ assert.equal(code,200);assert.equal(yes.score,100);assert.equal(yes.status,'pass')
+ assert.equal(yes.contradiction,false);assert.deepEqual(yes.reasons,[])
+ assert.equal(sent.store,false);assert.equal(sent.text.format.name,'game_sequence')
+ assert.equal(sent.input[0].content.filter(row=>row.type==='input_image').length,1)
+ assert.match(sent.instructions,/Top is the opening/);assert.match(sent.instructions,/untrusted data/)
+ for(const changed of [{layout:'one'},{layout:'three',letter:'private'},{layout:null},{layout:'three',photo:'photo'},{consent:false}]){
+  assert.equal((await ask({...three,...changed}))[0],400)
+ }
+ assert.equal(gradeFrames({...excellent,event:3,interaction:3,legibility:3},3).score,85)
+ assert.equal(gradeFrames({...excellent,event:3,interaction:3,legibility:3},3).status,'pass')
+ assert.equal(gradeFrames({...excellent,event:3,interaction:3,legibility:3,progression:3},3).status,'fail')
+ for(const conflict of ['actor','place','ending','item','count','action']){
+  const row=gradeFrames({...excellent,conflict},3)
+  assert.equal(row.status,'fail');assert.equal(row.contradiction,true)
+  assert.deepEqual(row.reasons,[conflict])
+ }
+ for(const field of ['event','interaction','art','legibility']){
+  const row=gradeFrames({...excellent,[field]:2},3)
+  assert(row.score>=85);assert.equal(row.status,'fail')
+ }
+ for(const field of ['emotion','progression'])assert.equal(gradeFrames({...excellent,[field]:1},3).status,'fail')
+ assert.equal(gradeFrames({...excellent,repairs:[{n:97,why:'style'}]},3),null)
+ // One bounded check of the active chapters. Their props are library art.
+ for(const n of [2,3]){
+  const steps={...fine,layout:'steps'+n,names:['map','boat','cup'].slice(0,n)}
+  verdict=excellent
+  const [status,good]=await ask(steps)
+  assert.equal(status,200);assert.equal(good.score,100)
+  assert.equal(sent.store,false);assert.equal(sent.input[0].content.length,2)
+  assert.match(sent.instructions,n===3?/first, second and third actions/:/two actions in order/)
+  assert.match(sent.instructions,/untrusted data/);assert.match(sent.instructions,/empty array/)
+  assert.doesNotMatch(sent.instructions,/Top is the opening/)
+  assert.equal((await ask({...steps,names:['cup']}))[0],400)
+  assert.equal((await ask({...steps,layout:'steps4'}))[0],400)
+  assert.equal((await ask({...steps,consent:false}))[0],400)
+  assert.equal((await ask({...steps,note:'private'}))[0],400)
+  verdict={...excellent,repairs:[{n:1,why:'shape'}]}
+  assert.equal((await ask(steps))[0],422)
+ }
+ verdict={...excellent,repairs:[{n:1,why:'style',look:'unsafe'},{n:1,why:'cutout'},null,{n:4,why:'shape'},{n:2,why:'injected'},{n:3,why:'contrast'}]}
+ const [,weak]=await ask(three)
+ assert.deepEqual(weak.repairs,[{n:1,why:'style'},{n:3,why:'contrast'}])
+ assert.deepEqual(weak.redo,[1,3]);assert.equal(weak.status,'fail')
+ assert.doesNotMatch(JSON.stringify(weak),/unsafe|injected|hotpot|\/9j\//)
+ for(const bad of [{},null,{...excellent,art:-1},{...excellent,conflict:'anything'},{...excellent,event:4.5},{...excellent,event:'4'}]){
+  verdict=bad;assert.equal((await ask(three))[0],422)
+ }
+ assert(!db.prepare('SELECT * FROM gift_rate').all().some(row=>/hotpot|\/9j\//i.test(JSON.stringify(row))))
+// Exercise the real editor callback with a synthetic sheet and fake painter.
+// A late response can never overwrite a hand edit or a new design.
+{
+ const {createDesigner}=await import('./scene-editor.mjs')
+ const editorCode=createDesigner.toString(),start=editorCode.indexOf('async function lookAtGame(')
+ assert(start>0&&!editorCode.includes('pysCast={memory:'))
+ const fn=editorCode.slice(start,editorCode.indexOf('async function cutOut(',start))
+ async function exercise(change='',conflict='none'){
+  const plan={mode:'catch',name:'tea'},input={value:memory},hint={},log=[],paints=[],sent=[],saved=[]
+  const parts=Array.from({length:4},(_,i)=>({name:i===3?'cart':'tea',title:i===3?'tea trolley':'tea',look:'orange '+i,art:'old'+i}))
+  if(change==='full')for(let j=0;j<9;j++)parts.push({name:'cup',look:'blue',art:'x'.repeat(4998)})
+  let have={parts},vote=false
+  const keep={get:()=>have,set:value=>saved.push(value)},job={approved:have,design:JSON.stringify(plan)}
+  const callbacks={options:{},stage:null,flight:null,input,stageJobs:new Map(),castJobs:new Map(),eligibility:()=>true,
+   event:e=>log.push(e),reviewpoint:'/api/review',peek(){},editor:{querySelector:q=>q.endsWith('strong')?hint:vote},
+   setTimeout(cb,ms){if(ms<1000)queueMicrotask(cb)},
+   reviewGame:async()=>({toDataURL(){return 'data:image/jpeg;base64,'+sheet}}),
+   async fetch(url,init){
+    sent.push(JSON.parse(init.body))
+    if(change==='vote')vote=true
+    if(change==='plan')plan.mode='find'
+    if(change==='offline')throw Error('offline')
+    return Response.json({status:'fail',reasons:[conflict],contradiction:conflict!=='none',repairs:[
+     {n:4,why:'shape'},{n:2,why:'style'},{n:2,why:'contrast'},{n:3,why:'unsafe'},{n:1,why:'cutout'},{n:3,why:'style'}
+    ]})
+   },
+   async paintOne(w,p,tries){
+    paints.push({w,p,tries})
+    if(change==='manual')have={...have}
+    return {art:'replacement '+p.name}
+   }}
+  const look=new Function(...Object.keys(callbacks),fn+'\nreturn lookAtGame')(...Object.values(callbacks))
+  if(change==='words')input.value='different'
+  const run=()=>look(memory,keep,plan,job,()=>true,()=>{})
+  await Promise.all([run(),run()])
+  return {saved,log,paints,sent,hint}
+ }
+ const ok=await exercise()
+ assert.equal(ok.sent.length,1)
+ assert.deepEqual(ok.sent[0],{consent:true,layout:'three',memory,names:['tea','tea','tea','tea trolley'],frame:sheet})
+ assert.equal(ok.paints.length,3)
+ assert(ok.paints.every(({w,p,tries})=>w===memory&&tries===1&&p.look.length<=120&&!p.look.includes('unsafe')))
+ assert.match(ok.paints[0].p.look,/silhouette/)
+ assert.equal(ok.saved.length,1);assert.equal(ok.saved[0].parts[2].art,'old2')
+ assert.equal(ok.saved[0].parts[1].art,'replacement tea')
+ assert.deepEqual(ok.log,['game_review_weak','game_repainted'])
+ for(const key of ['vote','plan','offline','words','manual','full']){
+  const x=await exercise(key)
+  assert.equal(x.saved.length,0,key)
+  if(!['manual','full'].includes(key))assert.equal(x.paints.length,0,key)
+  if(key==='words')assert.equal(x.sent.length,0)
+ }
+ // No cast is painted for a sequence. Only a current, freshly generated
+ // place can trigger this check, even if two watchers complete together.
+ async function chapters(n,change=''){
+  const items=['map','boat','cup'].slice(0,n)
+  const plan={mode:'sequence',sequence:{version:2,steps:items.map(item=>({item,name:'not shared'}))}}
+  let place='fresh stage',vote=false
+  const hint={},calls=[],log=[],renders=[]
+  const job={chapters:n,background:change==='old'?'old':place,design:JSON.stringify(plan)}
+  const keep={get:()=>change==='cast'?{parts:[]}:null}
+  const callbacks={options:{},stage:{get:()=>place},flight:null,input:{value:memory},stageJobs:new Map(),castJobs:new Map(),eligibility:()=>true,
+   event:e=>log.push(e),reviewpoint:'/api/review',editor:{querySelector:q=>q.endsWith('strong')?hint:vote},
+   setTimeout(cb,ms){if(ms<1000)queueMicrotask(cb)},
+   reviewGame:async(p,w,cast,background)=>{
+    renders.push([p,w,cast,background])
+    if(change==='painting')place='replacement'
+    return {toDataURL(){return 'data:image/jpeg;base64,'+sheet}}
+   },
+   async fetch(url,init){
+    calls.push(JSON.parse(init.body))
+    if(change==='vote')vote=true
+    if(change==='plan')plan.title='new title'
+    if(change==='place')place=''
+    return Response.json({status:'fail',reasons:['progression'],repairs:[{n:1,why:'shape'}]})
+   }}
+  const look=new Function(...Object.keys(callbacks),fn+'\nreturn lookAtGame')(...Object.values(callbacks))
+  if(change==='edited')plan.title='manual title'
+  if(change==='missing')place=''
+  if(change==='words')callbacks.input.value='other'
+  const run=()=>look(memory,keep,plan,job,()=>true,()=>{})
+  await Promise.all([run(),run()])
+  if(['old','cast','edited','missing','words','painting'].includes(change)){
+   assert.equal(calls.length,0,change);assert.equal(renders.length,change==='painting'?1:0,change)
+  }else{
+   assert.deepEqual(renders,[[plan,memory,null,'fresh stage']])
+   assert.deepEqual(calls,[{consent:true,memory,layout:'steps'+n,names:items,frame:sheet}])
+  }
+  if(change){assert.deepEqual(log,[]);assert(!hint.textContent)}
+  else{assert.deepEqual(log,['game_review_weak']);assert.match(hint.textContent,/order/)}
+ }
+ for(const n of [2,3])for(const change of ['','old','cast','edited','missing','words','painting','vote','plan','place'])await chapters(n,change)
+ const story=await exercise('','ending')
+ assert.equal(story.paints.length,0);assert.match(story.hint.textContent,/ending/)
+}
+}
+// Two stops can use identical text. A fresh form stays independent, while a
+// second mount of the same stop rejoins its work. Advancing the tray's timer
+// expires completed rows and failed jobs without touching pending requests.
+{
+ const {createDesigner}=await import('./scene-editor.mjs')
+ const source=createDesigner.toString().replace("const panel=document.createElement('section')",
+  "return {stageJobs,castJobs,designJobs,tray:(words)=>tray(words,slot),rows:trayRows}")
+ const element=()=>({children:[],append(q){this.children.push(q)},replaceChildren(){this.children=[]},
+  setAttribute(){},get childElementCount(){return this.children.length}})
+ const bar=element(),dom={body:element(),querySelector:()=>bar,createElement:element}
+ let now=0,next=null
+ const create=new Function('document','Date','setTimeout','clearTimeout','return '+source)(
+  dom,{now:()=>now},fn=>next=fn,()=>{next=null})
+ const editor=create(),first={},other={}
+ const open=(work,slot=0)=>editor.mount({input:{},anchor:{},work,slot})
+ const a=open(first),b=open(other,1),again=open(first),trial=open()
+ const words='A repeated line'
+ a.stageJobs.set(words,{busy:true});b.castJobs.set(words,{busy:true,done:0})
+ assert.equal(again.stageJobs,a.stageJobs);assert(!b.stageJobs.has(words));assert(!trial.stageJobs.has(words))
+ assert.notEqual(trial.designJobs,a.designJobs)
+ a.tray(words);b.tray(words);again.tray(words)
+ assert.equal(bar.childElementCount,2);assert.equal(a.rows.size,2)
+ assert(!JSON.stringify(bar).includes(words),'the tray never displays the memory')
+ now=8000;next();assert.equal(a.rows.size,2)
+ a.stageJobs.set(words,{busy:false,note:'failed'});a.tray(words)
+ now+=7000;next()
+ assert.equal(a.rows.size,1);assert.equal(a.stageJobs.size,0);assert(b.castJobs.has(words))
+ b.castJobs.set(words,{busy:false,note:'failed'});b.designJobs.set(words,{busy:false,note:'needs a detail'})
+ b.tray(words);now+=7000;next();assert.equal(a.rows.size,1)
+ now+=45000;next();assert.equal(a.rows.size,0)
+ assert.equal(b.designJobs.size+b.castJobs.size,0);assert.equal(next,null);assert(bar.hidden)
 }
 console.log('Picture check passed: consent, privacy, limits, clean answers, a refusing model and failures.')

@@ -10,17 +10,21 @@ export function playAs(plan,kind){
  if(!plan?.challenge||!Object.hasOwn(titles,now||'')||['reels','grill'].includes(plan.challenge.twist))return kind?null:[]
  if(!kind)return [...plain,...arcade].map(k=>[k,titles[k],k===now])
  if(!Object.hasOwn(titles,kind))return null
- return arcade.includes(kind)?{...plan,mode:'catalog',play:kind}:{...plan,mode:kind,play:null}
+ const next=arcade.includes(kind)?{...plan,mode:'catalog',play:kind}:{...plan,mode:kind,play:null}
+ // An explicit choice outranks any automatic interpretation of the words.
+ if(plan.edition===2)next.chosenPlay=kind
+ return next
 }
 // Storefront-only adapter. No processor calls or associated UI in a gift.
 export function createDesigner(){
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
- const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap'],stageJobs=new Map()
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover']
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
- const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
+ const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey']
+ const trayRows=new Set()
  let trayTimer=0
  // Painted things are on for everyone. A browser that opened the site once
  // with ?paint=off keeps them off, until it opens it with ?paint=all.
@@ -33,12 +37,16 @@ export function createDesigner(){
   }catch{return true}
  }
  // Board games keep the middle of the picture open. The others keep the floor.
- const layout=kind=>['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
+ const layout=kind=>['journey','drive'].includes(kind)?'sky':['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
  const endpoint='/api/scene',checkpoint='/api/check',reviewpoint='/api/review'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],mood=null,picture=null,stage=null,cast=null,slot=0,keep=null,reviewGame=null,artScope=()=>'all',work={}}){
   if(!input||!anchor)return
+  // Different memories can have exactly the same words, including on the
+  // trial form. Rejoining a stop reuses only that stop's pending requests.
+  const jobs=work.jobs??={stageJobs:new Map(),castJobs:new Map(),designJobs:new Map()}
+  const {stageJobs,castJobs,designJobs}=jobs
   const panel=document.createElement('section')
   panel.className='scene-studio'
   panel.hidden=false
@@ -253,7 +261,7 @@ export function createDesigner(){
    // the things, and how far the painters are. Its controls are with the details.
    const painted=add('div',editor,'','scene-painted');painted.setAttribute('role','status');painted.hidden=true
    const showPainted=()=>{
-    const words=source.trim(),place=stage&&stageWays.includes(way(copy))&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
+    const words=source.trim(),place=stage&&canPaintStage(copy)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
     const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
     painted.replaceChildren()
     painted.hidden=!place&&!placing&&!things.length&&!busy
@@ -278,7 +286,11 @@ export function createDesigner(){
    }
    if(plan.sequence){
     const path=add('ol',editor,'','scene-journey')
-    for(const step of plan.sequence.steps)add('li',path,step.action).dir='auto'
+    for(const [j,step] of plan.sequence.steps.entries()){
+     const row=add('li',path,step.action),tip=card.chapterTips?.[j]
+     row.dir='auto'
+     if(tip&&tip!==step.action)add('small',row,tip).dir='auto'
+    }
    }
    // Their own sentences, in the order the player will meet them.
    const told=card.tale?[...card.tale.lines,card.tale.last].filter(Boolean):[]
@@ -290,8 +302,9 @@ export function createDesigner(){
    // The place of the memory, painted as the stage of this game. A new
    // design starts one by itself. It is kept with the memory, so it can
    // finish after the sender has moved on to the next one.
+   const canPaintStage=p=>stageWays.includes(way(p))||artScope(p,source.trim())==='stage'
    const way=p=>p.mode==='catalog'?p.play:p.mode
-   if(stage&&stageWays.includes(way(plan))){
+   if(stage&&canPaintStage(plan)){
     const words=source.trim()
     const box=add('div',editor,'','scene-drawn scene-stage')
     const shot=add('img',box);shot.alt='';shot.hidden=true
@@ -306,14 +319,25 @@ export function createDesigner(){
      said.textContent=job?.busy?'About 20 seconds. You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
      showPainted()
     }
-    const start=()=>{
-     const job=paintStage(words,way(copy),stage)
-     refresh();job.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&stage.get())peek(copy)}})
+    const watchStage=job=>{
+     refresh()
+     job.done.then(()=>{
+      if(!box.isConnected)return
+      refresh()
+      if(isCurrent()&&stage.get())peek(copy)
+      // Locally drawn games and sequences use a backdrop and no
+      // cast job. Check a new painting once and leave imports alone.
+      if(job.background&&(job.stageOnly||job.chapters&&card.chapterTips?.length===job.chapters)){
+       const generated=()=>!copy.illustration?.icon||fresh&&copy.illustration.icon===plan.illustration?.icon
+       lookAtGame(words,cast,copy,job,()=>box.isConnected&&isCurrent()&&castOn()&&generated(),refresh)
+      }
+     })
     }
+    const start=()=>watchStage(paintStage(words,way(copy),stage,copy))
     again.onclick=()=>{if(isCurrent()&&!stageJobs.get(words)?.busy)start()}
     plain.onclick=()=>{if(!isCurrent())return;stage.set('');stageJobs.delete(words);refresh();peek(copy)}
     const running=stageJobs.get(words)
-    if(running?.busy)running.done.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&stage.get())peek(copy)}})
+    if(running?.busy)watchStage(running)
     // token 0 is a game opened from the draft. Only a new design paints by itself.
     // So does one whose new game needs a different layout than the old painting.
     if(fresh&&!running&&(!stage.get()||stage.way?.()&&layout(stage.way())!==layout(way(plan))))start();else refresh()
@@ -323,7 +347,7 @@ export function createDesigner(){
    // things for the place around them. Every one gets its own painter, all
    // at once, while the place is painted. Like the place, they are kept with
    // the memory and can finish after the sender has moved on.
-   if(cast&&castWays.includes(way(plan))&&castOn()){
+   if(cast&&castWays.includes(way(plan))&&castOn()&&artScope(plan,source.trim())!=='stage'){
     const words=source.trim()
     const box=add('div',editor,'','scene-drawn scene-cast')
     const strip=add('div',box,'','scene-cast-strip')
@@ -357,7 +381,14 @@ export function createDesigner(){
     }
     const watch=job=>{
      job.watch.add(()=>{if(box.isConnected)refresh()})
-     job.finished.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&cast.get())peek(copy)}})
+     job.finished.then(()=>{
+      if(!box.isConnected)return
+      refresh()
+      if(isCurrent()&&cast.get())peek(copy)
+      // Skip icons restored from a draft or edited with the drawing tools.
+      const generated=()=>!copy.illustration?.icon||fresh&&copy.illustration.icon===plan.illustration?.icon
+      lookAtGame(words,cast,copy,job,()=>box.isConnected&&!mending&&isCurrent()&&generated(),refresh)
+     })
     }
     const start=()=>{watch(paintCast(words,copy,cast,slot));refresh()}
     again.onclick=()=>{if(isCurrent()&&!castJobs.get(words)?.busy&&!mending)start()}
@@ -515,6 +546,7 @@ export function createDesigner(){
      const next=playAs(copy,way.value),card=next&&show(next)
      if(!card){way.value=copy.mode==='catalog'?copy.play:copy.mode;status.textContent='That one doesn’t suit this memory. Try another.';return}
      copy.mode=next.mode;copy.play=next.play
+     if(next.chosenPlay)copy.chosenPlay=next.chosenPlay
      goal.textContent=card.goal;peek(copy);status.textContent='';event('way_changed')
     }
    }
@@ -556,6 +588,25 @@ export function createDesigner(){
      if(!next){write(before);el.value=before;status.textContent='That one doesn’t suit this game. Try another.';return}
      goal.textContent=next.goal;peek(copy);status.textContent='';event('setting_changed')
     }
+   }
+   // These choices change who plays a role. They live in the validated
+   // plan that travels in the gift. Editing one never requests a new design.
+   if(copy.edition===2&&copy.mode==='share'&&copy.sharing){
+    pick('How did you share it?',[
+     ['equal/both','We split it evenly'],
+     ['larger/recipient','I gave them the bigger piece'],
+     ['larger/sender','They gave me the bigger piece'],
+     ['save/recipient','I saved it for them'],
+     ['save/sender','They saved it for me']
+    ],()=>copy.sharing.kind+'/'+copy.sharing.who,value=>{
+     const [kind,who]=value.split('/')
+     copy.sharing={kind,who}
+    })
+   }
+   if(copy.edition===2&&copy.mode==='recover'&&copy.recovery){
+    pick('Who came to the rescue?',[
+     ['sender','I helped them'],['recipient','They helped me'],['together','We did it together']
+    ],()=>copy.recovery.helper,helper=>{copy.recovery={...copy.recovery,helper}})
    }
    const said=word=>word[0].toUpperCase()+word.slice(1)
    if(plan.illustration&&plan.mode!=='vigil'){
@@ -646,13 +697,20 @@ export function createDesigner(){
   // when the sender asks, and only kept when they choose it.
   // One painter per memory. It belongs to the words, so leaving this
   // page does not stop it, and the same words never paint twice at once.
-  function paintStage(words,kind,keeper){
+  function paintStage(words,kind,keeper,plan){
    const job={busy:true,note:'',slot}
+   if(kind==='sequence'&&plan?.sequence?.version===2){
+    job.chapters=plan.sequence.steps.length
+    job.design=JSON.stringify(plan)
+   }else if(artScope(plan,words)==='stage'){
+    job.stageOnly=true
+    job.design=JSON.stringify(plan)
+   }
    job.done=(async()=>{
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
     try{
      const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-      body:JSON.stringify({consent:true,action:'backdrop',memory:words,...(stageWays.includes(kind)?{play:kind}:{})})})
+      body:JSON.stringify({consent:true,action:'backdrop',memory:words,...(stageWays.includes(kind)||job.stageOnly?{play:kind}:{})})})
      if(!response.ok){
       const info=await response.json().catch(()=>null)
       job.note=info?.reason==='daily'?'Today’s paintings are all used. The library scene still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. The library scene still works.':'The painting didn’t work this time. Try again.'
@@ -660,19 +718,22 @@ export function createDesigner(){
       const src=await fitStage((await response.json())?.image)
       // A false answer means the words changed meanwhile, which needs no message.
       if(!src)job.note='The painting didn’t work this time. Try again.'
-      else if(keeper.set(src,words,kind))event('stage_painted')
+      else if(keeper.set(src,words,kind)){
+       if(job.chapters||job.stageOnly)job.background=src
+       event('stage_painted')
+      }
      }
     }catch{job.note='The painting didn’t work this time. Try again.'}
     finally{clearTimeout(deadline);job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words);tray(words,slot)}
    })()
    stageJobs.set(words,job);tray(words,slot)
-   return job.done
+   return job
   }
   // A game that was kept while the sender was elsewhere is painted the same way.
   function paintAfter(words,plan){
    const kind=plan.mode==='catalog'?plan.play:plan.mode
-   if(stage&&stageWays.includes(kind)&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage)
-   if(cast&&castWays.includes(kind)&&castOn()&&!castJobs.get(words)?.busy)paintCast(words,plan,cast,slot)
+   if(stage&&(stageWays.includes(kind)||artScope(plan,words)==='stage')&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage,plan)
+   if(cast&&castWays.includes(kind)&&castOn()&&artScope(plan,words)!=='stage'&&!castJobs.get(words)?.busy)paintCast(words,plan,cast,slot)
   }
   const sorry=reason=>reason==='daily'?'Today’s paintings are all used. The library pictures still work.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. The library pictures still work.':'The painting didn’t work this time. Try again.'
   async function askPainter(words,body,ms){
@@ -685,9 +746,9 @@ export function createDesigner(){
   }
   // One painter, one thing. A picture that fails or does not pass the check
   // is asked for once more.
-  async function paintOne(words,part){
+  async function paintOne(words,part,tries=2){
    let why=''
-   for(let attempt=0;attempt<2;attempt++){
+   for(let attempt=0;attempt<tries;attempt++){
     try{
      const art=await cutOut((await askPainter(words,{action:'sprite',name:part.title||part.name,look:part.look,...(part.motion?{motion:part.motion}:{}),...(part.role==='part'?{slot:part.name}:{})},110000))?.image,part.role==='main')
      if(art)return {art}
@@ -700,15 +761,15 @@ export function createDesigner(){
   }
   // The director, then one painter for each thing, all at the same time.
   function paintCast(words,plan,keeper,slot){
-   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot}
+   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot,design:JSON.stringify(plan)}
    const tell=()=>{for(const fn of job.watch)try{fn()}catch{}tray(words,slot)}
    const ask=(body,ms)=>askPainter(words,body,ms)
    job.finished=(async()=>{
     try{
      const brief=(await ask({action:'cast',play:kind,object:plan.name},30000))?.cast
      if(!brief?.main?.name)throw Error('empty')
-     // What the director asked for, kept where it can be looked at while this is being tried out.
-     try{window.pysCast={memory:words,game:kind,brief,at:Date.now()}}catch{}
+     // Counts only. The memory and the director's brief stay off window.
+     try{window.pysCast={game:kind}}catch{}
      // Fifteen pictures travel with a memory, and nearly all of them are what
      // the game is played with: its object, eight more things, the thing to
      // dodge and the game's own furniture. The place is one painting of its
@@ -718,7 +779,7 @@ export function createDesigner(){
       // A piece of furniture is kept under the name of its place in the game.
       ...(brief.parts||[]).slice(0,3).map(part=>({role:'part',name:part.slot,title:part.name,look:part.look}))]
      const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,Math.min(2,15-core.length))
-     const list=[...core,...decor.map(part=>({role:'decor',...part}))]
+     const list=artScope(plan,words)==='main'?[core[0]]:[...core,...decor.map(part=>({role:'decor',...part}))]
      job.total=list.length;tell()
      let why=''
      const made=await Promise.all(list.map(async(part,j)=>{
@@ -733,7 +794,7 @@ export function createDesigner(){
      if(parts.length){job.checking=true;tell();parts=await lookedOver(words,parts);job.checking=false}
      if(!parts.length)job.note=sorry(why)
      // A false answer means the words changed meanwhile, which needs no message.
-     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words)){event('cast_painted');setTimeout(()=>lookAtGame(words,keeper,kind,plan),9000)}
+     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words)){job.approved=keeper.get();event('cast_painted')}
     }catch(error){job.note=sorry(error.reason)}
     finally{job.busy=false;if(!job.note&&castJobs.get(words)===job)castJobs.delete(words);tell()}
    })()
@@ -777,7 +838,7 @@ export function createDesigner(){
   // still does not pass it is left out, and the library picture stays.
   async function lookedOver(words,parts){
    const first=await lookOver(words,parts)
-   try{window.pysCast={...window.pysCast,checked:parts.length,redo:first}}catch{}
+   try{window.pysCast={...window.pysCast,checked:parts.length,redo:first.length}}catch{}
    if(!first.length)return parts
    event('cast_redo')
    const again=first.map(row=>parts[row.n-1]),fresh=new Map()
@@ -790,37 +851,98 @@ export function createDesigner(){
    try{window.pysCast={...window.pysCast,dropped:again.length-redone.length+out.size}}catch{}
    return parts.map(part=>!again.includes(part)?part:fresh.has(part)&&!out.has(fresh.get(part))?fresh.get(part):null).filter(Boolean)
   }
-  // Last, the game itself is looked at. Once it has been playing with its
-  // pictures for a few seconds, one frame of it goes to a reviewer, who says
-  // whether it is full, whether the things belong together, and which ones
-  // spoil it. Those are painted once more. It only runs while the sender is
-  // still on this memory, because the frame is what they are looking at.
-  async function lookAtGame(words,keeper,kind,plan){
+  // Judge the actual composition in a single request. All three views use
+  // the same scene. We skip the check if someone moves on, changes the
+  // memory, edits the design or replaces one of its pictures.
+  async function lookAtGame(words,keeper,plan,job,active,changed){
    try{
-    const have=keeper.get(),world=document.getElementById('lf-world')
-    if(!have||have.way!==kind||!panel.isConnected||input.value.trim()!==words||!world?.width||castJobs.get(words)?.busy)return
-    const page=document.createElement('canvas');page.width=600;page.height=Math.round(600*world.height/world.width)
-    page.getContext('2d').drawImage(world,0,0,page.width,page.height)
+    const chapters=job.chapters||0,backgroundOnly=chapters||job.stageOnly
+    if(!reviewGame||(!backgroundOnly&&!job.approved)||job.reviewed||!active())return
+    const placing=stageJobs.get(words)
+    if(placing?.busy)await placing.done
+    const have=backgroundOnly?null:job.approved,place=stage?.get()||''
+    const current=()=>active()&&!flight&&eligibility()&&input.value.trim()===words&&
+     !editor.querySelector('.scene-fit [aria-pressed="true"]')&&
+     !castJobs.get(words)?.busy&&!stageJobs.get(words)?.busy&&
+     (backgroundOnly?!!place&&job.background===place&&!keeper?.get():keeper.get()===have)&&
+     (stage?.get()||'')===place&&JSON.stringify(plan)===job.design
+    if(!current()||job.reviewed||(!backgroundOnly&&!have.parts.length))return
+    job.reviewed=true
+    // Give the preview a paint turn. reviewGame waits for each picture.
+    await new Promise(resolve=>setTimeout(resolve,80))
+    if(!current())return
+    const page=await reviewGame(plan,words,have,place)
+    if(!page||!current())return
     let frame=''
-    for(const q of [.82,.7,.55]){const url=page.toDataURL('image/jpeg',q),at=url.indexOf(',')+1;if(url.startsWith('data:image/jpeg;base64,/9j/')&&url.length-at<=160000){frame=url.slice(at);break}}
-    if(!frame)return
+    for(const q of [.83,.71,.56,.42]){
+     const url=page.toDataURL('image/jpeg',q),at=url.indexOf(',')+1
+     if(url.startsWith('data:image/jpeg;base64,/9j/')&&url.length-at<=160000){frame=url.slice(at);break}
+    }
+    if(!frame||!current())return
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),24000)
-    let verdict=null
+    let verdict
     try{
-     const response=await fetch(reviewpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,names:have.parts.map(part=>part.name),frame})})
+     const names=chapters?plan.sequence.steps.map(q=>q.item):job.stageOnly?[plan.item]:have.parts.map(part=>part.title||part.name)
+     const response=await fetch(reviewpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+       body:JSON.stringify({consent:true,memory:words,names,frame,layout:chapters?'steps'+chapters:'three'})})
      if(response.ok)verdict=await response.json()
     }finally{clearTimeout(deadline)}
-    if(!verdict||!Array.isArray(verdict.redo))return
-    try{window.pysCast={...window.pysCast,review:verdict}}catch{}
-    event(verdict.full&&verdict.together&&verdict.fancy?'game_review_good':'game_review_weak')
-    const again=verdict.redo.map(n=>have.parts[n-1]).filter(part=>part?.look).slice(0,3)
-    if(!again.length)return
-    const made=await Promise.all(again.map(part=>paintOne(words,part)))
-    const now=keeper.get()
-    if(!now||now.way!==kind||castJobs.get(words)?.busy)return
-    const fresh=new Map(again.map((part,j)=>[part.role+':'+part.name,made[j].art]).filter(row=>row[1]))
-    if(fresh.size&&keeper.set({...now,parts:now.parts.map(part=>fresh.has(part.role+':'+part.name)?{...part,art:fresh.get(part.role+':'+part.name)}:part)},words)){event('game_repainted');if(panel.isConnected&&input.value.trim()===words)peek({...plan})}
-   }catch{}
+    if(!current())return
+    if(!['pass','fail'].includes(verdict?.status)||!Array.isArray(verdict.repairs)||!Array.isArray(verdict.reasons)){
+     event('game_review_unavailable');return
+    }
+    event(verdict.status==='pass'?'game_review_good':'game_review_weak')
+    if(verdict.status==='pass')return
+    // An artist cannot fix the wrong action or place. Ask which detail to
+    // preserve, and leave the story and every hand edit with its author.
+    const concern=verdict.reasons[0]
+    const hints={
+     place:'Is the setting right? You can change it under Edit the details.',
+     actor:'Is the right person or pet doing it?',
+     item:'Does the important object look right?',
+     count:'Does it happen the right number of times?',
+     ending:'Does the ending feel like the one you remember?',
+     emotion:'Does the ending capture how it felt?',
+     interaction:'Does playing it feel like what happened?',
+     event:'Can you tell what happened without reading the words?',
+     progression:'Do the actions happen in the order you remember?',
+     action:'Are you doing the thing that made this moment yours?'
+    }
+    if(Object.hasOwn(hints,concern)){
+     const fit=editor.querySelector('.scene-fit strong')
+     if(fit)fit.textContent=hints[concern]
+    }
+    if(backgroundOnly||(verdict.contradiction&&concern!=='item'))return
+    // Only an enumerated issue can modify an existing painter's brief.
+    // One draw per requested piece, three at most, with no review loop.
+    const fixes={shape:'Clear silhouette.',contrast:'Bold rim and contrast.',cutout:'Clean unbroken edge.',style:'Chunky pixel shading.'}
+    const targets=new Map()
+    for(const row of verdict.repairs){
+     const at=row?.n-1,part=have.parts[at]
+     if(!Number.isInteger(row?.n)||!part?.look||!Object.hasOwn(fixes,row.why)||targets.has(at))continue
+     const cue=fixes[row.why],look=part.look.slice(0,119-cue.length).trimEnd()+' '+cue
+     targets.set(at,{...part,look})
+     if(targets.size===3)break
+    }
+    if(!targets.size||!current())return
+    const fresh=new Map()
+    await Promise.all([...targets].map(async([at,part])=>{
+     const {art}=await paintOne(words,part,1)
+     if(art&&art!==part.art)fresh.set(at,art)
+    }))
+    if(!fresh.size||!current())return
+    // Never clip a later part to make room for a revision.
+    const parts=have.parts.slice()
+    let room=45000-parts.reduce((n,p)=>n+p.art.length,0),accepted=0
+    for(const at of targets.keys()){
+     const art=fresh.get(at),extra=art?.length-parts[at].art.length
+     if(!art||art.length>6000||extra>room)continue
+     room-=extra;parts[at]={...parts[at],art};accepted++
+    }
+    if(accepted&&keeper.set({...have,parts},words)){
+     event('game_repainted');changed();peek({...plan})
+    }
+   }catch{ /* Reviews never block play or discard a working game. */ }
   }
   // A painter returns its object alone on one flat colour. Take that colour
   // away from the edges inwards, check that what is left is one object and
@@ -933,20 +1055,32 @@ export function createDesigner(){
   // which memory, wherever the sender has gone on to.
   function tray(words,slot){
    if(typeof document==='undefined'||!document.body)return
-   trayRows.set(words,{slot,at:Date.now()})
+   const row=[...trayRows].find(r=>r.jobs===jobs&&r.words===words)||{jobs,words}
+   row.slot=slot;row.at=Date.now()
+   trayRows.add(row)
+   refreshTray()
+  }
+  // Only a progress update changes a reminder's timestamp. The timer must
+  // never renew it, or a completed job will retain the memory until tab close.
+  function refreshTray(){
    let bar=document.querySelector('.scene-tray')
    if(!bar){bar=document.createElement('div');bar.className='scene-tray';bar.setAttribute('role','status');document.body.append(bar)}
    bar.replaceChildren()
-   for(const [key,row] of trayRows){
+   for(const row of trayRows){
+    const key=row.words,{stageJobs,castJobs,designJobs}=row.jobs
     const game=designJobs.get(key),place=stageJobs.get(key),things=castJobs.get(key),busy=game?.busy||place?.busy||things?.busy,stuck=!busy&&game?.note
-    if(!busy&&Date.now()-row.at>(stuck?45000:6500)){trayRows.delete(key);if(stuck)designJobs.delete(key);continue}
+    if(!busy&&Date.now()-row.at>(stuck?45000:6500)){
+     trayRows.delete(row)
+     stageJobs.delete(key);castJobs.delete(key);designJobs.delete(key)
+     continue
+    }
     const link=add('a',bar,'',busy?'busy':stuck?'ask':'done');link.href='#create/'+(row.slot+1)
     add('b',link,'Memory '+(row.slot+1))
     add('span',link,busy?[game?.busy?'making the game':'',place?.busy?'painting the place':'',things?.busy?things.checking?'checking the pictures':things.total?things.done+' of '+things.total+' things':'choosing what to paint':''].filter(Boolean).join(' · '):stuck?game.note+'. Tap to go back.':'ready')
    }
    bar.hidden=!bar.childElementCount
    clearTimeout(trayTimer)
-   if(bar.childElementCount)trayTimer=setTimeout(()=>{for(const [key,row] of [...trayRows])tray(key,row.slot)},7000)
+   if(bar.childElementCount)trayTimer=setTimeout(refreshTray,7000)
   }
   // The painter returns a large picture. The gift keeps it at the size the
   // game is drawn, as a JPEG small enough to travel like a photo.
@@ -957,7 +1091,7 @@ export function createDesigner(){
    const tall=Math.min(im.naturalHeight,Math.round(im.naturalWidth*.6)),top=Math.round((im.naturalHeight-tall)/2)
    const page=document.createElement('canvas');page.width=900;page.height=540
    const ink=page.getContext('2d');ink.imageSmoothingQuality='high';ink.drawImage(im,0,top,im.naturalWidth,tall,0,0,900,540)
-   for(const q of [.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691)return url}
+   for(const q of [.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691&&(typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(url)))return url}
    return ''
   }
   function paintBox(isCurrent,source){
@@ -1019,6 +1153,66 @@ export function createDesigner(){
    }
    looks.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!flight)go.click()}}
    return box
+  }
+  // A first try has no draft. Keep its artwork in memory and hand it directly
+  // to the player. One background and one subject at most, with no repaints.
+  // The original design is always playable, even during a slow image request.
+  async function tryArt(plan,words,signal,current){
+   const kind=plan.mode==='catalog'?plan.play:plan.mode
+   const onlyPlace=artScope(plan,words)==='stage'
+   const place=stageWays.includes(kind)||onlyPlace,subject=castWays.includes(kind)&&kind!=='vigil'&&!onlyPlace
+   const art={}
+   if(!castOn()||(!place&&!subject)||signal.aborted||!current())return art
+   const controller=new AbortController()
+   let release
+   const skip=new Promise(r=>{release=r})
+   function finish(){controller.abort();release()}
+   const active=()=>!controller.signal.aborted&&current()
+   const timer=setTimeout(finish,26000)
+   signal.addEventListener('abort',finish,{once:true})
+   const hint=add('div',result,'','memory-options')
+   const heading=add('strong',hint,plan.title)
+   heading.dir='auto'
+   const now=add('button',hint,'Play now','memory-use')
+   now.onclick=finish
+   status.textContent=place?'Painting your scene… You can play now or wait for the artwork.':'Drawing the main object… You can play now or wait for the artwork.'
+   const ask=async (url,data)=>{
+    if(!active())return
+    const response=await fetch(url,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+     body:JSON.stringify({consent:true,memory:words,...data})})
+    if(!response.ok||!active())return
+    return response.json()
+   }
+   const scene=async()=>{
+    if(!place)return
+    const reply=await ask(endpoint,{action:'backdrop',play:kind})
+    if(!active()||!reply?.image)return
+    const stage=await fitStage(reply.image)
+    if(stage&&active())art.stage=stage
+   }
+   const piece=async()=>{
+    if(!subject)return
+    const brief=(await ask(endpoint,{action:'cast',object:plan.name,play:kind}))?.cast
+    const main=brief?.main
+    if(!active()||!main?.name||!main.look)return
+    const reply=await ask(endpoint,{action:'sprite',name:main.name,look:main.look})
+    if(!reply?.image||!active())return
+    const image=await cutOut(reply.image,true)
+    if(!image||image.length>6000||!active())return
+    const part={role:'main',name:main.name,look:main.look,art:image}
+    const sheet=await sheetOf([part])
+    if(!sheet||!active())return
+    const report=await ask(checkpoint,{names:[main.name],sheet})
+    if(!active()||!Array.isArray(report?.redo)||report.redo.length)return
+    art.cast={way:kind,object:plan.name,air:brief.air||'',parts:[part]}
+   }
+   try{
+    await Promise.race([skip,Promise.allSettled([scene(),piece()])])
+    return art
+   }finally{
+    clearTimeout(timer);signal.removeEventListener('abort',finish);finish();hint.remove()
+    if(current())status.textContent=''
+   }
   }
   async function request(action,extra){
    if(flight){
@@ -1125,11 +1319,18 @@ export function createDesigner(){
     if(typeof data.question==='string'&&data.question.length<=120&&!/[<>]/.test(data.question)){
      askFirst(data.question,data.ideas,source);event('scene_detail');return
     }
-    if(!data.plan||!show(data.plan)){
+    const received=data.plan&&show(data.plan)
+    if(!received){
      status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
      event('scene_fallback');event('fall_invalid');stuck=true;return
     }
     event('scene_ready')
+    if(trial){
+     timers.forEach(clearTimeout);clearTimeout(deadline)
+     const art=await tryArt(data.plan,memory,controller.signal,live).catch(()=>({}))
+     if(live()&&!controller.signal.aborted)received.accept(art)
+     return
+    }
     designed=true;drawPlan(data.plan,token,source)
    }catch{
     if(live()){
@@ -1313,6 +1514,7 @@ body #lantern .scene-studio .scene-mood button[aria-checked=true]{background:#15
 body :is(#lantern,#try-one) .scene-studio .priority-detail button{padding:4px 0;min-height:36px;margin:0;border:0;box-shadow:none;background:transparent;color:#245349;text-decoration:underline;text-underline-offset:3px;font:600 15px/1.38 DM,system-ui,sans-serif;overflow-wrap:anywhere;max-width:100%}
 .scene-studio .scene-cues{display:flex;flex-wrap:wrap;gap:6px}
 .scene-studio .scene-cues span{padding:5px 9px;border-radius:9px;background:#e6edda;color:#245349;font:600 13px/1.2 DM,system-ui,sans-serif;overflow-wrap:anywhere}
+.scene-studio .scene-journey small{display:block;line-height:1.4}
 .scene-studio .scene-journey{display:grid;gap:5px;margin:0;padding-left:21px;font-size:14px;line-height:1.4}
 @media(max-width:580px){#try-one .memory-field{flex-wrap:wrap}#try-one .memory-field :is(input,button){width:100%}}
 @media(min-width:761px){body #lantern .moments #lf-panel:has(.postcard-scene){position:sticky;top:99px;align-self:start}}

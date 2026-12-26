@@ -2737,7 +2737,7 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap'].includes(p.mode==='catalog'?p.play:p.mode)
+ const staged=p.edition===2&&p.play==='drive'||['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover'].includes(p.mode==='catalog'?p.play:p.mode)
  // Painted things come first, so a game that shows a few of the memory's
  // things shows these before any library picture.
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
@@ -2746,7 +2746,7 @@ function illustratedBeat(t,finish){
  // The game's own furniture, painted for this memory. A game asks for a piece
  // by its place ('basket', 'cart') and draws it into the box it gives.
  const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
- const kit={part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ const kit={paintedMain:!!lead,part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
@@ -3467,6 +3467,7 @@ function illustratedBeat(t,finish){
   const loose=['fries','popcorn','icecream','noodles'].includes(item)
   const zh=/[\u3400-\u9fff]/.test(name+place),tr=(a,b)=>zh?b:a
   const people=[trimLabel(String(d.to||'').trim()||tr('Recipient','收礼人'),13),trimLabel(String(d.from||'').trim()||tr('Sender','送礼人'),13)]
+  if(p.edition===2&&people[0].toLowerCase()===people[1].toLowerCase()){people[0]=tr('You','你');people[1]=tr('Me','我')}
   const ink='#411f38',paper='#fff7dc',peach='#ffc395',berry='#d44859',mint='#84eed0'
   const tint=[mint,'#ffabb1'],plate=j=>91+418*j,board=j=>233+134*j
   const target=[0,1].map(j=>rounds+(bigger&&j===guest?2:0))
@@ -5183,10 +5184,11 @@ function illustratedBeat(t,finish){
   const wrap=(x,n)=>(x%n+n)%n
   // Layered two-pixel skyline. The three legs gradually bring the foreground closer.
   function panorama(t,leg){
-   if(paperArt?.pose&&plate(i)){
+   const custom=kit.stage?.complete&&kit.stage.naturalWidth?kit.stage:null
+   if(custom||paperArt?.pose&&plate(i)){
     // Run through the same painting that the postcard and the map use. Two
     // mirrored copies wrap without a seam, with a weather pass on top.
-    const im=plate(i),w=760,h=w*im.height/im.width,top=-h*.4
+    const im=custom||plate(i),w=760,h=w*im.height/im.width,top=custom?-h*.09:-h*.4
     const X=round(wrap(t*(air?24:38),w*2))
     c.save();c.beginPath();c.rect(0,0,600,130);c.clip();c.imageSmoothingEnabled=true
     for(let n=0;n<3;n++){

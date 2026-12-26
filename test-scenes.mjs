@@ -77,7 +77,7 @@ assert.deepEqual(await send(ask,{method:'GET',env:{}}),[200,{enabled:false}])
 for(const o of [{env:{}},{host:'https://preview.example'},{origin:'https://example.com'},{type:'text/plain'},{env:{...env,STRIPE_MODE:'off'}}])assert.notEqual((await send(ask,o))[0],200)
 for(const b of [{...ask,photo:'test'},{...ask,consent:false},{...ask,otherStop:'x'},{...ask,letter:'test'},{...ask,memory:'x'.repeat(1101)},{memory},null,{},[]])assert.equal((await send(b))[0],400)
 assert.equal(requests,0)
-assert.deepEqual(await send(),[200,{plan:{...example,challenge,illustration}}])
+assert.deepEqual(await send(),[200,{plan:{...example,edition:2,challenge,illustration}}])
 assert.equal(requests,5)
 assert.equal(seen.url,'https://api.openai.com/v1/responses')
 assert.equal(seen.opts.redirect,'manual')
@@ -91,10 +91,10 @@ assert(!seen.body.instructions.includes(memory))
 const finish={intro:'One more try for the green frog?',setup:'Wait for the gold glow.',payoff:'Green frog aboard!',rounds:4,pace:'relaxed'}
 patch=finish
 revision={...good,title:'Kyoto in green'}
-assert.deepEqual(await send(),[200,{plan:{...example,title:revision.title,intro:finish.intro,challenge:{...challenge,setup:finish.setup,payoff:finish.payoff,rounds:4,pace:'relaxed'},illustration}}])
+assert.deepEqual(await send(),[200,{plan:{...example,edition:2,title:revision.title,intro:finish.intro,challenge:{...challenge,setup:finish.setup,payoff:finish.payoff,rounds:4,pace:'relaxed'},illustration}}])
 revision={...good,evidence:'fake quote'}
 for(patch of ['offline','truncated',{...finish,rounds:9},{...finish,setup:'<script>'},{...finish,payoff:'Visit www.example.com'},{...finish,setup:finish.intro},{...finish,setup:'Move the cookie to the g'},{...finish,setup:'The glow is soft,'},{...finish,intro:'Win 309 frogs'}]){
- assert.deepEqual(await send(),[200,{plan:{...example,challenge,illustration}}])
+ assert.deepEqual(await send(),[200,{plan:{...example,edition:2,challenge,illustration}}])
 }
 patch=revision=null
 const picnic='My dog Pickles took the last cookie from our picnic blanket by the lake while we were playing cards.'
@@ -382,11 +382,11 @@ assert(firstPass.body.instructions.includes('Already used game types'))
 // event, and its final wording must be consistent with the action and result.
 fixture=[good]
 revision={...good,mode:'catalog',id:63,item:'ticket',color:'pink',name:'Pink ticket',scene:'cinema',title:'Pink ticket'}
-assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+assert.deepEqual((await send())[1].plan,{...example,edition:2,challenge,illustration})
 revision=null
 for(const bad of [{...finish,payoff:'We caught the train!'},{...finish,setup:'Grab the last slice of pizza.'},{...finish,intro:'Back in Paris in the rain?'}]){
  patch=bad
- assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+ assert.deepEqual((await send())[1].plan,{...example,edition:2,challenge,illustration})
 }
 patch=null
 const detailed={...illustration,pose:'make',sky:'rain',light:'night'}
@@ -415,7 +415,7 @@ assert.equal(corrected.illustration.pose,'auto')
 assert.deepEqual(corrected.illustration.details,[])
 reviewOverride=null
 briefError=true
-assert.deepEqual((await send())[1].plan,{...example,challenge,illustration})
+assert.deepEqual((await send())[1].plan,{...example,edition:2,challenge,illustration})
 briefError=false
 const limited={ip:'throttled',env:{...env,PYS_VISITOR_LIMIT:'12'}}
 for(const delta of [{pace:'hyper'},{rounds:7},{payoff:'<script>'},{twist:'unknown'}]){

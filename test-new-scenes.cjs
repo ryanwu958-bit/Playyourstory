@@ -6,7 +6,18 @@ let frames=0;globalThis.paintNow=()=>frames++%90===0
 const src=require('node:fs').readFileSync('.wrangler/story/dist/pixel-flight.js','utf8').replace(' world.paint(t,dt,',' if(paintNow())world.paint(t,dt,')
 const noop=()=>{},gradient=()=>({addColorStop:noop});let depth=0
 const ctx=new Proxy({canvas:{width:600,height:360},createLinearGradient:gradient,createRadialGradient:gradient,measureText:t=>({width:10*String(t).length}),save(){depth++},restore(){assert(--depth>=0)}},{get(o,k){return k in o?o[k]:(...args)=>{for(const x of args)if(typeof x==='number')assert(Number.isFinite(x),'Bad coordinate in '+String(k))}}})
-const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop})}
+// Give sprite builders a private canvas, as in the browser. Without this
+// stub every burst replays thousands of individual pixel runs on each frame.
+// Keep the same finite-coordinate checks on both contexts. This mock has
+// no bitmap, so code requiring a readback must use its fallback.
+const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop}),createElement(tag){
+ assert.equal(tag,'canvas')
+ const canvas={width:0,height:0},ink=Object.create(ctx)
+ ink.canvas=canvas
+ ink.createImageData=ink.getImageData=undefined
+ canvas.getContext=()=>ink
+ return canvas
+}}
 const inject='c=ctx;d.to="Mia";d.from="Leo";route={n:0};return {storyGame,validStory,gameAPI,frame(t){now=t},motion(v){instant=v}};'
 const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(payload){\n d=payload;',()=>inject+'if(payload){\n d=payload;')+'\nreturn lantern(null,{})')(ctx,dom,noop)
 const base={id:17,mode:'catalog',count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'clear',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
