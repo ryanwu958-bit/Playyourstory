@@ -1829,11 +1829,28 @@ function castProp(im,spare=null){
 // on the bottom edge by default. It answers false until its picture is ready,
 // and the game draws its own shape that frame.
 function castBox(im){
+ // A picture is kept square with its object in the middle. Only the object
+ // itself is fitted into the box, so a long board or a wide plate fills it.
+ let part=null
+ const trimmed=()=>{
+  if(part)return part
+  const iw=im.naturalWidth,ih=im.naturalHeight
+  part=[0,0,iw,ih]
+  try{
+   const page=document.createElement('canvas');page.width=iw;page.height=ih
+   const ink=page.getContext('2d',{willReadFrequently:true});ink.drawImage(im,0,0)
+   const px=ink.getImageData(0,0,iw,ih).data
+   let x0=iw,y0=ih,x1=-1,y1=-1
+   for(let y=0;y<ih;y++)for(let x=0;x<iw;x++)if(px[(y*iw+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   if(x1>=x0&&y1>=y0)part=[x0,y0,x1-x0+1,y1-y0+1]
+  }catch{}
+  return part
+ }
  return function(x,y,w,h,foot=true,flip=false){
   if(!im.complete||!im.naturalWidth)return false
-  const iw=im.naturalWidth,ih=im.naturalHeight,s=min(w/iw,h/ih),dw=iw*s,dh=ih*s
+  const [sx,sy,sw,sh]=trimmed(),s=min(w/sw,h/sh),dw=sw*s,dh=sh*s
   c.save();c.imageSmoothingEnabled=false;c.translate(round(x),round(foot?y+h/2-dh/2:y));if(flip)c.scale(-1,1)
-  c.drawImage(im,-dw/2,-dh/2,dw,dh);c.restore()
+  c.drawImage(im,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);c.restore()
   return true
  }
 }
