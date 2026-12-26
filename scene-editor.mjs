@@ -239,7 +239,11 @@ export function createDesigner(){
    button.textContent='Try again'
   }
   const wrong=()=>status.textContent='Start with a memory. A few words about what happened are enough.'
+  // A game that was just designed is painted for, even when nothing was typed
+  // since the page opened. One that was only brought back is left as it was.
+  let designed=false
   function drawPlan(plan,token,source){
+   const fresh=designed||!!token;designed=false
    const isCurrent=()=>token===version&&eligibility()&&input.value===source
    if(!isCurrent())return
    const card=show(plan)
@@ -318,7 +322,7 @@ export function createDesigner(){
     if(running?.busy)running.done.then(()=>{if(box.isConnected){refresh();if(isCurrent()&&stage.get())peek(copy)}})
     // token 0 is a game opened from the draft. Only a new design paints by itself.
     // So does one whose new game needs a different layout than the old painting.
-    if(token&&!running&&(!stage.get()||stage.way?.()&&layout(stage.way())!==layout(way(plan))))start();else refresh()
+    if(fresh&&!running&&(!stage.get()||stage.way?.()&&layout(stage.way())!==layout(way(plan))))start();else refresh()
    }
    // The things of the memory. A director reads the memory and the game and
    // lists what to paint: the memory's own objects to play with, and small
@@ -388,7 +392,7 @@ export function createDesigner(){
     const running=castJobs.get(words),have=cast.get()
     if(running?.busy)watch(running)
     // A new design paints by itself, and so does one whose game or main object changed.
-    if(token&&!running?.busy&&(!have||have.way!==way(plan)||have.object!==plan.name))start();else refresh()
+    if(fresh&&!running?.busy&&(!have||have.way!==way(plan)||have.object!==plan.name))start();else refresh()
    }
    // An object drawn for this memory. Only the sender can say whether it
    // looks like the thing, so they see it, can ask for another drawing, and
@@ -1099,7 +1103,7 @@ export function createDesigner(){
      event('scene_fallback');event('fall_invalid');stuck=true;return
     }
     event('scene_ready')
-    drawPlan(data.plan,token,source)
+    designed=true;drawPlan(data.plan,token,source)
    }catch{
     if(live()){
      if(design){event('scene_fallback');if(!named)event('fall_network');stuck=true}

@@ -1913,8 +1913,9 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
   const mine=[...(table.includes(k.item)?[{item:k.item,draw:k.prop}]:[]),...k.bits.filter(b=>b.draw&&table.includes(b.item)&&b.item!==k.item).map(b=>({item:b.item,draw:b.draw}))]
   for(const m of mine){let j=kinds.findIndex(q=>q.item===m.item);if(j<0){j=quick.includes(m.item)?0:slow.includes(m.item)?2:1;if(kinds[j].own)j=kinds.findIndex(q=>!q.own)}if(j>=0)kinds[j]={...m,own:true}}
   // Foods painted for this memory are what goes into the pot. The director
-  // is asked for three of them for this game.
-  if(k.cast?.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
+  // is asked for three of them for this game, so things painted for another
+  // game stay out of it.
+  if(k.cast?.way==='simmer'&&k.cast.props?.length>=3)k.cast.props.slice(0,3).forEach((part,j)=>{kinds[j]={item:'cast'+j,draw:part.draw,own:true}})
   // Seconds to the gold, seconds of gold, and what a piece is worth.
   const COOK=[[1.6,.95,14],[3.1,1.15,22],[4.9,1.4,32]],LATE=.9
   const SP=[[300,176],[212,184],[388,184],[254,217],[346,217]],PX=[178,300,422],PY=318
