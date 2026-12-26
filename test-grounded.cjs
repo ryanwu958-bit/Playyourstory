@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const test=require('node:test')
 const src=require('node:fs').readFileSync('.wrangler/story/dist/pixel-flight.js','utf8')
-const labels=[],reads=[],writes=[]
+const labels=[],reads=[],writes=[],observed=[]
 const noop=()=>{},gradient=()=>({addColorStop:noop})
 let depth=0,paint=0
 const ctx=new Proxy({canvas:{width:600,height:360},createLinearGradient:gradient,createRadialGradient:gradient,
@@ -18,9 +18,13 @@ const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop}),cr
 }}
 const store={getItem(k){reads.push(k);return null},setItem(k){writes.push(k)}}
 const inject='c=ctx;d.to="Mia";d.from="Leo";route={n:0};return {storyGame,validStory,gameAPI,groundPlayArt,playPics,haulOf,trailOf,frame(t){now=t},motion(v){instant=v}};'
-const player=src.replace(' world.paint(t,dt,',' if(paintNow())world.paint(t,dt,')
+const player=src
+ .replace('const y=rowY(o.row),on=',"observed.push({belt:o.j<0?'decoy':list[o.j].item});const y=rowY(o.row),on=")
+ .replace('slot.ok=true;toss.push({o,',"observed.push({picked:list[o.j].item,first:need.find(q=>!q.ok).j===o.j});slot.ok=true;toss.push({o,")
+ .replace('const d=kinds[j].draw\n',"observed.push({plate:kinds[j].item});const d=kinds[j].draw\n")
+ .replace(' world.paint(t,dt,',' if(paintNow())world.paint(t,dt,')
  .replace('if(payload){\n d=payload;',()=>inject+'if(payload){\n d=payload;')
-const app=Function('ctx','document','requestAnimationFrame','localStorage','paintNow',player+'\nreturn lantern(null,{})')(ctx,dom,noop,store,()=>paint++%63===0)
+const app=Function('ctx','document','requestAnimationFrame','localStorage','paintNow','observed',player+'\nreturn lantern(null,{})')(ctx,dom,noop,store,()=>paint++%63===0,observed)
 const art=(source,item,fn=()=>source)=>({source,item,draw:fn})
 function kit(memory,bits,mode='rhythm',edition=2){
  const p={mode:'catalog',play:mode,edition,name:'Camera',item:'camera'}
@@ -115,4 +119,53 @@ test('A later active stop still awards stars even without generated art',()=>{
  const {result}=run(memory,p)
  assert(result.score>0&&result.stars>=1)
  assert(writes.some(k=>k.startsWith('pys.best.')))
+})
+const day={edition:2,id:17,mode:'catalog',count:1,color:'yellow',actor:'none',scene:'garden',title:'That day',place:'Garden',name:'corn',item:'corn',intro:'Remember this?',ending:'We laughed.',
+ illustration:{light:'natural',sky:'clear',pose:'auto',details:[],icon:null},
+ challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
+test('The recipe controls the conveyor and the next pick in both directions',()=>{
+ const memory='We baked strawberry cookies from flour and eggs.'
+ const ingredients=['flour','egg','strawberry'].map((item,i)=>({item,name:item,color:['white','yellow','red'][i]}))
+ const p={...day,id:74,mode:'kitchen',item:'cookie',name:'cookies',kitchen:{method:'bake',finish:'We ate them.',ingredients}}
+ observed.length=0
+ run(memory,p)
+ const belt=observed.filter(o=>o.belt).map(o=>o.belt)
+ const picked=observed.filter(o=>o.picked)
+ assert.deepEqual(new Set(belt),new Set(ingredients.map(q=>q.item)))
+ assert(picked.length>=8&&picked.every(o=>o.first))
+ observed.length=0
+ const old={...p};delete old.edition
+ run(memory,old)
+ assert(observed.some(o=>o.belt==='decoy'))
+})
+test('The hotpot and grill vary portion sizes instead of inventing dishes',()=>{
+ for(const [food,text,other] of [['corn','I burnt the corn on the grill. The chicken was perfect.','chicken'],['shrimp','We ate shrimp at the hotpot restaurant.']]){
+  const details=other?[{source:other,item:other,color:'brown',motion:'perch'}]:[]
+  observed.length=0
+  run(text,{...day,item:food,name:food,play:'simmer',illustration:{...day.illustration,details}})
+  const plates=observed.filter(o=>o.plate).map(o=>o.plate)
+  assert.deepEqual(new Set(plates),new Set([food,other].filter(Boolean)))
+ }
+})
+test('Bikes stay on the road. A scarf and a lighthouse can be part of the ride',()=>{
+ const text='The last train wasn’t running so we rode our bikes to the lighthouse, with my scarf tied to the handlebars.'
+ const plan={...day,id:8,mode:'journey',item:'bike',name:'bikes',scene:'coast',journey:{travel:'bike',destination:'lighthouse',beats:['rode our bikes','scarf tied to the handlebars','to the lighthouse']}}
+ const g=app.storyGame({id:8,fixed:true,body:text,plan})
+ assert.equal(g.specialist,'cycling');assert.match(g.tip,/pedal/);assert.doesNotMatch(g.goal,/gas|pick up/)
+ const h=g.build(app.gameAPI({}))
+ assert.equal(h.world.status().scarf,true);assert.equal(h.world.status().lighthouse,true)
+ h.tap(300,200)
+ for(let j=0;j<85;j++)h.draw(j/25,.04)
+ h.key('ArrowRight');assert(h.world.status().pedaling)
+ h.key('ArrowLeft');assert(!h.world.status().pedaling)
+ const old={...plan};delete old.edition
+ assert.notEqual(app.storyGame({id:8,fixed:true,body:text,plan:old}).specialist,'cycling')
+ for(const still of [true,false])assert(run(text,plan,{still}).result.stars>0)
+})
+test('An exchange of two knocks, pause, three knocks runs without a score',()=>{
+ const text='隔着宿舍的墙，你敲两下，停一下，再敲三下，我照着敲了一遍。这就是我们的晚安。'
+ const plan={...day,id:190,play:'echo',scene:'bedroom',name:'宿舍的墙',intro:'还记得吗？'}
+ const g=app.storyGame({id:190,fixed:true,body:text,plan})
+ assert.equal(g.specialist,'knockBack')
+ for(const still of [true,false])assert.equal(run(text,plan,{still}).result,null)
 })

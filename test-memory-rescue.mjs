@@ -286,3 +286,30 @@ test('reduced motion removes idle movement from all rendered gestures',()=>{
   }
  }
 })
+
+test('a deliberate helper correction supersedes pronouns, without weakening object or negation checks',()=>{
+ for(const actor of ['sender','recipient','together']){
+  const k=kit()
+  k.p.chosenHelper=k.p.recovery.helper=actor
+  const game=play(k)
+  assert.equal(game.status().helper,actor)
+  assert.equal(game.ready().acting,actor)
+  for(let j=0;j<5&&!game.status().done;j++)game.next()
+  assert(game.status().done)
+  const wrong={...k,item:'camera',name:'camera'}
+  assert.equal(memoryRescue(wrong),null)
+  const denied={...k,memory:'I never dropped my key on the platform. You picked it up for me.'}
+  assert.equal(memoryRescue(denied),null)
+ }
+ const k=wrap()
+ k.p.chosenHelper=k.p.recovery.helper='sender'
+ assert.equal(play(k).status().careHelper,'sender')
+ const paired=kit('cookie','I dropped a cookie','You picked it up and we wrapped it in paper',{care:{act:'wrap',source:'we wrapped it in paper'}})
+ paired.p.chosenHelper=paired.p.recovery.helper='sender'
+ const mixed=play(paired).status()
+ assert.equal(mixed.helper,'sender')
+ assert.equal(mixed.careHelper,'together')
+ const spill=coffee()
+ spill.p.chosenHelper=spill.p.recovery.helper='together'
+ assert.equal(play(spill).ready().acting,'together')
+})

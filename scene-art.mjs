@@ -1884,7 +1884,7 @@ function composeScene(g,m){
  }
  const {animal,symbol}=stamp
  // The memory's own object, painted for it, plays in place of the library one.
- const painted=castOf(m),lead=painted?.parts.find(part=>part.role==='main')
+ const painted=castOf(m),lead=p.chosenArt==='local'?null:painted?.parts.find(part=>part.role==='main')
  const prop=lead?castProp(lead.im,stamp.prop):stamp.prop
  // The painted object is the memory's stamp too: on its card, on the lantern
  // above the letter and in the list of memories. Two more painted things
@@ -4332,7 +4332,8 @@ function illustratedBeat(t,finish){
   return {...card,tip:recoverTip,goal:directions+shortcut,timed:!instant,directed:true,preview,cameo:introduction,build:api=>rescue(api)}
  }
  // Personal cookout. A slot represents one serving, sometimes a mixed plate.
- if(mode==='catalog'&&p.id===130&&p.challenge?.twist==='grill'){
+ const grillMemory=p.edition===2&&p.play==='simmer'&&paperArt?.scorch
+ if(mode==='catalog'&&(p.id===130&&p.challenge?.twist==='grill'||grillMemory)){
   const {rounds,pace}=p.challenge
   const foods=['chicken','steak','hotdog','corn','shrimp','skewer','burger']
   const menu=[{item,draw:prop,label:name}],extras=[]
@@ -4455,6 +4456,11 @@ function illustratedBeat(t,finish){
    }
    for(let j=-2;j<=2;j++)line(300-136+6*j*j,200+14*j,436-6*j*j,200+14*j,'#81626a',6)
    const show=menu.slice(0,3)
+   // A fourth named dish can be the one that burned.
+   if(grillMemory&&!show.some(x=>x.item===scorched.item)){
+    const featured=menu.find(x=>x.item===scorched.item)
+    if(featured)show[show.length-1]=featured
+   }
    for(let j=0;j<show.length;j++){
     const x=300+(j-(show.length-1)*.5)*96
     const hot=scorched?.item===show[j].item
@@ -4695,6 +4701,12 @@ function illustratedBeat(t,finish){
     if(demo.finished())time+=dt
     demo.draw(t,dt)
    }
+  }
+  // Use only the cookout vignette. The current player keeps its own
+  // controls and score, including when the remembered dish burned.
+  if(grillMemory){
+   const replay=(t,end=false)=>opening(end?max(2,t):t)
+   return {...card,kit:{...kit,grillMemory:replay},cameo:replay}
   }
   return {...card,tip,goal,directed:true,timed:!instant,worldInk:null,preview,build:api=>cook(api),
    cameo:opening}

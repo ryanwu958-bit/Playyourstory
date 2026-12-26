@@ -100,13 +100,17 @@ export function memoryRescue(k){
   if(/^(?:we|both of us|the two of us|you and i|i and you|together)\b|^(?:我们|我們|咱们|两人|我和你|你和我|一起|一块儿)/.test(subject))return 'together'
   return /^(?:you\b|你)/.test(subject)?'recipient':/^(?:i\b|我)/.test(subject)?'sender':fallback
  }
- const helper=speaker(reply,second,r.helper)
- const careHelper=care?speaker(evidence,quote(evidence,first+1),helper):helper
+ // An explicit correction in the editor takes precedence over pronouns.
+ // A separately named participant in a later action still has their turn.
+ const chosen=p.chosenHelper===r.helper
+ const inferred=speaker(reply,second,r.helper),helper=chosen?r.helper:inferred
+ const caring=care?speaker(evidence,quote(evidence,first+1),inferred):inferred
+ const careHelper=caring===inferred?helper:caring
  const careWho=careHelper==='sender'?1:0
  const duo=helper==='together',who=helper==='sender'?1:0
  const subjectEvent=(/^(?:i|you)\b|^[我你]/.test(event)?event:context).trim()
  const droppedBy=/^(?:you|your)\b|^你/.test(subjectEvent)?0:/^(?:i|my)\b|^我/.test(subjectEvent)?1:/\byour\b|你的/.test(context)?0:1
- if(!duo&&who===droppedBy&&/^(?:i|you)\b|^[你我](?![们們])/.test(subjectEvent)&&
+ if(!chosen&&!duo&&who===droppedBy&&/^(?:i|you)\b|^[你我](?![们們])/.test(subjectEvent)&&
   !(who?/\b(?:your|for you|to you)\b|给你|給你|你的|为你/:/\b(?:my|for me|to me)\b|给我|給我|我的|为我/).test(reply+' '+event))return null
  const owner=duo?droppedBy:1-who
  const targetText=evidence+' '+reply+' '+context

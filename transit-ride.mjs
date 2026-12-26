@@ -7,12 +7,16 @@ export function transitRideFacts(memory){
  const rail=/\b(?:train|bullet train|commuter train|high speed train|express train|shinkansen)\b|火[车車]|列[车車]|高[铁鐵]|[动動][车車]|新[干幹][线線]/i
  const metro=/\b(?:subway|metro|underground|tube|mrt|mtr|bart)\b|地[铁鐵]|捷[运運]|[轻輕][轨軌]/i
  const bus=/\b(?:bus|double[- ]decker)\b|巴士|公交(?:[车車])?|公[车車]|大巴/i
- if(!rail.test(t)&&!metro.test(t)&&!bus.test(t))return null
+ // 末班车 names the last service without specifying a bus or a train.
+ // Require a travel verb adjacent to it, excluding tickets and metaphors.
+ const service=/(?:末班|最[后後]一班)[车車]/
+ const lastRide=/(?:追[赶趕着著]?|[赶趕]上?|[错錯][过過]|[坐搭登]上)(?:了|那趟|那班)?(?:末班|最[后後]一班)[车車](?![站票卡]|模型)/.test(t)
+ if(!rail.test(t)&&!metro.test(t)&&!bus.test(t)&&!lastRide)return null
  if(bus.test(t)&&(rail.test(t)||metro.test(t)))return null
- const vehicle=bus.test(t)?'bus':metro.test(t)?'subway':'train'
- const vehicleRe=vehicle==='bus'?bus:vehicle==='subway'?metro:rail
+ const vehicle=bus.test(t)?'bus':metro.test(t)?'subway':rail.test(t)?'train':'service'
+ const vehicleRe=vehicle==='bus'?bus:vehicle==='subway'?metro:vehicle==='train'?rail:service
  if(/\b(?:toy|model|miniature|lego|paper|wedding|dress|bridal|freight|food)\s+(?:train|bus)|\b(?:train|bus|subway)\s+(?:cake|model|museum|sandwich|toy)\b|玩具[小火巴公]|火车模型/.test(t))return null
- const noun=String.raw`(?:\b(?:train|bus|metro|subway|tube|underground|mrt|mtr|bart|shinkansen|double[- ]decker)\b|火[车車]|列[车車]|高[铁鐵]|[动動][车車]|新[干幹][线線]|地[铁鐵]|捷[运運]|[轻輕][轨軌]|巴士|公交(?:[车車])?|公[车車]|大巴)`
+ const noun=String.raw`(?:\b(?:train|bus|metro|subway|tube|underground|mrt|mtr|bart|shinkansen|double[- ]decker)\b|火[车車]|列[车車]|高[铁鐵]|[动動][车車]|新[干幹][线線]|地[铁鐵]|捷[运運]|[轻輕][轨軌]|巴士|公交(?:[车車])?|公[车車]|大巴|(?:末班|最[后後]一班)[车車])`
  const concrete=noun+String.raw`(?!\s+(?:station|platform|stop|ticket|map|timetable|pass|museum|driver|sign|route|schedule|terminal)\b|站|票|卡|模型)`
  const action=(verb,thing=concrete,span=34)=>{
   const bind=thing===concrete?'(?![^.!?;,。！？；，]{0,24}(?:\\b(?:you|me|him|her|them|friend|photo|picture|selfie|ticket|video|nap|cold|stops?|stations?|on|at|into|in|of|near|under|beside|with)\\b|[票站])[^.!?;,。！？；，]{0,14}'+noun+')':'(?![^.!?;,。！？；，]{0,17}'+noun+'(?!\\s+(?:stop|station)\\b|站)[^.!?;,。！？；，]{0,22}'+thing+')'
@@ -21,18 +25,22 @@ export function transitRideFacts(memory){
  const clauses=t.split(/[.!?;。！？；]|\bbut\b|不过|不過|但是/).filter(s=>s.trim())
  const positive=clauses.filter(s=>!/\b(?:if only|if we|if you|if i|pretend|imagined|dreamed|dreamt|planned to|wanted to|wish(?:ed)?|hope(?:d)? to|never|refused to|instead of|without(?! (?:us|me|you|them))|didn['’]t|did not|couldn['’]t|could not)\b|希望|假如|如果|本来想|曾想|没有|沒有|沒能|没能/.test(s)).join('. ')
  const stop=String.raw`(?:\b(?:stop|station|exit)\b|[车車]站|站|下[车車])`
- const ran=action(String.raw`\b(?:run|ran|running|race|raced|racing|rushed|rushing|sprinted|sprinting|dashed|dashing|hurried|hurrying|chased|chasing|bolted)\b(?:\s+\w+){0,6}?\s+(?:for|after|to catch|to make|to board|to reach|to get on)\b|\b(?:chasing|chased)\b|(?:追[着著赶趕上]?|[赶趕]去[搭坐]|奔[向跑]|冲向|衝向|(?:[冲衝]出|跑出)[^，。！？；]{0,8}去?[赶趕追]|跑去[赶趕追]|狂奔去[赶趕搭])`).test(positive)
+ const ran=action(String.raw`\b(?:run|ran|running|race|raced|racing|rushed|rushing|sprinted|sprinting|dashed|dashing|hurried|hurrying|chased|chasing|bolted)\b(?:\s+\w+){0,6}?\s+(?:for|after|to catch|to make|to board|to reach|to get on)\b|\b(?:chasing|chased)\b|(?:追[着著赶趕上]?|[赶趕](?=(?:末班|最[后後]一班)[车車])|[赶趕]去[搭坐]|奔[向跑]|冲向|衝向|(?:[冲衝]出|跑出)[^，。！？；]{0,8}去?[赶趕追]|跑去[赶趕追]|狂奔去[赶趕搭])`).test(positive)
  const described=positive.replace(/\b(?:nearly|almost|barely|just about)\s+missed\b|(?:差[点點](?:[儿兒])?|[险險]些)(?:[错錯]|坐|睡|[开開])[过過]/g,'')
  const wrongStop=/\b(?:got off|alighted|stepped off)[^.!?]{0,22} at the wrong (?:stop|station)\b|下[错錯]站/.test(described)
+ const enStops=String.raw`\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,4}) (?:extra |more )?(?:stops?|stations?)\b`
+ const far=described.match(new RegExp(enStops+' (?:too far|late|past|beyond)\\b'))
  const missedStop=/\b(?:missed|skipped|forgot to get off at|slept through|overshot|(?:went|rode|sailed|rolled|talked|went right|talked right|flew) past)\s+(?:(?:the|our|your|my|his|her|their|that|this|next|right|actual|usual|bus|subway|train|metro|last|own)\s+){0,3}(?:stop|exit|station)\b|\b(?:passed|past) (?:our|my|your) (?:stop|station)\b/.test(described)
   ||action(String.raw`(?:[错錯][过過]|坐[过過](?:了)?|睡[过過](?:了)?|[开開][过過](?:了)?|忘了)`,stop,12).test(described)
-  ||/\b(?:one|two|three|four|five|six|\d+)\s+stops?\s+(?:too far|past|late|beyond)\b|(?:坐|睡)[过過][头頭]/.test(described)
+  ||!!far||/(?:坐|睡)[过過][头頭]/.test(described)
  const passedVehicle=action(String.raw`\bmissed\b|[错錯][过過]`).test(described)
  const leftWithout=new RegExp(noun+String.raw`[^.!?;。！？；]{0,20}(?:\b(?:pulled away|drove away|left without|left before|left as we|had (?:already )?left|departed without|was already gone)\b|[开開]走了|[开開]了|走[远遠]了|[已早]经[开開]走)`,'iu').test(positive)
- const missed=passedVehicle||leftWithout||ran&&/\b(?:it (?:pulled away|drove away|left without|was gone|had (?:already )?left)|missed it|didn['’]t make it|couldn['’]t catch it)\b|[车車]已[经經]走|[没沒](?:有|能)?[赶趕]上/.test(positive)||action(String.raw`\b(?:(?:didn['’]t|couldn['’]t|did not|could not|failed to|never managed to)\s+(?:make|catch|board|get on)|too late for)\b|(?:[没沒](?:有|能)?[赶趕]上|[没沒]坐上|[赶趕]不上)`).test(t)
- const caught=action(String.raw`\b(?:caught|made it (?:onto|to)|made|boarded|got on|stepped (?:onto|on)|hopped (?:on|onto)|managed to catch|jumped (?:on|onto))\b|(?:[赶趕]上|登上|跳上|坐上|搭上|上了)`).test(positive.replace(/[没沒][赶趕]上/g,''))
+ // 差点没赶上 is a near miss. Resolve the actual boarding independently.
+ const near=(s)=>s.replace(/(?:差[点點][儿兒]?|[险險]些)(?:就)?(?:[没沒](?:有|能)?)?[赶趕]上了?/g,'')
+ const missed=passedVehicle||leftWithout||ran&&/\b(?:it (?:pulled away|drove away|left without|was gone|had (?:already )?left)|missed it|didn['’]t make it|couldn['’]t catch it)\b|[车車]已[经經]走|[没沒](?:有|能)?[赶趕]上/.test(near(positive))||ran&&/[没沒](?:有|能)?[赶趕]上(?=$|[，。！？；.?!,;])/.test(near(t))||action(String.raw`\b(?:(?:didn['’]t|couldn['’]t|did not|could not|failed to|never managed to)\s+(?:make|catch|board|get on)|too late for)\b|(?:[没沒](?:有|能)?[赶趕]上|[没沒]坐上|[赶趕]不上)`).test(near(t))
+ const caught=action(String.raw`\b(?:caught|made it (?:onto|to)|made|boarded|got on|stepped (?:onto|on)|hopped (?:on|onto)|managed to catch|jumped (?:on|onto))\b|(?:[赶趕]上|登上|跳上|坐上|搭上|上了)`).test(near(positive).replace(/[没沒][赶趕]上/g,''))
   ||action(String.raw`\b(?:didn['’]t|did not)\s+miss\b`).test(t)
-  ||ran&&/\b(?:made it|caught it|got on|boarded|just in time)\b|(?<![没沒有能])[赶趕]上了/.test(positive)
+  ||ran&&/\b(?:made it|caught it|got on|boarded|just in time)\b|(?<![没沒有能])[赶趕]上了|(?<![没沒])上了[车車]/.test(near(positive))
  const alight=wrongStop||/\b(?:got off|got out of|hopped off|stepped off|alighted|disembarked|jumped off|stepped out of the carriage|exited the train)\b(?! (?:[a-z]+ )?(?:work|school|duty|shift|phone|call|bike|bicycle|car|taxi|sofa|bed|couch|plane|boat|stage)\b)|(?:下了?[车車]|出站|下了?(?:地[铁鐵]|火[车車]|列[车車]|高[铁鐵]|公交[车車]?|巴士|公[车車]))/.test(positive.replace(/(?:忘了|忘[记記]了?)下[车車]/g,''))
  const ride=action(String.raw`\b(?:rode|took|travelled on|traveled on|went on|riding|taking|travelled by|traveled by)\b|(?:一起坐|坐了?|乘[坐搭]?|搭[乘上]?|坐著|坐着)`).test(positive)
  const wrong=action(String.raw`\bwrong\b|坐[错錯](?:了)?|搭[错錯](?:了)?`,concrete,17).test(positive)
@@ -49,7 +57,7 @@ export function transitRideFacts(memory){
  const joint=/\b(?:together|both|you and i|i and you|you and me|you with me|with you|with me|side by side)\b|[俩倆]|你和我|我和你|一起|一[块塊]|[陪跟][我你]/.test(t)||/\b(?:we|us)\b|[我咱][们們]/.test(subject||t)
  if(!joint&&!/\b(?:i|me|you|my|your|our)\b|[你我]/.test(t))return null
  const runner=joint?'both':/\b(?:you|your)\b|你/.test(subject||t)?'recipient':'sender'
- const last=action(String.raw`\blast(?:[- ]ever)?\b(?! (?:week|month|year|night we|night i|night you|tuesday|wednesday|friday|time|summer|winter|sunday|saturday|monday|thursday|day|stop)\b)|末[班趟]|最后一(?:班|趟)|最後一(?:班|趟)`,concrete,19).test(t)
+ const last=vehicle==='service'||action(String.raw`\blast(?:[- ]ever)?\b(?! (?:week|month|year|night we|night i|night you|tuesday|wednesday|friday|time|summer|winter|sunday|saturday|monday|thursday|day|stop)\b)|末[班趟]|最后一(?:班|趟)|最後一(?:班|趟)`,concrete,19).test(t)
  const night=/\b(?:night(?:time)?|midnight|after dark|late evening|moonlight|nocturnal|at (?:[1-5] ?a|(?:8|9|10|11) ?p)\.?m\.?)\b|夜|[晚傍]上|[晚深]间|凌晨|深夜/.test(t)
  const sunset=/\b(?:sunset|dusk|twilight|evening|golden hour)\b|[黄黃]昏|夕[阳陽]|日落|傍晚/.test(t)
  const rain=/\b(?:rain|rained|rainfall|rainy|raining|drizzled|drizzle|drizzling|downpour|pouring|storm|stormy|monsoon)\b|雨/.test(t)&&!/\b(?:not|no|wasn['’]t) (?:any )?rain|[没沒]下雨/.test(t)
@@ -61,13 +69,22 @@ export function transitRideFacts(memory){
  const landmarks=[['bridge',/\bbridges?\b|[桥橋]/],['river',/\b(?:river|bay|coast|sea|waterfront|ocean|lake|harbou?r)\b|河流|河边|江边|沿江|湖泊|海[岸边邊面景]|大海/],
   ['mountain',/\b(?:mountains?|hills?|alps|fuji)\b|群山|山脉|高山|雪山|山峰|山[坡谷景峦]|富士山/],['tower',/\b(?:clock tower|tower|big ben)\b|钟塔|高塔|[钟鐘][楼樓]/],['trees',/\b(?:trees?|forest|woods|park|country(?:side)?|cherry blossom)\b|树林|樹林|森林|公园|公園|[樱櫻]花/],
   ['wheel',/\bferris wheel\b|摩天[轮輪]/],['tunnel',/\btunnels?\b|隧道/]].filter(([,q])=>q.test(scenery)).map(([v])=>v)
- const counts={one:1,two:2,three:3,four:4,five:5,six:6,一:1,两:2,兩:2,二:2,三:3,四:4,五:5,六:6}
- const times=positive.match(/\b(one|two|three|four|five|six|\d+) (?:extra )?stops? (?:too far|late|past|beyond)\b|(?:[过過](?:了)?|多坐(?:了)?)([一二三四五六两兩\d]+)站/)
- const count=times?.[1]||times?.[2]
- const extra=missedStop&&count?counts[count]||Number(count):0
+ // A distance before the missed stop is not the number of extra stops.
+ const counts={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,一:1,两:2,兩:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9}
+ const zhStops=String.raw`([一二三四五六七八九十两兩]{1,3}|\d{1,4})站`
+ const past=described.match(new RegExp('(?:(?:坐|睡|[开開])[过過]|多[坐搭])了?'+zhStops))
+ const after=described.split(/\b(?:missed|passed|past|overshot|slept through)\b[^.?!]{0,28}\b(?:stop|station)\b|(?:坐|睡|[错錯])[过過](?:了)?站/)[1]?.slice(0,90)
+ const later=after?.match(new RegExp('\\b(?:by |(?:rode|went)(?: for)? (?:another |(?=\\w+ (?:more|extra) )))'+enStops+'|'+enStops+' (?:later|afterwards?)\\b|'+zhStops+'(?:后|後|以[后後])(?:才)?(?:一起)?下[车車]'))
+ const next=after&&/\b(?:got off|stepped off|alighted) (?:together )?at the next (?:stop|station)\b|下一站(?:才)?(?:一起)?下[车車]/.test(after)
+ const count=far?.[1]||past?.[1]||later?.slice(1).find(Boolean)||(next?'1':'')
+ const tens=count.match(/^([一二三四五六七八九]?)十([一二三四五六七八九]?)$/)
+ const extra=missedStop?(tens?(counts[tens[1]]||1)*10+(counts[tens[2]]||0):counts[count]||Number(count)):0
  const colors='red|green|yellow|blue|orange|teal|purple|silver|pink|white|black'
  const pigment=new RegExp('(?:\\b('+colors+')\\s+(?:(?:city|little|local|double[- ]decker|night|last)\\s+){0,2}|([红紅绿綠黄黃蓝藍紫橙白黑粉银銀])色?(?:的)?)'+'(?:'+vehicleRe.source+')','i').exec(t)
- const color=pigment?.[1]||({红:'red',紅:'red',绿:'green',綠:'green',黄:'yellow',黃:'yellow',蓝:'blue',藍:'blue',紫:'purple',橙:'orange',白:'white',黑:'black',粉:'pink',银:'silver',銀:'silver'})[pigment?.[2]]||''
+ const colorOf=m=>m?.[1]||({红:'red',紅:'red',绿:'green',綠:'green',黄:'yellow',黃:'yellow',蓝:'blue',藍:'blue',紫:'purple',橙:'orange',白:'white',黑:'black',粉:'pink',银:'silver',銀:'silver'})[m?.[2]]||''
+ const color=colorOf(pigment)
+ const carried=(ran||missed)&&new RegExp('(?:\\b(?:rolling|pulling|dragging|pulled|wheeled|dragged|rolled|with) (?:a |the |my |your |our )?(?:('+colors+') )?(?:suitcase|roller bag)\\b|(?:拖|拉|提|推|[带帶])[着著了]?(?:[我你]的)?(?:一[个個])?(?:([红紅绿綠黄黃蓝藍紫橙白黑粉银銀])色?的?)?(?:行李箱|拉[杆桿]箱))').exec(positive)
+ const suitcase=carried?colorOf(carried)||'plain':''
  const line=raw.match(/\b(?:bus|train|route|line|number)\s+(?:no\.? ?|#)?([A-Z]?\d{1,3}[A-Z]?)\b(?! (?:hours?|minutes?|stops?|days?|times?|stations?)\b)|\b(?:number |#)?([A-Z]?\d{1,3}[A-Z]?)\s+(?:train|bus|line)\b|(\d{1,3}(?:路|[号號][线線]))/i)
  const number=line?.slice(1).find(Boolean)||''
  // Preserve written place names. Never use a generated place as evidence.
@@ -79,29 +96,30 @@ export function transitRideFacts(memory){
  const cn=[...raw.matchAll(/(?:在|从|從|到了?|经过|經過|过了|過了|错过|錯過|到达)(?:了)?([\u3400-\u9fff]{2,7}?)站/gu)].map(v=>name(v[1])).filter(Boolean)
  const labels=Array.from(new Set([...places,...cn]))
  const departure=labels[0]||'',arrival=labels.at(-1)||''
- return {vehicle,runner,last,night,rain,snow,sunset,wave,laugh,lights,landmarks,number,color,departure,arrival,
+ return {vehicle,runner,last,night,rain,snow,sunset,wave,laugh,lights,landmarks,number,color,suitcase,departure,arrival,
   mode:ran&&!alight&&!missedStop?'run':missed?'platform':'ride',outcome:missed?'missed':caught?'caught':'unsaid',missedStop,extra:extra||0,alight,wrong,wrongStop,joint}
 }
 
 
-// Side-scrolling, one-button pace game. The player controls timing, never
-// whether a remembered missed stop is rewritten into a successful arrival.
+// A race follows the vehicle. A missed stop follows the route map inside it.
+// Scoring never changes the remembered departure or arrival.
 export function transitRide(k){
  const f=transitRideFacts(k.memory)
  if(!f)return null
  const {round,floor,min,max,abs,sin,cos,PI}=Math,tau=2*PI
  const clamp=(u,a=0,b=1)=>max(a,min(u,b)),mix=(a,b,u)=>a+(b-a)*u,ease=u=>clamp(u)**2*(3-2*clamp(u))
  const tr=k.tr||((a,b)=>k.zh?b:a),still=!!(k.reducedMotion??(typeof instant!=='undefined'&&instant))
- const bus=f.vehicle==='bus',sub=f.vehicle==='subway',run=f.mode==='run',ride=f.mode==='ride'
+ const bus=f.vehicle==='bus',service=f.vehicle==='service',sub=f.vehicle==='subway',run=f.mode==='run',ride=f.mode==='ride'
+ const mapped=ride&&f.missedStop
  const missed=f.outcome==='missed',caught=f.outcome==='caught'
- const noun=bus?tr('bus','公交车'):sub?tr('subway','地铁'):tr('train','火车')
+ const noun=service?tr('ride','车'):bus?tr('bus','公交车'):sub?tr('subway','地铁'):tr('train','火车')
  const route=(f.last?tr('Last ','末班'):f.wrong?tr('Wrong ','坐错的'):'')+noun+(f.number?' '+f.number:'')
  const sign=typeof k.place==='string'&&String(k.memory).toLowerCase().includes(k.place.toLowerCase())?k.place:''
  const source=f.departure||sign,dest=f.arrival||sign
  const joint=f.runner==='both',who=f.runner==='sender',station=f.missedStop?tr(joint?'Past our stop':'Past the stop','坐过站了'):missed?tr('Missed it','没赶上'):f.alight?tr(joint?'Off together':'Getting off',joint?'一起下车':'下车'):caught?tr('On board','上车了'):''
- const intro=run?tr('Keep pace with the '+route.toLowerCase()+'.','跟上'+route+'。'):f.missedStop?tr('Trace the ride past '+(joint?'our':'the')+' stop.','跟着灯光，重走坐过站的那段路。'):tr('Follow the light along the '+route.toLowerCase()+' route.','跟着'+route+'的灯光走。')
- const tip=tr('Hold to move right. Release to go left. Keep the arrow inside the gold light.','按住向右，松开向左。让箭头留在金色光圈里。')
- const goal=intro+' '+tip+tr(' Or use the left and right arrow keys.','也可以使用左右方向键。')
+ const intro=run?tr('Keep pace with the '+route.toLowerCase()+'.','跟上'+route+'。'):f.missedStop?tr('Follow the ride '+(f.extra?f.extra+(f.extra===1?' stop ':' stops '):'')+'past '+(joint?'our':'the')+' stop.','重走坐过'+(f.extra||'')+'站的那段路。'):tr('Follow the light along the '+route.toLowerCase()+' route.','跟着'+route+'的灯光走。')
+ const tip=mapped?tr('Trace ahead of the '+noun+' or tap each gold arrow. On a keyboard, start with Up.','沿线画到车前面，或点金色箭头。用方向键时，先按向上键。'):tr('Hold to move right. Release to go left. Keep the arrow inside the gold light.','按住向右，松开向左。让箭头留在金色光圈里。')
+ const instructions=intro+' '+tip+(mapped?(f.alight?tr(' At the end, slide or tap the doors, or press Enter.','最后滑开或轻点车门，也可以按回车键。'):''):tr(' Or use the left and right arrow keys.','也可以使用左右方向键。'))
  const colors={
   red:['#ff9474','#df4454','#882b52'],blue:['#80dbff','#418bdf','#334d9c'],yellow:['#ffe58c','#fcbb4d','#bf5a38'],orange:['#ffcf84','#ff8850','#b84445'],
   green:['#86e3a8','#30b48d','#157277'],teal:['#8dfde5','#31bfc2','#216287'],purple:['#d3adff','#9261d5','#5b368d'],pink:['#ffd2cf','#ff799f','#b44071'],
@@ -111,7 +129,8 @@ export function transitRide(k){
  const ink='#211d3d',mid='#433560',pale='#fff6d7',gold='#ffdb61',mint='#72f6d8'
  const night=f.night,dark=night||f.rain
  const pace={brisk:.9,steady:1,relaxed:1.12}[k.p?.challenge?.pace]||1
- const beats=run?19:ride?21:17,lead=still?.45:1.35,seconds=round(lead+.4+beats*1.18*pace*(still?1.15:1))
+ const beats=run?19:ride?21:17,lead=still?.45:1.35
+ const seconds=round(lead+.4+(mapped&&f.alight?3.6:0)+(mapped?14+min(5,f.extra):beats*1.18)*pace*(still?1.15:1))
  // Both retries and a saved gift see the same route.
  function sequence(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)/16777216
@@ -123,7 +142,8 @@ export function transitRide(k){
   const t=clamp(u)*count,j=min(count-1,floor(t))
   return mix(knots[j],j+1===count?.5:knots[j+1],ease((t-j)*1.11))
  }
- const sight=.55
+ const sight=1.5/7
+ const beyond=u=>floor(clamp((u-sight)/(1-sight))*f.extra)
  const base={u:0,opening:0,x:knots[0],target:knots[0],hold:false,inside:false,good:0,width:.112,flash:0}
  const has=item=>f.landmarks.includes(item)
  let horizon=null
@@ -153,7 +173,7 @@ export function transitRide(k){
   }
   function text(s,x,y,size,w,color=pale){
    if(!s)return
-   g.fillStyle=color;g.font='bold '+size+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y,w)
+   g.fillStyle=color;g.font='bold '+size+'px '+(k.zh?'"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",':'')+'sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y,w)
   }
   function clip(x,y,w,h,fn){
    g.save();g.beginPath();g.rect(x,y,w,h);g.clip();fn();g.restore()
@@ -275,7 +295,7 @@ export function transitRide(k){
     line([x+2,78,x+10,69,x+34,69],ink,5)
     box(x+16,68,19,5,'#ffc878');box(x+18,69,14,2,pale)
     if(dark)light(x+25,71,4,'#ffca80')
-   }else if(!sub){
+   }else if(!sub&&!service){
     box(x,48,7,172,ink);box(x+1,48,2,165,'#887096')
     line([x-12,59,x+31,59],ink,5)
     line([x+4,53,x+66,62,x+135,64,x+216,53],ink,1.6)
@@ -298,10 +318,10 @@ export function transitRide(k){
  function street(g,a,u,t){
   const {box,line,oval,wash,light,slab}=a,shift=still?0:u*(run?2330:840)
   wash(0,201,600,159,bus?['#494161','#252641','#584362']:['#343354','#252344','#614965'])
-  if(!bus){
+  if(!bus&&!service){
    for(let j=0;j<20;j++){const x=37*j-shift%37;line([x,213,x-9,243],'#805862',8)}
    for(const y of [219,238]){box(0,y,600,5,ink);box(0,y,600,2,'#ac8b90')}
-  }else{
+  }else if(bus){
    for(let i=0;i<11;i++)box(i*68-shift%68,240,33,3,'#ffd0839b')
   }
   const paving=dark?['#9f7592','#6c567c','#323653']:['#ebba91','#9a7492','#494566']
@@ -344,7 +364,10 @@ export function transitRide(k){
    const x=-263+(j*67)%387,Y=240+(j*23)%44
    box(x,Y,6+(j%5)*4,2,(j%4?shine:'#ffc66e')+'4a')
   }
-  if(!b)for(const x of [-218,-187,48,79]){
+  if(service)for(const x of [-202,79]){
+   oval(x,228,16,16,ink);oval(x,228,9,9,'#8a8297');oval(x,228,5,5,ink)
+  }
+  if(!b&&!service)for(const x of [-218,-187,48,79]){
    const r=14
    oval(x,227,r,r,'#171632',ink,2);oval(x,227,r*.69,r*.69,'#a597aa',ink,2)
    oval(x,227,r*.43,r*.43,'#39395a',ink,2)
@@ -354,7 +377,7 @@ export function transitRide(k){
    }
    oval(x,227,r*.23,r*.23,'#ddccb8')
   }
-  if(!b){
+  if(!b&&!service){
    box(-301,123,45,82,'#40334e')
    for(let i=0;i<5;i++)box(-300+i*6,127,3,76,ink)
    slab(-891,y+2,596,140,8,'#bbe3e5',ink,4)
@@ -402,7 +425,8 @@ export function transitRide(k){
     for(let i=0;i<6;i++){const h=i*PI/3+(still?0:roll*11);box(side+10*cos(h)-1,226+10*sin(h)-1,2,2,pale)}
    }
   }
-  if(!b){
+  if(service){box(125,174,6,9,pale);light(128,178,3,'#ffd467')}
+  if(!b&&!service){
    // A short cab nose and sloped windshield distinguish a rail vehicle.
    path([119,82,128,82,134,89,151,164,151,202,144,215,123,218,123,165],'#dad7e3',ink,3)
    path([124,102,132,102,146,164,124,164],darkGlass,ink,2)
@@ -539,22 +563,24 @@ export function transitRide(k){
     })
    }
   }
-  const passed=f.extra?clamp(floor((u-sight)*f.extra/.33),0,f.extra):0
-  let banner=f.missedStop&&u>=sight?(passed?'+'+passed+' '+tr(passed===1?'stop':'stops','站'):tr(joint?'Past our stop':'Past the stop','坐过站了')):u<.36?source:dest
-  if(f.alight&&u>.9)banner=f.wrongStop?tr('Wrong stop','下错站了'):dest||tr('Exit','下车')
+  const passed=beyond(u)
+  let banner=mapped&&u>=sight?(passed?'+'+passed+' '+tr(passed===1?'stop':'stops','站'):station):u<.36?source:dest
+  if(mapped&&u<sight&&source===dest)banner=route
+  if(f.alight&&u>=(mapped?1:.9))banner=f.wrongStop?tr('Wrong stop','下错站了'):dest||tr('Exit','下车')
   slab(213,54,174,24,3,ink,metal,2)
   if(banner||f.number||f.last)text(banner||route,300,67,15,160,gold)
   else{
    box(241,65,118,3,pigment)
    for(let n=0;n<6;n++)oval(241+n*23.5,66,4,4,n/6<=u?gold:'#8a788f',ink,1)
   }
-  // A single passing platform marker, subsequently counted stations only if
-  // their number was in the sender's sentence.
-  if(f.missedStop){
-   const extra=f.extra<=6?f.extra:0
-   for(let n=0;n<=extra;n++){
-    const at=sight+(extra?n*.33/extra:0)
-    const x=300-(u-at)*(extra>2?11000:4400)
+  // Each remembered station crosses the left window on its map mark.
+  // Only nearby signs can be visible, regardless of the number of stops.
+  if(mapped){
+   const i=beyond(u)
+   for(let n=max(0,i-1);n<=min(f.extra,i+1);n++){
+    const at=sight+(f.extra?n*(1-sight)/f.extra:0)
+    if(still&&(n!==i||u<sight))continue
+    const x=102-(still?0:(u-at)*max(2200,f.extra*920))
     if(x< -60||x>660)continue
     const label=n?('+'+n):tr(joint?'OUR STOP':'THE STOP','本站')
     for(const [left,w] of [[10,182],[407,181],[219,69],[312,69]])clip(left,100,w,83,()=>{
@@ -604,6 +630,88 @@ export function transitRide(k){
   path([X-9,Y-19,X+9,Y-19,X,Y-7],pale,ink,2)
   if(state.flash>.02&&!still)oval(X,Y+2,11+18*(1-state.flash),11+18*(1-state.flash),'#fff8a622','#fff7bb',2)
  }
+ // Diamonds are bends, not additional stops. Only an explicit number gets
+ // station lights. The red cross always lies between the first two inputs.
+ const bends=mapped?[322,282,282,322,...(routeSeed&1?[322,282,322,282]:[282,322,322,282])].map((y,j,p)=>({
+  x:48+72*j,y,key:y<p[j-1]?'ArrowUp':y>p[j-1]?'ArrowDown':'ArrowRight'
+ })):[]
+ // The player also exposes this full sequence as the canvas's text label.
+ const arrows=bends.slice(1).map(({key})=>key==='ArrowUp'?tr('up','上'):key==='ArrowDown'?tr('down','下'):tr('right','右'))
+ const goal=instructions+(mapped?tr(' The arrows go '+arrows.join(', ')+'.','方向键顺序为'+arrows.join('、')+'。'):'')
+ function mapPosition(u){
+  const v=still?floor(u*7):u*7,j=min(6,floor(v)),p=bends[j],q=bends[j+1]
+  return {x:mix(p.x,q.x,v-j),y:mix(p.y,q.y,v-j)-4}
+ }
+ function routeMap(a,state,t,review){
+  const {box,oval,line,path,slab,text}=a,{u,n,hit,door}=state
+  const pulse=still?0:sin(6*t)*1.5
+  slab(12,252,576,100,10,'#181732fa','#988dbb',2)
+  for(let i=0;i<22;i++)for(let j=0;j<4;j++)box(27+i*26,263+j*26,2,2,'#897fab3d')
+  const diamond=(x,y,z,q,border)=>path([x-z,y,x,y-z,x+z,y,x,y+z],q,border,2)
+  for(let i=1;i<=7;i++){
+   const p=bends[i-1],q=bends[i],seg=[p.x,p.y,q.x,q.y],on=hit&(1<<(i-1))
+   line(seg,ink,15);line(seg,on?mint:i<=n?'#e67367':'#716994',10)
+   line(seg,on?'#ddfff3':'#c5bbe0',2)
+  }
+  for(let i=0;i<=7;i++){
+   const {x,y}=bends[i],on=!i||hit&(1<<(i-1))
+   diamond(x,y,9,on?mint:i<=n?'#ff8a77':'#cbc2e9',ink)
+   if(!on)diamond(x,y,4,ink,null)
+  }
+  line([156,286,156,306],'#ff9380',3)
+  oval(156,306,11,11,'#ac3451',pale,2)
+  for(const d of [-1,1])line([151,306-d*5,161,306+d*5],pale,3)
+  if(!review){
+   slab(108,318,96,25,5,'#75304a','#ff9182',1.5)
+   text(tr(joint?'Our stop':'The stop','原定站'),156,331,15,88)
+  }
+  // The small vehicle traverses the same line as the finger.
+  const {x,y}=mapPosition(u)
+  slab(x-15,y-16,30,31,5,pigment,ink,3)
+  box(x-10,y-14,20,2,shine);box(x-11,y-10,22,13,ink)
+  box(x-9,y-8,18,8,'#c1f4ff');box(x-1,y-8,2,9,ink)
+  for(const d of [-1,1]){box(x+d*8-2,y+6,5,4,pale);box(x+d*9-3,y+16,6,3,ink)}
+  if(n<7){
+   const {x,y,key}=bends[n+1],right=key==='ArrowRight',dx=right?1:0,dy=right?0:key==='ArrowDown'?1:-1
+   oval(x,y,25+pulse,25+pulse,'#ffe67330')
+   oval(x,y,20,20,gold,pale,2)
+   line([x-dx*9,y-dy*9,x+dx*9,y+dy*9],ink,4)
+   for(const d of [-1,1])line([x+dx*9,y+dy*9,x+dy*d*8,y+dx*d*8],ink,4)
+  }
+  if(review)return
+  slab(182,10,248,34,5,'#191731f5','#8878ab',1.4)
+  const extras=beyond(u)
+  if(door){
+   text(tr('Slide, tap or press Enter','滑开或轻点车门 · 回车'),306,27,16,224,gold)
+   slab(237,98,126,45,8,'#261d42ee',pale,2)
+   for(const d of [-1,1]){
+    const x=300+d*(50+pulse)
+    line([300+18*d,121,x,121],gold,4)
+    line([x-d*10,112,x,121,x-d*10,130],gold,4)
+    box(298+d*6,108,4,26,pale)
+   }
+   box(241,138,118*state.time,3,mint)
+  }else if(f.extra){
+   const dots=f.extra<=6?f.extra:0
+   text('+'+extras+' / '+f.extra+' '+tr(f.extra===1?'stop':'stops','站'),306-8*dots,27,16,212-16*dots,gold)
+   for(let i=0;i<dots;i++)oval(407-(dots-i-1)*16,27,5,5,i<extras?mint:ink,i<extras?mint:'#a69dcc',2)
+  }else text(n===7&&u>=sight?station:tr('Trace the gold arrows','跟着金色箭头画线'),306,27,16,220,gold)
+ }
+ function luggage(g,a,x,y,z,rolling){
+  const {box,slab,line,oval}=a,[glint,body,trim]=colors[f.suitcase]||colors.silver
+  g.save();g.translate(x-z*(z<1?15:24),y);g.scale(z,z)
+  oval(0,1,12,2,'#26153973')
+  if(rolling)g.rotate(.25)
+  line([-4,-18,-4,-28,6,-28,6,-18],ink,3)
+  line([-4,-18,-4,-28,6,-28,6,-18],pale,1)
+  box(-5,-30,12,3,ink)
+  for(const j of [-7,7])oval(j,-1,2.5,2.5,ink)
+  slab(-10,-22,20,20,3,body,ink,2)
+  box(-8,-21,16,2,glint);box(-8,-6,16,3,trim)
+  for(const j of [-6,-2,2,6]){box(j,-17,2,10,trim);box(j,-17,1,10,glint)}
+  box(2,-19,6,5,pale);box(3,-18,4,1,ink)
+  g.restore()
+ }
  function frame(T,state,s,finish=0,card=false,review=false){
   const g=k.transitCtx||c,person=k.drawPilot||pilot
   const a=brushes(g),{box,oval,slab,text,line,light}=a
@@ -615,6 +723,7 @@ export function transitRide(k){
    for(const d of joint?[-1,1]:[0]){
     const tx=X+d*z*17,ty=Y+(d<0?-5:0)
     oval(tx,ty+1,17*z,3.6*z,'#241a4288')
+    if(f.suitcase&&d<=0)luggage(g,a,tx,ty,z,pose==='run')
     person(tx,ty,z,pose,faces&&d>0?-1:1,joint?d<0:who)
    }
   }
@@ -627,9 +736,10 @@ export function transitRide(k){
     }
    })
   }else if(ride){
-   const leave=f.alight?out:0,open=ease(leave*3)
-   cabin(g,a,u,t,open,leave)
-   const z=mix(1.75,1.2,leave),shift=still?0:sin(t*2)*2
+   const leave=f.alight?out:0,open=max(state.open||0,ease(leave*3))
+   cabin(g,a,u,t,open,max(open,leave))
+   const lift=mapped?1-out:0
+   const z=mix(1.75,1.2,leave)-lift*.27,shift=still?0:sin(t*2)*2
    const actor=(x,y,z,alt,d,delta)=>{
     oval(x,y+1,17*z,3.6*z,'#241a4288')
     const pose=ending?leave>.18&&leave<.91?'run':f.laugh&&out>.6?'cheer':'idle':abs(delta)>25?'run':'idle'
@@ -637,11 +747,11 @@ export function transitRide(k){
    }
    const pair=joint?z*18:0,close=1-ease(abs(foot-lightX+2*pair)/54)
    const delta=lightX-foot,walk=abs(delta)>25
-   if(joint)actor(mix(lightX,300,out)+shift-pair,283-54*leave-close*43*(1-out),z,true,1,0)
-   actor(mix(foot,300,out)+pair,289-54*leave,z,joint?false:who,!ending&&walk?(delta>0?1:-1):joint?-1:1,delta)
+   if(joint)actor(mix(lightX,300,out)+shift-pair,283-54*leave-close*43*(1-out)-lift*43,z,true,1,0)
+   actor(mix(foot,300,out)+pair,289-54*leave-lift*43,z,joint?false:who,!ending&&walk?(delta>0?1:-1):joint?-1:1,delta)
   }else{
    street(g,a,u,t)
-   const boarding=run&&caught,away=missed?out*out*(bus?665:1330):0
+   const boarding=run&&caught,away=missed?out*out*(bus||service?665:1330):0
    const door=lightX+away,open=boarding?ease(out*3):0
    vehicle(g,a,door,t,open,t,boarding&&out>.76?()=>duo(0,212,.82,'idle'):null)
    if(!ending&&!card){
@@ -669,7 +779,8 @@ export function transitRide(k){
    }
   }
   if(!card&&!ending){
-   if(!ride||state.opening>.8)guide(g,a,state,t)
+   if(mapped){if(state.opening>.8)routeMap(a,state,t,review)}
+   else if(!ride||state.opening>.8)guide(g,a,state,t)
    if(!review)score(g,a,s,state)
   }
   const caption=ending&&out>.58?(f.alight?tr(joint?'Off together':'Getting off',joint?'一起下车':'下车'):station):''
@@ -681,17 +792,128 @@ export function transitRide(k){
 
 
  function stillFrame(which,t=1.4,review=false){
-  const play=which==='play',end=which==='finale',u=play?(f.missedStop?sight+.045:.41):end?1:0
+  const play=which==='play',end=which==='finale',u=play?(mapped?sight+.008:.41):end?1:0
+  if(mapped)return frame(t,{...base,x:.5,target:.5,u,opening:play||end?1:0,n:play?2:0,hit:3},null,end?2.4:0,!play,review)
   const target=track(u)
   frame(t,{...base,u,opening:play||end?1:0,target,x:play?target+.12:target,hold:false},null,end?2.4:0,!play,review)
  }
- // Distance is integrated over an interval, never awarded by repeated taps.
- // A route is worth more for a steady pace than a momentary crossing.
- const goals=[round(beats*15),round(beats*31),round(beats*58)]
+ function routeGame(s){
+  const duration=max(3,(s.left||seconds)-lead-.4-(f.alight?3.6:0))
+  const assist=min(3,s.assist||0),r=min(35,31+assist*2+(still?2:0))
+  const state={...base,x:.5,target:.5,n:0,hit:0,door:false,open:0,time:1}
+  let drag=null,arrival=0,done=false,settled=false,started=false
+  const ready=()=>s.live&&state.opening>.8&&!done
+  const near=(a,x,y,d)=>Math.hypot(x-a.x,y-a.y)<=d
+  function bend(ok,late=false){
+   const {x}=bends[++state.n]
+   if(ok){
+    state.hit|=1<<(state.n-1)
+    state.good++;started=true;s.add(60,x,243)
+   }else if(started)s.slip(x,243,late?tr('Too late','慢了一步'):tr('Wrong turn','转错了'))
+  }
+  function exit(ok){
+   done=true;drag=null;state.door=false
+   if(ok){
+    state.open=1
+    if(state.good){state.good++;s.add(90,300,115)}
+   }
+  }
+  function tap(x,y){
+   if(!ready())return
+   cancel()
+   if(state.door){
+    if(abs(x-300)<=80&&abs(y-121)<=38)drag={x,y,door:true}
+   }else if(state.n<7){
+    if(near(bends[state.n+1],x,y,r)){bend(true);drag={x,y}}
+    else if(near(bends[state.n],x,y,r)||near(mapPosition(state.u),x,y,r))drag={x,y}
+   }
+  }
+  function move(x,y){
+   if(!drag||!ready()||!Number.isFinite(x+y))return
+   if(drag.door){
+    if(abs(y-drag.y)>60)return cancel()
+    if(abs(y-drag.y)>18||abs(x-drag.x)>16)drag.moved=true
+    state.open=clamp(abs(x-drag.x)/67)
+    if(state.open>=1)exit(true)
+    return
+   }
+   // Sweep every segment between touch samples. Sparse pointer events still
+   // register a bend; a single straight swipe cannot cut across the line.
+   const dx=x-drag.x,dy=y-drag.y
+   while(state.n<7){
+    const p=bends[state.n+1],d=clamp(((p.x-drag.x)*dx+(p.y-drag.y)*dy)/(dx*dx+dy*dy||1))
+    if(!near(p,drag.x+d*dx,drag.y+d*dy,16+assist))break
+    bend(true)
+   }
+   drag={x,y}
+  }
+  function cancel(){
+   if(drag?.door)state.open=0
+   drag=null
+  }
+  function up(x,y){
+   move(x,y)
+   if(ready()&&drag?.door&&!drag.moved)exit(true)
+   cancel()
+  }
+  function key(q){
+   if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(q))return false
+   if(ready()){
+    if(state.door&&(q==='Enter'||q===' '))exit(true)
+    else if(state.n<7&&q.startsWith('Arrow')){
+     started=true
+     bend(q===bends[state.n+1].key)
+    }
+   }
+   return true
+  }
+  function step(dt){
+   if(!s.live||dt<=0||settled)return
+   state.opening=clamp(s.age/lead)
+   if(s.age<=lead)return
+   // The train always completes the remembered trip. Getting ahead of it
+   // speeds up the ride. Falling behind costs a bend but never changes a stop.
+   if(state.u<1){
+    const ahead=clamp((state.n/7-state.u)*3)
+    const rate=max(1/duration,state.n===7?1/(2.8+min(6,f.extra)*.45):ahead/4.8)
+    state.u=clamp(max((s.age-lead)/duration,state.u+dt*rate))
+    while(state.n<floor(state.u*7))bend(false,true)
+    if(state.u<1)return
+    cancel()
+    if(f.alight)state.door=true
+    else done=true
+   }
+   arrival+=dt
+   if(state.door){
+    state.time=clamp(1-arrival/3.6)
+    if(!state.time)exit(false)
+   }
+   if(done&&arrival>.28){
+    settled=true
+    // The time bonus can reward a successful trip, never win one by itself.
+    if(s.stars?.())s.finishWave?.()
+    else s.left=0
+   }
+  }
+  return {
+   finale:still?1.55:3.1,tap,move,up,cancel,key,step,
+   bot(){
+    if(!ready())return
+    if(state.door&&arrival>.6)key('Enter')
+    else if(state.n<7&&state.n/7-state.u<.05)key(bends[state.n+1].key)
+   },
+   paint:(t,dt,end=0)=>frame(t,state,s,end),
+   inspect:which=>stillFrame(which,1.4,true),
+   status:()=>({...state,map:true,velocity:0,started,total:7+Number(f.alight),judged:state.n+Number(done&&f.alight),
+    past:state.u>=sight,passed:beyond(state.u),point:state.n<7?{...bends[state.n+1]}:null})
+  }
+ }
+ const goals=mapped?(f.alight?[275,420,650]:[225,335,485]):[round(beats*15),round(beats*31),round(beats*58)]
  return {
   id:'transitRide',artScope:'stage',ownSet:true,noBurst:true,noRush:true,tip,goal,names:[''],goals,waves:[seconds],facts:f,
   cameo:(t,end=false)=>stillFrame(end?'finale':'intro',t),inspect:()=>stillFrame('play'),
   make(s){
+   if(mapped)return routeGame(s)
    const duration=max(3,(s.left||seconds)-lead-.35)
    const steps=max(8,round(beats*min(1,(s.left||seconds)/seconds)))
    const assist=min(3,s.assist||0),count=assist>=2?6:8
