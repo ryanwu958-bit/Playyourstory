@@ -141,10 +141,10 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     if(payload||!draft.stops.includes(m))return false
     if(!cast){delete m.cast;save();return true}
     if(m.body.trim()!==words||!Array.isArray(cast.parts))return false
-    // The same limits the gift link keeps: twelve pictures and 45,000 characters of them.
+    // The same limits the gift link keeps: fifteen pictures and 45,000 characters of them.
     let room=45000
-    const parts=cast.parts.filter(part=>['main','thing','decor','bother'].includes(part?.role)&&typeof part.name==='string'&&part.name&&part.name.length<=32&&
-      typeof part.art==='string'&&part.art.startsWith('data:image/png;base64,iVBOR')&&part.art.length<=6000&&(part.motion===undefined||['hang','corner','cross','float'].includes(part.motion))).slice(0,12)
+    const parts=cast.parts.filter(part=>['main','thing','decor','bother','part'].includes(part?.role)&&typeof part.name==='string'&&part.name&&part.name.length<=32&&
+      typeof part.art==='string'&&part.art.startsWith('data:image/png;base64,iVBOR')&&part.art.length<=6000&&(part.motion===undefined||['hang','corner','cross','float'].includes(part.motion))).slice(0,15)
      .filter(part=>part.art.length<=room&&(room-=part.art.length,true))
      // The painter's brief stays in the draft, so one picture can be painted again. It does not travel with the gift.
      .map(part=>({role:part.role,name:part.name,...(typeof part.look==='string'&&part.look?{look:part.look.slice(0,120)}:{}),...(part.motion?{motion:part.motion}:{}),art:part.art}))

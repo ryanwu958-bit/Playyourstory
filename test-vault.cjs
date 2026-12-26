@@ -63,8 +63,10 @@ async function main() {
   assert.deepEqual(await links.decode(await links.encode(onlyCast)),onlyCast)
   // Pictures for other words, an unknown part and an oversized picture stay behind.
   assert.equal(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,of:'Something else'}})}),token)
-  const trimmed=await links.decode(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,way:'catch',air:'lava',parts:[...cast.parts,{role:'boss',name:'x',art:dot},{role:'thing',name:'big',art:dot+'A'.repeat(6000)},{role:'thing',name:'jpeg',art:photos[0]},...Array(12).fill({role:'thing',name:'more',art:dot})]}})}))
-  assert.equal(trimmed.stops[0].cast.parts.length,12);assert.equal(trimmed.stops[0].cast.air,'');assert(trimmed.stops[0].cast.parts.every(part=>['hot pot','筷子','cat','foam','more'].includes(part.name)))
+  const trimmed=await links.decode(await links.encode({...gift,stops:gift.stops.map((m,i)=>i?m:{...m,cast:{...cast,way:'catch',air:'lava',parts:[...cast.parts,{role:'boss',name:'x',art:dot},{role:'thing',name:'big',art:dot+'A'.repeat(6000)},{role:'thing',name:'jpeg',art:photos[0]},{role:'part',name:'basket',art:dot},...Array(15).fill({role:'thing',name:'more',art:dot})]}})}))
+  assert.equal(trimmed.stops[0].cast.parts.length,15);assert.equal(trimmed.stops[0].cast.air,'');assert(trimmed.stops[0].cast.parts.every(part=>['hot pot','筷子','cat','foam','more','basket'].includes(part.name)))
+  // A piece of the game's own furniture travels under the name of its place.
+  assert.deepEqual(trimmed.stops[0].cast.parts.filter(part=>part.role==='part').map(part=>part.name),['basket'])
   // Ten of the largest pictures offered for every memory: seven fit each one,
   // the last part stays under its limit, and with four photos and three
   // stages at their limit the gift still fits the link and the database value.

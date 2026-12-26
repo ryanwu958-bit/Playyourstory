@@ -22,15 +22,15 @@ export function createDesigner(){
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
  const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey'],castJobs=new Map(),designJobs=new Map(),trayRows=new Map()
  let trayTimer=0
- // Painted things are being tried out. They are on for a browser that opened
- // the site once with ?paint=all, and off again with ?paint=off.
+ // Painted things are on for everyone. A browser that opened the site once
+ // with ?paint=off keeps them off, until it opens it with ?paint=all.
  const castOn=()=>{
   try{
    const asked=typeof location==='undefined'?null:new URLSearchParams(location.search).get('paint')
-   if(asked==='all')localStorage.setItem('pys.cast','1')
-   else if(asked==='off')localStorage.removeItem('pys.cast')
-   return localStorage.getItem('pys.cast')==='1'
-  }catch{return false}
+   if(asked==='off')localStorage.setItem('pys.cast','0')
+   else if(asked==='all')localStorage.removeItem('pys.cast')
+   return localStorage.getItem('pys.cast')!=='0'
+  }catch{return true}
  }
  // Board games keep the middle of the picture open. The others keep the floor.
  const layout=kind=>['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
@@ -261,7 +261,7 @@ export function createDesigner(){
     painted.hidden=!place&&!placing&&!things.length&&!busy
     if(painted.hidden)return
     if(place){const im=add('img',painted,'','scene-painted-place');im.alt='';im.src=place}
-    for(const part of things.slice(0,12)){const im=add('img',painted);im.alt=part.name;im.title=part.name;im.src=part.art}
+    for(const part of things.slice(0,15)){const im=add('img',painted);im.alt=part.name;im.title=part.name;im.src=part.art}
     add('span',painted,busy?job.checking?'Checking the pictures…':job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
    }
    const goal=add('p',editor,card.goal,'scene-goal')
@@ -691,7 +691,7 @@ export function createDesigner(){
    let why=''
    for(let attempt=0;attempt<2;attempt++){
     try{
-     const art=await cutOut((await askPainter(words,{action:'sprite',name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{})},110000))?.image,part.role==='main')
+     const art=await cutOut((await askPainter(words,{action:'sprite',name:part.title||part.name,look:part.look,...(part.motion?{motion:part.motion}:{}),...(part.role==='part'?{slot:part.name}:{})},110000))?.image,part.role==='main')
      if(art)return {art}
     }catch(error){
      why=error.reason||why
@@ -711,18 +711,21 @@ export function createDesigner(){
      if(!brief?.main?.name)throw Error('empty')
      // What the director asked for, kept where it can be looked at while this is being tried out.
      try{window.pysCast={memory:words,game:kind,brief,at:Date.now()}}catch{}
-     // Twelve pictures travel with a memory: its object, four more things, the
-     // thing to dodge, and six decorations, one of each kind of motion before
-     // a second of any.
+     // Fifteen pictures travel with a memory: its object, four more things, the
+     // thing to dodge, the game's own furniture, and the decorations, one of
+     // each kind of motion before a second of any.
      const all=brief.decor||[],firsts=['hang','corner','cross','float'].map(motion=>all.find(part=>part.motion===motion)).filter(Boolean)
-     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,brief.bother?6:7)
-     const list=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),...decor.map(part=>({role:'decor',...part}))]
+     const core=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),
+      // A piece of furniture is kept under the name of its place in the game.
+      ...(brief.parts||[]).slice(0,3).map(part=>({role:'part',name:part.slot,title:part.name,look:part.look}))]
+     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,Math.min(7,15-core.length))
+     const list=[...core,...decor.map(part=>({role:'decor',...part}))]
      job.total=list.length;tell()
      let why=''
      const made=await Promise.all(list.map(async(part,j)=>{
       try{
        const made=await paintOne(words,part)
-       if(made.art)return job.parts[j]={role:part.role,name:part.name,look:part.look,...(part.motion?{motion:part.motion}:{}),art:made.art}
+       if(made.art)return job.parts[j]={role:part.role,name:part.name,...(part.title?{title:part.title}:{}),look:part.look,...(part.motion?{motion:part.motion}:{}),art:made.art}
        why=made.why||why
       }finally{job.done++;tell()}
       return null
@@ -765,7 +768,7 @@ export function createDesigner(){
    try{
     const sheet=await sheetOf(parts)
     if(!sheet)return []
-    const response=await fetch(checkpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,names:parts.map(part=>part.name),sheet})})
+    const response=await fetch(checkpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,names:parts.map(part=>part.title||part.name),sheet})})
     const redo=response.ok?(await response.json())?.redo:null
     return Array.isArray(redo)?redo.filter(row=>Number.isInteger(row?.n)&&row.n>=1&&row.n<=parts.length):[]
    }catch{return []}finally{clearTimeout(deadline)}
@@ -796,7 +799,7 @@ export function createDesigner(){
    if(typeof image!=='string'||!/^(?:iVBOR|\/9j\/)/.test(image))return ''
    const im=new Image();im.src='data:image/'+(image.startsWith('iVBOR')?'png':'jpeg')+';base64,'+image
    try{await im.decode()}catch{return ''}
-   const N=192,page=document.createElement('canvas');page.width=page.height=N
+   const N=320,page=document.createElement('canvas');page.width=page.height=N
    const ink=page.getContext('2d',{willReadFrequently:true});ink.imageSmoothingQuality='high'
    const fit=N/Math.max(im.naturalWidth,im.naturalHeight)
    ink.drawImage(im,(N-im.naturalWidth*fit)/2,(N-im.naturalHeight*fit)/2,im.naturalWidth*fit,im.naturalHeight*fit)
@@ -837,7 +840,9 @@ export function createDesigner(){
    for(let i=0;i<N*N;i++)px[i*4+3]=gone[i]?0:255
    ink.putImageData(shot,0,0)
    // The memory's own object is drawn largest in the games, so it keeps more pixels.
-   for(const size of large?[64,56,48,40,32]:[48,40,32]){
+   // Fifteen pictures travel with a memory in 45,000 characters, so each one
+   // takes the largest size that fits its share.
+   for(const size of large?[128,112,96,80,64,48,40,32]:[96,80,64,48,40,32]){
     const small=document.createElement('canvas');small.width=small.height=size
     const pen=small.getContext('2d',{willReadFrequently:true});pen.imageSmoothingQuality='high'
     const inner=size-2,k=inner/Math.max(w,h)
@@ -851,10 +856,47 @@ export function createDesigner(){
     for(let i=0;i<size*size;i++)if(!solid(i)){const x=i%size;if(x&&solid(i-1)||x<size-1&&solid(i+1)||solid(i-size)||solid(i+size))ring.push(i)}
     for(const i of ring){q[i*4]=54;q[i*4+1]=28;q[i*4+2]=54;q[i*4+3]=255}
     pen.putImageData(grid,0,0)
-    const url=small.toDataURL('image/png')
-    if(url.startsWith('data:image/png;base64,iVBOR')&&url.length<=6000)return url
+    const url=await palettePNG(q,size)||small.toDataURL('image/png')
+    if(url.startsWith('data:image/png;base64,iVBOR')&&url.length<=(large?5200:2800))return url
    }
    return ''
+  }
+  // Pixel art has few colours. Written as a PNG with a palette it is a third
+  // of the size of what the canvas writes, so a picture keeps twice the
+  // pixels in the same room. The 63 commonest colours stay and the rest take
+  // the nearest of them, which also cleans the edges. A browser that cannot
+  // compress gets the canvas PNG, and with it a smaller picture.
+  let crcs
+  async function palettePNG(q,size){
+   if(typeof CompressionStream==='undefined')return ''
+   try{
+    const count=new Map()
+    for(let i=0;i<q.length;i+=4)if(q[i+3]){const key=q[i]<<16|q[i+1]<<8|q[i+2];count.set(key,(count.get(key)||0)+1)}
+    const pal=[...count].sort((a,b)=>b[1]-a[1]).slice(0,63).map(([key])=>key),near=new Map()
+    const index=key=>{
+     let at=near.get(key)
+     if(at===undefined){let best=Infinity;for(let j=0;j<pal.length;j++){const p=pal[j],d=((p>>16)-(key>>16))**2+((p>>8&255)-(key>>8&255))**2+((p&255)-(key&255))**2;if(d<best){best=d;at=j}}near.set(key,at)}
+     return at
+    }
+    const rows=new Uint8Array((size+1)*size)
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=(y*size+x)*4;rows[y*(size+1)+1+x]=q[i+3]?index(q[i]<<16|q[i+1]<<8|q[i+2])+1:0}
+    const packed=new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
+    if(!crcs){crcs=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;crcs[n]=c>>>0}}
+    const out=[137,80,78,71,13,10,26,10]
+    const chunk=(name,data)=>{
+     const body=[...name].map(ch=>ch.charCodeAt(0)).concat(Array.from(data))
+     let c=0xffffffff;for(const b of body)c=crcs[(c^b)&255]^c>>>8
+     c=(c^0xffffffff)>>>0
+     out.push(data.length>>>24,data.length>>>16&255,data.length>>>8&255,data.length&255,...body,c>>>24,c>>>16&255,c>>>8&255,c&255)
+    }
+    chunk('IHDR',[0,0,size>>8,size&255,0,0,size>>8,size&255,8,3,0,0,0])
+    chunk('PLTE',[0,0,0,...pal.flatMap(p=>[p>>16,p>>8&255,p&255])])
+    chunk('tRNS',[0])
+    chunk('IDAT',packed)
+    chunk('IEND',[])
+    let text='';for(let i=0;i<out.length;i+=8000)text+=String.fromCharCode(...out.slice(i,i+8000))
+    return 'data:image/png;base64,'+btoa(text)
+   }catch{return ''}
   }
   // One line at the bottom of the page says what is still being painted for
   // which memory, wherever the sender has gone on to.
