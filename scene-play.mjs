@@ -155,7 +155,8 @@ const castSpots={
  simmer:{hang:[[230,84,32],[370,84,32]],near:[[34,328,44],[566,328,44]]},
  share:{hang:[]},
  kitchen:{hang:[]},
- mishap:{hang:[[574,118,32]]},
+ // The board game is played with the memory's things, so nothing else stands behind it.
+ mishap:{hang:[[574,118,32]],row:[]},
 }
 function castDressing(k,seed){
  const cast=k.cast
@@ -1410,19 +1411,25 @@ arcadeBook.recover=k=>({id:'recover',waves:[20,21,22],goals:[350,800,1500],
 // with a reason to lean too far.
 arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[600,1300,2100],
  names:k.tr(['Easy does it','Here comes the wind','Uh oh'],['慢慢来','起风了','完了完了']),
- tip:k.tr('Slide left and right to balance '+k.name+'. Grab the stars near the edge if you dare!','左右滑动保持平衡，别让'+k.name+'掉下去。敢的话去抢边上的星星！'),
- goal:k.tr('Drag left or right, or use the arrow keys, to tilt. '+k.name+' rolls toward the low side. Roll it over the stars for points and catch it before the edge. It cannot last forever, and that is the point.',
-  '左右拖动或用方向键来倾斜。'+k.name+'会往低的一边滚。滚过星星得分，别滚出边缘。它迟早会掉，因为当时就是这样。'),
+ tip:k.tr('Slide left and right to balance '+k.name+'. Roll over what lands on the board, near the edge if you dare!','左右滑动保持平衡，别让'+k.name+'掉下去。滚过去接住落在板上的东西，敢的话去抢边上的！'),
+ goal:k.tr('Drag left or right, or use the arrow keys, to tilt. '+k.name+' rolls toward the low side. Roll it over what lands on the board for points and catch it before the edge. It cannot last forever, and that is the point.',
+  '左右拖动或用方向键来倾斜。'+k.name+'会往低的一边滚。滚过落在板上的东西得分，别滚出边缘。它迟早会掉，因为当时就是这样。'),
  make(s){
   const {base,milk,sun,ruby,pool}=playInk,look=dressing(k),{scenery,figure,witness,struck,talker,speech,nervous}=k.fall,sink=k.p.mishap.fate==='sink',L=190;let shake=0
   let u=0,v=0,a=0,want=0,gust=0,gustIn=3,stars=[],fallen=0,edge=false,birds=[],sway=0,splash=[]
-  const spot=()=>{let q;do q=(s.rnd()*2-1)*.9;while(abs(q-u)<.32);return q}
-  const seed=()=>{stars=[0,1].map(j=>({u:spot(),t:0,big:j===1&&s.wave>0}))}
+  // The game is played with the memory's own things. They drop onto the board
+  // from above, the main object is rolled over them, and what is saved piles
+  // up beside each player. The thing that got in the way lands there too.
+  const own=(k.cast?.props||[]).map(part=>part.draw),pics=own.length?own:k.bits.filter(b=>b.draw&&b.item!==k.item).map(b=>b.draw),pest=pics.length?k.cast?.bother:null
+  const DROP=pics.length?.6:0,saved=[[],[]]
+  let fly=[],bad=null,badIn=5,next=0
+  const spot=()=>{let q,n=0;do q=(s.rnd()*2-1)*.9;while(abs(q-u)<.32||pics.length&&n++<8&&stars.some(o=>abs(o.u-q)<.24));return q}
+  const seed=()=>{stars=[];for(const j of pics.length?[0,1,2]:[0,1])stars.push({u:spot(),t:0,big:j===1&&s.wave>0,pic:next++})}
   const at=(q,h=0)=>[300+cos(a)*q*L+sin(a)*h,238+sin(a)*q*L-cos(a)*h+(sink?6*sin(s.age*1.6):0)]
   return {
    tap(x){want=cap((x-300)/230,-1,1)},move(x){want=cap((x-300)/230,-1,1)},up(){want*=.35},cancel(){},
    key(q){if(q==='ArrowLeft')want=cap(want-.42,-1,1);else if(q==='ArrowRight')want=cap(want+.42,-1,1);else if(q==='ArrowDown'||q===' ')want=0;else return false;return true},
-   wave(){seed();gustIn=2.2},
+   wave(){seed();gustIn=2.2;bad=null;badIn=3.5},
    step(dt){
     if(!dt)return
     const f=min(1.5,s.speed);sway+=dt
@@ -1432,12 +1439,20 @@ arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[600,1300,2100],
     a=mix(a,want*.42+shake*.05*sin(sway*33)+.05*sin(sway*1.9)*(1+s.wave)+gust*.08,min(1,dt*7))
     if(fallen>0){fallen-=dt;if(fallen<=0){u=0;v=0}return}
     v+=(sin(a)*4.4+gust*.55)*f*dt;v*=1-dt*.42;u+=v*dt
-    for(const o of stars){o.t+=dt;if(abs(o.u-u)<.115){const [x,y]=at(o.u,44);s.add(o.big?22:12,x,y-16,abs(o.u)>.74?s.tr('Daring!','胆子大！'):'');Object.assign(o,{u:spot(),t:0,big:s.rnd()<.2+.12*s.wave});edge=false}else if(o.t>5.5)Object.assign(o,{u:spot(),t:0})}
+    for(const o of stars){o.t+=dt;if(o.t>=DROP&&abs(o.u-u)<.115){const [x,y]=at(o.u,44);s.add(o.big?22:12,x,y-16,abs(o.u)>.74?s.tr('Daring!','胆子大！'):'')
+      if(pics.length){const side=o.u<0?0:1;fly.push({pic:o.pic,x,y,side,n:saved[side].length,t:0});saved[side].push(o.pic);if(saved[side].length>12)saved[side].shift()}
+      Object.assign(o,{u:spot(),t:0,big:s.rnd()<.2+.12*s.wave,pic:next++});edge=false}else if(o.t>5.5+DROP)Object.assign(o,{u:spot(),t:0,pic:next++})}
+    for(const q of fly)q.t+=dt;fly=fly.filter(q=>q.t<.5)
+    // The thing in the way drops in from the second round on. Rolling into it knocks the object back.
+    if(pest&&s.wave>0){
+     if(bad){bad.t+=dt;if(bad.t>=DROP&&abs(bad.u-u)<.1){const [x,y]=at(bad.u,30);v=(u>bad.u?1:-1)*1.15;s.slip(x,y-24,s.tr('Oops!','哎呀！'));bad=null;badIn=4.5}else if(bad.t>4.6)bad=null}
+     else if((badIn-=dt)<=0){let q,n=0;do q=(s.rnd()*2-1)*.8;while(n++<12&&(abs(q-u)<.5||stars.some(o=>abs(o.u-q)<.2)));if(abs(q-u)>=.5)bad={u:q,t:0};badIn=5.5-s.wave+s.rnd()*2}
+    }
     if(abs(u)>.88)edge=true;else if(edge&&abs(u)<.62){edge=false;const [x,y]=at(u,60);s.bonus(12,x,y,s.tr('Nice save!','救回来了！'))}
     if(abs(u)>1.06){const [x,y]=at(u,20);fallen=1;edge=false;splash.push({x,y:290,t:0});s.slip(x,y-30,s.tr('Whoops!','哎呀！'))}
     for(const q of splash)q.t+=dt;splash=splash.filter(q=>q.t<.7)
    },
-   bot(){const near=stars.slice().sort((p,q)=>abs(p.u-u)-abs(q.u-u))[0],to=near?cap(near.u,-.84,.84):0;want=cap((to-u)*2.6-v*1.75-gust*.3,-1,1)},
+   bot(){const clear=o=>!bad||(bad.u-u)*(bad.u-o.u)>0||abs(bad.u-u)>abs(o.u-u),near=stars.filter(o=>o.t>=DROP*.5&&clear(o)).sort((p,q)=>abs(p.u-u)-abs(q.u-u))[0],to=near?cap(near.u,-.84,.84):bad?cap(u+(u>bad.u?.3:-.3),-.8,.8):0;want=cap((to-u)*2.6-v*1.75-gust*.3,-1,1)},
    // The true ending plays once the last wave is over.
    finale:2.9,
    paint(t,dt,fin=0){
@@ -1457,7 +1472,17 @@ arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[600,1300,2100],
      if(!made){rect(-L-24,0,L*2+48,18,base,8);rect(-L-21,3,L*2+42,11,'#e0a06a',6);rect(-L-18,4,L*2+36,3,'#ffd9a0',2)}}
     for(const d2 of [-1,1]){rect(d2*L*.95-3,-7,6,8,ruby,2)}
     c.restore()
-    for(const o of stars){const [x,y]=at(o.u,38+(instant?0:3*sin(t*4+o.u*9))),q=min(1,o.t*4,max(0,(5.5-o.t)*2));glow(x,y,30,'#ffe07a');star(x,y,(o.big?16:12)*q,base);star(x,y,(o.big?12.5:9)*q,o.big?'#ff9b5a':sun)}
+    // What was saved, piled beside each player.
+    saved.forEach((pile,side)=>{const X=side?548:52;if(pile.length)oval(X,334,34,7,'#2a17383a');pile.forEach((n,j)=>{if(!fly.some(q=>q.side===side&&q.n===j&&q.t<.5))pics[n%pics.length](X+((j%3)-1)*21+(floor(j/3)%2?7:0),322-floor(j/3)*15,27,.12*sin(j*2.1),t)})})
+    for(const o of stars){
+     const drop=instant||!DROP?1:min(1,o.t/DROP),h=38+(1-drop)*(1-drop)*250,[x,y]=at(o.u,h+(instant||drop<1?0:3*sin(t*4+o.u*9))),q=min(1,o.t*4,max(0,(5.5+DROP-o.t)*2))
+     if(!pics.length){glow(x,y,30,'#ffe07a');star(x,y,(o.big?16:12)*q,base);star(x,y,(o.big?12.5:9)*q,o.big?'#ff9b5a':sun);continue}
+     if(drop<1){const [gx,gy]=at(o.u,22);oval(gx,gy,10+8*drop,3,'#2a173855')}else glow(x,y,o.big?36:30,o.big?'#ffb37a':'#ffe07a')
+     pics[o.pic%pics.length](x,y,(o.big?42:34)*q,drop<1?(1-drop)*2.4:.1*sin(t*3+o.u*7),t)
+     if(o.big&&drop>=1)star(x+17,y-15,7,sun)
+    }
+    if(bad){const drop=instant?1:min(1,bad.t/DROP),[x,y]=at(bad.u,30+(1-drop)*(1-drop)*250),q=min(1,max(0,(4.6-bad.t)*2));if(drop>=1)dot(x,y,22,ruby+'44');pest.draw(x,y,36*q,drop<1?(1-drop)*-2.4:.08*sin(t*5),t)}
+    for(const f of fly){const e=f.t/.5,X=f.side?548:52,tx=X+((f.n%3)-1)*21,ty=322-floor(f.n/3)*15;pics[f.pic%pics.length](mix(f.x,tx,e),mix(f.y,ty,e)-70*sin(PI*e),30,e*5,t)}
     let [x,y]=at(u,25),turn=u*3.2
     if(fallen>0){const q=1-fallen;x+=(u>0?1:-1)*46*q;y+=230*q*q-40*q;turn+=q*8}
     k.prop(x,y,50,turn,t)

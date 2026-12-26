@@ -715,14 +715,15 @@ export function createDesigner(){
      if(!brief?.main?.name)throw Error('empty')
      // What the director asked for, kept where it can be looked at while this is being tried out.
      try{window.pysCast={memory:words,game:kind,brief,at:Date.now()}}catch{}
-     // Fifteen pictures travel with a memory: its object, four more things, the
-     // thing to dodge, the game's own furniture, and the decorations, one of
-     // each kind of motion before a second of any.
+     // Fifteen pictures travel with a memory, and nearly all of them are what
+     // the game is played with: its object, eight more things, the thing to
+     // dodge and the game's own furniture. The place is one painting of its
+     // own, so at most two more things move through it.
      const all=brief.decor||[],firsts=['hang','corner','cross','float'].map(motion=>all.find(part=>part.motion===motion)).filter(Boolean)
-     const core=[{role:'main',...brief.main},...(brief.things||[]).slice(0,4).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),
+     const core=[{role:'main',...brief.main},...(brief.things||[]).slice(0,8).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),
       // A piece of furniture is kept under the name of its place in the game.
       ...(brief.parts||[]).slice(0,3).map(part=>({role:'part',name:part.slot,title:part.name,look:part.look}))]
-     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,Math.min(7,15-core.length))
+     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,Math.min(2,15-core.length))
      const list=[...core,...decor.map(part=>({role:'decor',...part}))]
      job.total=list.length;tell()
      let why=''
