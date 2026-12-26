@@ -26882,6 +26882,20 @@ body #lantern .flight.playing .stack.cap>.row>.mini:has(>button:only-child){grid
  body #lantern .flight:is(.playing,.intro) .skyline-route{width:100px}
  body #lantern .flight:is(.playing,.intro) .skyline-route i{width:22px;height:22px;font-size:12px}
 }
+/* On a short phone the optional flight's two rows of controls can fill
+   the whole card. Its progress is already shown in the three-stop route. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:320px){
+ body #lantern .flight.playing .stack.cap:has(#lf-flyon){
+  max-height:none;padding:8px;margin-top:9px
+ }
+ body #lantern .flight.playing .stack.cap .flight-note{display:none}
+ body #lantern .flight.playing .stack.cap:has(#lf-flyon)>.row:last-child{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding-top:0;border:0
+ }
+ body #lantern .flight.playing #lf-piloting{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body #lantern .flight.playing #lf-piloting>button:only-child{grid-column:1/-1}
+ body #lantern .flight.playing #lf-piloting button,body #lantern .flight.playing #lf-flyon{min-height:42px;padding-inline:2px}
+}
 /* Give short landscape demos and games a fixed board. The route and sound
    share the space above it. Only the help text scrolls beneath the actions. */
 @media (orientation:landscape) and (min-width:540px) and (max-width:980px) and (max-height:400px){
@@ -30821,13 +30835,13 @@ function intro(){
  }
  if(solo&&!route.own)words+='<details><summary style="cursor:pointer">Example memory</summary><p class="muted" style="margin-top:9px">'+esc(g.example)+'</p></details>';
  let preview;
- shell(titlebar(title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline"><span class="example-flag">'+(instant?'Preview':'Demo')+'</span> '+esc(quickCue(g))+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false),'hot')+'</div>'+(pick?btn(route.useLabel,pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn(route.albumHome?'Back to letter':'Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g,solo))(t,dt);},g.title+' introduction')
+ shell(titlebar(title,tag,route.n,'intro')+'<div class="hud" id="lf-previewline"><span class="example-flag">'+(instant?'Preview':'Demo')+'</span> '+esc(quickCue(g))+'</div>'+closeup(words,'<div class="row">'+btn('Start game',()=>play(false,true),'hot')+'</div>'+(pick?btn(route.useLabel,pick,'selected'):solo?btn('Use in my gift',()=>takeGame(g)) :btn(route.albumHome?'Back to letter':'Story only',()=>winScene(true),'bare'))),'flight',(t,dt)=>{(preview??=coach(g,solo))(t,dt);},g.title+' introduction')
  // A tap on the demonstration starts a fresh game. A scroll, drag or
  // canceled touch never starts a game. Keep an equivalent native button.
  if(cv){
   const scene=turn
   cv.style.cursor='pointer'
-  cv.onclick=()=>{if(scene===turn&&cine==='intro'){wake();play(false)}}
+  cv.onclick=()=>{if(scene===turn&&cine==='intro'){wake();play(false,true)}}
   cv.setAttribute('aria-label',g.title+' · '+quickCue(g)+' Tap the board to start.')
  }
  tune([60,64+g.group%2,67+g.group],.16)
@@ -30877,7 +30891,7 @@ function takeGame(g){
  // “Use in my gift” selects a game, never the example author's memory.
  reserve(d.stops[i]);save();edit(i+1)
 }
-function play(easy=false){
+function play(easy=false,start=false){
  const g=current(),checkpoint=route.n;
  let time=0,freeze=0,over=false,paused=false,pressed=null,lastPoint=null,bonus=0,fingers=[],handler,painted=false;
  const cue=quickCue(g)
@@ -30966,6 +30980,9 @@ function play(easy=false){
   else if(pressed!==null&&(handler.cancel||g.id===55||g.id===56||g.id===73))interruptDrag()
  }
  handler=g.build(gameAPI({tone:voice?(n,d=.4,t)=>tone(n,d,t,voice):tone,fx,win,say:status,easy}));
+ // Start game and the demo are deliberate inputs. Let a new arcade
+ // memory count down immediately. Reset keeps the ready screen.
+ if(start&&g.plan?.edition===2&&handler.state?.phase==='ready')handler.begin?.()
  update=()=>{if(over&&freeze>.71)winScene(false)};
  cv.style.touchAction='none';cv.style.cursor='crosshair';cv.style.userSelect='none';cv.tabIndex=0
  function pos(e,r=cv.getBoundingClientRect()){return [cap(600*(e.clientX-r.left)/r.width,0,599.99),cap(360*(e.clientY-r.top)/r.height,0,359.99)]}

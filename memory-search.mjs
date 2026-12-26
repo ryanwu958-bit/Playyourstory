@@ -9,58 +9,79 @@ export function memorySearch(k){
  if(!body||!item||k.item&&k.item!==item||!p.name)return null
  // Keep catalog puzzles, expeditions and hide-and-seek under their original rules.
  if(/\b(?:scavenger hunt|treasure hunt|hidden objects?|hide.and.seek|puzzle|match the|find the differences?|game of|contest|race to)\b|寻宝游戏|寻物游戏|捉迷藏|找不同|闯关/.test(body))return null
+ // JS word boundaries stop *before* an accented final letter such as the
+ // é in clé. Match Latin names as complete words in every supported language.
+ const word=re=>new RegExp('(?<!\\p{L})(?:'+re.source+')(?!\\p{L})','u')
  const names={
-  ring:/\b(?:rings?|wedding bands?)\b|戒指|指环|指環|\b(?:bague|anillo)\b/,
-  glasses:/\b(?:eye|sun)?glasses\b|\bspecs\b|眼镜|眼鏡|\b(?:lunettes|gafas)\b/,
-  key:/\bkeys?\b|钥匙|鑰匙|\b(?:clés?|llaves?)\b/,
-  camera:/\bcameras?\b|相机|相機|\b(?:appareil photo|cámara)\b/,
-  scarf:/\b(?:scarf|scarves)\b|围巾|圍巾|écharpe|\bbufanda\b/,
-  ticket:/\b(?:tickets?|passes)\b|车票|票根|門票|门票|\b(?:billet|boleto)\b/,
-  phone:/\b(?:phones?|cellphones?|mobiles?)\b|手机|手機|téléphone|teléfono/,
-  mitten:/\b(?:gloves?|mittens?)\b|手套/,headphones:/\b(?:earbuds|headphones)\b|耳机|耳機/,
-  umbrella:/\bumbrellas?\b|雨伞|雨傘/,hat:/\b(?:hats?|caps?|beanie)\b|帽子/,
-  watch:/\b(?:watch|watches|wristwatch)\b|手表|手錶/,
-  wallet:/\bwallets?\b|钱包|錢包/,book:/\bbooks?\b|书|書/,backpack:/\bbackpacks?\b|背包|书包|書包/
+  ring:[word(/rings?|wedding bands?|bagues?|anillos?/),/戒指|指[环環]/],
+  glasses:[word(/(?:eye|sun)?glasses|specs|lunettes|gafas|anteojos/),/眼[镜鏡]/],
+  key:[word(/keys?|clés?|clefs?|llaves?/),/[钥鑰]匙/],
+  camera:[word(/cameras?|appareils? photo|cámaras?/),/相[机機]/],
+  scarf:[word(/scar(?:f|ves)|écharpes?|bufandas?/),/[围圍]巾/],
+  ticket:[word(/tickets?|pass(?:es)?|billets?|boletos?|entradas?/),/[车車]票|票根|[門门]票/],
+  phone:[word(/(?:cell)?phones?|mobiles?|téléphones?|portables?|teléfonos?|móviles?|celulares?/),/手[机機]/],
+  mitten:[word(/gloves?|mittens?|gants?|guantes?/),/手套/],
+  headphones:[word(/earbuds|headphones|écouteurs?|auriculares?|audífonos?/),/耳[机機]/],
+  umbrella:[word(/umbrellas?|parapluies?|paraguas/),/雨[伞傘]/],
+  hat:[word(/hats?|caps?|beanie|chapeaux?|bonnets?|gorras?|sombreros?/),/帽子/],
+  watch:[word(/watch(?:es)?|wristwatch(?:es)?|montres?|reloj(?:es)?/),/手[表錶]/],
+  wallet:[word(/wallets?|portefeuilles?|carteras?/),/[钱錢]包/],
+  book:[word(/books?|livres?|libros?/),/[书書](?!包)/],
+  backpack:[word(/backpacks?|sacs? à dos|mochilas?/),/背包|[书書]包/]
  }
  const literal=clean(p.illustration?.icon?.source||p.name)
  if(!names[item]&&(item!=='memento'||!literal||literal.length>30||!body.includes(literal)))return null
- const named=s=>names[item]?names[item].test(s):s.includes(literal)
+ const has=(name,s)=>names[name].some(re=>re.test(s))
+ const named=s=>names[item]?has(item,s):s.includes(literal)
  if(!named(body))return null
- const mentionsAnother=s=>Object.entries(names).some(([name,rx])=>name!==item&&rx.test(s))
- const start=/\b(?:lost|misplaced|search(?:ed|ing)? for|look(?:ed|ing)? for|hunt(?:ed|ing)? for|tried to find|trying to find|couldn't find|could not find|never found|was never found|were never found|went missing|had gone missing|was missing|were missing|was lost|were lost|perdí|perdiste|perdimos|buscamos|perdu|perdue|cherché|cherchait)(?=$|\s)|找过|找了|寻找|尋找|找不到|在找|去找|丢了|弄丢|掉了|不见了|不見了|遺失|找遍|一起找|丟了|翻找|没找到/
- const neg=/\b(?:never|didn't|did not|hadn't|almost|nearly|planned to|wanted to|going to|pretended|imagine|imagined|forgot to|dreamt|if|supposed to|without|nunca|jamais|non|presque|casi)\b|差点|差點|没有|沒有|忘了|并没|假装|如果|没去|没在/
- const parts=body.split(/[.,!?;。！？；，]|\b(?:but|then|until|finally|and (?:she|he|they|you|we|i))\b|后来|后来才|但是|可是|终于|終於|最后|最後/u)
+ const mentionsAnother=s=>Object.keys(names).some(name=>name!==item&&has(name,s))
+ // Bind the object after "for", including "searched the train for...".
+ // Stop at the first for so a later object cannot hijack the search.
+ const start=/\b(?:(?:search(?:ed|ing)?|look(?:ed|ing)?|hunt(?:ed|ing)?|comb(?:ed|ing)?|scour(?:ed|ing)?)(?:(?! for\b).){0,60} for|lost|misplaced|tried to find|trying to find|couldn't find|could not find|never found|was never found|were never found|went missing|had gone missing|was missing|were missing|was lost|were lost|perdí|perdiste|perdimos|perdió|busqué|buscaste|buscamos|buscaba(?:s|mos)?|buscando|extravié|perdu[es]*|cherché|cherchais|cherchait|cherchions|recherché|cherchons)(?!\p{L})|[到四][处處]找|找[过過]|找了|[寻尋]找|找不到|在找|去找|[丢丟]了|弄[丢丟]|掉了|不[见見]了|[遗遺]失|找遍|一起找|翻找|[没沒]找到/u
+ const neg=/\b(?:never|didn't|did not|hadn't|almost|nearly|planned to|wanted to|going to|pretended|imagine|imagined|forgot to|dreamt|if|supposed to|without|nunca|jamás|jamais|non|pas|no|presque|casi|sin|sans)\b|差[点點]|[没沒]有|忘了|[并並][没沒]|假[装裝]|如果|[没沒][去在]/
+ const noFind=/(?:\b(?:never|no one|nobody|couldn't|could not|didn't|did not|haven't|wasn't|weren't|not|without)\b.{0,32}\b(?:find|found|finding|recover|recovered|locate|located|turn(?:ed)? up|show(?:ed)? up|(?:re)?surface[ds]?|came back|saw .{1,9} again|got .{0,12}back)\b)|\b(?:still missing|lost for good|gone for good|no luck|without success|no sign of|sin suerte|sin éxito|sans succès|introuvables?)(?!\p{L})|\b(?:no|nunca|jamás|nadie)\b.{0,24}(?:encontr|apareci|recuper)|\b(?:pas|jamais|sans|personne n').{0,18}(?:retrouv|trouv|réappar)|(?:[没沒](?:能|有|再|有再|有能)?|未能?|找不)(?:找回|找到|找[着著]|到|[寻尋]回)|找不[到回]|一[无無]所[获獲]|[没沒]有下落/u
+ const parts=body.replace(/\b(?:never forget|never forgot|not only|n'oublierai jamais|nunca olvidaré)(?!\p{L})/gu,' ').split(/[.,!?;。！？；，]|\b(?:but|then|until|finally|and (?:she|he|they|you|we|i)|mais|puis|finalement|pero|luego|al final)\b|[后後][来來]|但是|可是|[终終][于於]|最[后後]/u)
+ const otherThing=/\b(?:match|game|bet|time|chance|round|case|box|strap|band|bracelet|picture|photo|pair of shoes|court|race|store|shop|boîte|funda|caja|foto|partido|juego|boutique)\b|étui|比赛|比賽|照片|相片|[镜鏡]盒|[表錶][带帶]|[机機]壳/
  let line=-1
  for(let j=0;j<parts.length;j++){
   const q=parts[j],m=q.match(start)
-  if(!m||neg.test(q.slice(0,m.index)))continue
+  // "My keys never turned up" can be the only account of the loss.
+  if(!m){
+   if(noFind.test(q)&&named(q)&&!mentionsAnother(q)&&!otherThing.test(q)){line=j;break}
+   continue
+  }
+  if(neg.test(q.slice(0,m.index)))continue
   const rest=q.slice(m.index+m[0].length),before=q.slice(0,m.index)
-  const object=rest.split(/\b(?:at|in|on|while|by|after|around|to|and|with|for|before|wearing|from|near|when|next|through|during|beneath|behind|under)\b|之后|后来|的时候|时/)[0]
-  if(named(object)&&!mentionsAnother(object)&&!/\b(?:match|game|bet|time|chance|round|case|box|picture|photo|pair of shoes|court|race)\b/.test(object)||
-    named(before)&&!mentionsAnother(before)&&/missing|was lost|were lost|never found|丢|丟|掉了|不见|不見|遺失|找不到/.test(m[0])){
+  const object=rest.split(/\b(?:at|in|on|while|by|after|around|to|and|with|for|before|wearing|from|near|when|next|through|during|beneath|behind|under|dans|sous|près|chez|avec|pendant|en|por|debajo|cerca|con|durante)\b|之[后後]|[后後][来來]|的[时時]候|[时時]/)[0]
+  const preceding=/missing|was lost|were lost|never found|[丢丟]|掉了|不[见見]|[遗遺]失|找不到|[没沒]找到|perdió/.test(m[0])
+  if([object,...(preceding?[before]:[])].some(fragment=>named(fragment)&&!mentionsAnother(fragment)&&!otherThing.test(fragment))){
    line=j;break
   }
  }
  if(line<0)return null
- // Attribute a result to this item only. An ambiguous success is left open.
- // Pronouns after a second possession are especially unsafe to resolve.
+ // An intervening possession makes a bare pronoun unsafe. Only an explicit
+ // positive recovery can prove a recovery.
  let outcome='unsaid',ambiguous=false
- const noFind=/\b(?:never|no one|nobody|couldn't|could not|didn't|did not|haven't|still haven't|wasn't|weren't|not|without)\b.{0,32}\b(?:find|found|finding|recover|recovered|locate|located|turned up|got .{0,12}back)\b|\b(?:still missing|lost for good|gone for good|no luck|sin suerte|(?:no|nunca) (?:lo |la |las |los )?encontramos)\b|jamais retrouv|(?:没|没能|没有|沒|沒有|未|未能|没再|沒有再|找不)(?:找回|找到|找着|到|寻回)|找不到/
- const yesFind=/\b(?:found|recovered|located|turned up|retrieved|encontramos|retrouvé|retrouvée|retrouvées)(?=$|\s)|找(?:回|到)(?:了|啦)?|寻回|尋回/
- const pronoun=/\b(?:it|them|lo|la|las|los|les)\b|\bl'|它|那副|那枚/
+ const yesFind=word(/found|recovered|located|turned up|retrieved|encontr(?:é|aste|amos|ó|aron)|(?:re)?trouvé(?:e?s?)|(?:re)?apparue?/)
+ const doubt=word(/dreamed|wished|thought|hoped|maybe|as if|might|would have|could have|we'd|someone else's|said|heard|claimed|rumored|rumoured|believed|pensé|creí|creía|soñé|imaginé|peut-être|cru|rêvé/)
+ const substitute=word(/someone else's|a different|another|an identical|a similar|a replacement|otro|otra|autre/)
+ const pronoun=/\b(?:it|them|they|lo|la|las|los|les|elle|elles)\b|\bl'|它|那副|那枚/
+ const empty=/no luck|without success|sin suerte|sin éxito|sans succès|still missing|introuvable|nunca apareci|no apareci|一[无無]所[获獲]|[没沒]有下落/
  for(let j=line;j<parts.length;j++){
-  const q=parts[j],lost=noFind.test(q),m=q.match(yesFind)
-  if(mentionsAnother(q))ambiguous=true
+  const q=parts[j],lost=noFind.test(q),m=q.match(yesFind)||q.match(/找(?:回|到)(?:了|啦)?|[寻尋]回/)
+  // A satchel in “found it in my backpack” tells us where it was.
+  const target=m?q.slice(0,m.index)+q.slice(m.index+m[0].length).split(/\b(?:in|inside|under|near|behind|beside|dans|sous|en|debajo)\b/u)[0]:q
+  if(mentionsAnother(target))ambiguous=true
   if(!lost&&!m)continue
-  const direct=named(q)&&!mentionsAnother(q)
-  const implied=!ambiguous&&(pronoun.test(q)||/找|寻|尋|no luck|sin suerte|still missing/.test(q))
+  const direct=named(target)&&!mentionsAnother(target)
+  const implied=!ambiguous&&(pronoun.test(q)||/找|[寻尋]/.test(q)||empty.test(q))
   if(!direct&&!implied)continue
   if(lost){outcome='missing';continue}
   const tail=q.slice(m.index+m[0].length)
-  if(neg.test(q.slice(0,m.index))||/\b(?:dreamed|wished|thought|hoped|maybe|as if|might|would have|could have|we'd|someone else's|said|heard|claimed|rumored|rumoured|believed)\b|以为|以為|好像|可能|想象/.test(q))continue
+  if(neg.test(q.slice(0,m.index))||doubt.test(q)||substitute.test(target)||/以[为為]|好像|可能|想象|[别別]的|另一/.test(target))continue
   const refers=named(tail.split(/\b(?:near|over|beside|under|behind|instead of|next to|while)\b/)[0])||
-   !ambiguous&&/^\s*(?:it|them)\b/.test(tail)||/was found|were found|turned up|找(?:回|到)了|寻回|尋回|encontramos|retrouv/.test(q)
-  if(refers&&!/\b(?:only|someone else's|a different|another|an identical|a similar|case|box|a piece of|a picture|a photo|a photograph|difficult|impossible|hard|funny|strange|too late|was not|wasn't|was just|was just a|a replacement)\b|别的|另一/.test(tail))outcome='found'
+   !ambiguous&&/^\s*(?:it|them)\b/.test(tail)||/was found|were found|turned up|找(?:回[来來]?|到)了|[寻尋]回|encontr|trouv|apparu/.test(q)
+  if(refers&&!otherThing.test(tail)&&!/\b(?:only|a piece of|difficult|impossible|hard|funny|strange|too late|was not|wasn't|was just|seulement|solo)\b/.test(tail))outcome='found'
  }
  const shore=/\b(?:tide ?line|shore|shoreline|seaside|beach|sand|playa|plage|seashells?)\b|海滩|海边|沙滩|潮线|海濱/.test(body)||p.scene==='beach'
  const court=/\b(?:squash|sports?|tennis|basketball|volleyball) court\b|球场|球場|球馆|球館/.test(body)||p.scene==='court'
@@ -73,8 +94,8 @@ export function memorySearch(k){
  const numeral=body.match(/\bcourt\s*(?:number |no\.? |#)?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine)\b/)?.[1]
  const courtNo=court&&(numeral?Math.max(Number(numeral)||0,numerals.indexOf(numeral)):Number(body.match(/(\d{1,2})号(?:壁球场|场|球场)/)?.[1]))||0
  const still=!!(k.reducedMotion??k.still??(typeof instant!=='undefined'&&instant)),zh=k.zh??/[\u3400-\u9fff]/.test(body)
- const fr=/\b(?:cherché|cherchait|perdue?|retrouvé|retrouvée)(?=$|[ .,!?])/.test(body)
- const es=/\b(?:perdí|perdiste|perdimos|buscamos|encontramos)(?=$|[ .,!?])/.test(body)
+ const fr=word(/cherché|cherchais|cherchait|cherchions|cherchons|perdue?s?|(?:re)?trouvée?s?|introuvables?|clés?|montres?/).test(body)
+ const es=word(/perdí|perdiste|perdimos|perdió|busqué|buscaste|buscamos|buscaba(?:s|mos)?|buscando|encontr(?:é|aste|amos|ó|aron)|llaves?|reloj(?:es)?/).test(body)
  const tr=(a,b,f=a,e=a)=>zh?b:fr?f:es?e:a
  const label=String(k.name||p.name),noun=/^(?:the|my|your|our|a|an|his|her)\b/i.test(label)?label:'the '+label
  const objective=tr('Look for '+noun,'寻找'+label,'À retrouver · '+label,'En busca de · '+label)

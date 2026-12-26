@@ -27,3 +27,15 @@ test('No invented count for unspecified, ambiguous, negated, or explicitly overr
  assert.equal(herbs(words,{edition:1}),null)
  assert.equal(herbs(words,{chosenPlay:'tend'}),null)
 })
+test('A cactus keeps its own shape, language and count, independent of the day or address',()=>{
+ for(const memory of ['Durante las vacaciones regaste mis dos cactus de la cocina cada domingo.',
+  'En el piso 4 regamos dos cactus.','Cada domingo regasteis mis dos cactus.']){
+  const g=herbs(memory)
+  assert.equal(g.count,2)
+  assert(g.facts.cactus&&g.leaves)
+  assert.equal(g.grow,'Creciendo')
+ }
+ assert.equal(herbs('We watered three little cacti on the balcony.').count,3)
+ assert.equal(herbs('在窗边我浇了三盆仙人掌。').count,3)
+ assert.equal(herbs('I watered the mint beside two plastic cactus plants.'),null)
+})

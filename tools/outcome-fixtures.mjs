@@ -143,7 +143,7 @@ const stories={
  '50b':play('tend',167,'strawberry','red','garden','fresas',{place:'balcón'})
 }
 
-const palette={flour:'white',egg:'yellow',water:'blue',milk:'white',coffee:'brown',tea:'green',pearl:'brown',honey:'yellow',strawberry:'red',chocolate:'brown'}
+const palette={lemon:'yellow',flour:'white',egg:'yellow',water:'blue',milk:'white',coffee:'brown',tea:'green',pearl:'brown',honey:'yellow',strawberry:'red',chocolate:'brown'}
 const zhIngredient={flour:'面粉',egg:'鸡蛋',milk:'牛奶',tea:'茶',pearl:'珍珠',honey:'蜂蜜',strawberry:'草莓'}
 const esIngredient={coffee:'café',milk:'leche',honey:'miel'}
 const directModes=new Set('catalog guard share find catch repair claw recover kitchen vigil sequence journey mishap aim'.split(' '))
@@ -151,11 +151,11 @@ const possibleEvents=new Set('guard share grill find catch repair claw recover k
 const zhPlace={station:'车站',rooftop:'天台',bedroom:'卧室',kitchen:'厨房',court:'球场',beach:'海边',bridge:'桥',park:'公园',arcade:'娃娃机'}
 const fallbackCopy={en:['Remember this?','One more time.','Here we are.'],zh:['还记得吗？','再来一次。','就在这里。'],fr:['Tu te souviens ?','Une autre fois.','Nous y voilà.'],es:['¿Recuerdas?','Una vez más.','Aquí estamos.']}
 
-export function fixture({id,memory,locale}){
+export function fixture({id,memory,locale},proposal=null){
  const language=locale==='en-zh'?'zh':locale
  const [intro,setup,payoff]=fallbackCopy[language]
  const zh=language==='zh'
- const slot=stories[id]
+ const slot=proposal||stories[id]
  assert(slot||question[id],id+' is missing')
  const answer=question[id]
  const theme=slot?.mode||'ask'

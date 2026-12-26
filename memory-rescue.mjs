@@ -24,7 +24,8 @@ export function memoryRescue(k){
  }
  const first=quote(event),second=quote(reply,first+1)
  if(first<0||second<0)return null
- const cause=r.cause
+ const cause=r.cause,target=text(k.item||p.item)
+ const ticket=target==='ticket'&&cause==='lost'&&event.match(/\b(perdí|perdiste|extravié|extraviaste|olvidé|olvidaste)\s+(?:(?:la|las|el|los|mi|mis|tu|tus|una?|unas?|unos?)\s+)?(entradas?|billetes?|boletos?|tickets?)\b/u)
  const causes={
   drop:/\b(?:drop(?:ped|ping)?|fell|fall(?:en|ing)?|slip(?:ped|ping)?|tumbled?|knocked|spilled|broke|cracked|dropped|fumbled|tombe)\b|cayó|tombé|掉|落|摔|滑|打翻|掉下|落と/,
   wind:/\b(?:wind|gust|blew|blown|blowing|flew|whisked|carried away|fluttered|breeze|swept|fly|viento|vent)\b|刮|吹|风|風|飘|飛|飞/,
@@ -34,11 +35,10 @@ export function memoryRescue(k){
  const pre=memory.slice(Math.max(0,first-76),first).split(/[.!?;。！？；]/).at(-1)
  const post=memory.slice(first+event.length,second).split(/[.!?;。！？；]/)[0]
  const context=pre+event+post
- if(!Object.hasOwn(causes,cause)||!causes[cause].test(event))return null
+ if(!Object.hasOwn(causes,cause)||!ticket&&!causes[cause].test(event))return null
  if(cause==='wind'&&!/\b(?:blew|blown|blowing|flew|whisked|carried|fluttered|swept|fly|took|snatched|lifted|sent|away)\b|刮|吹|飘|飛|飞|voló|envolé/.test(context))return null
  // Check the object in the incident clause, not a similar object in an
  // earlier sentence. Preserve custom painted nouns and translated names.
- const target=text(k.item||p.item)
  const aliases={
   key:/\b(?:keys?|keyring|llaves?|clés?)\b|钥匙|鑰匙/,camera:/\b(?:camera|cámara|appareil)\b|相机|相機|照相机/,
   ticket:/\b(?:tickets?|passes?|billetes?|boletos?|entradas?)\b|票/,glasses:/\b(?:glasses|spectacles|gafas|lunettes)\b|眼镜|眼鏡/,
@@ -62,6 +62,22 @@ export function memoryRescue(k){
  const pronoun=/\b(?:it|them)\b|它|他俩/.test(referent)
  if(!target||!namesItem(referent)&&!(pronoun&&namesItem(memory.slice(0,second))))return null
  if(cause==='spill'&&!/\b(?:tea|coffee|latte|juice|water|milk|cider|beer|wine|drink|soda|mocha|soup|lemonade|boba|cocktail|cocoa|chocolate|espresso|cappuccino|jugo|zumo|agua)\b|café|thé|咖啡|茶|饮料|飲料|果汁|水|奶|酒|汤|湯|可可|拿铁/.test(context))return null
+ // Spanish ticket recoveries often carry both roles in conjugated verbs
+ // and pronouns. A replacement ticket or an intention is a different event.
+ let spanish=''
+ if(ticket&&/\b(?:traje|trajiste|devolví|devolviste|entregué|entregaste)(?!\p{L})/u.test(reply)){
+  const mine=/^(?:perdí|extravié|olvidé)$/.test(ticket[1])
+  const give=reply.match(/\b(te|me) (?:(las?|los?) )?(traje|trajiste|devolví|devolviste|entregué|entregaste)(?!\p{L})/u)
+  const article=(ticket[2].startsWith('entrada')?'la':'lo')+(ticket[2].endsWith('s')?'s':'')
+  if(!give||give[1]!==(mine?'me':'te')||give[3].endsWith('ste')!==mine)return null
+  if(give[2]?give[2]!==article:!reply.slice(give.index+give[0].length).includes(ticket[2]))return null
+  const span=memory.slice(Math.max(0,first-30),second+reply.length)
+  if(/\b(?:casi|nunca|jamás|quería|querías|soñé|si|sin|otra|otro|otras|otros|nueva|nuevo|distinta|distinto|repuesto|reemplazo|entrada de (?:casa|la casa|la calle))(?!\p{L})/u.test(span)||
+   /\b(?:no|ni)\b/u.test(reply)||/\b(?:jamás|no|nunca) (?:me|te) (?:las?|los?) (?:traje|trajiste|devolv)/u.test(memory.slice(second)))return null
+  if(Object.entries(aliases).some(([key,re])=>key!==target&&re.test(event+' '+reply)))return null
+  spanish=mine?'recipient':'sender'
+ }
+ const parking=spanish&&memory.slice(first+event.length,second+reply.length).match(/\b(?:volví|volviste|regresé|regresaste|fui|fuiste) (?:al|a (?:mi|tu|nuestro)) (coche|auto|carro)\b/u)?.[1]
  const rescue=/\b(?:pick(?:ed|ing)?(?=.{0,28}\bup\b)|retrieved|recovered|caught|grabbed|scooped|picked up|fished|rescued|lifted|gathered|found|collected|returned|carried|handed|gave|brought|got it|ran back for|saved|recogiste|recogí|encontraste)\b|recogí|récupéré|ramassé|retrouvé|捡|撿|拾|接住|抓住|找回|找到|找到了|拿回|送回|还给|還給|递|遞|接下|取回|搶回|捞|撈|拾っ/
  const actions={
   wipe:/\b(?:wip(?:e|ed|ing)|brush(?:ed|ing)?|dust(?:ed|ing)?|dried|dry|patted|blotted|dabbed|polished|clean(?:ed)?|mopped|limpi(?:aste|abas|ar)|secaste)\b|limpié|essuyé|nettoyé|擦|抹|拭|拍掉|掸|清理|弄干|弄乾/,
@@ -87,7 +103,7 @@ export function memoryRescue(k){
   if(matched.length===1){care=matched[0];evidence=reply}
  }
  if(!care&&cause==='spill'&&actions.wipe.test(reply)&&!offPerson.test(reply)){care='wipe';evidence=reply}
- if(cause==='spill'&&care!=='wipe'||!rescue.test(reply)&&!(care&&actions[care].test(reply)))return null
+ if(cause==='spill'&&care!=='wipe'||!spanish&&!rescue.test(reply)&&!(care&&actions[care].test(reply)))return null
  if(cause!=='spill'&&/\b(?:tears?|feelings?|hopes?|voice|heart|patience|temper|balance|weight|race|match|game)\b|眼泪|眼淚|比赛|比賽|失去平衡/.test(event))return null
  const answer=memory.slice(second)
  if(cause!=='spill'&&(/\b(?:never|didn't|couldn't|refused to)\s+(?:give|gave|hand(?:ed)?|bring|brought|return(?:ed)?|find|found|recover(?:ed)?|catch|caught)\b|没(?:有)?(?:找回|找到|还给|還給|接住)/.test(answer)||
@@ -103,7 +119,7 @@ export function memoryRescue(k){
  // An explicit correction in the editor takes precedence over pronouns.
  // A separately named participant in a later action still has their turn.
  const chosen=p.chosenHelper===r.helper
- const inferred=speaker(reply,second,r.helper),helper=chosen?r.helper:inferred
+ const inferred=spanish||speaker(reply,second,r.helper),helper=chosen?r.helper:inferred
  const caring=care?speaker(evidence,quote(evidence,first+1),inferred):inferred
  const careHelper=caring===inferred?helper:caring
  const careWho=careHelper==='sender'?1:0
@@ -124,7 +140,7 @@ export function memoryRescue(k){
  const bench=/\bbench\b|长椅|長椅|长凳|石凳/.test(memory)
  const cover=beach&&cause!=='spill'&&/\b(?:under|beneath|behind)\b.{0,22}\bshell\b|贝壳下|贝壳底下/.test(memory)
  const garden=/\b(?:outside|park|playground|garden|yard|backyard|cookout|barbe[cq]ue|bbq|picnic|forest|outdoors|trail|path|mountains?|snowfield)\b|花园|院子|公园|野餐|烧烤|树林|户外|雪地/.test(place)||ground==='snow'
- const setting=station?'station':beach?'beach':garden||bench?'park':'room'
+ const setting=parking?'car':station?'station':beach?'beach':garden||bench?'park':'room'
  const night=p.illustration?.light==='night'||/\b(?:night|midnight|evening)\b|夜|晚上/.test(memory)
  const colorMap={red:'#d95744',blue:'#4087b2',green:'#3c9471',brown:'#a45e45',pink:'#ea8490',white:'#fff1d1',orange:'#ea853c',yellow:'#dbaf43',purple:'#846bac'}
  function tint(english,han){
@@ -158,11 +174,19 @@ export function memoryRescue(k){
   handoff:tr(duo?'Lift it together':'Return it to '+names[owner],duo?'一起把它举起来':'把它交还给'+names[owner]),
   done:tr(cause==='spill'?'All clean':duo?'Together again':'Back in hand',cause==='spill'?'擦干净了':duo?'一起找回来了':'交回手里了')
  }
- const tip=label[start]+tr(start==='wipe'?'. Rub across every mark.':'. Drag from the ring to the glow.','。'+(start==='wipe'?'划过每一处污迹。':'从圆圈拖到发光处。'))
+ if(spanish){
+  const many=ticket[2].endsWith('s')
+  const article=ticket[2].startsWith('entrada')?(many?'las':'la'):(many?'los':'el')
+  const object=article+' '+ticket[2]
+  label.lift='Recoge '+object+(parking?' junto al '+parking:'')
+  label.handoff='Entrega '+object+' a '+names[owner]
+  label.done='Ya está de vuelta'
+ }
+ const tip=label[start]+(spanish?'. Arrastra del círculo al brillo.':tr(start==='wipe'?'. Rub across every mark.':'. Drag from the ring to the glow.','。'+(start==='wipe'?'划过每一处污迹。':'从圆圈拖到发光处。')))
  const steps=[...(cover?['uncover']:[]),...(cause==='spill'?['wipe']:['lift',...(careStage?[careStage]:[]),...(jointLift?[]:['handoff'])])]
  const gestures=cause==='spill'?tr('Rub or tap the marks. Enter wipes the next spot.','滑动或点击污迹，也能用回车键逐处擦干净。'):
   tr('Drag or tap both ends. Enter selects, arrows move.'+(care==='wipe'?' Press Enter to wipe.':''),'拖动或依次点两端，也能用回车键选择、方向键移动。'+(care==='wipe'?'按回车键擦拭。':''))
- const goal=tr(assist+'. '+steps.map(stage=>label[stage]).join('. ')+'. '+gestures+' Take your time.',
+ const goal=spanish?'Juegas como '+person+'. '+label.lift+'. '+label.handoff+'. Toca ambos puntos o arrastra. Pulsa Intro y usa las flechas.':tr(assist+'. '+steps.map(stage=>label[stage]).join('. ')+'. '+gestures+' Take your time.',
   assist+'。'+steps.map(stage=>label[stage]).join('。')+'。'+gestures+'不用着急。')
  const W=600,H=360
  const near=owner?1:-1
@@ -447,6 +471,27 @@ export function memoryRescue(k){
      oval(x,y,13,6,'#fff8dc');oval(x,y-4,13,4,'#7adfd3')
     }
     for(let j=0;j<740;j++)box(random()*600,196+random()*166,random()*4+1,1+random()*1.4,j%2?'#a16f4c47':'#fff7b987')
+   }else if(parking){
+    for(let j=0;j<8;j++)bough(j*93-9,112+random()*10,1.1)
+    wash(137,223,'#857489','#b79688')
+    box(0,134,600,8,'#ffdc96');box(0,142,600,6,'#63435c')
+    for(const d of [-1,1])line([300+151*d,159,300+286*d,346],'#ffe5ae',5)
+    for(let i=0;i<210;i++)box(random()*600,151+random()*200,random()*6,2,'#54375535')
+    // A stationary car above the handoff path. No traffic or hazards.
+    oval(301,186,184,14,'#43294655')
+    shape([147,164,146,121,183,111,212,78,233,73,335,73,362,83,403,114,452,123,464,139,464,164,452,170,158,170],'#46afad',ink,4)
+    line([156,123,187,116,218,81,330,79],'#a1f4d7',5)
+    shape([197,115,224,84,277,84,277,115],'#475980',ink,3)
+    shape([289,115,289,84,332,84,352,91,384,115],'#505980',ink,3)
+    for(const x of [232,314])shape([x,86,x+18,86,x,112,x-18,112],'#91d4d3',null)
+    box(149,133,310,8,'#7fd4bd');box(149,155,310,11,'#277790')
+    for(const x of [236,322])panel(x,123,20,6,cream,ink,2)
+    line([283,119,283,156],ink,2)
+    panel(144,125,17,15,'#fa726b',ink,3);panel(443,130,18,11,'#ffdf8e',ink,3)
+    for(const x of [206,406]){
+     oval(x,167,25,25,ink);oval(x,167,19,19,'#3b3458')
+     oval(x,167,12,12,'#c9ddde',ink,2);oval(x,167,6,6,'#748aab')
+    }
    }else if(setting==='park'){
     const cold=ground==='snow'
     for(let j=-1;j<8;j++)bough(j*92,128+random()*16,1.2+random()*.7)
@@ -674,7 +719,7 @@ export function memoryRescue(k){
   const key=({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓'})[q.arrow]
   panel(85,11,430,47,ink,ink,10)
   box(97,14,404,2,'#865673')
-  const instruction=q.phase==='wipe'?title:q.latched?tr('Move to the glow','移到发光处')+' '+key:title
+  const instruction=q.phase==='wipe'?title:q.latched?(spanish?'Ve al brillo':tr('Move to the glow','移到发光处'))+' '+key:title
   word(instruction,300,31-hl*2,18,hl?gold:cream,396)
   const n=steps.length
   for(let i=0;i<n;i++)box(300+16*(i-(n-1)/2)-5,47,10,4,i<q.stepIndex?mint:i===q.stepIndex?gold:'#85627c')
@@ -683,7 +728,7 @@ export function memoryRescue(k){
    panel(205,319,190,15,ink,ink,5)
    box(212,324,176,5,'#705476');box(212,324,176*progress,5,mint)
   }else{
-   const keyLabel=q.pressed?tr('Release in the glow','到发光处松开'):q.latched?tr('Tap the glow or ','点亮处或按 ')+key:tr('Drag, tap or Enter','拖动、点击或回车')
+   const keyLabel=spanish?(q.pressed?'Suelta en el brillo':q.latched?'Ve al brillo '+key:'Toca o pulsa Intro'):q.pressed?tr('Release in the glow','到发光处松开'):q.latched?tr('Tap the glow or ','点亮处或按 ')+key:tr('Drag, tap or Enter','拖动、点击或回车')
    panel(219,314,162,27,'#422e4c',ink,6)
    word(keyLabel,300,328,14,cream,147)
   }

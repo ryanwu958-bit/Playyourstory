@@ -14,7 +14,7 @@ function body(fn){
  const s=fn.toString()
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
-import {storySchema,validStory,memoryLines,quietPlan,confirmedMention} from './scene-design.mjs'
+import {storySchema,validStory,memoryLines,vigilContext,quietPlan,confirmedMention,measuredPortion} from './scene-design.mjs'
 import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
@@ -23,7 +23,10 @@ import * as clothesGames from './memory-outfits.mjs'
 import * as memoryGames from './memory-play.mjs'
 import * as sportGames from './sport-rally.mjs'
 import * as transitGames from './transit-ride.mjs'
+import * as grillGames from './memory-grill.mjs'
 import * as gardenGames from './memory-garden.mjs'
+import * as quantityGames from './memory-quantity.mjs'
+import * as attemptGames from './memory-attempts.mjs'
 import * as photoGames from './memory-photo.mjs'
 import * as echoGames from './memory-echo.mjs'
 import * as instrumentGames from './memory-instrument.mjs'
@@ -31,7 +34,7 @@ import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({confirmedMention,measuredPortion,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
@@ -78,7 +81,7 @@ start('dist/flight.css')
 code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
-code=playAs.toString()+'\n'+createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
+code=playAs.toString()+'\n'+createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\n'+vigilContext.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
 replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
 replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
@@ -455,7 +458,7 @@ replace("const tag=solo?groups[g.group]", "const tag=solo?(g.plan?'Your game':gr
 replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let offer=false,ranking=null")
 // The final controller owns its instructions. A generated plate-guard
 // setup must never compete with a lap-based chase on the same screen.
-replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(sceneCue(g)?'</p><p class=\"gold\" dir=\"auto\">'+esc(sceneCue(g)):'')")
+replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(sceneCue(g)&&sceneCue(g)!==quickCue(g)?'</p><p class=\"gold\" dir=\"auto\">'+esc(sceneCue(g)):'')")
 replace('function quickCue(g){',`function sceneCue(g){
  const actual=g.specialist||g.chapterTips||g.plan?.chosenPlay
  return actual?g.tip||'':g.plan?.challenge?.setup||''

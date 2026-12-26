@@ -40,11 +40,19 @@ export function tableDetails(memory){
  }
  const petLine=words.split(/[.!?;。！？；]|\bbut\b/iu).find(line=>/\b(?:slept|asleep|sleeping|napped|dozed|snoozed|curled up)\b|睡|打盹/iu.test(line)&&!/(?:\b(?:not|no|never|didn.t|wasn.t|without|wished|imagined)\b|没[有能]?|沒[有能]?|[并並]未|[从從][来來]?不|[从從]未|差[点點])/iu.test(line))
  const animal=!petLine?'':/\b(?:dog|puppy|pup|beagle|corgi|terrier|retriever|husky)\b|狗|犬/iu.test(petLine)?'dog':/\b(?:cat|kitten|tabby|kitty)\b|猫|貓/iu.test(petLine)?'cat':''
+ // Only an actual location can move the meal. A train we missed or a
+ // beach on a calendar is not the setting of a later conversation.
+ const places=words.toLowerCase().split(/[.!?;。！？；]|\b(?:but|instead|mais|pero)\b|但是|可是/u).filter(line=>
+  !/\b(?:never|not|didn't|didn’t|no|wasn't|missed|wished|planned|dreamed|almost|calendar|photo of|poster of|away from|jamais|pas|nunca)\b|没去|不在|[没沒]赶上|照片|海报|本来打算/u.test(line))
+ const where=(pattern)=>places.some(s=>pattern.test(s))
+ const beach=where(/\b(?:at|on|by|near) (?:our |that |the |a )?(?:sandy )?(?:beach|seaside|shore)\b|\b(?:en la playa|sur la plage)\b|海[边邊]|沙[滩灘]|海岸/u)
+ const train=where(/\b(?:on|aboard|inside|in) (?:our |the |a )?(?:moving |night |last |morning )?(?:train|metro|subway|carriage)\b(?! (?:platform|station|ticket|map))|\b(?:dans le train|a bordo del tren|en el tren)\b|(?:火[车車]|高[铁鐵]|[动動][车車])上/u)
+ const rink=where(/\b(?:at|by|inside|beside) (?:our |the |a )?(?:ice|skating|hockey) rink\b|冰[场場]|溜冰[馆館]/u)
+ const outside=beach||where(/\b(?:yard|backyard|picnic|park|campground|outdoors|outside|garden|cookout)\b|院子|公[园園]|野餐|[户戶]外/u)
  const grill=/\b(?:bbq|barbe[qc]ue|grill|cookout)\b|烤架|烧烤|燒烤/iu.test(words)
  return {plate:colorOf('plate|dish|saucer','盘|碟'),chair:colorOf('chair|stool','椅|凳'),animal,
   chairPresent:!!petLine&&/\bchair\b|椅/iu.test(petLine),coat:/beagle|比格/iu.test(petLine||'')?'beagle':/tabby|狸花/iu.test(petLine||'')?'tabby':'natural',
-  grill, outside:/\b(?:yard|backyard|picnic|park|campground|beach|outdoors|outside|garden|cookout)\b|院子|公园|野餐|沙滩|户外/iu.test(words),
-  beach:/\bbeach\b|沙滩/iu.test(words)}
+  grill,outside,beach,train,rink}
 }
 
 // A single remembered serving. Make the cut, choose who gets which piece,
@@ -55,6 +63,12 @@ export function passThePlate(k){
  const {base,milk,sun,pool,ruby}=playInk,tr=k.tr,who=story.who==='sender'?1:0
  const left=k.friendOf[0],right=k.friendOf[1],receiver=who?right:left
  const whole=story.kind==='save',equal=story.kind==='equal'
+ const ratio=measuredPortion(k.memory)
+ // Never undo an editor choice or rely on a ratio from another memory.
+ const quarters=ratio?.kind==='larger'&&story.kind===ratio.kind&&story.who===ratio.who
+ const count=d=>d<0?ratio.recipient:ratio.sender
+ const eating=whole&&String(k.memory||'').match(/\b(i|you) ate it whole while (you|i) watched\b/i)
+ const observed=eating&&confirmedMention(k.memory,eating[0],'action')&&eating[1].toLowerCase()===(who?'i':'you')&&eating[2].toLowerCase()===(who?'you':'i')
  // Bowls have an existing scoop-and-pour interaction. A cut across
  // noodles or a bucket of popcorn would erase what is being shared.
  if(!whole&&['fries','popcorn','noodles','icecream'].includes(k.item))return null
@@ -64,12 +78,12 @@ export function passThePlate(k){
  const plateInk=palette[details.plate]||palette.blue
  const wing=!k.paintedMain&&k.item==='chicken'&&/\bwings?\b|鸡翅|雞翅/iu.test(k.memory)
  const bag=whole&&/\bpaper bag\b|纸袋|紙袋|sac en papier|bolsa de papel/iu.test(k.memory)
- const yard=outside?petCircuitYard(k,{grill,ground:beach?'sand':'grass'}):null
+ const yard=outside&&!details.train&&!details.rink?petCircuitYard(k,{grill,ground:beach?'sand':'grass'}):null
  const name=k.name
  const food=/^(?:a|an|some|the|my|our|your) /iu.test(name)?name:'the '+name
- const intro=whole?tr('Keep '+food+' whole for '+receiver+'.','把'+name+'完整地留给'+receiver+'。'):equal?tr('Split '+food+' evenly.','把'+name+'平分。'):tr('Cut a bigger piece for '+receiver+'.','给'+receiver+'切大一点。')
+ const intro=quarters?tr('Cut three quarters for '+receiver+'.','把四份里的三份留给'+receiver+'。'):whole?tr('Keep '+food+' whole for '+receiver+'.','把'+name+'完整地留给'+receiver+'。'):equal?tr('Split '+food+' evenly.','把'+name+'平分。'):tr('Cut a bigger piece for '+receiver+'.','给'+receiver+'切大一点。')
  const toX=who?468:132
- const splitX=whole?0:equal?0:who?-18:18
+ const splitX=whole||equal?0:(who?-1:1)*(quarters?30:18)
  const plateY=239
  function disk(x,y,z){
   c.save();c.translate(x,y);c.scale(z,z)
@@ -80,15 +94,60 @@ export function passThePlate(k){
   oval(0,-1,73,26,plateInk[0]);oval(0,2,71,23,plateInk[1]);oval(-51,-16,12,2.7,'#ffffff99')
   c.restore()
  }
+ function passingWindow(t){
+  const u=instant?0:t
+  rect(0,0,600,188,'#5d3857')
+  rect(0,12,600,157,'#ae6452')
+  rect(0,35,600,130,base)
+  rect(0,43,600,121,grad(43,165,'#7c92c4','#ffd69c'))
+  glow(399,95,56,'#ffcf8d');dot(399,93,19,'#fff2c4')
+  for(let j=0;j<26;j++){
+   const x=(j*35-u*7%910+910)%910-80,h=j*41%54,y=130-h
+   rect(x,y,39,h+34,'#6e6481');rect(x+3,y-7,11,9,'#6e6481')
+   for(let v=0;v<3;v++)for(let w=0;w<3;w++)if((w+v+j)%3)rect(x+4+w*9,y+4+v*10,5,5,'#ffdf9f')
+  }
+  rect(0,135,600,29,'#5f7569')
+  for(let j=0;j<6;j++){
+   const x=(j*170-u*121%1020+1020)%1020-162
+   rect(x,49,5,112,'#503a55');rect(x-11,58,28,4,'#503a55')
+  }
+  rect(0,56,600,2,'#423254')
+  for(let j=0;j<3;j++){
+   const x=23+j*212
+   poly('#fff7dd44',x,44,x+49,44,x+10,153,x-39,153)
+   rect(x-12,32,19,133,base);rect(x-9,36,12,124,'#bb8064');rect(x-9,36,3,124,'#ffcc8c')
+   rect(x,123,180,57,base,14);rect(x+3,128,174,50,'#367373',12);rect(x+10,129,161,4,'#a2d0ac',2)
+  }
+ }
+ function rinkSeats(){
+  rect(0,0,600,185,'#383557')
+  for(let j=0;j<4;j++){
+   const y=9+19*j
+   rect(0,y,600,17,j%2?'#86718a':'#6a5773')
+   for(let a=0;a<22;a++)rect(a*29+j%2*14-6,y+2,23,12,'#49395f',4)
+  }
+  rect(0,80,600,89,grad(83,169,'#96cede','#d5f1eb','#eee1f1'))
+  for(let i=0;i<62;i++)rect(i*127%600,98+i*43%67,15+i*11%29,2,'#ffffff63')
+  rect(0,76,600,21,milk);rect(0,74,600,5,ruby);rect(0,94,600,4,sun)
+  for(let i=0;i<=8;i++){rect(i*75,39,4,36,base);rect(i*75,78,2,15,'#c39180')}
+  for(const x of [160,440]){
+   line(x,97,(x-300)*1.54+300,170,'#598eb8',5)
+   oval(x,131,34,12,'#90d3e1','#cb7184',3)
+  }
+  rect(298,98,4,73,'#c46672');oval(300,133,38,13,'#77a8c4');oval(300,133,34,10,'#bee2e7');dot(300,133,4,ruby)
+  for(let j=0;j<=6;j++){const x=20+j*94;glow(x,31,25,'#ffce86');rect(x-14,29,28,5,milk)}
+ }
  function table(t,happy=false,finish=false){
   if(yard)yard(c,t)
   else if(k.stage?.complete&&k.stage.naturalWidth)paintStage(k.stage,t)
+  else if(details.train)passingWindow(t)
+  else if(details.rink)rinkSeats()
   else {stage(k.g.id,t,k.i,0,k.p.illustration?.sky);k.g.worldInk?.(t)}
   if(animal)petCircuitArt(c).sleep(300,154,.89,instant?0:t,{animal,coat,landmark:chairPresent?'chair':'',landmarkColor:chair||'brown'})
   for(const d of [-1,1]){
    const x=300+d*168
    oval(x,188,48,11,'#4826314d')
-   pilot(x,191,2.37,happy?'cheer':'idle',-d,d===1)
+   pilot(x,191,2.37,happy&&(!observed||d===(who?1:-1))?'cheer':'idle',-d,d===1)
    if(happy&&(equal||(d===1)===Boolean(who)))heart(x+56*d,83-(instant?0:3*sin(4*t)),5,'#ef5466')
   }
   rect(0,171,600,190,base);rect(0,175,600,185,'#be6643')
@@ -127,7 +186,45 @@ export function passThePlate(k){
   pen([-43,22,-32,26,-21,26],'#f08034',2.7)
   c.restore()
  }
+ // The accepted cut separates two groups of whole quarters. The
+ // original artwork stays on custom plates and in edited gifts.
+ function pieces(x,y,z,which){
+  const n=which?count(which):4,first=which>0?ratio.recipient:0
+  c.save();c.translate(x,y);c.scale(z,z)
+  const bar=k.item==='chocolate'&&k.p.color==='brown'&&!k.paintedMain
+  if(bar){
+   for(let j=0;j<n;j++){
+    const u=(j-(n-1)/2)*30
+    rect(u-15,-29,30,60,base,4);rect(u-13,-27,26,53,'#753324',3)
+    for(const v of [-25,0]){
+     rect(u-11,v,22,23,'#542526',2);rect(u-10,v,20,20,'#b45b34',2)
+     rect(u-8,v+3,16,15,'#9a472c',2);rect(u-8,v+1,14,3,'#eb9c60',1)
+     rect(u-9,v+3,3,11,'#c77340',1)
+    }
+   }
+  }else{
+   // Bring the center of this group, rather than the full object, to x.
+   const cx=60-15*n-30*first
+   c.save();c.beginPath();c.rect(-15*n,-82,30*n,164);c.clip()
+   if(!k.servingArt?.(cx,0,120,120,false))k.prop(cx,0,120,k.item==='chocolate'?-Math.PI/2:0)
+   c.restore()
+   for(let j=1;j<n;j++){
+    const seam=30*j-15*n
+    line(seam,-29,seam,29,'#fff2dcad',1.5)
+   }
+  }
+  c.restore()
+  if(which){
+   dot(x,plateY+39,15,base);dot(x,plateY+39,12,milk)
+   fitInk(n,x,plateY+40,20,17,base)
+  }
+ }
+ function raised(x,t){
+  const f=cap((t-.28)/.86),u=f*f*(3-2*f)
+  if(t<1.48)portion(x+(who?-1:1)*u*11,plateY-21-u*96,1-.7*u,0,0)
+ }
  function portion(x,y,z,which,offset){
+  if(quarters)return pieces(x,y,z,which)
   c.save();c.translate(x,y);c.scale(z,z)
   if(which){
    c.beginPath();c.rect(which<0?-128:offset,-128,which<0?128+offset:128-offset,256);c.clip()
@@ -153,10 +250,10 @@ export function passThePlate(k){
  function frame(t,done){
   table(t,done,done)
   if(!done){disk(300,plateY,1);portion(300,plateY-21,1,0,0);return}
-  disk(toX,plateY,.95);packet(toX,plateY,1,true);portion(toX+(whole?0:who?-15:15),plateY-22,.98,whole?0:who?1:-1,splitX);packet(toX,plateY,1,false)
-  if(!whole){disk(600-toX,plateY,.86);portion(600-toX+(who?21:-21),plateY-21,.98,who?-1:1,splitX)}
+  disk(toX,plateY,.95);packet(toX,plateY,1,true);if(observed)raised(toX,1.1);else portion(toX+(whole||quarters?0:who?-15:15),plateY-22,.98,whole?0:who?1:-1,splitX);packet(toX,plateY,1,false)
+  if(!whole){disk(600-toX,plateY,.86);portion(600-toX+(quarters?0:who?21:-21),plateY-21,.98,who?-1:1,splitX)}
  }
- const tip=tr(intro+(whole?' Slide the plate over.':equal?' Slide one half to each side.':' Choose the larger piece and slide it over.'),intro+(whole?' 把盘子滑过去。':equal?' 把两半分开。':' 把大块滑给'+receiver+'。'))
+ const tip=quarters?tr(intro+' Pick the group of three and slide it over.',intro+'选中三块的那一盘，滑给对方。'):tr(intro+(whole?' Slide the plate over.':equal?' Slide one half to each side.':' Choose the larger piece and slide it over.'),intro+(whole?' 把盘子滑过去。':equal?' 把两半分开。':' 把大块滑给'+receiver+'。'))
  return {id:'passing',ownSet:true,noBurst:true,noRush:true,waves:[32],goals:[100,158,194],names:[intro],tip,
   goal:tr((whole?'Tap the plate to pick it up.':'Swipe down the dotted line to split the food.')+' Drag the plate to the right person. Release it when the rings meet. Use the arrows, then Enter to cut, select, and serve.','沿虚线切开或按住餐盘。把盘子拖到对的人面前，等两个圆环重合时放开。方向键调整，回车确认。'),
   cameo(t,finish=false){frame(t,finish)},inspect(){frame(1.2,false)},
@@ -167,9 +264,9 @@ export function passThePlate(k){
    const error=v=>Math.abs(v-splitX)
    const tipNow=()=>{
     if(phase==='cut')return intro
-    if(phase==='choose')return equal?tr('Pick either half','任选一半'):tr('Pick the bigger piece for '+receiver,'选出给'+receiver+'的大块')
+    if(phase==='choose')return quarters?tr('Pick the three pieces for '+receiver,'选出给'+receiver+'的三块'):equal?tr('Pick either half','任选一半'):tr('Pick the bigger piece for '+receiver,'选出给'+receiver+'的大块')
     if(phase==='pickup')return tr('Pick up the plate for '+receiver,'把盘子拿给'+receiver)
-    if(phase==='done')return equal?tr('One for each of us','我们一人一半'):tr('Just for '+receiver,'留给'+receiver)
+    if(phase==='done')return quarters?left+' × '+ratio.recipient+'  ·  '+right+' × '+ratio.sender:equal?tr('One for each of us','我们一人一半'):tr('Just for '+receiver,'留给'+receiver)
     return equal?tr('Slide to the matching rings','滑向同侧的圆环'):tr('Slide to '+receiver+' when the rings meet','圆环重合时滑向'+receiver)
    }
    const selected=()=>equal?(side||1):(who?1:-1)
@@ -178,7 +275,7 @@ export function passThePlate(k){
     if(Math.abs(dy)<54||Math.min(a[1],b[1])>212||Math.max(a[1],b[1])<232||Math.abs(b[0]-a[0])>Math.abs(dy)*.8){s.slip(300,192,tr('Cut all the way through','从上往下切'));return}
     const v=a[0]+(b[0]-a[0])*(218-a[1])/dy-300,e=error(v)
     if(e>Math.min(15,10+s.assist*1.8)){s.slip(300,190,tr('Closer to the line','再靠近虚线一点'));return}
-    quality=Math.max(.3,1-e/16);cut=v;phase='choose';splitAt=elapsed;hand=0
+    quality=Math.max(.3,1-e/16);cut=quarters?splitX:v;phase='choose';splitAt=elapsed;hand=0
    }
    function choose(dir){
     if(!dir||(!equal&&dir!==selected())){
@@ -196,12 +293,13 @@ export function passThePlate(k){
    }
    return {
     get stepName(){return phase},get beneficiary(){return story.who},
+    get portions(){return quarters?{sender:ratio.sender,recipient:ratio.recipient}:whole?{sender:who,recipient:1-who}:null},
     inspect(){
      table(1.9)
      if(whole){disk((toX+300)/2,plateY,1);portion((toX+300)/2,plateY-21,1,0,0)}
      else for(const d of [-1,1]){
       disk(300+d*93,plateY,.89)
-      portion(300+d*67-splitX*.52,plateY-21,1,d,splitX)
+      portion(quarters?300+d*93:300+d*67-splitX*.52,plateY-21,1,d,splitX)
      }
     },
     finale:2.3,
@@ -228,7 +326,7 @@ export function passThePlate(k){
     key(q){
      if(q==='ArrowLeft'||q==='ArrowRight'){
       const dir=q==='ArrowLeft'?-1:1
-      if(phase==='cut')knife=cap(knife+dir*4,-60,60);else hand=dir
+      if(phase==='cut')knife=cap(knife+dir*(quarters?5:4),-60,60);else hand=dir
      }else if(q==='Enter'||q===' '){
       if(phase==='cut')slice([300+knife,154],[300+knife,284])
       else if(phase==='choose'&&hand){if(choose(hand))hand=0}
@@ -258,7 +356,7 @@ export function passThePlate(k){
       for(const d of [-1,1]){
        const x=300+91*d*spread
        if(hand===d)oval(x,plateY+5,84,40,'#4aefc0')
-       disk(x,plateY,.87);portion(x-spread*(d*26+cut*.5),plateY-21,.98,d,cut)
+       disk(x,plateY,.87);portion(quarters?x:x-spread*(d*26+cut*.5),plateY-21,.98,d,cut)
        if(hand===d||!hand){
         const y=158+(instant?0:3*Math.sin(t*6))
         poly(base,x-10,y-8,x+10,y-8,x,y+6)
@@ -279,13 +377,14 @@ export function passThePlate(k){
      if((u||phase==='serve')&&!whole){
       const x=300-dir*(91+77*u)
       disk(x,plateY,.92)
-      portion(x+dir*26-cut*.5,plateY-21,.96,-dir,cut)
+      portion(quarters?x:x+dir*26-cut*.5,plateY-21,.96,-dir,cut)
      }
      const offset=done?dir*168:phase==='serve'?drag?cap(drag[0]-300,-184,184):hand*128+(whole||hand?0:dir*91*(1-u)):0
      disk(300+offset,plateY,1)
      if(done)packet(300+offset,plateY,1,true)
      const split=!whole&&(phase==='serve'||done)
-     portion(300+offset-(split?dir*26+cut*.5:0),plateY-21,1,split?dir:0,cut)
+     if(observed&&done)raised(300+offset,instant?1.1:finish||0)
+     else portion(300+offset-(split&&!quarters?dir*26+cut*.5:0),plateY-21,1,split?dir:0,cut)
      if(done)packet(300+offset,plateY,1,false)
      }
      if(phase==='cut'){

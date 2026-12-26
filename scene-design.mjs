@@ -1175,14 +1175,48 @@ function ownBeats(memory,given){
  }
  return beats
 }
+// Shared with the editor's embedded quietPlan. Presence comes from the way
+// the two people interacted. An unattended phone can ring in the same room.
+export function vigilContext(memory,vigil){
+ const text=String(memory||'').normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLowerCase()
+ const story=text.replace(/\b(?:never forget|never forgot|not only|n'oublierai jamais|n'oublierons jamais|nunca olvidaré|jamás olvidaré)(?!\p{L})/gu,' ')
+ const beside=[
+  /\b(?:next to (?:me|you|each other)|beside (?:me|you|each other)|side by side|shoulder to shoulder|in the same room|(?:held|holding|took|squeezed) (?:my |your |each other's )?hands?|(?:we |us )?(?:sat|sitting|stood|lay|lying) together|we hugged|hugged (?:you|me|each other)|wrapped (?:your|my) arms around (?:me|you))\b/u,
+  /(?:à côté de|près de) (?:moi|toi)|côte à côte|dans la même pièce|(?:tenu|tenais|pris|serré) (?:ma|ta|la) main|(?:assis|assises?|restés) ensemble/u,
+  /\b(?:a (?:mi|tu) lado|junt[oa] a (?:mí|ti)|al lado (?:mío|tuyo)|nos (?:sentamos junt[oa]s|abrazamos)|en la misma (?:sala|habitación)|(?:tomaste|tomé|agarraste|sostuviste|apretaste) (?:mi|tu|la) mano|de la mano)(?!\p{L})/u,
+  /[我你](?:的)?(?:身[边邊]|旁[边邊])|[并並]肩|肩[并並]肩|(?:握|牵|牽|拉)(?:住|着|著|了)?[我你]的?手|手[牵牽]手|一起坐|坐在一起|陪[我你]坐|相[拥擁]|抱住[你我]|同一[个個间間](?:房|屋)/u
+ ]
+ const remote=[
+  /\b(?:on (?:the )?phone|over the phone|on the line|(?:on|over|via|through|by|in) (?:a |the |our )?(?:video |phone |voice |zoom )?(?:call|chat)|(?:on|over|via) (?:facetime|zoom|skype)|facetimed?|video[- ]?called|(?:called|phoned|texted) (?:you|me)(?=$| (?:back|from|every|at|all|when|after|before|on))|we (?:texted|messaged|called each other)|(?:miles|hours|continents|oceans) apart|in different (?:cities|countries|time zones)|(?:left|kept|leaving|keeping) (?:the |our |a )?(?:video |phone |voice |zoom )?call (?:on|running|open|going)|(?:across |in )(?:the |several |many |different |two |three |four |five |six |seven |eight |nine |ten |eleven |twelve |\d{1,2} )?time zones|(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}) time zones apart)\b/u,
+  /au téléphone|par téléphone|(?:laissé|gardé) (?:notre |la |l')(?:appel|visio) (?:ouverte?|en cours)|fuseaux horaires différents|(?:resté[es]*|restais) en ligne|(?:en|par) (?:visio|appel vidéo)|(?:sur|via) (?:zoom|facetime|skype)|à distance|à l'autre bout du fil|appelé[es]* depuis/u,
+  /(?:por|en) (?:una )?(?:teléfono|videollamada|llamada|videochat|zoom|facetime)|\b(?:llamaste|llamé) desde|(?:dejamos|mantuvimos) la (?:videollamada|llamada) (?:puesta|abierta|en marcha)|(?:zonas horarias|husos horarios) diferentes|al otro lado de la (?:línea|pantalla)|a distancia/u,
+  /不同(?:的)?[时時][区區]|相隔.{1,4}[时時][区區]|(?:打|通|聊)(?:着|著|了|过|過)?(?:[视視][频頻讯訊]|[语語]音)?[电電][话話]|[视視][频頻讯訊](?:通[话話]|聊天|连[线線]|[电電][话話])|[语語]音通[话話]|[电電][话話](?:[里裡]|那[头頭]|那[边邊])|隔[着著](?:屏幕|螢幕|[电電][话話])|相隔.{0,6}(?:公里|千米|英里|座城市)|异地|異地/u
+ ]
+ const blocked=/\b(?:not|never|didn't|wasn't|weren't|wish|wished|almost|planned to|wanted to|imagined|without|if|pas|jamais|sans|no|nunca|sin)\b[^,]{0,26}$|(?:[没沒](?:有|能)?|不是|[从從]未|本来想|如果).{0,8}$/u
+ let together=vigil?.together==='apart'?'apart':'near'
+ for(const clause of story.split(/[,.!?;，。！？；]|\b(?:but|then|later|until|mais|puis|ensuite|pero|luego|después)\b|但是|后来|後來|然后|然後|直到/u)){
+  const evidence=patterns=>patterns.some(re=>{
+   const m=clause.match(re)
+   return !!m&&!blocked.test(clause.slice(0,m.index))
+  })
+  if(evidence(beside))together='near'
+  else if(evidence(remote)&&!/\b(?:with (?:my|your|the)|avec (?:ma|mon|le|la)|con (?:mi|tu|el|la)) (?:mom|dad|mother|father|doctor|nurse|mère|père|médecin|madre|padre|médico)\b|[给給跟和](?:爸|[妈媽]|[医醫]生)/u.test(clause))together='apart'
+ }
+ // A morning at the start of the story does not turn the ending into dawn.
+ const early=/\b(?:that|one|this|every|in the) morning\b|ce matin|esa mañana|那天早上/u.test(text)
+ const night=/\b(?:night|midnight|overnight|nuit|minuit|soir|noche|medianoche)\b|晚|夜/u.test(text)
+ const affirmed=re=>{
+  const m=story.match(re)
+  return !!m&&!blocked.test(story.slice(0,m.index).split(/[,.!?;，。！？；]/).at(-1))
+ }
+ const dawn=affirmed(/\b(?:until|till|through|into|by|to) (?:the |next )?(?:dawn|sunrise|morning|daybreak|first light|sun (?:came up|rose))\b|watched the sunrise|jusqu'(?:à l'aube|au matin|au lever du soleil)|hasta (?:el amanecer|que amaneció|la mañana)|(?:到|至|等|看着|看著)(?:了)?(?:天亮|日出|清晨|早上)|天亮了/u)
+ const dusk=affirmed(/\b(?:until|till|to) (?:the )?(?:dusk|sunset|evening)\b|jusqu'au soir|hasta el atardecer|到(?:[黄黃]昏|傍晚|日落)/u)
+ const from=['day','dusk','night'].includes(vigil?.from)?vigil.from:early?'day':night?'night':'dusk'
+ const to=dawn?'dawn':dusk?'dusk':['dusk','night','dawn','day'].includes(vigil?.to)?vigil.to:'night'
+ return {together,from,to}
+}
 function stillness(memory,vigil){
- const beats=ownBeats(memory,vigil?.beats)
- const far=/\b(?:phone|call(?:ed|ing)?|facetime|video ?chat|text(?:ed|ing)?|zoom)\b|电话|電話|视频|視頻|视訊|視訊|视讯|通[话話]|[语語]音/iu.test(memory)
- const allowed=(k,v)=>['from','to'].includes(k)&&(k==='from'?['day','dusk','night']:['dusk','night','dawn','day']).includes(v)
- const sunrise=/\b(?:sunrise|dawn|sun came up|morning)\b|天亮|日出|清晨|早上/iu.test(memory)
- return {together:vigil?.together==='near'&&!far?'near':far?'apart':'near',
-  from:allowed('from',vigil?.from)?vigil.from:/\bnight|晚|夜/iu.test(memory)?'night':'dusk',
-  to:sunrise?'dawn':allowed('to',vigil?.to)?vigil.to:'night',beats}
+ return {...vigilContext(memory,vigil),beats:ownBeats(memory,vigil?.beats)}
 }
 const hushed=(plan,memory)=>({...plan,mode:'vigil',actor:'none',count:1,sequence:null,journey:null,kitchen:null,recovery:null,mishap:null,
  vigil:stillness(memory,plan.vigil)})
@@ -1269,7 +1303,7 @@ export function groundLines(source,memory){
 export function quietPlan(text){
  const memory=text.trim(),zh=/\p{Script=Han}/u.test(memory),lines=memoryLines(memory)
  if(!lines.length||/[<>]|https?:|www\./iu.test(memory))return null
- const nouns={phone:/\b(?:phone|call(?:ed)?|facetime)\b|[电電][话話]|[视視][频頻讯訊]|通[话話]|[语語]音/iu,umbrella:/\bumbrella\b|雨伞/iu,blanket:/\b(?:blanket|sofa|couch)\b|毯子|沙发/iu,
+ const nouns={phone:/\b(?:phone|call(?:ed)?|facetime|téléphone|teléfono|videollamada|visio)\b|[电電][话話]|[视視][频頻讯訊]|通[话話]|[语語]音/iu,umbrella:/\bumbrella\b|雨伞/iu,blanket:/\b(?:blanket|sofa|couch)\b|毯子|沙发/iu,
   letter:/\b(?:letter|postcard)\b|信|明信片/iu,coffee:/\bcoffee\b|咖啡/iu,cake:/\bcake\b|蛋糕/iu,dumpling:/\bdumplings?\b|饺子/iu,book:/\bbook\b|书/iu}
  const item=Object.keys(nouns).find(k=>nouns[k].test(memory))||'heart'
  const color={phone:'blue',umbrella:'blue',blanket:'red',letter:'white',coffee:'brown',cake:'pink',dumpling:'white',book:'brown',heart:'red'}[item]
@@ -1277,11 +1311,11 @@ export function quietPlan(text){
   ['kitchen',/\b(?:kitchen|cook(?:ed|ing)?|bak(?:ed|ing))\b|厨房|包饺子|做饭/iu],['school',/\b(?:school|class|exam)\b|学校|考试/iu],['snowfield',/\bsnow|雪/iu],['park',/\bpark\b|公园/iu]]
  const scene=rooms.find(([,re])=>re.test(memory))?.[0]||'bedroom'
  const beats=lines.length<=3?lines:[lines[0],lines[lines.length-2],lines[lines.length-1]]
- const phone=item==='phone',night=/\b(?:night|midnight|evening)\b|晚|夜/iu.test(memory),dawn=/\b(?:sunrise|dawn|morning)\b|天亮|日出|早/iu.test(memory)
+ const context=vigilContext(memory),night=context.from==='night'
  const plan={edition:2,id:105,title:zh?'那时候':'That day',mode:'vigil',scene,item,color,actor:'none',place:zh?'我们':'Just us',
   name:zh?'我们的回忆':'Our memory',intro:zh?'还记得吗？':'Remember this?',ending:lines.at(-1).slice(0,90),count:1,
   sequence:null,journey:null,kitchen:null,recovery:null,sharing:null,
-  vigil:{together:phone?'apart':'near',from:night?'night':'dusk',to:dawn?'dawn':'night',beats},
+  vigil:{...context,beats},
   challenge:{pace:'relaxed',rounds:2,twist:'trail',setup:zh?'按住，陪一会儿。':'Stay a while.',payoff:zh?'一直都在。':'Still here.'},
   illustration:{light:night?'night':'natural',sky:/\brain|雨/iu.test(memory)?'rain':/\bsnow|雪/iu.test(memory)?'snow':/\b(?:fog(?:gy)?|mist(?:y)?)\b|雾|霧/iu.test(memory)?'fog':'clear',details:[],icon:null,pose:'auto'}}
  return validStory(plan,105)?plan:null
@@ -1951,7 +1985,61 @@ export function racketSport(memory){
  })
  return hits.length===1?{name:hits[0][0],id:hits[0][1]}:null
 }
+// Resolve only a stated allocation to the two players. The saved plan keeps
+// its normal kind and beneficiary. The player can derive exact pieces again
+// from the same words if the author hasn't chosen a different split.
+export function measuredPortion(memory){
+ const text=String(memory||'').normalize('NFKC').toLowerCase().replace(/[‘’]/g,"'").replace(/⁄/g,'/').replace(/\s+/g,' ')
+  .replace(/\b(quarters?|[13]\/4) of (?:a|the|our) (?:chocolate bar|cake|bar|cookie|pizza|waffle|sandwich|pie)\b/g,'$1')
+  .replace(/\ba quarter\b/g,'one quarter')
+  .replace(/\b(?:one )?whole (?:dumpling|chocolate bar|cake|bar|cookie|slice|pizza|waffle|sandwich|pie)\b/g,'whole')
+ const quarters=/\b(?:quarters|quartered|into (?:four|4)|in (?:four|4)(?: even| equal)?(?: pieces| portions| slices| squares| parts)|[13]\/4|(?:one|three)[- ]quarters?|four equal (?:pieces|slices|parts|squares))\b|四(?:等)?[份块塊]|四分之[一三]/u.test(text)
+ if(/\b(?:three )?quarters? of an hour\b|\bliving quarters\b/.test(text))return
+ const paired=/\b(?:1|one|3|three) (?:pieces?|portions?|slices?|squares?)\b|[一三13][块塊份]/u.test(text)&&/\b(?:1|one)\b|[一1][块塊份]/u.test(text)&&/\b(?:3|three)\b|[三3][块塊份]/u.test(text)
+ const all=/\bwhole\b/.test(text)&&/\b(?:none|nothing)\b/.test(text)
+ if((!quarters&&!paired&&!all)||!/(?:\b(?:one|two|three|none|nothing|[123])\b|[三一二])/u.test(text))return
+ if(/\b(?:into|in) (?:halves|thirds|two|three|five|six|seven|eight|nine|ten|[235-9]|\d{2,})\b|分成[二三五六七八九十][份块塊]/u.test(text))return null
+ if(/\b(?:bill|money|check|rent|costs?|dollars?|coins?|tickets?|miles?|kept (?:me|you) company)\b|账单|帳單|费用|費用/.test(text))return null
+ if(/\b(?:never|not|no|without|don't|didn't|wasn't|wouldn't|couldn't|would|could|might|if|unless|almost|nearly|dreamed|planned|wanted|supposed|meant to|pretended|tried|instead|wished|imagined|promised|hoped)\b|没|沒|不|差点|差點|想要|如果|假装|假裝|本来|本來/u.test(text))return null
+ const person=v=>/^(?:me|i|myself|我)$/u.test(v)?'sender':/^(?:you|yourself|你)$/u.test(v)?'recipient':''
+ const totals={}
+ let last='',count=0
+ for(const phrase of text.split(/(?<=[.!?。！？;；])|[,，]|\b(?:and|while|but|then)\b|然后|然後/u)){
+  const line=phrase.replace(/[.!?;。！？；]/gu,'').trim().replace(/ (one|two|three) left$/,' $1').replace(/^自己(?=只?留)/u,'')
+  if(!line)continue
+  const m=line.match(/(?:^|\b(i|you) )(?:(?:only|just) )?(gave|handed|passed|served|kept|took|ate|had|received|got|saved|left|claimed) (?:(you|me) )?(?:(?:the|just|only|other|remaining|last|it) ){0,4}(three|one|two|1|2|3|3\/4|1\/4|whole|none|nothing)(?:[- ](?:quarters?|pieces?|portions?|squares?|slices?|parts?))?(?: (?:to|for) (you|me|yourself|myself))?$/u)
+  const h=line.match(/(?:^|([你我]))(?:把|只)?(递给|遞給|分给|分給|给|給|留给|留給|留下|留|拿|吃|分到|拿到|得到)(?:了)?([你我]|自己)?(?:只|剩下的|另外)?(?:四分之)?([一二三123])(?:[份块塊])?$/u)
+  const hit=m||h
+  if(hit){
+   const subject=person(hit[1])||last
+   const target=hit[3]==='自己'?subject:person(hit[3]||hit[5])
+   if(!subject||hit[3]&&hit[5]&&person(hit[3])!==person(hit[5]))return null
+   const direct=/^(?:gave|handed|passed|served)$|给|給/u.test(hit[2])
+   if(direct&&(!target||target===subject))return null
+   if(target&&target!==subject&&/^(?:ate|had|received|吃)$/u.test(hit[2]))return null
+   const role=target||subject
+   if(Object.hasOwn(totals,role))return null
+   const q=hit[4]
+   totals[role]=/^(?:three|3|3\/4|三)$/u.test(q)?3:/^(?:two|2|二)$/u.test(q)?2:/^(?:none|nothing)$/.test(q)?0:1
+   count++
+   last=subject
+  }else{
+   if(/\b(?:gave|handed|passed|served|kept|took|ate|had|received|got|saved|left|claimed)\b.{0,36}\b(?:one|two|three|\d)\b|[给給留][^，,。]{0,8}[一二三123]/u.test(line))return null
+   last=person(line.match(/\b(i|you) (?:cut|divided|split|quartered)\b|([我你]).*(?:切|分)(?:成|了)/u)?.slice(1).find(Boolean))
+  }
+  if(/[.!?。！？;；]$/.test(phrase))last=''
+ }
+ const {sender,recipient}=totals
+ if(count!==2||!Number.isFinite(sender+recipient))return null
+ if(all?sender+recipient!==1:sender+recipient!==4)return null
+ const equal=sender===recipient
+ if(!equal&&/\b(?:split|shared|divided|cut)\b[^.?!]{0,35}\b(?:evenly|equally|fifty.fifty|50.50)\b|一人一半|平分/u.test(text))return null
+ return {kind:all?'save':equal?'equal':'larger',who:equal?'both':sender>recipient?'sender':'recipient',sender,recipient}
+}
+
 export function portionFromWords(memory){
+ const exact=measuredPortion(memory)
+ if(exact!==undefined)return exact?{kind:exact.kind,who:exact.who}:null
  const result=new Map()
  // Keep directions in their own clause. "I saved it for you" and "you
  // saved it for me" differ by just two short words. Third parties and

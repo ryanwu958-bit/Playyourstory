@@ -4,6 +4,71 @@
 export function petCircuitFacts(memory){
  if(typeof memory!=='string')return null
  const raw=memory.normalize('NFKC').slice(0,2500).replace(/\s+/g,' ').trim(),t=raw.toLowerCase()
+ // Bind the person directly to the chase. Possessives such as "tu gata"
+ // or "ton chien" say whose pet it is, not who is running.
+ const subjectWord=/\b(?:chien(?:ne)?|chiot|chat(?:te|on)?|perr(?:it)?[oa]|cachorr[oa]|gat(?:it)?[oa])\b/i
+ if(subjectWord.test(t)&&/\b(?:persigui|persegu|poursuiv|couru|courai|corri)/.test(t.normalize('NFD').replace(/\p{M}/gu,'')))return chaseInWords()
+ function chaseInWords(){
+  const strip=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’‘]/g,"'")
+  const word=subjectWord.exec(raw),kind=strip(word[0]),v=strip(raw)
+  const es=/^(?:perr|gat|cachorr)/.test(kind),animal=/^(?:perr|chien|chiot|cachorr)/.test(kind)?'dog':'cat'
+  if([...v.matchAll(new RegExp(subjectWord.source,'g'))].some(m=>m[0]!==kind))return null
+  if(/\b(?:jouet|peluche|juguete|maquette|miniatura|dibujo|dessin|pelicula|film|videojuego|jeu video|imaginaire|imaginario)\b/.test(v))return null
+  const colors={rouge:'red',rojo:'red',roja:'red',bleu:'blue',bleue:'blue',azul:'blue',vert:'green',verte:'green',verde:'green',amarillo:'yellow',amarilla:'yellow',jaune:'yellow',blanco:'white',blanca:'white',blanc:'white',blanche:'white',negro:'black',negra:'black',noir:'black',noire:'black',gris:'gray',grise:'gray',marron:'brown',rosa:'pink',rose:'pink',orange:'orange',naranja:'orange'}
+  const color=s=>colors[s.trim().split(' ')[0]]||''
+  const tail=raw.slice(word.index+word[0].length)
+  const coat=color(strip(tail)),after=coat?tail.trimStart().replace(/^\S+/,''):tail
+  const petName=after.match(/^,? (?:nommé[e]? |appelé[e]? |llamad[oa] )?(\p{Lu}[\p{Ll}'’-]{1,15})(?= |[.,;!?]|$)/u)?.[1]||''
+  const alias=strip(petName)
+  const ref='(?:(?:el|la|al|mi|tu|nuestr[oa]|un|una|le|mon|ma|ton|ta|notre|une) )?'+kind+(coat?' '+strip(tail).trim().split(' ')[0]:'')+(alias?'(?: (?:nommee? |appelee? |llamad[oa] )?'+alias+')?':'')
+  const pet='(?:'+ref+(alias?'|'+alias:'')+')'
+  const phrases=alias?v.replace(', '+alias+',',' '+alias):v
+  const parts=phrases.split(/[.!?;,]|\b(?:mais|pero|luego|puis)\b/).map(s=>s.trim()).filter(Boolean)
+  const loop=es?/\balrededor (?:del? (?:la |el |un |una |mi |tu |nuestr[oa] )?)/:/\bautour (?:du |de (?:la |ma |mon |ta |ton |notre |l')?|d'un(?:e)? )/
+  const blocked=/\b(?:nunca|no|ni|sin|casi|apenas|si|pas|jamais|ne|sans|presque|failli|imagine|imaginamos|queria|sonamos|reve)\b|\bn'/
+  const marks={fuente:'fountain',fontaine:'fountain',banco:'bench',banca:'bench',banc:'bench',silla:'chair',chaise:'chair',fauteuil:'chair',arbol:'tree',arbre:'tree',roble:'tree',chene:'tree',mesa:'table',table:'table',rocher:'rock',roca:'rock',cono:'cone',cone:'cone'}
+  const nums='un|una|une|dos|deux|tres|trois|cuatro|quatre|cinco|cinq|seis|six|siete|sept|ocho|huit|nueve|neuf|diez|dix|once|onze|doce|douze|cero|zero'
+  const amount='('+nums+'|[0-9]+) (?:vueltas?|veces|vez|tours?|fois)(?: complet[oa]s?| complets?)?'
+  const value=n=>['un','una','une'].includes(n)?1:Number(n)||Math.floor((nums.split('|').indexOf(n)+1)/2)
+  let chase='',run='',anchor='',index=-1,stolen=''
+  for(const [j,s] of parts.entries()){
+   if(blocked.test(s.split(loop)[0]))continue
+   const theft=s.match(new RegExp('^'+pet+' (?:a vole|a attrape|robo|agarro|se llevo) (.+)$'))
+   if(theft)stolen=theft[1]
+   const [a,b]=s.split(loop)
+   if(!b||!a)continue
+   const clean=a.trim().replace(new RegExp('(?: (?:durante |pendant |dando |en faisant )?'+amount+')$'),'')
+   const chasing=es?'(?:persiguio|perseguia)':'(?:a poursuivi[e]?s?|poursuivait)'
+   const caught=es?clean.match(new RegExp('^'+pet+' (me|te|nos) '+chasing+'$'))||clean.match(new RegExp('^'+pet+' corrio (?:tras|detras de) (mi|ti|nosotr[oa]s)$')):
+    clean.match(new RegExp('^'+pet+" (m'|t'|nous |vous |me |te )"+chasing+'$'))||clean.match(new RegExp('^'+pet+" (m'|t'|nous |vous |me |te )(?:a couru|courait) apres$"))
+   const agent=es?'(persegui|perseguiste|perseguimos|corrimos (?:tras|detras de)|corri (?:tras|detras de)|corriste (?:tras|detras de))':"((?:j'ai|tu as|on a|nous avons|vous avez) (?:poursuivi|couru apres)|(?:(?:je|tu) courais|on courait|nous courions|vous couriez) apres)"
+   const pursuit=clean.match(new RegExp('^(?:(?:yo|tu|nosotr[oa]s) )?'+agent+' (?:a )?'+pet+'$'))
+   const prior=j>0&&new RegExp('^'+pet+'(?: |$)').test(parts[j-1])
+   const pronoun=prior&&(es?clean.match(/^(?:lo|la) (persegui|perseguiste|perseguimos)$/):clean.match(/^(je l'ai|tu l'as|on l'a|nous l'avons|vous l'avez) poursuivie?s?$/))
+   if(!caught&&!pursuit&&!pronoun)continue
+   const person=(caught||pursuit||pronoun)[1].trim()
+   chase=caught?'pet':'person'
+   run=/^(?:nous|nos|on |perseguimos|corrimos)/.test(person)?'both':/^(?:t'|tu |te|ti|vous|perseguiste|corriste)/.test(person)?'recipient':'sender'
+   anchor=b.trim();index=j;break
+  }
+  if(!chase)return null
+  const item=anchor.match(/^(?:(?:petit[e]?|vieux|vieille|gran|pequen[oa]) )?([a-z]+)\b(.*)$/)
+  const landmark=marks[item?.[1]]||'',landmarkColor=landmark?color(item[2]):''
+  if(!landmark&&!/^(?:jardin|parc|parque|plage|playa|patio|cuisine|cocina|maison|casa)\b/.test(anchor))return null
+  const lap=parts[index].match(new RegExp('\\b'+amount+'\\b'))
+  if(!lap&&/\b(?:vueltas?|veces|tours?|fois)\b/.test(parts[index]))return null
+  const laps=lap?value(lap[1]):2
+  if(laps<1||laps>8)return null
+  const final=parts.slice(index).join('. ').split(/\b(?:et|y)\b|[.]/).filter(s=>!blocked.test(s)).join('. ')
+  const sit=/\b(?:nos sentamos|me sente|te sentaste|terminamos sentad[oa]s|acabamos sentad[oa]s|on s'est assis(?:es?)?|nous nous sommes assis(?:es?)?|je me suis assise?|tu t'es assise?|on a fini assis(?:es?)?)\b/.test(final)
+  const laugh=/\b(?:reimos|riendo|me rei|te reiste|a ri|avons ri|ai ri|as ri|de rire|en riant)\b/.test(final)
+  const props={calcetin:'sock',chaussette:'sock',bufanda:'scarf',echarpe:'scarf',galleta:'cookie',biscuit:'cookie',pelota:'ball',balle:'ball',ala:'chicken',aile:'chicken'}
+  const held=chase==='person'&&stolen.match(new RegExp('\\b('+Object.keys(props).join('|')+')\\b(.*)$'))
+  const carries=held?props[held[1]]:'',carryColor=held?color(held[2]):''
+  const ground=/\b(?:playa|plage|sable|arena)\b/.test(v)?'sand':/\b(?:cocina|salon|cuisine|maison|casa)\b/.test(v)?'floor':'grass'
+  return {lang:es?'es':'fr',animal,petName,coat,chaser:chase,runner:run,laps,explicitLaps:!!lap,landmark,landmarkColor,plate:false,plateColor:'',
+   carries,carryColor,wing:carries==='chicken',ending:laugh?'laugh':sit?'sit':'pause',sit,ground,stole:!!carries,grill:/\b(?:barbecue|barbacoa|parrilla)\b/.test(v)}
+ }
  const dog=/\b(?:dog|puppy|pup|doggy|hound|beagle|collie|corgi|poodle|retriever|terrier|labrador|husky|dachshund|spaniel)\b|狗|犬|比格|柯基|金毛|哈士奇/i
  const cat=/\b(?:cat|kitten|kitty|tabby|calico)\b|猫|貓/i
  if(dog.test(t)===cat.test(t))return null
@@ -308,10 +373,16 @@ export function petCircuit(k,memory){
   best+=50*min(5,1+floor((j+1)/6))*(left<=6?2:1)
  }
  const goals=[max(12*total,best/12),best*.39,best*.69].map(v=>round(v/5)*5)
+ const fr=f.lang==='fr',es=f.lang==='es',dog=f.animal==='dog'
+ const name=f.petName||(fr?dog?'le chien':'le chat':dog?'el perro':'el gato')
+ const lead=fr?(chasing?'Poursuis ':'Reste devant ')+name+' pendant '+f.laps+(f.laps===1?' tour. ':' tours. '):
+  (chasing?'Persigue a':'Ve por delante de')+(f.petName?' '+f.petName:dog?'l perro':'l gato')+' durante '+f.laps+(f.laps===1?' vuelta. ':' vueltas. ')
  const prefix=chasing?tr('Chase '+who,'追上'+who):tr('Stay ahead of '+who,'别让'+who+'追上')
- const goal=tr(prefix+' for '+f.laps+(f.laps===1?' lap. ':' laps. ')+'Tap each glowing paw or press the arrow it shows. Hit the gold ring for extra points.',
+ const goal=fr?lead+'Touche chaque empreinte ou appuie sur la flèche indiquée. Vise le cercle doré pour marquer plus.':
+  es?lead+'Toca cada huella o pulsa la flecha indicada. Acertar en el aro dorado da más puntos.':tr(prefix+' for '+f.laps+(f.laps===1?' lap. ':' laps. ')+'Tap each glowing paw or press the arrow it shows. Hit the gold ring for extra points.',
   prefix+'，跑完'+f.laps+'圈。按发光的爪印或对应的方向键，在金圈合拢时按得分更高。')
- const tip=tr('Tap a paw or press its arrow. Wait for gold to sprint.','按爪印或对应的方向键。变成金色时按下可加速。')
+ const tip=fr?'Touche la patte ou appuie sur sa flèche. Attends le doré pour accélérer.':
+  es?'Toca la huella o pulsa su flecha. Acelera cuando se vuelva dorada.':tr('Tap a paw or press its arrow. Wait for gold to sprint.','按爪印或对应的方向键。变成金色时按下可加速。')
  const backdrop=petCircuitYard(k,{...f,route:true},memory)
  const spot=(u,way=0)=>{
   const a=(.33+u)*t2,s=sin(a),v=cos(a)
@@ -387,7 +458,7 @@ export function petCircuit(k,memory){
   }
   badge(12,11,119,32,'#381d39ed');paw(a,30,27,1.2,'#ffcd44')
   g.fillStyle=cream;g.textAlign='center';g.textBaseline='middle';g.font='bold 16px sans-serif'
-  g.fillText(tr('LAP '+lap+'/'+f.laps,'第 '+lap+'/'+f.laps+' 圈'),81,28,82)
+  g.fillText(fr?'TOUR '+lap+'/'+f.laps:es?'VUELTA '+lap+'/'+f.laps:tr('LAP '+lap+'/'+f.laps,'第 '+lap+'/'+f.laps+' 圈'),81,28,82)
   const rush=s.left>0&&s.left<=6,mult=(s.mult||1)*(rush?2:1)
   if(mult>1){
    badge(384,11,54,32,rush?'#a12e44':'#381d39ed')
@@ -512,10 +583,10 @@ export function petCircuit(k,memory){
     if(hit){
      good++;confidence=mix(confidence,perfect?1:.75,.39)
      state.boost=perfect?1:.55;state.lean=radius
-     s.add(perfect?50:29,x,y-21,perfect?tr('Sprint!','冲刺！'):'')
+     s.add(perfect?50:29,x,y-21,perfect?fr?'Sprint !':es?'¡Acelera!':tr('Sprint!','冲刺！'):'')
     }else{
      confidence*=.52;state.boost=-.46;state.lean=-radius
-     s.slip(x,y-15,tr('Wide turn','跑偏了'))
+     s.slip(x,y-15,fr?'Écart':es?'Desvío':tr('Wide turn','跑偏了'))
     }
     state.active=null
    }
