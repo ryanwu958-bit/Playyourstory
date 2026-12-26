@@ -441,6 +441,9 @@ const responseSchema=storySchema()
 responseSchema.properties={evidence:{type:'string',minLength:1,maxLength:90},...responseSchema.properties}
 responseSchema.required.unshift('evidence')
 const format={type:'json_schema',name:'memory_scene',strict:true,schema:responseSchema}
+// A person can be called Ai. Talk of the machine only counts against a design
+// when the sender did not write the word themselves.
+const namesMachine=(text,memory)=>{const said=String(memory||'').toLowerCase();return (String(text).match(/\b(?:chatgpt|openai|ai)\b|人工智能/giu)||[]).some(w=>{const v=w.toLowerCase();return /^[a-z]+$/.test(v)?!new RegExp('\\b'+v+'\\b').test(said):!said.includes(v)})}
 function factCheck(plan,evidence,memory){
  if(!validStory(plan,plan?.id)||typeof evidence!=='string'||evidence.length>90)return false
  const norm=s=>s.normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().toLowerCase()
@@ -484,7 +487,7 @@ function factCheck(plan,evidence,memory){
   if(plan.sequence.steps.some(k=>k.gesture==='share'&&!portions.has(k.item)))return false
  }
  const copy=labels.join(' ')
- if(/\b(?:chatgpt|openai|ai)\b|人工智能|[\w.-]+@[\w.-]+\.|\b(?:javascript|data):/iu.test(copy))return false
+ if(namesMachine(copy,memory)||/[\w.-]+@[\w.-]+\.|\b(?:javascript|data):/iu.test(copy))return false
  if((copy.match(/\d+/g)||[]).some(n=>!raw.includes(n)))return false
  for(const quoted of copy.matchAll(/["“「]([^"”」]+)["”」]/g))if(!raw.includes(norm(quoted[1])))return false
  const lang=narrativeLanguage(memory)
@@ -796,7 +799,7 @@ function refine(plan,review,memory,brief){
  if(notes){
   if(!notes.place||typeof notes.place!=='string'||typeof notes.objective!=='string')return null
   const wording=[notes.place,notes.objective].join(' ')
-  if(/[<>@]|https?:|www\.|\b(?:chatgpt|openai|ai)\b|人工智能/iu.test(wording))return null
+  if(/[<>@]|https?:|www\./iu.test(wording)||namesMachine(wording,memory))return null
   if(narrativeLanguage(memory)==='English'&&!/\p{Script=Han}/u.test(memory)&&/\p{Script=Han}/u.test(wording))return null
   copy.place=notes.place
   copy.color=notes.targetColor
@@ -922,7 +925,7 @@ function refine(plan,review,memory,brief){
  if(plan.item==='memento'&&!illustration.icon)return null
  if([challenge.setup,challenge.payoff].some(x=>typeof x!=='string'||clipped(x,66)))return null
  const labels=challenge.setup+' '+challenge.payoff
- if(/[<>@]|https?:|www\.|\b(?:chatgpt|openai|ai)\b|人工智能/iu.test(labels))return null
+ if(/[<>@]|https?:|www\./iu.test(labels)||namesMachine(labels,memory))return null
  if(narrativeLanguage(memory)==='Chinese'&&![challenge.setup,challenge.payoff].every(x=>/\p{Script=Han}/u.test(x)))return null
  if(plan.mode==='sequence'&&Array.isArray(gestures)&&gestures.length===plan.sequence.steps.length){
   copy.sequence={...plan.sequence,steps:plan.sequence.steps.map((step,j)=>{
