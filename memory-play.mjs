@@ -5,22 +5,22 @@ export function stepMechanic(step,memory,fallback){
  // The action and the memory must both describe doing it. Finding a
  // camera, carrying a photo or sitting in a row does not imply a new task.
  const rules=[
-  ['snap',/\b(?:photograph(?:ed|ing)?|snap(?:ped|ping)?|(?:take|took|taking|shoot|shot|pose[ds]? for)\s+(?:\w+\s+){0,3}(?:photos?|pictures?|selfies?|photographs?))\b|拍照|拍了?张|拍下|合影|自拍/iu],
-  ['pour',/\b(?:pour(?:ing|ed)?|refill(?:ed|ing)?)\b|倒入|倒进|斟|倒茶|倒水/iu],
+  ['snap',/\b(?:photograph(?:ed|ing)?|snap(?:ped|ping)?|(?:take|took|taking|shoot|shot|pose[ds]? for)\s+(?:\w+\s+){0,3}(?:photos?|pictures?|selfies?|photographs?))\b|拍了?照|拍了?[张張]|拍了?[^，。！？]{1,12}的照片|拍下|合影|自拍/iu],
+  ['pour',/\b(?:pour(?:ing|ed)?|refill(?:ed|ing)?)\b|倒入|倒[进進]|斟|倒茶|倒水/iu],
   ['tend',/\b(?:water(?:ed|ing)|(?:water|grow|grew)\b.{0,22}\b(?:pot|plant|garden|flower|seed|basil|mint|rose|orchid)\w*)\b|浇花|浇水|澆水/iu],
-  ['row',/\b(?:rowed|rowing|paddled|paddling|kayaked|kayaking|canoed|canoeing)\b|(?:^|\b(?:we|i|you|to|and)\s+)(?:row|paddle|kayak|canoe)\b|划船|划桨|划艇/iu],
-  ['dance',/\b(?:dance|dancing|danced|waltz(?:ed)?|tango)\b|跳舞|共舞/iu],
+  ['row',/\b(?:rowed|rowing|paddled|paddling|kayaked|kayaking|canoed|canoeing)\b|(?:^|\b(?:we|i|you|to|and)\s+)(?:row|paddle|kayak|canoe)\b|划了?(?:小|木|独木|獨木)?船|划[桨槳]|划艇/iu],
+  ['dance',/\b(?:dance|dancing|danced|waltz(?:ed)?|tango)\b|跳了?(?:一[支段曲场場])?舞|共舞/iu],
   ['stack',/\b(?:stacked|stacking|piled|piling|(?:build|built)\b.{0,16}\btower)\b|(?:^|\b(?:we|i|you|to|and)\s+)(?:stack|pile)\b|垒|堆叠|叠起/iu],
   ['balance',/\b(?:balance|balanced|carry|carried|carrying|balancing)\b|端稳|托住|端起/iu],
-  ['trace',/\b(?:write|wrote|writing|trace|traced|tracing|draw|drew|drawing|signed|signing|sketch|sketched)\b|(?:^|\b(?:we|i|you|to|and)\s+)sign\b|描|写下|画出|签名/iu],
-  ['aim',/\b(?:throw|threw|toss|tossed|shoot|shot|aim)\b|投进|扔出|抛出/iu],
+  ['trace',/\b(?:write|wrote|writing|trace|traced|tracing|draw|drew|drawing|signed|signing|sketch|sketched)\b|(?:^|\b(?:we|i|you|to|and)\s+)sign\b|描|[写寫][下了]|[画畫][出了]|[签簽]名/iu],
+  ['aim',/\b(?:throw|threw|toss|tossed|shoot|shot|aim)\b|投[进進]|扔[出给給]|[抛拋]出/iu],
   ['rally',/\b(?:rally|rallied|rallying|volley(?:ed)?|(?:play(?:ed|ing)?|serve[ds]?|hit|return(?:ed)?)\b.{0,24}\b(?:tennis|badminton|squash|ping[ -]pong|pickleball))\b|对打|打.{0,4}(?:羽毛球|壁球|网球|乒乓球)/iu],
   ['dash',/\b(?:jump|jumped|leap|leapt|hurdle)\b|跳过|跃过/iu],
   ['find',/\b(?:find|found|search|searched|locate|located|spot|spotted|look(?:ed|ing)? for)\b|找|搜寻/iu]
  ]
  // A negative in a different clause must not hide a real later action.
- const clean=s=>String(s||'').normalize('NFKC').split(/[,.!?。！？;；，]|\b(?:but|then)\b|但是|然后|然後/iu)
-  .map(v=>v.trim()).filter(v=>v&&!/(?:\b(?:didn.t|don.t|wasn.t|couldn.t|never|not|almost|no|without|instead of|wished|planned|imagined)\b|没有|沒有|没能|并未|不曾|差点)/iu.test(v))
+ const clean=s=>String(s||'').normalize('NFKC').replace(/\b(instead of|rather than)\b/giu,', $1').split(/[,.!?。！？;；，]|\b(?:but|then)\b|但是|然后|然後/iu)
+  .map(v=>v.trim()).filter(v=>v&&!/(?:\b(?:didn.t|don.t|wasn.t|couldn.t|never|not|almost|no|without|instead of|rather than|forgot to|wished|planned|imagined)\b|没有|沒有|没能|并未|不曾|差[点點]|忘(?:了|[记記]))/iu.test(v))
  const action=clean(step.action)[0]||'',facts=clean(memory)
  let best=fallback,at=Infinity
  for(const [kind,pattern] of rules){
@@ -38,7 +38,7 @@ export function tableDetails(memory){
   const b=new RegExp('([蓝藍红紅黄黃绿綠白黑紫橙粉棕])色?的?(?:小|大|折叠|沙滩)?(?:'+cn+')','u').exec(words)
   return a?.[1]?.toLowerCase()||({蓝:'blue',藍:'blue',红:'red',紅:'red',黄:'yellow',黃:'yellow',绿:'green',綠:'green',白:'white',黑:'black',紫:'purple',橙:'orange',粉:'pink',棕:'brown'})[b?.[1]]||''
  }
- const petLine=words.split(/[.!?;。！？；]|\bbut\b/iu).find(line=>/\b(?:slept|asleep|sleeping|napped|dozed|snoozed|curled up)\b|睡|打盹/iu.test(line)&&!/(?:\b(?:not|no|never|didn.t|wasn.t|without|wished|imagined)\b|没有|并未)/iu.test(line))
+ const petLine=words.split(/[.!?;。！？；]|\bbut\b/iu).find(line=>/\b(?:slept|asleep|sleeping|napped|dozed|snoozed|curled up)\b|睡|打盹/iu.test(line)&&!/(?:\b(?:not|no|never|didn.t|wasn.t|without|wished|imagined)\b|没[有能]?|沒[有能]?|[并並]未|[从從][来來]?不|[从從]未|差[点點])/iu.test(line))
  const animal=!petLine?'':/\b(?:dog|puppy|pup|beagle|corgi|terrier|retriever|husky)\b|狗|犬/iu.test(petLine)?'dog':/\b(?:cat|kitten|tabby|kitty)\b|猫|貓/iu.test(petLine)?'cat':''
  const grill=/\b(?:bbq|barbe[qc]ue|grill|cookout)\b|烤架|烧烤|燒烤/iu.test(words)
  return {plate:colorOf('plate|dish|saucer','盘|碟'),chair:colorOf('chair|stool','椅|凳'),animal,

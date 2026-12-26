@@ -3589,6 +3589,7 @@ function remaster(card,kit){
  if(p.edition===2&&!p.chosenPlay){
   if(!['vigil','recover','mishap','sequence','share'].includes(mode))spec=petCircuit(k,k.memory)
   if(mode==='share')spec=passThePlate(k)
+  if(mode==='recover')spec=memoryRescue(k)
   if(!spec&&mode==='rally')spec=sportRally(k)
   if(!spec&&['journey','drive','dash','maze','balance','beat'].includes(mode))spec=transitRide(k)
   if(spec){k.tale=null;k.cast=null}

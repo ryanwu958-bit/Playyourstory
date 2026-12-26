@@ -87,6 +87,10 @@ export function validStory(p,id){
  if(p.edition===2&&p.challenge){
   schema.properties.edition={type:'integer',minimum:2,maximum:2}
   schema.required.push('edition')
+  if(Object.hasOwn(p,'outfit')){
+   schema.properties.outfit={type:'string',enum:['usual']}
+   schema.required.push('outfit')
+  }
   // Only the editor creates this field. Existing gifts and the model's
   // output schema stay unchanged. It can name only the selected game.
   if(Object.hasOwn(p,'chosenPlay')){
@@ -1111,7 +1115,7 @@ function ownBeats(memory,given){
 }
 function stillness(memory,vigil){
  const beats=ownBeats(memory,vigil?.beats)
- const far=/\b(?:phone|call(?:ed|ing)?|facetime|video ?chat|text(?:ed|ing)?|zoom)\b|电话|電話|视频|視頻|语音/iu.test(memory)
+ const far=/\b(?:phone|call(?:ed|ing)?|facetime|video ?chat|text(?:ed|ing)?|zoom)\b|电话|電話|视频|視頻|视訊|視訊|视讯|通[话話]|[语語]音/iu.test(memory)
  const allowed=(k,v)=>['from','to'].includes(k)&&(k==='from'?['day','dusk','night']:['dusk','night','dawn','day']).includes(v)
  const sunrise=/\b(?:sunrise|dawn|sun came up|morning)\b|天亮|日出|清晨|早上/iu.test(memory)
  return {together:vigil?.together==='near'&&!far?'near':far?'apart':'near',
@@ -1196,7 +1200,7 @@ export function groundLines(source,memory){
 export function quietPlan(text){
  const memory=text.trim(),zh=/\p{Script=Han}/u.test(memory),lines=memoryLines(memory)
  if(!lines.length||/[<>]|https?:|www\./iu.test(memory))return null
- const nouns={phone:/\b(?:phone|call(?:ed)?|facetime)\b|电话|视频/iu,umbrella:/\bumbrella\b|雨伞/iu,blanket:/\b(?:blanket|sofa|couch)\b|毯子|沙发/iu,
+ const nouns={phone:/\b(?:phone|call(?:ed)?|facetime)\b|[电電][话話]|[视視][频頻讯訊]|通[话話]|[语語]音/iu,umbrella:/\bumbrella\b|雨伞/iu,blanket:/\b(?:blanket|sofa|couch)\b|毯子|沙发/iu,
   letter:/\b(?:letter|postcard)\b|信|明信片/iu,coffee:/\bcoffee\b|咖啡/iu,cake:/\bcake\b|蛋糕/iu,dumpling:/\bdumplings?\b|饺子/iu,book:/\bbook\b|书/iu}
  const item=Object.keys(nouns).find(k=>nouns[k].test(memory))||'heart'
  const color={phone:'blue',umbrella:'blue',blanket:'red',letter:'white',coffee:'brown',cake:'pink',dumpling:'white',book:'brown',heart:'red'}[item]
@@ -1859,7 +1863,24 @@ export function theftActor(memory,trigger){
 }
 export function racketSport(memory){
  const options=[['squash',114,/\bsquash\b|壁球/iu],['badminton',4,/\bbadminton\b|羽毛球/iu],['pickleball',113,/\bpickleball\b|匹克球/iu],['table tennis',108,/\b(?:table tennis|ping[ -]?pong)\b|乒乓球/iu],['tennis',4,/(?<!table )\btennis\b|网球|網球/iu]]
- const hits=options.filter(([,id,pattern])=>{const found=pattern.exec(memory);return found&&confirmedMention(memory,found[0],'action')})
+ const hits=options.filter(([,id,pattern])=>{
+  for(const match of memory.matchAll(new RegExp(pattern.source,'giu'))){
+   const before=memory.slice(Math.max(0,match.index-56),match.index).split(/[,.!?;，。！？；]|\b(?:but|then)\b|但是|后来|後來/iu).at(-1)
+   const after=memory.slice(match.index+match[0].length).split(/[,.!?;，。！？；]/u)[0]
+   if(/\b(?:watch(?:ed|ing)?|instead of|planned to|supposed to|cancelled)\b.{0,25}$|(?:看|打算|观看|觀看|计[划劃]).{0,8}$/iu.test(before))continue
+   if(/海[报報]|(?:a|the) poster/iu.test(before)&&!/\bplay(?:ing|ed)?\b|打(?:了|过|過)?$/iu.test(before))continue
+   if(/^\s*(?:posters?|logos?|lessons? (?:ended|was over)|课后|課後|海[报報])/iu.test(after))continue
+   if(/^\s*(?:lesson|club|clubhouse|俱[乐樂]部)/iu.test(after)&&!/\b(?:played|practi[cs]ed|learned|taught|served a ball|rallied)\b|[打练練教學学]/iu.test(before+after))continue
+   if(/^\s*(?:court\b|[场場馆館])/iu.test(after)){
+    const area=before+memory.slice(match.index,match.index+132).split(/[.!?;。！？；]/u)[0]
+    if(/\bserv(?:e|ed|ing)\b.{0,18}\b(?:tea|coffee|food|lunch|dinner|drinks?|cake|sandwiches)\b/iu.test(area))continue
+    if(!/\b(?:played|won|lost|beat|practice[ds]?|practise[ds]?|rallied|volleyed|backhand|forehand|served?|play (?:with|using))\b|击球|[发發]球|回球|[對对]打|打了|打[网網]球/iu.test(area)||
+       /\b(?:nearly|almost|did not|never|didn.t|watch(?:ed|ing)?)\b|差[点點]|[没沒]|不打|不想/iu.test(area))continue
+   }
+   if(confirmedMention(memory,match[0],'action'))return true
+  }
+  return false
+ })
  return hits.length===1?{name:hits[0][0],id:hits[0][1]}:null
 }
 export function portionFromWords(memory){
@@ -1869,9 +1890,22 @@ export function portionFromWords(memory){
  // contradictory assignments belong with the editor, not a guess here.
  for(let clause of String(memory||'').normalize('NFKC').replace(/[’‘]/g,"'").toLowerCase().split(/[.!?。！？;；]|\b(?:but|whereas|pero|mais)\b|但是|可是|然而/u)){
   clause=clause.replace(/\b(?:not only|never forgot|couldn't stop)\b/g,' ')
-  if(/\b(?:not|didn't|never|no|almost|nearly|without|instead of|pretended|planned|wanted|wished|dreamed|supposed to|did not|jamais|pas|nunca)\b|没有|沒|並未|并未|没给|不是|假如|本来|想要/u.test(clause))continue
-  const bigger=/\b(?:bigger|larger|biggest|largest|extra|thicker)\s+(?:half|share|piece|slice|portion|part|one|bite)\b|(?:大|多|厚)(?:的|的那|那一|的那一|的那半)?(?:份|块|块儿|半|一半|一块|片|塊)|plus (?:grosse|grande) (?:part|moitié)|(?:parte|mitad|trozo) más grande/iu.test(clause)
-  const equal=/\b(?:evenly|equally|right down the middle|(?:two )?equal (?:halves|pieces|parts|slices|shares)|half each|fifty.fifty|50.50|à parts égales|a partes iguales)\b|平分|一人一半|一样大|一樣大|对半|對半/iu.test(clause)
+  if(/\b(?:not|didn't|never|no|almost|nearly|without|instead of|pretended|planned|wanted|wished|dreamed|supposed to|did not|jamais|pas|nunca)\b|没有|沒|並未|并未|没给|不是|假如|本来|想要|差[点點]|[险險]些/u.test(clause))continue
+  if(/\b(?:kept|keep|keeping) (?:you|me|us) company\b|(?:[帐賬账]单|帳單|账单).{0,7}[对對]半|\b(?:split|divided) (?:the |our )?(?:bill|check|cost)\b/u.test(clause))continue
+  // In an explicit comparison, bind the larger portion to its own verb.
+  // The recipient of a smaller portion is not the recipient of a larger one.
+  const sizes=clause.split(/\b(?:and|while)\b|[,，]/u)
+  if(sizes.length>1&&/\b(?:smaller|smaller-sized|lesser|thinner)\b|小的|小那/u.test(clause)){
+   const large=sizes.filter(v=>/\b(?:larger|bigger|biggest|thicker)\b|大的|大那/u.test(v))
+   if(large.length===1){
+    const leader=clause.match(/^(?:\s*)(i\b|you\b|[我你])/u)?.[1]
+    clause=large[0].trim()
+    if(leader&&/^(?:kept|took|ate|picked|claimed)\b/u.test(clause))clause=leader+' '+clause
+    if(leader&&/留[给給]自己/u.test(clause))clause=clause.replace('自己',leader)
+   }
+  }
+  const bigger=/\b(?:bigger|larger|biggest|largest|extra|thicker)\s+(?:(?:sandwich|cake|waffle|cookie|pie|bun|pizza|bread)\s+)?(?:half|share|piece|slice|portion|part|one|bite)\b|大的(?=留|送|遞|递|[给給]|推)|(?:大|多|厚)(?:的|的那|那一|的那一|的那半)?(?:份|块|块儿|半|一半|一块|片|塊)|plus (?:grosse|grande) (?:part|moitié)|(?:parte|mitad|trozo) más grande/iu.test(clause)
+  const equal=/\b(?:evenly|equally|(?:right )?down the middle|(?:two )?equal (?:halves|pieces|parts|slices|shares)|half each|fifty.fifty|50.50|à parts égales|a partes iguales)\b|平分|分[给給][你我]一半|一人一半|一样大|一樣大|对半|對半/iu.test(clause)
   const saved=/\b(?:saved|kept|left|set aside|put aside|reserved|guardé|guardaste|reservé|réservé|gardé)(?!\p{L})|留(?:给|給|了|下)|留著|留着/iu.test(clause)
   if(equal&&!bigger&&!saved){
    if(/\b(?:split|divided|shared|cut|sliced|halves|portion|repartimos|dividimos|partagé)\b|分|半|切|一人一份/u.test(clause))result.set('equal',{kind:'equal',who:'both'})
@@ -1886,7 +1920,7 @@ export function portionFromWords(memory){
    if(target)who.add(/^(?:me|我|mí|moi|m)$/iu.test(target)?'sender':'recipient')
   }
   if(!who.size&&bigger){
-   const self=clause.match(/\b(i|you)\s+(?:ate|took|got|kept|had|picked|claimed)\s+(?:the\s+)?(?:bigger|larger|biggest|largest|thicker)\b|([我你])(?:吃了|拿了|挑了|选了|留着)(?:那|较)?大/iu)
+   const self=clause.match(/\b(i|you)\s+(?:ate|took|got|kept|had|picked|claimed)\s+(?:the\s+)?(?:bigger|larger|biggest|largest|thicker)\b|([我你])(?:[从從][你我][那这這][里裡裏边邊]?)?(?:吃了|拿了|拿到了?|挑了|[选選]了|留[着著])(?:那|比?[较較])?大/iu)
    if(self)who.add(/^(?:i|我)$/iu.test(self[1]||self[2])?'sender':'recipient')
   }
   if(who.size>1)return null

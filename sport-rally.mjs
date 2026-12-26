@@ -12,12 +12,21 @@ export function sportRally(k){
   const name=match[0],a=match.index,b=a+name.length
   const before=memory.slice(Math.max(0,a-76),a).split(/[.?!。！？;；,，]|\b(?:but|instead|then)\b|但是|而是|结果|結果|后来|後來/).pop()
   const after=memory.slice(b,b+76).split(/[.?!。！？;；,，]|\b(?:but|instead|then)\b|但是|而是|结果|結果|后来|後來/)[0]
+  // The court can be named first. Only use the adjoining clause when it
+  // describes playing with a racket or a specific stroke on that court.
+  const next=memory.slice(b,b+144).split(/[,，:：]/)[1]?.split(/[;.!?。！？；]/)[0]||''
+  const servingFood=/\bserv(?:e|ed|ing)\b.{0,18}\b(?:tea|coffee|food|lunch|dinner|drinks?|cake|sandwiches)\b/.test(next)
+  const nearby=!servingFood&&/^\s*(?:court\b|[馆館场場])/.test(after)&&!/\b(?:not|never|didn't|watch(?:ed|ing)?|almost|planned)\b|没|沒|从未|差[点點]|不想|观看|觀看/.test(next)&&
+   (/\b(?:serve[ds]?|volley(?:ed)?|rallied|forehand|backhand|smash(?:ed)?)\b|[发發]球|扣[杀殺]|回球|[对對]打/.test(next)||
+    /\b(?:play(?:ed|ing)?|practi[cs]ed)\s+(?:(?:a |the )?(?:match|game|returns?|shots?)\s+)?(?:with|using)\b.{0,24}\b(?:racquet|racket|paddle|shuttlecock)s?\b|(?:[打练練].{0,9}球拍|球拍.{0,9}[打练練])/.test(next))
   const area=before+name+after,wall=/squash|壁球|スカッシュ/.test(name),table=/table|mesa|ping|乒乓|桌球|卓球/.test(name),shuttle=/badminton|bádminton|羽毛|バド/.test(name)
   if(/\b(?:no|not|never|didn't|don't|couldn't|skipped|cancelled|watch(?:ed|ing)?|instead of|rather than|dreamed of|planned to|wanted to|meant to|going to|supposed to)\b.{0,26}$|(?:没|沒|没有|不打|不想|不是|不玩|放弃|取消|观看|觀看|以为|以為|本想|想去|打算).{0,9}$/.test(before))continue
   if(/^\s*(?:was cancel|never happened|shoes?|sneakers?|bracelet|elbow|soup|seeds?|pie|bread|salad|ravioli|risotto|blossoms?|casserole|from the garden|没打|沒打|取消)/.test(after))continue
   if(wall&&/\b(?:soup|roast|recipe|kitchen|vegetable|pumpkin|lunch|dinner|supper|salad|puree|purée|oven)\b/.test(area)&&!/\b(?:played|rally|rallied|tournament|match)\b/.test(area))continue
   if(wall&&(/(?:butternut|acorn|spaghetti|roast(?:ed|ing)?|baked|mashed|pumpkin|yellow|cook(?:ed|ing)?)\s*$/.test(before)||/^\s+(?:the|a|our|my|your|that|this|his|her)\s+/.test(after)&&!/\b(?:play|played|playing|rally|rallied|court|match)\b/.test(area)))continue
-  const local=play.test(area),game=equipment.test(area)
+  if(/(?:看|观看|觀看|观赏|觀賞)(?:了|完|着|著)?(?:一[场場])?$/.test(before)||/^\s*(?:海[报報]|poster\b|logo\b)/.test(after))continue
+  if(/\bserv(?:e|ed|ing)\b[^.!?]{0,13}\b(?:tea|coffee|food|lunch|dinner|drinks?|cake|sandwiches)\b/.test(before))continue
+  const local=nearby||play.test(area)||/[发發]出(?:第?[一二两兩][个個颗顆])?$/.test(before),game=equipment.test(area)
   if(objectUse.test(before)||/\b(?:found|looking for|searched|lost)\s+(?:my|your|his|her|the)\s+(?:glasses|keys|phone|watch|wallet|ring|bag|shoes)\b|(?:寻找|找到|丢了|弄丢|丟了|弄丟).{0,3}(?:钥匙|手機|手机|眼镜|眼鏡)/.test(area))continue
   if(/^\s*(?:balls?|球)(?!\w)/.test(after)&&!/(?:\b(?:rallied|rally|served?|returned?|forehand|backhand|volley|rackets?|paddles?)\b|接球|发球|發球|球拍|对打|對打)/.test(area))continue
   if(/\b(?:a |the )?(?:game of )?(?:catch|fetch|beer pong|trick shot|toss|golf|spoon race)\b|丢进|扔进|酒杯/.test(area))continue
@@ -47,13 +56,24 @@ export function sportRally(k){
  const courtWord=memory.match(/\bcourt\s*(?:no\.?\s*|#)?(\d{1,2}\b|one|two|three|four|five|six|seven|eight|nine)\b|(?:第)?([0-9]{1,2}|[一二三四五六七八九])(?:号|號|区|區)(?:球场|球場|场|場)/)
  const num=courtWord?.[1]||courtWord?.[2]||''
  const court=Number(num)||max(0,['','one','two','three','four','five','six','seven','eight','nine'].indexOf(num),' 一二三四五六七八九'.indexOf(num))
- const hand=memory.match(/\bleft[- ]hand(?:ed)?\b|\blefty\b|左手|左撇子/)
+ const hand=[...memory.matchAll(/\bleft[- ]hand(?:ed)?\b|\blefty\b|左手|左撇子/g)].find(m=>{
+  const before=memory.slice(Math.max(0,m.index-29),m.index).split(/[,，.。!！;；]|\bbut\b/).at(-1)
+  const after=memory.slice(m.index+m[0].length)
+  return !/\b(?:not|wasn't|wasnt|never|didn't|almost|hurt|injured)\b|不是|没用|沒有用|并非/.test(before)&&!/^\s*(?:hurt|broke|was sore|was injured|受伤|痛|疼)/.test(after)
+ })
  const left=!!hand,leftFriend=left&&/\b(?:i|me|my)\b(?!.*(?:\byou\b|\bi\b|\bmy\b))|我(?!.*你)/.test(memory.slice(max(0,hand.index-42),hand.index).replace(/\b(?:my|your) (?:last |first )?(?:serve|shot|lob|return)\b/g,''))
- const lost=/\bi (?:finally |still |just )?(?:lost|missed the last)|\byou (?:finally |still )?(?:beat me|won)|我.{0,5}[输輸]|你.{0,5}[赢贏]/.test(memory)?'sender':
-  /\byou (?:finally |still |just )?(?:lost|missed the last)|\bi (?:finally |still )?(?:beat you|won)|你.{0,5}[输輸]|我.{0,5}[赢贏]/.test(memory)?'recipient':''
- const tin=wall&&!/(?:never|didn't|did not|didnt|没|沒有|没有).{0,18}(?:\btin\b|铁皮)/.test(memory)&&/\b(?:hit|clip(?:ped)?|struck|into|caught|off) (?:the )?tin\b|击中铁皮|打到铁皮|撞上锡板/.test(memory)
- const net=!wall&&!/(?:never|didn't|did not|didnt|没|沒有|没有).{0,18}(?:\bnet\b|网|網)/.test(memory)&&/\b(?:hit|touch(?:ed)?|tip(?:ped)?|clip(?:ped)?|caught|brushed|into|struck|kissed|in) (?:the )?(?:top of the )?net\b|(?:碰|撞|触|觸|擦|挂|掛|下|落在|卡在|打在|撞上|撞到)[网網]/.test(memory)
- const lastShotSender=/\b(?:my |i )(?:last |final )?(?:shot|ball|serve|smash|return|hit|sent|clipped|drove).{0,28}\b(?:net|tin)\b|我(?:的|打的)?.{0,10}(?:擦网|触网|下网|撞网|挂网)/.test(memory)
+ // A coin toss, a lost item and a near miss are not the result of a game.
+ // Evaluate separate clauses so a later real contact is still visible.
+ const clauses=memory.split(/[,.?!;，。！？；]|\b(?:then|but|and (?=(?:you|i) (?:hit|clipped|touched)))\b|然而|可是|但是/)
+ const events=clauses.filter(v=>!/\b(?:never|didn't|did not|didnt|almost|nearly|thought|imagined|without)\b|没|沒|差[点點]|[险險]些|以[为為]/.test(v))
+ const score=memory.replace(/\b(?:won|lost) (?:the |our |my |your |a )?(?:coin toss|toss|lottery|balance|keys?|phone|wallet|watch|train|bus|racket|racquet|paddle|shoes?|bag|glasses)\b/g,'')
+ const losses=/\bi (?:finally |still |just )?(?:lost\b|missed the last)|\byou (?:finally |still |just )?(?:beat me|won\b)|我(?:[终終][于於]|[还還]是|最[后後])?[输輸]|你(?:[终終][于於]|[还還]是|最[后後])?[赢贏]/.test(score)
+ const wins=/\byou (?:finally |still |just )?(?:lost\b|missed the last)|\bi (?:finally |still |just )?(?:beat you|won\b)|你(?:[终終][于於]|[还還]是|最[后後])?[输輸]|我(?:[终終][于於]|[还還]是|最[后後])?[赢贏]/.test(score)
+ const lost=losses===wins?'':losses?'sender':'recipient'
+ const contact=events.filter(v=>wall?/\b(?:hit|clip(?:ped)?|struck|into|caught|off) (?:the )?tin\b|[击擊]中[铁鐵]皮|打到[铁鐵]皮|撞上[锡錫]板/.test(v):
+  /\b(?:hit|touch(?:ed)?|tip(?:ped)?|clip(?:ped)?|caught|brushed|into|struck|kissed|in) (?:the )?(?:top of the )?net\b|(?:碰|撞|触|觸|擦|挂|掛|下|落在|卡在|打在|撞上|撞到)[网網]/.test(v)).at(-1)||''
+ const tin=wall&&!!contact,net=!wall&&!!contact
+ const lastShotSender=/\b(?:my |i )(?:last |final )?(?:shot|ball|serve|smash|return|hit|sent|clipped|drove).{0,28}\b(?:net|tin)\b|我(?:的|打的)?.{0,10}(?:擦|[触觸]|下|撞|[挂掛])[网網]/.test(contact)
  const facts={sport:id,surface,setting:wall?'squash-court':table?'table-tennis':shuttle?'badminton-court':pickle?'pickleball-court':'tennis-court',projectile,court,ballColor,racketColor,hand:left?(leftFriend?'sender':'recipient'):'',lost,
   end:tin?'tin':net?'net':lost?lost+'-lost':left?'left-return':'rally'}
  const title=sports[id],prefix=tr(wall?'Watch it hit the wall, then bounce.':shuttle?'Catch the shuttle in midair.':table?'Wait for the bounce on your side.':pickle?'Bounce first. Stay out of the kitchen.':'Let it bounce inside the baseline.',

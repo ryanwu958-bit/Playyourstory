@@ -19,12 +19,14 @@ import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
 import * as petGames from './pet-circuit.mjs'
+import * as clothesGames from './memory-outfits.mjs'
 import * as memoryGames from './memory-play.mjs'
 import * as sportGames from './sport-rally.mjs'
 import * as transitGames from './transit-ride.mjs'
+import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...sportGames,...transitGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({confirmedMention,...petGames,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
 cpSync('scene-design.mjs',out+'scene-design.mjs')
@@ -249,7 +251,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    const proposed={...m,id:plan.id,plan}
    const g=storyGame(proposed)
    if(!g?.plan)return null
-   return {goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
+   return {rememberedOutfit:!!g.rememberedOutfit,goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
    // A first sketch for a sender who wants to draw the object themselves: the
    // library picture, read back as twelve rows of the sixteen inks.
    sketch(){
@@ -320,15 +322,41 @@ replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.s
 replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`function win(){if(over)return;over=true;pressed=null;fingers=[];
  if(site?.scenes&&!/^#(create|gifts|return|cancel)/.test(location.hash))document.dispatchEvent(new CustomEvent('story-milestone',{detail:'trial_win'}))`)
 
+// One stop can remember a particular shirt or scarf without altering the
+// selected avatars, the flight, other stops or the global dressing room.
+replace('const st=uniformFor(d,alt),t=instant?',`const base=uniformFor(d,alt),wardrobe=sceneClothing?.[alt?1:0]
+  const st=wardrobe?{...base,...wardrobe}:base,t=instant?`)
+replace('st.scarf,st.face||0].join()', 'st.scarf,st.face||0,st.shirt||0].join()')
+replace('function scarfTail(bx,by,st,phase,mode){','function scarfTail(bx,by,st,phase,mode){if(st.shirt&&!st.scarf)return')
+replace('function muffler(bx,by,st){','function muffler(bx,by,st){if(st.shirt&&!st.scarf)return')
+replace('  // satchel on the back hip',`  if(st.shirt){
+   // A short sports jersey with a ribbed hem and a small stitched badge.
+   poly(bx-6,by-8,bx+7,by-8,bx+8,by+5,bx-7,by+5)
+   ink(s,(x,y)=>x-bx>4||y-by>3?2:x-bx<-3?4:3)
+   for(let a=-6;a<=7;a++)dab(bx+a,by+4,cream[a>4?3:4])
+   for(let a=-3;a<=3;a++)dab(bx+a,by-6-round(abs(a)/2),cream[4])
+   for(const [a,b] of [[3,-3],[5,-3],[4,-2],[3,-2],[5,-2],[4,-1]])dab(bx+a,by+b,cream[5])
+   return
+  }
+  // satchel on the back hip`)
+replace('  const ex=x+dx*7,ey=y+dy*7',`  if(st.shirt){
+   limb(x,y,x+dx*5,y+dy*5,3);ink(s,(a,b,u,v)=>near?(u+v<0?4:3):2)
+   limb(x+dx*6,y+dy*6,x+dx*11.5,y+dy*11.5,2.25)
+   pebble(x+dx*12.4,y+dy*12.4,2.65,2.75,2.3)
+   ink(skins[st.tone],(a,b,u,v)=>near?(u+v<0?4:3):2)
+   return
+  }
+  const ex=x+dx*7,ey=y+dy*7`)
 const examples=file('example-stories.json')
 JSON.parse(examples).forEach(([,p])=>{if(!validStory(p,p.id))throw Error('Invalid example story '+p.title)})
 replace('function storyGame(m){','const exampleStories='+examples.trim()+'\n'+schema+'\n'+memoryLines.toString()+'\n'+director+`
 // Ephemeral state follows the stop object, never its words or position.
 // It is not saved in local storage or shared with gift recipients.
+let sceneClothing=null
 const designSessions=new WeakMap()
 function storyGame(m){
  const g=baseStoryGame(m)
- return validStory(m.plan,m.id)?directGame(g,m):g
+ return validStory(m.plan,m.id)?dressMemory(directGame(g,m),m):g
 }
 function baseStoryGame(m){`)
 // The cover of a memory shows the stage painted for it, like its game does.

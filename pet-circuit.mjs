@@ -13,6 +13,8 @@ export function petCircuitFacts(memory){
  const left=t.slice(Math.max(0,chase.index-96),chase.index).split(/[.?!;。？！；]|\bbut\b|不过|但是/).pop().trim()
  const right=t.slice(chase.index+chase[0].length,chase.index+180).split(/[.?!;。？！；]/)[0].trim()
  if(/\b(?:neither|never|not|no|didn['’]t|couldn['’]t|wasn['’]t|would|wish|dream|pretend|imagine|if|without|stop|stopped|instead of|tried to stop|refused to|avoided)\b|没|沒有|別|别|不|并非|假如|如果/.test(left))return null
+ const chaseLead=left.split(/[,，]|\b(?:but|then|so|and)\b/).at(-1)
+ if(/\b(?:almost|nearly|barely avoided|considered)\b|从未|從未|差[点點]|[险險]些/.test(chaseLead))return null
  const after=raw.slice(first.index+first[0].length),before=raw.slice(0,first.index)
  const candidate=after.match(/^(?: named| called|,)? [“"]?([A-Z][a-z]{1,14})\b/)?.[1]||before.match(/\b([A-Z][a-z]{1,14})(?: is| was|’s|'s| the|,)? (?:my |our |your |the |a |an )?(?:[a-z]+ ){0,2}$/)?.[1]||before.match(/\b([A-Z][a-z]{1,14}), (?:our |my |your |a |an |the )?(?:\w+ ){0,3}$/)?.[1]||''
  // A name sometimes precedes the animal's first description, as in
@@ -24,17 +26,20 @@ export function petCircuitFacts(memory){
  const human=s=>/\b(?:i|me|we|us|you|both)\b|[我你咱]/.test(s)
  const introduced=first.index<chase.index||alias&&t.slice(0,chase.index).split(/[^a-z]+/).includes(alias)
  const petRef=s=>pet.test(s)||!!alias&&s.split(/[^a-z]+/).includes(alias)||introduced&&/^(?:he|she|it|him|her|它|它们|牠|牠們|它們)(?:\s+(?:kept|started|just|still|even|also|both|once|twice|thrice|(?:one|two|three|four|five|six|seven|eight|\d+)\s+times?))?$/.test(s)
- const received=right.match(/^(?:me|us|you|the two of us|both of us|我(?:们|們)?|你(?:们|們)?|咱们)(?:\b|(?=[^\x00-\x7f])|$)/)?.[0]||''
+ const received=right.match(/^(?:me|us|you|the two of us|both of us|我(?:们|們)?|你(?:们|們)?|咱们)(?!(?:[们們])?的)(?:\b|(?=[^\x00-\x7f])|$)/)?.[0]||''
  const self=/\b(?:each other|one another|his tail|her tail|its tail|a ball|his ball|her ball|the ball|our tails|your tail|my tail)\b|互相|彼此|尾巴|小球/.test(object)
- const passive=/\b(?:was|were|got|being|been)\s*$/.test(left)&&/^by /.test(right)
+ // In passive descriptions the agent can follow the lap or landmark.
+ const passive=/\b(?:was|were|got|being|been)\s*$/.test(left)
+ const by=passive?right.match(/\bby ([^,;.!?]+)/)?.[1]?.split(/\b(?:round|around|then|while|and)\b/)[0].trim()||'':''
  const [target,agent]=subject.split('被')
  if(self)return null
  let h='',chaser=''
  // Preserve the direction even for a passive construction.
  if(agent&&petRef(target)&&human(agent)){chaser='person';h=agent}
  else if(agent&&human(target)&&petRef(agent)){chaser='pet';h=target}
- else if(passive&&human(subject)&&petRef(object)){chaser='pet';h=subject}
- else if(passive&&petRef(subject)&&human(object)){chaser='person';h=object}
+ else if(passive&&human(subject)&&petRef(by)){chaser='pet';h=subject}
+ else if(passive&&petRef(subject)&&human(by)){chaser='person';h=by}
+ else if(passive)return null
  else if((petRef(subject)||pet.test(left)&&!human(subject))&&received){chaser='pet';h=received}
  else if(human(subject)&&!petRef(subject)&&petRef(object)&&!received){chaser='person';h=subject}
  else return null
@@ -47,7 +52,7 @@ export function petCircuitFacts(memory){
   ['white',/\bwhite\b|白/],['purple',/\b(?:purple|violet|lilac)\b|紫/],['black',/\bblack\b|黑/],['gray',/\b(?:grey|gray|silver)\b|灰/],['brown',/\b(?:brown|tan|chocolate|wooden)\b|棕|褐/]]
  const colorBefore=(s,i)=>{const words=s.slice(Math.max(0,i-31),i).split(/\b(?:and|its|her|his|our|my|off|by|the|that|a|an|your|on|from|by|under)\b|[,.，。]/).pop()
   return colors.find(([,re])=>re.test(words))?.[0]||''}
- const marks=[['bench',/\bbench\b|[长長石木]凳|[长長]椅/],['chair',/\b(?:chair|lawnchair|deckchair)\b|椅/],['tree',/\b(?:tree|oak|willow|pine|maple)\b|树|樹/],
+ const marks=[['bench',/\bbench\b|[长長石木]凳|[长長]椅/],['chair',/\b(?:chair|lawnchair|deckchair)\b|椅/],['tree',/\btree\b|\b(?:oak|willow|pine|maple)\b(?![ -](?:(?:wood|wooden|picnic|folding|kitchen|garden)[ -])?(?:bench|chair|table)\b)|树|樹/],
   ['table',/\btable\b|桌/],['cone',/\bcone\b|路锥|路錐/],['rock',/\b(?:rock|boulder)\b|石头|石頭/],['fountain',/\bfountain\b|喷泉|噴泉/]]
  const route=loop[1].split(/\b(?:then|and|before|after|until)\b|后来|然後|然后/)[0]
  let landmark='',landmarkColor='',nearest=Infinity
@@ -60,7 +65,7 @@ export function petCircuitFacts(memory){
  if(!Number.isInteger(laps)||laps<1||laps>8)return null
  const theft=t.match(/\b(?:stole|stealing|snatched|nabbed|grabbed|swiped|bolted with|ran off with|took off with|carrying|grabbed hold of)\b([^.,;!?]{1,78})|(?:叼走|偷走|叼起|叼着|叼著|抢走|搶走)([^，。；！？]{1,38})/)
  const thief=theft?t.slice(0,theft.index).split(/[,.!?;，。；！？]|\b(?:then|and|but)\b/).pop().trim():''
- const denied=/\b(?:didn['’]t|did not|not|never|without|refused to|stopped)\b|没|沒|不|别|別/.test(thief)
+ const denied=/\b(?:didn['’]t|did not|not|never|without|refused to|stopped|almost|nearly)\b|没|沒|不|别|別|[从從]未|差[点點]|[险險]些/.test(thief)
  const stolen=!denied&&(!thief||petRef(thief))?theft?.[1]||theft?.[2]||'':''
  const carries=chaser==='person'&&stolen?(/\b(?:chicken|wing|drumstick)\b|鸡翅|鸡腿|雞翅|雞腿/.test(stolen)?'chicken':
   /\b(?:cookie|biscuit)\b|饼干|餅乾/.test(stolen)?'cookie':/\b(?:tennis )?ball\b|球/.test(stolen)?'ball':/\b(?:sock|socks)\b|袜|襪/.test(stolen)?'sock':/\bscarf\b|围巾|圍巾/.test(stolen)?'scarf':'object'):''

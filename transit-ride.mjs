@@ -21,30 +21,31 @@ export function transitRideFacts(memory){
  const clauses=t.split(/[.!?;。！？；]|\bbut\b|不过|不過|但是/).filter(s=>s.trim())
  const positive=clauses.filter(s=>!/\b(?:if only|if we|if you|if i|pretend|imagined|dreamed|dreamt|planned to|wanted to|wish(?:ed)?|hope(?:d)? to|never|refused to|instead of|without(?! (?:us|me|you|them))|didn['’]t|did not|couldn['’]t|could not)\b|希望|假如|如果|本来想|曾想|没有|沒有|沒能|没能/.test(s)).join('. ')
  const stop=String.raw`(?:\b(?:stop|station|exit)\b|[车車]站|站|下[车車])`
- const ran=action(String.raw`\b(?:run|ran|running|race|raced|racing|rushed|rushing|sprinted|sprinting|dashed|dashing|hurried|hurrying|chased|chasing|bolted)\b(?:\s+\w+){0,4}?\s+(?:for|after|to catch|to make|to board|to reach|to get on)\b|\b(?:chasing|chased)\b|(?:追[着著赶趕上]?|[赶趕]去[搭坐]|奔[向跑]|冲向|衝向|跑去[赶趕追]|狂奔去[赶趕搭])`).test(positive)
- const described=positive.replace(/\b(?:nearly|almost|barely|just about)\s+missed\b|差[点點](?:[儿兒])?[错錯][过過]/g,'')
+ const ran=action(String.raw`\b(?:run|ran|running|race|raced|racing|rushed|rushing|sprinted|sprinting|dashed|dashing|hurried|hurrying|chased|chasing|bolted)\b(?:\s+\w+){0,6}?\s+(?:for|after|to catch|to make|to board|to reach|to get on)\b|\b(?:chasing|chased)\b|(?:追[着著赶趕上]?|[赶趕]去[搭坐]|奔[向跑]|冲向|衝向|(?:[冲衝]出|跑出)[^，。！？；]{0,8}去?[赶趕追]|跑去[赶趕追]|狂奔去[赶趕搭])`).test(positive)
+ const described=positive.replace(/\b(?:nearly|almost|barely|just about)\s+missed\b|(?:差[点點](?:[儿兒])?|[险險]些)(?:[错錯]|坐|睡|[开開])[过過]/g,'')
  const wrongStop=/\b(?:got off|alighted|stepped off)[^.!?]{0,22} at the wrong (?:stop|station)\b|下[错錯]站/.test(described)
- const missedStop=/\b(?:missed|skipped|forgot to get off at|slept through|overshot|(?:went|rode|sailed|rolled|talked|went right|talked right|flew) past)\s+(?:(?:the|our|your|my|his|her|their|that|this|next|right|actual|usual|bus|subway|train|metro|last|own)\s+){0,3}(?:stop|exit|station)\b|\bpassed (?:our|my|your) stop\b/.test(described)
+ const missedStop=/\b(?:missed|skipped|forgot to get off at|slept through|overshot|(?:went|rode|sailed|rolled|talked|went right|talked right|flew) past)\s+(?:(?:the|our|your|my|his|her|their|that|this|next|right|actual|usual|bus|subway|train|metro|last|own)\s+){0,3}(?:stop|exit|station)\b|\b(?:passed|past) (?:our|my|your) (?:stop|station)\b/.test(described)
   ||action(String.raw`(?:[错錯][过過]|坐[过過](?:了)?|睡[过過](?:了)?|[开開][过過](?:了)?|忘了)`,stop,12).test(described)
   ||/\b(?:one|two|three|four|five|six|\d+)\s+stops?\s+(?:too far|past|late|beyond)\b|(?:坐|睡)[过過][头頭]/.test(described)
  const passedVehicle=action(String.raw`\bmissed\b|[错錯][过過]`).test(described)
  const leftWithout=new RegExp(noun+String.raw`[^.!?;。！？；]{0,20}(?:\b(?:pulled away|drove away|left without|left before|left as we|had (?:already )?left|departed without|was already gone)\b|[开開]走了|[开開]了|走[远遠]了|[已早]经[开開]走)`,'iu').test(positive)
- const missed=passedVehicle||leftWithout||ran&&/\b(?:it (?:pulled away|drove away|left without|was gone|had (?:already )?left)|missed it|didn['’]t make it|couldn['’]t catch it)\b|[车車]已[经經]走/.test(positive)||action(String.raw`\b(?:(?:didn['’]t|couldn['’]t|did not|could not|failed to|never managed to)\s+(?:make|catch|board|get on)|too late for)\b|(?:[没沒](?:有|能)?[赶趕]上|[没沒]坐上|[赶趕]不上)`).test(t)
+ const missed=passedVehicle||leftWithout||ran&&/\b(?:it (?:pulled away|drove away|left without|was gone|had (?:already )?left)|missed it|didn['’]t make it|couldn['’]t catch it)\b|[车車]已[经經]走|[没沒](?:有|能)?[赶趕]上/.test(positive)||action(String.raw`\b(?:(?:didn['’]t|couldn['’]t|did not|could not|failed to|never managed to)\s+(?:make|catch|board|get on)|too late for)\b|(?:[没沒](?:有|能)?[赶趕]上|[没沒]坐上|[赶趕]不上)`).test(t)
  const caught=action(String.raw`\b(?:caught|made it (?:onto|to)|made|boarded|got on|stepped (?:onto|on)|hopped (?:on|onto)|managed to catch|jumped (?:on|onto))\b|(?:[赶趕]上|登上|跳上|坐上|搭上|上了)`).test(positive.replace(/[没沒][赶趕]上/g,''))
   ||action(String.raw`\b(?:didn['’]t|did not)\s+miss\b`).test(t)
-  ||ran&&/\b(?:made it|caught it|got on|boarded|just in time)\b|[赶趕]上了/.test(positive)
- const alight=wrongStop||/\b(?:got off|got out of|hopped off|stepped off|alighted|disembarked|jumped off|stepped out of the carriage|exited the train)\b(?! (?:[a-z]+ )?(?:work|school|duty|shift|phone|call|bike|bicycle|car|taxi|sofa|bed|couch|plane|boat|stage)\b)|(?:下了?[车車]|出站|下了地[铁鐵])/.test(positive.replace(/(?:忘了|忘[记記]了?)下[车車]/g,''))
+  ||ran&&/\b(?:made it|caught it|got on|boarded|just in time)\b|(?<![没沒有能])[赶趕]上了/.test(positive)
+ const alight=wrongStop||/\b(?:got off|got out of|hopped off|stepped off|alighted|disembarked|jumped off|stepped out of the carriage|exited the train)\b(?! (?:[a-z]+ )?(?:work|school|duty|shift|phone|call|bike|bicycle|car|taxi|sofa|bed|couch|plane|boat|stage)\b)|(?:下了?[车車]|出站|下了?(?:地[铁鐵]|火[车車]|列[车車]|高[铁鐵]|公交[车車]?|巴士|公[车車]))/.test(positive.replace(/(?:忘了|忘[记記]了?)下[车車]/g,''))
  const ride=action(String.raw`\b(?:rode|took|travelled on|traveled on|went on|riding|taking|travelled by|traveled by)\b|(?:一起坐|坐了?|乘[坐搭]?|搭[乘上]?|坐著|坐着)`).test(positive)
  const wrong=action(String.raw`\bwrong\b|坐[错錯](?:了)?|搭[错錯](?:了)?`,concrete,17).test(positive)
  if(!ran&&!missedStop&&!missed&&!caught&&!alight&&!ride&&!wrong)return null
  if(missed&&caught||missed&&(alight||missedStop))return null
  if(vehicle==='bus'&&!ran&&!missedStop&&!missed&&!caught&&!alight&&!wrong&&!/\b(?:bus stop|route|number|line|bus \d+|\d+ bus)\b|[车車]站|路[公巴]/.test(t))return null
  // Do not turn a nap, a meal, a rescue, or a photo on a train into a race.
- const secondary=/\b(?:shared|split|gave (?:you|me)|divided)\b[^.?!]{0,28}\b(?:bun|cake|slice|sandwich|food|portion|half|piece|drink|snack|dumpling)\b|(?:分了|分[给給]|[给給][你我]).{0,9}(?:一半|面包|包子|蛋糕)/.test(t)
+ const secondary=/\b(?:shared|split|gave (?:you|me)|divided)\b[^.?!]{0,28}\b(?:bun|cake|slice|sandwich|food|portion|half|piece|drink|snack|dumpling)\b|(?:分了|分[给給]|[给給][你我]).{0,9}(?:一半|面包|包子|蛋糕)|(?:一半|半[块塊]|大[的那]|馒头|饅頭|蛋糕|[饺餃]子|包子).{0,9}[给給]了?[我你]/.test(t)
  if(secondary||/\b(?:claw machine|crane game)\b|抓娃娃|娃娃机/.test(t))return null
  if(!missedStop&&!missed&&!ran&&!wrong&&/\b(?:asleep|slept|napped|dozed|on (?:your|my) shoulder|kissed|proposed|first kiss|selfie|photograph|lost my|lost your)\b|睡[着著]|[亲親]吻|靠在|肩膀|合影|求婚/.test(t))return null
  const actor=t.match(/\b(we|i|you)\s+(?:(?:both|finally|just|almost|still|even|accidentally|already|barely|actually)\s+){0,3}(?:ran|raced|rushed|sprinted|chased|missed|caught|rode|took|got (?:off|on)|boarded|stepped off)\b|([你我][们們]?|咱们)(?:都|差点|已经|终于|还是)?(?:追|[赶趕]|[错錯][过過]|坐|搭|乘|下[车車])/)
- const subject=actor?.[1]||actor?.[2]||''
+ const alighter=alight&&t.match(/([你我][们們]?|咱们)(?:在[^，。；！？你我]{1,15})?下了?(?:[车車]|地[铁鐵]|火[车車]|列[车車]|公交|巴士|公[车車])/)
+ const subject=alighter?.[1]||actor?.[1]||actor?.[2]||''
  const joint=/\b(?:together|both|you and i|i and you|you and me|you with me|with you|with me|side by side)\b|[俩倆]|你和我|我和你|一起|一[块塊]|[陪跟][我你]/.test(t)||/\b(?:we|us)\b|[我咱][们們]/.test(subject||t)
  if(!joint&&!/\b(?:i|me|you|my|your|our)\b|[你我]/.test(t))return null
  const runner=joint?'both':/\b(?:you|your)\b|你/.test(subject||t)?'recipient':'sender'
@@ -53,7 +54,7 @@ export function transitRideFacts(memory){
  const sunset=/\b(?:sunset|dusk|twilight|evening|golden hour)\b|[黄黃]昏|夕[阳陽]|日落|傍晚/.test(t)
  const rain=/\b(?:rain|rained|rainfall|rainy|raining|drizzled|drizzle|drizzling|downpour|pouring|storm|stormy|monsoon)\b|雨/.test(t)&&!/\b(?:not|no|wasn['’]t) (?:any )?rain|[没沒]下雨/.test(t)
  const snow=/\b(?:snow|snowed|snowy|snowing|snowfall|blizzard)\b|雪/.test(t)
- const wave=vehicle==='bus'&&/\b(?:driver|busman)\b[^.;!?]{0,21}\b(?:waved|waving)\b|司机.{0,10}(?:招手|挥手)|司機.{0,10}(?:招手|揮手)/.test(positive)
+ const wave=vehicle==='bus'&&/\b(?:driver|busman)\b[^.;!?]{0,21}\b(?:waved|waving)\b|(?<![向朝给給对對])司[机機][^，。；！？]{0,10}(?:招手|[挥揮]手)/.test(positive)
  const laugh=/\b(?:laughed|laughing|giggled|cracked up)\b|[大苦偷傻]笑|笑了/.test(positive)
  const lights=/\b(?:city lights|neon|skyline|skyscraper)\b|霓虹|夜景|灯光|燈光/.test(t)
  const scenery=t.replace(/(?:在|从|從|到|经过|經過|过了|過了|错过|錯過)(?:了)?[\u3400-\u9fff]{2,7}?站/g,'')

@@ -441,7 +441,7 @@ export function createDesigner(){
     const acts=add('div',sheet,'','scene-drawn-tools')
     const undoButton=add('button',acts,'Undo','bare'),wipe=add('button',acts,'Clear','bare'),back=add('button',acts,'Use the original','bare'),done=add('button',acts,'Done','green')
     for(const b of [undoButton,wipe,back,done])b.type='button'
-    let rows=(art?.rows||blank).slice(),pen='1',down=false,drawing=false
+    let rows=(art?.rows||blank).slice(),pen='1',stroke=null,drawing=false,revision=0
     const undo=[],icon=()=>copy.illustration?.icon
     const paint=(target,size,lines)=>{
      const ink=target.getContext('2d'),u=size/12;ink.clearRect(0,0,size,size)
@@ -474,30 +474,66 @@ export function createDesigner(){
      told2.textContent=seen.drawn===false?'Join it up into one shape and it will show in the game.':'Saved to the game.'
      return true
     }
-    const dab=e=>{
-     const r=grid.getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*12),j=Math.floor((e.clientY-r.top)/r.height*12)
-     if(i<0||i>11||j<0||j>11||rows[j][i]===pen)return
-     rows[j]=rows[j].slice(0,i)+pen+rows[j].slice(i+1);paint(grid,288,true);paint(pad,96)
+    // A single finger owns each stroke. Fill every crossed square even
+    // on phones that group a fast drag into just one pointer event.
+    const remember=before=>{undo.push(before);if(undo.length>40)undo.shift()}
+    const trace=e=>{
+     const r=grid.getBoundingClientRect()
+     if(!r.width||!r.height)return
+     for(const p of [...(e.getCoalescedEvents?.()||[]),e]){
+      const i=Math.floor((p.clientX-r.left)/r.width*12),j=Math.floor((p.clientY-r.top)/r.height*12)
+      if(!(i>=0&&i<12&&j>=0&&j<12)){stroke.last=null;continue}
+      const [a,b]=stroke.last||[i,j],n=Math.max(1,Math.abs(i-a),Math.abs(j-b))
+      for(let step=1;step<=n;step++){
+       const x=Math.round(a+(i-a)*step/n),y=Math.round(b+(j-b)*step/n)
+       rows[y]=rows[y].slice(0,x)+stroke.pen+rows[y].slice(x+1)
+      }
+      stroke.last=[i,j]
+     }
+     paint(grid,288,true);paint(pad,96)
     }
-    grid.onpointerdown=e=>{if(!isCurrent())return;e.preventDefault();try{grid.setPointerCapture(e.pointerId)}catch{}undo.push(rows.slice());if(undo.length>40)undo.shift();down=true;dab(e)}
-    grid.onpointermove=e=>{if(down)dab(e)}
-    grid.onpointerup=grid.onpointercancel=()=>{if(down){down=false;if(settle())event('icon_drawn');refresh()}}
+    grid.onpointerdown=e=>{
+     if(stroke||!isCurrent()||e.button!==0)return
+     e.preventDefault();try{grid.setPointerCapture(e.pointerId)}catch{}
+     if(drawing)told2.textContent='Your changes will be kept.'
+     revision++;stroke={id:e.pointerId,before:rows.slice(),pen}
+     trace(e)
+    }
+    grid.onpointermove=e=>{if(stroke&&stroke.id===e.pointerId)trace(e)}
+    grid.onpointerup=e=>{
+     if(!stroke||stroke.id!==e.pointerId)return
+     trace(e)
+     const {before}=stroke;stroke=null
+     if(!isCurrent()||!grid.isConnected){rows=before;return}
+     if(rows.some((row,j)=>row!==before[j])){
+      remember(before)
+      if(settle())event('icon_drawn')
+     }
+     refresh()
+    }
+    grid.onpointercancel=grid.onlostpointercapture=e=>{
+     if(!stroke||stroke.id!==e.pointerId)return
+     rows=stroke.before;stroke=null
+     paint(grid,288,true);refresh()
+    }
     card.inks.forEach((color,k)=>{
      const pot=add('button',pots,'',k?'':'scene-rubber');pot.type='button';pot.style.background=color||'';pot.setAttribute('aria-label',k?'Colour '+k:'Eraser')
      pot.setAttribute('aria-pressed',String(k===1))
      pot.onclick=()=>{pen=k?k.toString(16).toUpperCase():'.';for(const other of pots.children)other.setAttribute('aria-pressed',String(other===pot))}
     })
-    undoButton.onclick=()=>{if(!undo.length)return;rows=undo.pop();paint(grid,288,true);settle();refresh()}
-    wipe.onclick=()=>{undo.push(rows.slice());rows=blank.slice();paint(grid,288,true);told2.textContent='A clean page. The game keeps the last picture until you draw a new one.';refresh()}
-    done.onclick=()=>{sheet.hidden=true;refresh();fix.focus()}
+    undoButton.onclick=()=>{if(!undo.length||stroke)return;revision++;rows=undo.pop();paint(grid,288,true);settle();refresh()}
+    wipe.onclick=()=>{if(stroke)return;revision++;remember(rows.slice());rows=blank.slice();paint(grid,288,true);told2.textContent='A clean page. The game keeps the last picture until you draw a new one.';refresh()}
+    done.onclick=()=>{if(stroke)return;sheet.hidden=true;refresh();fix.focus()}
     back.onclick=()=>{
-     const next={...copy,item:original.item,illustration:original.illustration}
+     if(stroke)return
+     const next={...copy,item:original.item,illustration:{...copy.illustration,icon:original.illustration.icon}}
      if(!show(next))return
+     revision++
      copy.item=next.item;copy.illustration=next.illustration;rows=(icon()?.rows||blank).slice();undo.length=0
      sheet.hidden=true;told2.textContent='';peek(copy);refresh();fix.focus()
     }
     fix.onclick=()=>{
-     if(!isCurrent())return
+     if(stroke||!isCurrent())return
      if(!icon()&&sheet.hidden){
       // Start from the library picture when it can be read back, so there is
       // something to change instead of an empty page.
@@ -510,25 +546,29 @@ export function createDesigner(){
     }
     again.onclick=async()=>{
      const phrase=again.dataset.phrase
-     if(drawing||flight||!isCurrent()||!phrase)return
+     if(drawing||stroke||flight||!isCurrent()||!phrase)return
+     const started=revision,previous=icon()
+     const valid=()=>isCurrent()&&box.isConnected&&started===revision&&previous===icon()
      drawing=true;again.disabled=true;told2.textContent='Drawing it again…'
      const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),30000)
      try{
       const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
        body:JSON.stringify({consent:true,action:'draw',memory:source.trim(),focus:phrase,last:icon().rows})})
-      if(!isCurrent()||!box.isConnected)return
+      if(!valid())return
       if(!response.ok){
        const info=await response.json().catch(()=>null)
+       if(!valid())return
        told2.textContent=info?.reason==='daily'?'Today’s drawings are all used. This one still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':'That didn’t work this time. The first drawing is still here.'
        return
       }
       const fresh=(await response.json())?.icon?.rows
+      if(!valid())return
       const next={...copy,illustration:{...copy.illustration,icon:{source:icon().source,rows:fresh}}}
       if(!Array.isArray(fresh)||!show(next)){told2.textContent='That didn’t work this time. The first drawing is still here.';return}
-      undo.push(rows.slice());copy.illustration=next.illustration;rows=fresh.slice();peek(copy);event('icon_redrawn')
+      remember(rows.slice());copy.illustration=next.illustration;rows=fresh.slice();peek(copy);event('icon_redrawn')
       if(!sheet.hidden)paint(grid,288,true)
       told2.textContent='Here’s another try. Redraw again, or touch it up yourself.'
-     }catch{if(box.isConnected)told2.textContent='That didn’t work this time. The first drawing is still here.'}
+     }catch{if(valid())told2.textContent='That didn’t work this time. The first drawing is still here.'}
      finally{clearTimeout(deadline);drawing=false;again.disabled=false;if(box.isConnected)refresh()}
     }
     if(art)told2.textContent='If it doesn’t look right, redraw it or fix it yourself.'
@@ -591,6 +631,14 @@ export function createDesigner(){
    }
    // These choices change who plays a role. They live in the validated
    // plan that travels in the gift. Editing one never requests a new design.
+   if(copy.edition===2&&card.rememberedOutfit){
+    pick('What were you wearing?',[
+     ['memory','Use the clothes in this memory'],['usual','Keep our usual outfits']
+    ],()=>copy.outfit||'memory',value=>{
+     if(value==='usual')copy.outfit='usual'
+     else delete copy.outfit
+    })
+   }
    if(copy.edition===2&&copy.mode==='share'&&copy.sharing){
     pick('How did you share it?',[
      ['equal/both','We split it evenly'],
@@ -733,7 +781,11 @@ export function createDesigner(){
   function paintAfter(words,plan){
    const kind=plan.mode==='catalog'?plan.play:plan.mode
    if(stage&&(stageWays.includes(kind)||artScope(plan,words)==='stage')&&!stage.get()&&!stageJobs.get(words)?.busy)paintStage(words,kind,stage,plan)
-   if(cast&&castWays.includes(kind)&&castOn()&&artScope(plan,words)!=='stage'&&!castJobs.get(words)?.busy)paintCast(words,plan,cast,slot)
+   // As in drawPlan, keep the sender's choice when the game and object
+   // still match. Navigating away is not a request for a second cast.
+   const have=cast?.get()
+   if(cast&&castWays.includes(kind)&&castOn()&&artScope(plan,words)!=='stage'&&!castJobs.get(words)?.busy&&
+      (!have||have.way!==kind||have.object!==plan.name))paintCast(words,plan,cast,slot)
   }
   const sorry=reason=>reason==='daily'?'Today’s paintings are all used. The library pictures still work.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. The library pictures still work.':'The painting didn’t work this time. Try again.'
   async function askPainter(words,body,ms){
@@ -1225,6 +1277,7 @@ export function createDesigner(){
    const source=input.value,memory=source.trim()
    if(!/[\p{L}\p{N}]/u.test(memory)||memory.length<2){wrong();input.focus();return}
    const design=action==='design',payload={consent:true,memory}
+   if(design&&designJobs.get(memory)?.busy){status.textContent='Still making this game. It will appear here when it is ready.';return}
    if(!design)payload.action=action
    else{
     if(focus&&memory.includes(focus))payload.focus=focus
@@ -1249,7 +1302,7 @@ export function createDesigner(){
    const gone=()=>away&&!panel.isConnected&&flight===controller&&token===version&&!controller.signal.aborted
    const watcher=new MutationObserver(()=>{
     if(panel.isConnected)return
-    if(gone()){if(!designJobs.has(source.trim())){designJobs.set(source.trim(),away);tray(source.trim(),slot)}}
+    if(gone()){if(!designJobs.get(memory)?.busy){designJobs.set(memory,away);tray(memory,slot)}}
     else controller.abort()
    })
    watcher.observe(document.body,{childList:true,subtree:true})
@@ -1273,14 +1326,20 @@ export function createDesigner(){
     add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live()){cancel();recover()}}
     status.textContent=''
    }
+   const keepAway=data=>{
+    if(!gone())return
+    if(data?.plan&&keep(data.plan,memory)){
+     away.accepted=data.plan
+     event('scene_ready');event('scene_kept_away');paintAfter(memory,data.plan)
+    }
+    else away.note=data?.question?'needs one more detail':'could not be made'
+   }
    let named=false
    try{
     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify(payload),signal:controller.signal})
     if(gone()){
-     const data=response.ok?await response.json().catch(()=>null):null
-     if(data?.plan&&keep(data.plan,source.trim())){event('scene_ready');event('scene_kept_away');paintAfter(source.trim(),data.plan)}
-     else away.note=data?.question?'needs one more detail':'could not be made'
+     keepAway(response.ok?await response.json().catch(()=>null):null)
      return
     }
     if(!live())return
@@ -1309,6 +1368,8 @@ export function createDesigner(){
      throw Error()
     }
     const data=await response.json()
+    // The writer may have gone on between the headers and the final byte.
+    if(gone()){keepAway(data);return}
     if(!live())return
     status.textContent=''
     if(!design){
@@ -1338,7 +1399,14 @@ export function createDesigner(){
      status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
-    if(away){away.busy=false;if(designJobs.get(source.trim())===away){if(!away.note)designJobs.delete(source.trim());tray(source.trim(),slot)}}
+    if(away){
+     away.busy=false
+     if(designJobs.get(memory)===away){
+      if(away.accepted)designJobs.delete(memory)
+      else away.note||='could not be made'
+      tray(memory,slot)
+     }
+    }
     clearTimeout(deadline);timers.forEach(clearTimeout);watcher.disconnect()
     if(flight===controller&&token===version){
      if(!design&&status.textContent)recover()
@@ -1402,18 +1470,24 @@ export function createDesigner(){
   const showTools=()=>{if(!trial&&!submitButton)$('.memory-tools').hidden=!input.value.trim()}
   input.addEventListener('input',showTools);showTools()
   input.addEventListener('input',reset)
-  if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
-  // Back on a memory whose game is still being made: wait for it here.
+  // Rejoining an unfinished redesign should not issue a second request
+  // or let its result replace edits to the previous version.
   const making=designJobs.get(input.value.trim())
-  if(making?.busy&&!existing){
-   button.disabled=true;status.textContent='Still making this game. It will appear here when it is ready.'
+  if(making?.busy){
+   const token=version
+   button.disabled=editor.inert=true
+   status.textContent='Still making this game. It will appear here when it is ready.'
    const poll=setInterval(()=>{
-    if(!panel.isConnected||!making.busy){
+    if(!panel.isConnected||token!==version||!making.busy){
      clearInterval(poll)
-     if(panel.isConnected){button.disabled=false;status.textContent=making.note?'This game '+making.note+'. Your words are still here.':''}
+     if(panel.isConnected&&token===version&&!flight){
+      button.disabled=editor.inert=false
+      if(current()&&(making.accepted||existing))drawPlan(making.accepted||existing,token,input.value)
+      status.textContent=making.note?'This game '+making.note+'. Your words are still here.':''
+     }
     }
    },400)
-  }
+  }else if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
   return reset
  }
  return {mount}
