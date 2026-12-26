@@ -34,7 +34,7 @@ export function createDesigner(){
  }
  // Board games keep the middle of the picture open. The others keep the floor.
  const layout=kind=>['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
- const endpoint='/api/scene',checkpoint='/api/check'
+ const endpoint='/api/scene',checkpoint='/api/check',reviewpoint='/api/review'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
  function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
@@ -739,7 +739,7 @@ export function createDesigner(){
      if(parts.length){job.checking=true;tell();parts=await lookedOver(words,parts);job.checking=false}
      if(!parts.length)job.note=sorry(why)
      // A false answer means the words changed meanwhile, which needs no message.
-     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words))event('cast_painted')
+     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words)){event('cast_painted');setTimeout(()=>lookAtGame(words,keeper,kind,plan),9000)}
     }catch(error){job.note=sorry(error.reason)}
     finally{job.busy=false;if(!job.note&&castJobs.get(words)===job)castJobs.delete(words);tell()}
    })()
@@ -795,6 +795,38 @@ export function createDesigner(){
    const out=new Set(second.map(row=>redone[row.n-1]))
    try{window.pysCast={...window.pysCast,dropped:again.length-redone.length+out.size}}catch{}
    return parts.map(part=>!again.includes(part)?part:fresh.has(part)&&!out.has(fresh.get(part))?fresh.get(part):null).filter(Boolean)
+  }
+  // Last, the game itself is looked at. Once it has been playing with its
+  // pictures for a few seconds, one frame of it goes to a reviewer, who says
+  // whether it is full, whether the things belong together, and which ones
+  // spoil it. Those are painted once more. It only runs while the sender is
+  // still on this memory, because the frame is what they are looking at.
+  async function lookAtGame(words,keeper,kind,plan){
+   try{
+    const have=keeper.get(),world=document.getElementById('lf-world')
+    if(!have||have.way!==kind||!panel.isConnected||input.value.trim()!==words||!world?.width||castJobs.get(words)?.busy)return
+    const page=document.createElement('canvas');page.width=600;page.height=Math.round(600*world.height/world.width)
+    page.getContext('2d').drawImage(world,0,0,page.width,page.height)
+    let frame=''
+    for(const q of [.82,.7,.55]){const url=page.toDataURL('image/jpeg',q),at=url.indexOf(',')+1;if(url.startsWith('data:image/jpeg;base64,/9j/')&&url.length-at<=160000){frame=url.slice(at);break}}
+    if(!frame)return
+    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),24000)
+    let verdict=null
+    try{
+     const response=await fetch(reviewpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,names:have.parts.map(part=>part.name),frame})})
+     if(response.ok)verdict=await response.json()
+    }finally{clearTimeout(deadline)}
+    if(!verdict||!Array.isArray(verdict.redo))return
+    try{window.pysCast={...window.pysCast,review:verdict}}catch{}
+    event(verdict.full&&verdict.together&&verdict.fancy?'game_review_good':'game_review_weak')
+    const again=verdict.redo.map(n=>have.parts[n-1]).filter(part=>part?.look).slice(0,3)
+    if(!again.length)return
+    const made=await Promise.all(again.map(part=>paintOne(words,part)))
+    const now=keeper.get()
+    if(!now||now.way!==kind||castJobs.get(words)?.busy)return
+    const fresh=new Map(again.map((part,j)=>[part.role+':'+part.name,made[j].art]).filter(row=>row[1]))
+    if(fresh.size&&keeper.set({...now,parts:now.parts.map(part=>fresh.has(part.role+':'+part.name)?{...part,art:fresh.get(part.role+':'+part.name)}:part)},words)){event('game_repainted');if(panel.isConnected&&input.value.trim()===words)peek({...plan})}
+   }catch{}
   }
   // A painter returns its object alone on one flat colour. Take that colour
   // away from the edges inwards, check that what is left is one object and

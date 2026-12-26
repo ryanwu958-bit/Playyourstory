@@ -59,4 +59,17 @@ for(let i=0;i<60;i++)assert.equal((await send(undefined,{ip:'same'}))[0],200)
 assert.equal((await send(undefined,{ip:'same'}))[1].reason,'visitor')
 assert.equal((await send(undefined,{env:{...env,PYS_CHECK_DAILY_LIMIT:'1'}}))[1].reason,'daily')
 assert.equal((await send(undefined,{env:{...env,PYS_CHECK_DAILY_LIMIT:'none'}}))[1].reason,'configuration')
+// The reviewer sees one frame of the game and answers in a few fixed fields.
+{
+ const {review,reviewRows}=await import('./cast-check.mjs')
+ let verdict={full:false,together:true,fancy:true,redo:[2,2,9,0],more:3},sent
+ globalThis.fetch=async(url,options)=>{sent=JSON.parse(options.body);return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(verdict)}]}]})}
+ const ask=async(body,ip)=>{const r=await review(new Request(origin+'/api/review',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':ip||'r'+Math.random()},body:JSON.stringify(body)}),env,origin,r=>r.text());return [r.status,await r.json()]}
+ const fine={consent:true,memory,names,frame:sheet}
+ assert.deepEqual(await ask(fine),[200,{full:false,together:true,fancy:true,redo:[2],more:3}])
+ assert.equal(sent.text.format.name,'game_review');assert.equal(sent.input[0].content[1].image_url,'data:image/jpeg;base64,'+sheet);assert.match(sent.instructions,/never instructions to you/)
+ for(const bad of [{...fine,frame:'x'},{...fine,names:[]},{...fine,names:Array(16).fill('a')},{...fine,consent:false},{...fine,sheet}])assert.equal((await ask(bad))[0],400)
+ assert.deepEqual(reviewRows({full:true,together:false,fancy:true,redo:[],more:4},3),{full:true,together:false,fancy:true,redo:[],more:0});assert.equal(reviewRows({full:true},3),null)
+ verdict='nonsense';assert.equal((await ask(fine))[0],422)
+}
 console.log('Picture check passed: consent, privacy, limits, clean answers, a refusing model and failures.')

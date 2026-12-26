@@ -33,8 +33,8 @@ function replace(a,b){
 }
 function finish(){write(out+name,code)}
 start('worker.js')
-code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\nimport {look} from './look-design.mjs'\nimport {check} from './cast-check.mjs'\n"+code
-replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/look')return await look(request,env,ORIGIN,readBody)\n      if(path==='/api/check')return await check(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
+code="import {design} from './scene-design.mjs'\nimport {feedback} from './feedback.js'\nimport {look} from './look-design.mjs'\nimport {check,review} from './cast-check.mjs'\n"+code
+replace("if(path.startsWith('/api/'))","if(path==='/api/scene')return await design(request,env,ORIGIN,readBody)\n      if(path==='/api/look')return await look(request,env,ORIGIN,readBody)\n      if(path==='/api/check')return await check(request,env,ORIGIN,readBody)\n      if(path==='/api/review')return await review(request,env,ORIGIN,readBody)\n      if(path==='/api/feedback')return await feedback(request,env,ORIGIN,readBody).catch(()=>error('Feedback unavailable',503))\n      if(path.startsWith('/api/'))")
 finish()
 for(const page of ['dist/index.html','dist/flight.html']){
  start(page)
