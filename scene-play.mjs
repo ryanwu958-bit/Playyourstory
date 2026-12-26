@@ -348,6 +348,22 @@ function taleOf(memory,waves=3){
 // ------------------------------------------------------------- shared run
 let playCount=0
 function arcadeRun(api,k,spec,auto=false){
+ // Scoring throws up a handful of the memory's own things, more of them when
+ // the combo grows, so every point looks like this memory and no other.
+ const popPics=[...(k.cast?.props||[]).map(part=>part.draw),k.prop].filter(Boolean),pops=[]
+ function pop(x,y,n){
+  if(instant||!popPics.length)return
+  for(let j=0;j<n&&pops.length<70;j++)pops.push({x,y,vx:(Math.random()-.5)*300,vy:-110-Math.random()*190,t:0,life:.65+Math.random()*.4,pic:popPics[floor(Math.random()*popPics.length)],spin:(Math.random()-.5)*10,size:15+Math.random()*11})
+ }
+ function burst(dt,t){
+  for(let j=pops.length-1;j>=0;j--){
+   const q=pops[j];q.t+=dt||0
+   if(q.t>=q.life){pops.splice(j,1);continue}
+   q.x+=q.vx*(dt||0);q.y+=q.vy*(dt||0);q.vy+=520*(dt||0)
+   const u=q.t/q.life
+   c.save();c.globalAlpha=u>.6?(1-u)/.4:1;q.pic(q.x,q.y,q.size*(u<.15?.5+u/.3:1),q.spin*q.t,t);c.restore()
+  }
+ }
  const {base,milk,sun,ruby,pool,plum}=playInk
  const zh=k.zh,tr=(a,b)=>zh?b:a
  const pace=({relaxed:.92,steady:1,brisk:1.08}[k.p.challenge?.pace]||1)*(instant?.8:1)
@@ -375,11 +391,12 @@ function arcadeRun(api,k,spec,auto=false){
    if(!spec.quiet)float({x,y,t:0,label:(label?label+' ':'')+'+'+got,col:label?sun:milk,big:!!label||s.mult>2})
    buzz(s.mult>was?[9,30,14]:7)
    api.fx(x,y,s.mult>2?'#ff9b6a':sun);api.tone(60+[0,2,4,7,9,12,14,16,19,21,24][min(10,s.combo-1)],.22)
+   pop(x,y,s.mult>was?9:2+min(4,s.mult))
    if(s.mult>was&&!spec.quiet)shout(tr('Combo ×','连击 ×')+s.mult)
    if(!auto)api.say(cue())
    return got
   },
-  bonus(points,x,y,label){if(phase!=='play')return;if(rush())points*=2;s.score+=round(points);s.joy=1;float({x,y,t:0,label:label+' +'+round(points),col:sun,big:true});api.fx(x,y,sun);api.tone(76,.3);api.tone(83,.4,.09)},
+  bonus(points,x,y,label){if(phase!=='play')return;if(rush())points*=2;s.score+=round(points);s.joy=1;float({x,y,t:0,label:label+' +'+round(points),col:sun,big:true});api.fx(x,y,sun);api.tone(76,.3);api.tone(83,.4,.09);pop(x,y,8)},
   slip(x,y,label=''){
    if(phase!=='play')return
    s.misses++;s.joy=0;buzz(34)
@@ -560,6 +577,7 @@ function arcadeRun(api,k,spec,auto=false){
   decor?.back(t)
   world.paint(t,dt,phase==='finale'?clock:phase==='tally'&&world.finale?world.finale:0)
   decor?.front(t)
+  burst(dt,t)
   c.restore()
   header();if(!(instant&&auto))overlay()
  }
