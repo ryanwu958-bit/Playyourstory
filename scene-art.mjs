@@ -1841,7 +1841,7 @@ function castOf(m){
  const cast=m?.cast
  if(!cast||cast.of!==String(m.body??'').trim()||!Array.isArray(cast.parts))return null
  const parts=cast.parts.slice(0,15).map(part=>({role:part?.role,name:String(part?.name??'').slice(0,32),motion:part?.motion,im:castPlate(part?.art)})).filter(part=>part.im)
- return parts.length||cast.air?{parts,air:typeof cast.air==='string'?cast.air:''}:null
+ return parts.length||cast.air?{parts,air:typeof cast.air==='string'?cast.air:'',way:typeof cast.way==='string'?cast.way:''}:null
 }
 function composeScene(g,m){
  const p=m?.plan,i=directScene(p)
@@ -2725,7 +2725,7 @@ function illustratedBeat(t,finish){
  // things shows these before any library picture.
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
  const nuisance=painted?.parts.find(part=>part.role==='bother')
- const cast=painted?{air:painted.air,things:castBits.length,props:castBits.map(bit=>({name:bit.source,draw:bit.draw})),bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
+ const cast=painted?{air:painted.air,way:painted.way,things:castBits.length,props:castBits.map(bit=>({name:bit.source,draw:bit.draw})),bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
  // The game's own furniture, painted for this memory. A game asks for a piece
  // by its place ('basket', 'cart') and draws it into the box it gives.
  const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
