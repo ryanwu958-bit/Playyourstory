@@ -28,7 +28,7 @@ const plans={
  mishap:{id:20,mode:'mishap',mishap:{fate:'spill',beats:['I was nervous','I spilled the tea']},rule:rule({nerves:'shaky'})},
  chase:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:{who:'waiter',look:'waiter',mood:'cross',source:'x'}}},
  walk:{id:8,mode:'journey',item:'tart',journey:{...run,pursuer:null}},
- ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo dash balance dive herd'.split(' ').map(play=>[play,{play}]))
+ ...Object.fromEntries('stack merge slice climb rhythm match fish drive ski beat simmer maze rally glide snap trace dance row sneak pour echo dash balance dive herd tend'.split(' ').map(play=>[play,{play}]))
 }
 let seed=1;const rnd=()=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return (seed>>>8)/16777216}
 function play(name,patch,kind){
