@@ -452,3 +452,20 @@ assert.match(firstPass.body.instructions,/feel quiet/)
 assert.equal((await send({consent:true,memory,mood:'angry'}))[0],400)
 assert.equal((await send({consent:true,memory,mood:'constructor'}))[0],400)
 console.log('Five passes, opt-in writing, privacy, language, validation, retry, daily and visitor limits passed',requests,'mock calls',Math.round(bytes/requests),'bytes per request')
+
+// PYS_MODEL chooses the model that designs a game, and the answer names it.
+{
+ const asked=[],inner=globalThis.fetch
+ globalThis.fetch=async(url,opts)=>{asked.push(JSON.parse(opts.body).model);return inner(url,opts)}
+ const call=async settings=>{
+  asked.length=0
+  const request=new Request(origin+'/api/scene',{method:'POST',headers:{origin,'Content-Type':'application/json','cf-connecting-ip':'model-'+(ip++)},body:JSON.stringify(ask)})
+  return design(request,settings,origin,r=>r.text())
+ }
+ let res=await call({...env,PYS_MODEL:'gpt-6.2-astra'})
+ assert.equal(res.status,200);assert(asked.length&&asked.every(model=>model==='gpt-6.2-astra'),asked.join());assert.equal(res.headers.get('x-scene-model'),'gpt-6.2-astra')
+ res=await call(env)
+ assert.equal(res.status,200);assert(asked.every(model=>model==='gpt-6.2-sol'));assert.equal(res.headers.get('x-scene-model'),'gpt-6.2-sol')
+ globalThis.fetch=inner
+ console.log('The chosen model designs the game and the answer names it.')
+}

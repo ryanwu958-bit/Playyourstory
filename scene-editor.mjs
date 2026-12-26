@@ -34,7 +34,7 @@ export function createDesigner(){
  }
  // Board games keep the middle of the picture open. The others keep the floor.
  const layout=kind=>['rhythm','match','repair','claw','maze','rally','trace'].includes(kind)?'centre':'floor'
- const endpoint='/api/scene'
+ const endpoint='/api/scene',checkpoint='/api/check'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
  function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],fallback=()=>null,mood=null,picture=null,stage=null,cast=null,slot=0,keep=null}){
@@ -262,7 +262,7 @@ export function createDesigner(){
     if(painted.hidden)return
     if(place){const im=add('img',painted,'','scene-painted-place');im.alt='';im.src=place}
     for(const part of things.slice(0,12)){const im=add('img',painted);im.alt=part.name;im.title=part.name;im.src=part.art}
-    add('span',painted,busy?job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
+    add('span',painted,busy?job.checking?'Checking the pictures…':job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
    }
    const goal=add('p',editor,card.goal,'scene-goal')
    const detailsUsed=[plan.journey?.pursuer?.who,plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
@@ -727,7 +727,8 @@ export function createDesigner(){
       }finally{job.done++;tell()}
       return null
      }))
-     const parts=made.filter(Boolean)
+     let parts=made.filter(Boolean)
+     if(parts.length){job.checking=true;tell();parts=await lookedOver(words,parts);job.checking=false}
      if(!parts.length)job.note=sorry(why)
      // A false answer means the words changed meanwhile, which needs no message.
      else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words))event('cast_painted')
@@ -736,6 +737,56 @@ export function createDesigner(){
    })()
    castJobs.set(words,job);tray(words,slot)
    return job
+  }
+  // The pictures side by side on one sheet, each with its number, large enough
+  // to be judged by eye.
+  async function sheetOf(parts){
+   const cols=Math.min(4,parts.length),rows=Math.ceil(parts.length/cols),T=128
+   const page=document.createElement('canvas');page.width=cols*T;page.height=rows*T
+   const ink=page.getContext('2d');ink.fillStyle='#ece6dc';ink.fillRect(0,0,page.width,page.height);ink.imageSmoothingEnabled=false
+   await Promise.all(parts.map(async(part,j)=>{
+    const im=new Image();im.src=part.art
+    try{await im.decode()}catch{return}
+    const x=j%cols*T,y=Math.floor(j/cols)*T,k=96/Math.max(im.naturalWidth,im.naturalHeight)
+    ink.drawImage(im,x+22+(96-im.naturalWidth*k)/2,y+22+(96-im.naturalHeight*k)/2,im.naturalWidth*k,im.naturalHeight*k)
+    ink.fillStyle='#2a1738';ink.fillRect(x+4,y+4,j>8?28:20,20)
+    ink.fillStyle='#fff';ink.font='bold 15px sans-serif';ink.textBaseline='middle';ink.fillText(String(j+1),x+8,y+15)
+   }))
+   ink.strokeStyle='#cfc6b8';ink.lineWidth=1
+   for(let j=1;j<cols;j++){ink.beginPath();ink.moveTo(j*T+.5,0);ink.lineTo(j*T+.5,page.height);ink.stroke()}
+   for(let j=1;j<rows;j++){ink.beginPath();ink.moveTo(0,j*T+.5);ink.lineTo(page.width,j*T+.5);ink.stroke()}
+   for(const q of [.92,.85,.75,.6]){const url=page.toDataURL('image/jpeg',q),at=url.indexOf(',')+1;if(url.startsWith('data:image/jpeg;base64,/9j/')&&url.length-at<=160000)return url.slice(at)}
+   return ''
+  }
+  // Which of these pictures should be painted again. No answer means no
+  // complaint: a check that fails never costs the sender their pictures.
+  async function lookOver(words,parts){
+   const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),24000)
+   try{
+    const sheet=await sheetOf(parts)
+    if(!sheet)return []
+    const response=await fetch(checkpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({consent:true,memory:words,names:parts.map(part=>part.name),sheet})})
+    const redo=response.ok?(await response.json())?.redo:null
+    return Array.isArray(redo)?redo.filter(row=>Number.isInteger(row?.n)&&row.n>=1&&row.n<=parts.length):[]
+   }catch{return []}finally{clearTimeout(deadline)}
+  }
+  // Every picture is looked at once more, all together, before the game gets
+  // them. One that does not pass is painted again and looked at again. If it
+  // still does not pass it is left out, and the library picture stays.
+  async function lookedOver(words,parts){
+   const first=await lookOver(words,parts)
+   try{window.pysCast={...window.pysCast,checked:parts.length,redo:first}}catch{}
+   if(!first.length)return parts
+   event('cast_redo')
+   const again=first.map(row=>parts[row.n-1]),fresh=new Map()
+   // More than half failing says more about the check than about the painters.
+   if(again.length>Math.max(3,parts.length/2))return parts
+   await Promise.all(again.map(async part=>{const made=await paintOne(words,part);if(made.art)fresh.set(part,{...part,art:made.art})}))
+   const redone=again.filter(part=>fresh.has(part)).map(part=>fresh.get(part))
+   const second=redone.length?await lookOver(words,redone):[]
+   const out=new Set(second.map(row=>redone[row.n-1]))
+   try{window.pysCast={...window.pysCast,dropped:again.length-redone.length+out.size}}catch{}
+   return parts.map(part=>!again.includes(part)?part:fresh.has(part)&&!out.has(fresh.get(part))?fresh.get(part):null).filter(Boolean)
   }
   // A painter returns its object alone on one flat colour. Take that colour
   // away from the edges inwards, check that what is left is one object and
@@ -818,7 +869,7 @@ export function createDesigner(){
     if(!busy&&Date.now()-row.at>(stuck?45000:6500)){trayRows.delete(key);if(stuck)designJobs.delete(key);continue}
     const link=add('a',bar,'',busy?'busy':stuck?'ask':'done');link.href='#create/'+(row.slot+1)
     add('b',link,'Memory '+(row.slot+1))
-    add('span',link,busy?[game?.busy?'making the game':'',place?.busy?'painting the place':'',things?.busy?things.total?things.done+' of '+things.total+' things':'choosing what to paint':''].filter(Boolean).join(' · '):stuck?game.note+'. Tap to go back.':'ready')
+    add('span',link,busy?[game?.busy?'making the game':'',place?.busy?'painting the place':'',things?.busy?things.checking?'checking the pictures':things.total?things.done+' of '+things.total+' things':'choosing what to paint':''].filter(Boolean).join(' · '):stuck?game.note+'. Tap to go back.':'ready')
    }
    bar.hidden=!bar.childElementCount
    clearTimeout(trayTimer)
