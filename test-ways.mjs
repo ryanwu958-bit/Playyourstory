@@ -14,7 +14,7 @@ const app=new Function('ctx','document','requestAnimationFrame',src.replace('if(
 const base={id:17,mode:'catch',play:null,count:3,color:'red',actor:'none',scene:'park',title:'That day',place:'Home',name:'Cup',item:'cup',intro:'Remember this?',ending:'We laughed.',illustration:{light:'natural',sky:'fog',details:[],icon:null,pose:'auto'},challenge:{pace:'steady',rounds:3,twist:'drift',setup:'Ready?',payoff:'Done.'}}
 const memory='We got lost hiking in the fog and you sang off-key until we found the trail.'
 const ways=playAs(base)
-assert.equal(ways.length,30);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
+assert.equal(ways.length,31);assert.equal(ways.filter(w=>w[2]).length,1);assert.equal(ways.find(w=>w[2])[0],'catch')
 let made=0
 for(const [from] of ways)for(const [to] of ways){
  const start=playAs(base,from),plan=playAs(start,to)
@@ -27,11 +27,11 @@ for(const [from] of ways)for(const [to] of ways){
  h.tap(300,200);for(let t=0;t<9;t+=1/20){app.frame(t);h.draw(t,1/20);assert.equal(depth,0)}
  made++
 }
-assert(made>=30)
+assert(made>=31)
 // A keepsake drawn for one memory can be the object of every one of them.
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const keepsake={...base,item:'memento',name:'Paper lantern',illustration:{...base.illustration,icon:{source:'the fog',rows}}}
-assert.equal(playAs(keepsake).length,30)
+assert.equal(playAs(keepsake).length,31)
 for(const [to] of ways){
  const plan=playAs(keepsake,to)
  assert(app.validStory(plan,plan.id),'A drawn keepsake can be played as '+to)
@@ -104,6 +104,7 @@ assert.equal(old(199,'gift','Boxes','We carried the boxes up four floors on movi
 assert.equal(old(201,'hat','Caps','We threw our caps in the air at graduation.'),'catch ')
 assert.equal(old(24,'shell','Shells','We went snorkeling and you dived for shells all afternoon.'),'catalog dive')
 assert.equal(old(168,'chicken','Ducklings','The ducklings followed us all the way round the pond.'),'catalog herd')
+assert.equal(old(86,'flower','Flowers','We planted flowers on the balcony and you watered them every morning.'),'catalog tend')
 // The English verb pour is not French, and a friend called Elle is not either. French still is.
 const tea='You made me bubble tea at home for my birthday and poured it so full it ran over the table.'
 const cupOf=(more,m=tea)=>playableDraft({...pot,id:0,play:'pour',item:'boba',name:'Bubble tea',title:'Too full',scene:'kitchen',place:'Home',intro:'Can you pour it to the line?',ending:'It ran over the table',evidence:'bubble tea',...more},m,null)
@@ -115,7 +116,7 @@ assert.equal(old(176,'star','Stars','We lay on the roof counting shooting stars.
 // Lost is a maze. Losing a thing is not.
 assert.equal(routed({...pot,id:26,title:'Lost in Venice',place:'Venice',name:'Map',item:'map',intro:'Remember Venice?',ending:'We found it',evidence:'got lost'},'We got lost in Venice looking for the hotel and found the best gelato instead.'),'catalog maze')
 assert.equal(routed({...pot,id:26,title:'The keys',place:'Home',name:'Key',item:'key',intro:'Remember the keys?',ending:'You found them',evidence:'lost my keys'},'I lost my keys and you found them in the fridge.'),'catalog ')
-console.log('Thirty ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
+console.log('Thirty-one ways to play keep the words, props and drawn objects, and the tale stays in the sender’s own order.')
 
 // A place and things painted for the memory: every way to play draws with
 // them, with every kind of air, moving and still, and never loses its place

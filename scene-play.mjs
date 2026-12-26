@@ -2968,6 +2968,76 @@ arcadeBook.herd=k=>({id:'herd',waves:[20,21,22],goals:[150,300,450],hover:true,
   }
  }})
 
+// ------------------------------------------------------------------- tend
+// Several pots, each drying at its own speed. Too little and it wilts, too
+// much and it drowns: keep them all in the green and they flower.
+arcadeBook.tend=k=>({id:'tend',waves:[20,21,22],goals:[800,2000,3600],
+ names:k.tr(['Three pots','A hot spell','Then it rains'],['三个花盆','天气变热','又下雨了']),
+ tip:k.tr('Tap a pot to water it. Keep every pot in the green: not dry, not drowned.','点花盆给它浇水。让每一盆都保持在绿色范围：不能干，也不能淹。'),
+ goal:k.tr('Tap a pot, or press its number, to water it. Each pot dries at its own speed. While its gauge is in the green band it grows, and every few seconds it flowers and scores: more for each flower it already has. Let it run dry or pour in too much and it loses its flowers and your combo. From the second wave hot spells dry everything faster, and in the third a shower can top every pot up when you least want it.',
+  '点花盆或按它的数字给它浇水。每一盆干得快慢不同。水位在绿色范围内它就会长，每隔几秒开一朵花并得分：已经开的花越多，分越高。干透了或浇太多，花会掉光，并断连击。第二关起天热时都干得更快，第三关的阵雨会在你最不想要的时候给每一盆加水。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),FLOOR=306
+  let pots=[],can={x:300,t:0},hot=0,spell=5,rain=0,shower=7,drops=[]
+  const xs=n=>Array.from({length:n},(_,j)=>300+(j-(n-1)/2)*min(104,420/n))
+  function lay(){const n=3+s.wave,x=xs(n);pots=x.map((px,j)=>pots[j]?{...pots[j],x:px}:{x:px,m:.6,rate:.065+.05*s.rnd(),g:0,n:0,sad:0})}
+  function water(j){
+   const o=pots[j];if(!o)return
+   can={x:o.x,t:.35};o.m+=.34
+   if(o.m>1.02){o.m=.62;o.g=0;o.n=0;o.sad=1;s.slip(o.x,FLOOR-120,s.tr('Too much water!','浇太多了！'))}
+  }
+  lay()
+  return {
+   tap(x){const j=pots.map((o,j)=>[abs(o.x-x),j]).sort((a,b)=>a[0]-b[0])[0];if(j&&j[0]<46)water(j[1])},
+   key(q){if(!/^[1-5]$/.test(q))return false;water(+q-1);return true},
+   wave(){lay();spell=3+s.rnd()*2;shower=4+s.rnd()*3},
+   step(dt){
+    if(!dt)return
+    can.t=max(0,can.t-dt);hot=max(0,hot-dt);rain=max(0,rain-dt)
+    if(s.wave>0&&(spell-=dt)<=0){spell=6+s.rnd()*3;hot=3;s.note(300,96,s.tr('Hot spell!','天热了！'),sun)}
+    if(s.wave>1&&(shower-=dt)<=0){shower=7+s.rnd()*4;rain=1;for(const o of pots)o.m+=.2;s.note(300,120,s.tr('A shower!','下雨了！'),milk);for(const o of pots)if(o.m>1.02){o.m=.62;o.g=0;o.n=0;o.sad=1;s.slip(o.x,FLOOR-120,s.tr('Flooded!','淹了！'))}}
+    for(const o of pots){
+     o.sad=max(0,o.sad-dt)
+     o.m-=o.rate*(1+.1*s.wave)*(hot?1.7:1)*min(1.3,s.speed)*dt
+     if(o.m<=0){o.m=.45;o.g=0;o.n=0;o.sad=1;s.slip(o.x,FLOOR-120,s.tr('It wilted','蔫了'));continue}
+     if(o.m>.35&&o.m<.85&&(o.g+=dt/4.4)>=1){o.g=0;s.add(10+3*o.n,o.x,FLOOR-130-10*o.n,o.n>2?s.tr('In full flower!','开满了！'):'');o.n=min(5,o.n+1)}
+    }
+    if(rain&&!instant&&s.rnd()<dt*40)drops.push({x:s.rnd()*600,y:70,t:0})
+    for(const d of drops){d.t+=dt;d.y+=420*dt}drops=drops.filter(d=>d.y<FLOOR)
+   },
+   bot(){
+    // The thirstiest first, and never into the top of the band.
+    const j=pots.map((o,j)=>[o.m,j]).sort((a,b)=>a[0]-b[0])[0]
+    if(j&&j[0]<(s.wave>1?.38:.44)&&can.t<=0)water(j[1])
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,FLOOR);look.crowd(t,FLOOR-6,s.joy,0,600)
+    if(hot){glow(520,96,60,'#ffd35a');dot(520,96,22,base);dot(520,96,19,sun)}
+    pilot(40,FLOOR+18,1.35,s.joy>.5?'cheer':'idle',1);pilot(560,FLOOR+18,1.35,can.t>0?'heave':'idle',-1,true)
+    rect(28,FLOOR+2,544,10,base,4);rect(31,FLOOR+4,538,5,'#b9744e',2)
+    pots.forEach((o,j)=>{
+     const x=o.x,y=FLOOR+2,h=34+9*o.n,droop=o.sad>0||o.m<.2
+     // stem and flowers
+     line(x,y-30,x+(droop?10:0),y-30-h,'#3aa37a',5)
+     for(let q=0;q<max(1,o.n);q++){const fy=y-34-h+q*14,fx=x+(droop?10:0)+(q%2?11:-11)*(q>0?1:0);if(o.n===0){oval(fx,fy+4,7,4,'#57c08f')}else k.prop(fx,fy,22,0,t)}
+     if(o.g>0&&o.n<5)dot(x+(droop?10:0),y-34-h-8,3+4*o.g,'#ffd6e8')
+     // pot
+     poly(base,x-27,y-34,x+27,y-34,x+20,y+1,x-20,y+1);poly('#d98a5b',x-23,y-31,x+23,y-31,x+17,y-2,x-17,y-2);rect(x-29,y-38,58,9,base,4);rect(x-26,y-36,52,5,'#e7a074',2)
+     // gauge: dry at the bottom, the green band, drowned at the top
+     const gx=x+34,gy=y-78,gh=74
+     rect(gx-6,gy-3,12,gh+6,base,5);rect(gx-3.5,gy,7,gh,'#ffffff33',3)
+     rect(gx+7,gy+gh*.15-1,7,gh*.5+2,base,2);rect(gx+8.5,gy+gh*.15+.5,4,gh*.5-1,'#62c48a',1)
+     const my=gy+gh*(1-cap(o.m,0,1));rect(gx-3.5,my,7,gy+gh-my,o.m<.35?ruby:o.m>.85?plum:pool,3);rect(gx-8,my-1.5,16,3,milk,1)
+     dot(x,y-14,9,base);fitInk(j+1,x,y-13,11,12,milk)
+     if(o.m<.25&&!instant&&sin(t*12)>0)fitInk('!',x,y-60-h,14,18,ruby)
+    })
+    if(can.t>0){const x=can.x-26,y=FLOOR-150;rect(x-16,y-10,30,22,base,5);rect(x-13,y-7,24,16,pool,3);line(x+12,y-2,x+30,y+10,base,6);line(x+12,y-2,x+30,y+10,pool,3);for(let q=0;q<4;q++)dot(x+32+q*2,y+16+q*12+(instant?0:(t*200)%12),2.5,'#9be4f7')}
+    for(const d of drops)line(d.x,d.y,d.x-3,d.y+12,'#bfe3fa',2)
+    look.front(t,true)
+   }
+  }
+ }})
+
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
 arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
