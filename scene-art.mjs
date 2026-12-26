@@ -1825,10 +1825,22 @@ function castProp(im,spare=null){
  }
 }
 // What was painted belongs to the words it was painted for.
+// A painted piece of furniture is drawn into a box: as large as fits, standing
+// on the bottom edge by default. It answers false until its picture is ready,
+// and the game draws its own shape that frame.
+function castBox(im){
+ return function(x,y,w,h,foot=true,flip=false){
+  if(!im.complete||!im.naturalWidth)return false
+  const iw=im.naturalWidth,ih=im.naturalHeight,s=min(w/iw,h/ih),dw=iw*s,dh=ih*s
+  c.save();c.imageSmoothingEnabled=false;c.translate(round(x),round(foot?y+h/2-dh/2:y));if(flip)c.scale(-1,1)
+  c.drawImage(im,-dw/2,-dh/2,dw,dh);c.restore()
+  return true
+ }
+}
 function castOf(m){
  const cast=m?.cast
  if(!cast||cast.of!==String(m.body??'').trim()||!Array.isArray(cast.parts))return null
- const parts=cast.parts.slice(0,14).map(part=>({role:part?.role,name:String(part?.name??'').slice(0,32),motion:part?.motion,im:castPlate(part?.art)})).filter(part=>part.im)
+ const parts=cast.parts.slice(0,15).map(part=>({role:part?.role,name:String(part?.name??'').slice(0,32),motion:part?.motion,im:castPlate(part?.art)})).filter(part=>part.im)
  return parts.length||cast.air?{parts,air:typeof cast.air==='string'?cast.air:''}:null
 }
 function composeScene(g,m){
@@ -2714,7 +2726,10 @@ function illustratedBeat(t,finish){
  const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
  const nuisance=painted?.parts.find(part=>part.role==='bother')
  const cast=painted?{air:painted.air,things:castBits.length,props:castBits.map(bit=>({name:bit.source,draw:bit.draw})),bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
- const kit={stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
+ // The game's own furniture, painted for this memory. A game asks for a piece
+ // by its place ('basket', 'cart') and draws it into the box it gives.
+ const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
+ const kit={part:slot=>furniture.get(slot)||null,stage:staged&&m?.stage&&m.stageOf===String(m.body??'').trim()?stagePlate(m.stage):null,cast,roadFor,g,p,i,prop,name,place,bits:[...castBits,...bits,...drawnBit],arrangement,thief,petTint,petName,animal,fur:furColor}
  const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.

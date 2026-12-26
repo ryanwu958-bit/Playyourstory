@@ -179,7 +179,7 @@ function castDressing(k,seed){
   if(cast.air)airFx(cast.air,t,seed)
   drift.slice(0,2).forEach((d,j)=>{
    const u=instant?170+240*j:(T*(7+3*j)+j*300+seed*31)%760-80,x=j%2?600-u:u
-   d.draw(x,150+40*j+8*sin(T*.8+j*2),38,.08*sin(T*.9+j),t,j%2===1)
+   d.draw(x,150+40*j+8*sin(T*.8+j*2),50,.08*sin(T*.9+j),t,j%2===1)
   })
   if(spots.string&&up.length){
    let px,py
@@ -191,7 +191,8 @@ function castDressing(k,seed){
    }
   }
   up.forEach((d,j)=>{
-   const [x,y,size]=spots.hang[j],swing=.12*sin(T*1.3+j*1.9),top=spots.string?58+15*sin(PI*((x/600*2)%1)):44
+   // The pictures keep enough pixels to be shown larger than the spots were first laid out for.
+   const [x,y,z]=spots.hang[j],size=z*1.3,swing=.12*sin(T*1.3+j*1.9),top=spots.string?58+15*sin(PI*((x/600*2)%1)):44
    line(x,top,x+(y-top-size*.45)*sin(swing),y-size*.45,base,1.8)
    d.draw(x+(y-top)*sin(swing),y,size,swing,t,j%2===1)
   })
@@ -200,7 +201,7 @@ function castDressing(k,seed){
  function front(t){
   const T=now(t)
   low.forEach((d,j)=>{
-   const [x,y,size]=spots.near[j]
+   const [x,y0,z]=spots.near[j],size=z*1.25,y=y0-z*.12
    oval(x,y+size*.48,size*.42,4.5,'#2a17384d')
    d.draw(x,y+1.4*sin(T*1.6+j*2),size,.035*sin(T*1.1+j),t,j%2===1)
   })
@@ -213,7 +214,7 @@ function castDressing(k,seed){
    if(x<from+18||x>to-18)return
    const hop=instant?0:abs(sin(T*5+j*2))*(3+7*joy)
    oval(x,y+2,15*s,3.5,'#2a17384d')
-   d.draw(x,y-17*s-hop,42*s,0,t,dir<0)
+   d.draw(x,y-21*s-hop,54*s,0,t,dir<0)
   })
  }
  return {back,front,crowd}
@@ -644,8 +645,11 @@ arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[2000,3600,5400],hover:t
     // The cart, with everything already banked piled inside.
     const load=min(9,floor(s.score/130))
     for(let j=0;j<load;j++)k.prop(CART-27+(j%4)*18,272-floor(j/4)*14,27)
-    poly(base,CART-48,268,CART+48,268,CART+38,318,CART-38,318);poly('#d9704f',CART-43,273,CART+43,273,CART+35,313,CART-35,313);for(let j=0;j<4;j++)rect(CART-36+j*20,273,4,40,'#a84a44');rect(CART-46,268,92,8,base,3);rect(CART-44,270,88,3,sun)
-    for(const d of [-1,1]){dot(CART+d*24,322,12,base);dot(CART+d*24,322,8,'#ffd99c');dot(CART+d*24,322,3,base)}
+    // The cart and the basket are painted for the memory when they can be.
+    if(!k.part('cart')?.(CART,299,108,74)){
+     poly(base,CART-48,268,CART+48,268,CART+38,318,CART-38,318);poly('#d9704f',CART-43,273,CART+43,273,CART+35,313,CART-35,313);for(let j=0;j<4;j++)rect(CART-36+j*20,273,4,40,'#a84a44');rect(CART-46,268,92,8,base,3);rect(CART-44,270,88,3,sun)
+     for(const d of [-1,1]){dot(CART+d*24,322,12,base);dot(CART+d*24,322,8,'#ffd99c');dot(CART+d*24,322,3,base)}
+    }
     if(stack.length>2){const b=instant?0:4*sin(t*7);poly(base,CART-16,226+b,CART+16,226+b,CART,250+b);poly(sun,CART-10,230+b,CART+10,230+b,CART,245+b)}
     if(bird){const f=instant?0:sin(t*14)*9;for(const d of [-1,1]){line(bird.x,96,bird.x+d*19,88-f,base,8);line(bird.x,96,bird.x+d*19,88-f,milk,4)}oval(bird.x,97,14,9,base);oval(bird.x,97,11.5,6.6,'#7fc4e8');poly('#ffb340',bird.x+bird.dir*11,94,bird.x+bird.dir*20,97,bird.x+bird.dir*11,100);if(!bird.done){glow(bird.x,120,26,sun);k.prop(bird.x,118,30)}}
     for(const f of falling){
@@ -660,9 +664,12 @@ arcadeBook.catch=k=>({id:'catch',waves:[17,19,21],goals:[2000,3600,5400],hover:t
     // Two of you, one basket, and a stack that leans when you hurry.
     for(const d of [-1,1])pilot(x+d*64,332,1.18,s.joy>.75?'cheer':abs(lean)>.12?'run':'idle',lean<-.05?-1:1,d>0)
     const shown=stack.slice(-14);shown.forEach((v,j)=>{const w=lean*-1*(j*j)*.55+(instant?0:sin(t*5+j*.5)*j*.12);(typeof v==='number'?treats[v]?.draw||k.prop:k.prop)(x+w+(j%2?6:-6),rim()-4-j*12.5,29,w*.01);if(v==='gold')star(x+w+14,rim()-10-j*12.5,5,sun)})
-    poly(base,x-52,rim(),x+52,rim(),x+39,rim()+42,x-39,rim()+42);poly('#b4543c',x-47,rim()+4,x+47,rim()+4,x+36,rim()+38,x-36,rim()+38)
-    for(let j=0;j<3;j++)for(let q=-3;q<4;q++)rect(x+q*11-5+(j%2)*3,rim()+11+j*9,9,6,(q+j)%2?'#ffc989':'#ec9e5a',2)
-    rect(x-53,rim()-4,106,11,base,5);rect(x-50,rim()-2,100,6,hurt?ruby:stack.length>=14?pool:sun,3)
+    if(k.part('basket')?.(x,rim()+19,116,54)){if(hurt||stack.length>=14)rect(x-50,rim()-3,100,5,hurt?ruby:pool,3)}
+    else{
+     poly(base,x-52,rim(),x+52,rim(),x+39,rim()+42,x-39,rim()+42);poly('#b4543c',x-47,rim()+4,x+47,rim()+4,x+36,rim()+38,x-36,rim()+38)
+     for(let j=0;j<3;j++)for(let q=-3;q<4;q++)rect(x+q*11-5+(j%2)*3,rim()+11+j*9,9,6,(q+j)%2?'#ffc989':'#ec9e5a',2)
+     rect(x-53,rim()-4,106,11,base,5);rect(x-50,rim()-2,100,6,hurt?ruby:stack.length>=14?pool:sun,3)
+    }
     if(stack.length>2){dot(x,rim()+25,12,base);fitInk(stack.length,x,rim()+26,20,16,milk)}
     for(const f of sent)if(f.t>0){const u=f.t/.5;k.prop(mix(f.x,CART,u),mix(f.y,280,u)-60*sin(PI*u),26)}
     look.front(t)
@@ -754,9 +761,11 @@ arcadeBook.aim=k=>({id:'aim',soft:true,waves:[17,19,20],goals:[250,550,950],
      if(b.slot===0||b.slot===2){rect(x-3,y+24,6,30,base)}else{line(x,y+20,x,y+34,base,4);setPieces.shelf(x-r-8,y+33,r*2+16)}
      c.save();c.translate(x,y);c.scale(u,u)
      if(b.v>=25)glow(0,4,r+26,b.treat?'#7fe9da':'#ffbe55')
-     oval(0,0,r+4,9,base);oval(0,0,r+1,6.5,'#4d2241')
-     poly(base,-r-3,1,r+3,1,r*.7+3,36,-r*.7-3,36);poly(b.treat?'#2f9d93':b.v>=25?'#d95a4a':'#c77e4f',-r,4,r,4,r*.7,32,-r*.7,32)
-     for(let j=-2;j<=2;j++)rect(j*r*.34-1.5,6,3,26,'#ffffff3a');rect(-r-4,-3,r*2+8,7,base,3);rect(-r-2,-1.4,r*2+4,3.4,sun,2)
+     if(!k.part('basket')?.(0,16,r*2+12,44)){
+      oval(0,0,r+4,9,base);oval(0,0,r+1,6.5,'#4d2241')
+      poly(base,-r-3,1,r+3,1,r*.7+3,36,-r*.7-3,36);poly(b.treat?'#2f9d93':b.v>=25?'#d95a4a':'#c77e4f',-r,4,r,4,r*.7,32,-r*.7,32)
+      for(let j=-2;j<=2;j++)rect(j*r*.34-1.5,6,3,26,'#ffffff3a');rect(-r-4,-3,r*2+8,7,base,3);rect(-r-2,-1.4,r*2+4,3.4,sun,2)
+     }
      if(b.treat&&treat)treat.draw(0,19,25);else{dot(0,19,12,base);fitInk(b.v,0,20,21,15,milk)}
      c.restore()
     }
@@ -856,7 +865,7 @@ arcadeBook.guard=k=>({id:'guard',waves:[17,19,21],goals:[900,2200,4000],
     for(let j=0;j<20;j++){dot(15+j*30,205,8,base);dot(15+j*30,205,5.6,milk)}
     const extra=k.bits.filter(b=>b.draw&&b.item!==k.item);const spot=[[118,262],[482,262],[196,300],[404,300]]
     spot.forEach(([x,y],j)=>{oval(x,y+15,34,12,'#6c1e4044');oval(x,y+12,32,11,base);oval(x,y+11,29.6,9,milk);const e=extra[j%max(1,extra.length)];(extra.length&&j<extra.length*2?e.draw:charmProp(['strawberry','cup','flower','bread'][j],['red','blue','pink','brown'][j]))(x,y-2,36)})
-    oval(300,276,98,33,'#6c1e4055');oval(300,268,96,33,base);oval(300,266,92,30,milk);oval(300,265,78,24,'#8ed9d2');oval(300,264,73,21.5,milk)
+    oval(300,276,98,33,'#6c1e4055');if(!k.part('plate')?.(300,267,198,70,false)){oval(300,268,96,33,base);oval(300,266,92,30,milk);oval(300,265,78,24,'#8ed9d2');oval(300,264,73,21.5,milk)}
     for(let j=0;j<food;j++){const row=j<4?0:j<7?1:2,n=[4,3,2][row],q=j-[0,4,7][row];k.prop(300+(q-(n-1)/2)*33,258-row*21,37)}
     if(run&&run.y>=250)runner(t)
     for(const p of pops)if(p.hole>3)draw(p)
@@ -1180,7 +1189,7 @@ arcadeBook.share=k=>({id:'share',waves:[18,20,20],goals:[600,1500,3000],
     for(const d of [-1,1]){
      const x=300+d*208,active=(d>0?1:0)===who
      pilot(x,206,1.62,cut&&cut.err<6?'cheer':'idle',-d,d>0)
-     oval(x,270,84,30,'#6c1e4044');oval(x,262,82,30,base);oval(x,260,78,27,milk);oval(x,259,66,21,active?'#8ee6d8':'#ffc3c0');oval(x,258,61,18.5,milk)
+     oval(x,270,84,30,'#6c1e4044');if(k.part('plate')?.(x,261,170,62,false)){if(active)oval(x,259,70,22,'#8ee6d84d')}else{oval(x,262,82,30,base);oval(x,260,78,27,milk);oval(x,259,66,21,active?'#8ee6d8':'#ffc3c0');oval(x,258,61,18.5,milk)}
      rect(x-56,300,112,34,base,11);rect(x-52,304,104,26,active?pool:'#f0a89c',8);fitInk((d<0?k.friendOf[0]:k.friendOf[1])+' '+((d>0?1:0)===who?want:100-want)+'%',x,318,98,18,base)
     }
     const extra=k.bits.filter(b=>b.draw&&b.item!==k.item);[[128,342],[472,342],[222,344],[378,344]].forEach(([x,y],j)=>(extra.length&&j<2?extra[j%extra.length].draw:charmProp(['cup','strawberry','flower','candle'][j],['blue','red','pink','orange'][j]))(x,y-8,30))
@@ -1819,7 +1828,7 @@ arcadeBook.match=k=>({id:'match',waves:[22,30,34],goals:[200,450,750],
      const w=CW()-12,h=CH()-10,f=abs(q.up*2-1),face=q.up>.5,lift=q.home&&!instant?2*sin(t*3+q.slot):0;c.save();c.translate(q.x,q.y+lift);c.scale(max(.05,f),1)
      rect(-w/2-3,-h/2+2,w+6,h+6,'#1b0d2455',12);rect(-w/2-2,-h/2-2,w+4,h+4,q.home?sun:s.pointer&&q.slot===focus?pool:base,12)
      if(face){rect(-w/2+2,-h/2+2,w-4,h-4,q.home?'#fff3c9':milk,9);q.f.d(0,q.f.n&&!s.wave?-8:0,min(w,h)*.66);if(q.f.n&&!s.wave)fitInk(q.f.n,0,h/2-13,w-12,14,base)}
-     else{rect(-w/2+2,-h/2+2,w-4,h-4,'#a5405f',9);rect(-w/2+7,-h/2+7,w-14,h-14,'#c9556f',7);for(let a=0;a<3;a++)for(let b=0;b<3;b++)star((a-1)*w*.27,(b-1)*h*.27,4,'#ffd9a266');heart(0,1,9,milk)}
+     else if(!k.part('card')?.(0,0,w-4,h-4,false)){rect(-w/2+2,-h/2+2,w-4,h-4,'#a5405f',9);rect(-w/2+7,-h/2+7,w-14,h-14,'#c9556f',7);for(let a=0;a<3;a++)for(let b=0;b<3;b++)star((a-1)*w*.27,(b-1)*h*.27,4,'#ffd9a266');heart(0,1,9,milk)}
      c.restore()
     }
    }}
@@ -1968,7 +1977,7 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     // The table, two people, and a bowl each.
     rect(0,228,600,132,base);rect(0,232,600,128,'#ffe7c4');for(let j=0;j<15;j++)rect(j*40,232,20,128,'#cf505544');for(let j=0;j<4;j++)rect(0,240+j*34,600,17,'#cf505538');rect(0,232,600,4,'#ffffffaa')
     pilot(58,238,1.7,s.joy>.5?'cheer':'idle',1);pilot(542,238,1.7,s.joy>.3?'cheer':'idle',-1,true)
-    for(const d of [-1,1]){const x=300+d*212;oval(x,277,34,9,'#6c1e4044');poly(base,x-31,256,x+31,256,x+21,280,x-21,280);poly(d<0?'#8ee6d8':'#ffc3c0',x-27,259,x+27,259,x+19,277,x-19,277);oval(x,257,31,7,base);oval(x,256.5,27,5,milk)}
+    for(const d of [-1,1]){const x=300+d*212;oval(x,277,34,9,'#6c1e4044');if(k.part('bowl')?.(x,266,72,36,false))continue;poly(base,x-31,256,x+31,256,x+21,280,x-21,280);poly(d<0?'#8ee6d8':'#ffc3c0',x-27,259,x+27,259,x+19,277,x-19,277);oval(x,257,31,7,base);oval(x,256.5,27,5,milk)}
     // The burner. Its flame says what is coming.
     rect(226,268,148,16,base,6);rect(230,271,140,10,'#5a4263',4)
     for(let j=0;j<8;j++){const x=244+j*16,h=(hot?25:warn?(instant||sin(t*30)>0?19:9):8)+(instant?0:3*sin(t*11+j*1.9));poly(hot||warn?'#ff6a3c':'#ff9a4c',x-7,272,x+7,272,x,272-h);poly('#ffe08a',x-3.4,272,x+3.4,272,x,272-h*.55)}
@@ -2004,7 +2013,7 @@ arcadeBook.simmer=k=>({id:'simmer',waves:[20,21,22],goals:[900,2400,4800],
     PX.forEach((X,j)=>{
      if(goldPile===j){glow(X,PY-4,58,'#ffd23f');star(X-30,PY-22,7,sun)}
      else if(!j&&!served&&!n&&s.live&&(instant||sin(t*7)>-.2))glow(X,PY-2,54,'#fff3b0')
-     oval(X,PY+15,45,11,'#6c1e4044');oval(X,PY+10,43,13,base);oval(X,PY+9,39,10.5,milk);oval(X,PY+8,30,7,'#f1dfc6')
+     oval(X,PY+15,45,11,'#6c1e4044');if(!k.part('plate')?.(X,PY+9,96,34,false)){oval(X,PY+10,43,13,base);oval(X,PY+9,39,10.5,milk);oval(X,PY+8,30,7,'#f1dfc6')}
      const d=kinds[j].draw;d(X-11,PY-1,27);d(X+11,PY,27);d(X,PY-9,33,0,t)
      dot(X+34,PY-18,9.5,base);fitInk(j+1,X+34,PY-17,12,13,milk)
      for(let q=0;q<=j;q++){const x=X+(q-j/2)*14;dot(x,PY+31,4.6,base);dot(x,PY+31,3.1,sun)}
@@ -3027,7 +3036,7 @@ arcadeBook.tend=k=>({id:'tend',waves:[20,21,22],goals:[800,2000,3600],
      for(let q=0;q<max(1,o.n);q++){const fy=y-34-h+q*14,fx=x+(droop?10:0)+(q%2?11:-11)*(q>0?1:0);if(o.n===0){oval(fx,fy+4,7,4,'#57c08f')}else k.prop(fx,fy,22,0,t)}
      if(o.g>0&&o.n<5)dot(x+(droop?10:0),y-34-h-8,3+4*o.g,'#ffd6e8')
      // pot
-     poly(base,x-27,y-34,x+27,y-34,x+20,y+1,x-20,y+1);poly('#d98a5b',x-23,y-31,x+23,y-31,x+17,y-2,x-17,y-2);rect(x-29,y-38,58,9,base,4);rect(x-26,y-36,52,5,'#e7a074',2)
+     if(!k.part('flowerpot')?.(x,y-18,62,44)){poly(base,x-27,y-34,x+27,y-34,x+20,y+1,x-20,y+1);poly('#d98a5b',x-23,y-31,x+23,y-31,x+17,y-2,x-17,y-2);rect(x-29,y-38,58,9,base,4);rect(x-26,y-36,52,5,'#e7a074',2)}
      // gauge: dry at the bottom, the green band, drowned at the top
      const gx=x+34,gy=y-78,gh=74
      rect(gx-6,gy-3,12,gh+6,base,5);rect(gx-3.5,gy,7,gh,'#ffffff33',3)

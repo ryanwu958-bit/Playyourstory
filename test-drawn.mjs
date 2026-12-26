@@ -126,7 +126,7 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
 // The director casts one game from the memory, and each line of the cast
 // goes to one painter. Nothing but short, clean lines leaves the server.
 {
- const {castResult,spritePrompt,airs}=await import('./scene-design.mjs')
+ const {castResult,spritePrompt,airs,castParts,partShapes}=await import('./scene-design.mjs')
  const hotpot='We ate hotpot in your tiny dorm room and the pot boiled over onto your textbooks.'
  const reply={main:{name:'hot pot',look:'small red enamel pot with two handles, steaming'},
   things:[{name:'textbooks',look:'stack of three thick books, blue and tan'},{name:'chopsticks',look:'pair of wooden chopsticks'},{name:'Hot Pot',look:'the same pot again'},{name:'  ',look:'nameless'},{name:'bowl<script>',look:'white bowl'}],
@@ -156,6 +156,14 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
  for(const bad of [{...want,play:'chess'},{...want,play:undefined},{...want,object:''},{...want,object:'x'.repeat(33)},{...want,object:'<b>'},{...want,focus:'hotpot'},{...want,look:'red'},{...want,consent:false}]){
   ;[status]=await send(bad);assert.equal(status,400,JSON.stringify(bad).slice(0,90))
  }
+ // The game's own furniture is cast too: only the slots that game has, each once.
+ reply.parts=[{slot:'cart',name:'desk drawer',look:'open wooden drawer'},{slot:'basket',name:'laundry basket',look:'woven laundry basket'},{slot:'basket',name:'second',look:'x'},{slot:'throne',name:'chair',look:'gold chair'},{slot:'cart',name:'<b>',look:'x'}]
+ ;[status,body]=await send(want);assert.equal(status,200)
+ assert.deepEqual(body.cast.parts,[{slot:'basket',name:'laundry basket',look:'woven laundry basket'},{slot:'cart',name:'desk drawer',look:'open wooden drawer'}])
+ assert.deepEqual(Object.keys(JSON.parse(asked.input).parts),['basket','cart']);assert.match(asked.instructions,/the game's own furniture/)
+ ;[status,body]=await send({...want,play:'slice'});assert.equal(status,200);assert.equal(body.cast.parts,undefined,'A game with no furniture of its own gets none');assert.equal(JSON.parse(asked.input).parts,undefined)
+ delete reply.parts
+ for(const game of Object.keys(castParts))for(const slot of Object.keys(castParts[game]))assert(Object.hasOwn(partShapes,slot),game+' '+slot)
  // One painter, one object: a square PNG on a flat colour, counted with the pictures.
  const one={consent:true,action:'sprite',memory:hotpot,name:'cat',look:'orange cat walking',motion:'cross'}
  db.exec("DELETE FROM gift_rate WHERE bucket LIKE 'scene:paint:%'")
@@ -166,6 +174,8 @@ console.log('A redraw names the sender’s own words, returns only a grid, and n
  assert.match(sprite.prompt,/"cat"/);assert.match(sprite.prompt,/facing right/);assert.match(sprite.prompt,/#FF00FF/);assert.match(sprite.prompt,/Never draw people/)
  assert(!sprite.prompt.includes('dorm'),'A painter sees one object, never the memory')
  ;[status]=await send({...one,motion:undefined});assert.equal(status,200);assert.match(sprite.prompt,/three-quarter view/)
+ ;[status]=await send({...one,motion:undefined,slot:'basket'});assert.equal(status,200);assert.match(sprite.prompt,/twice as wide as it is tall/);assert(!sprite.prompt.includes('three-quarter'));assert.match(sprite.prompt,/high-quality pixel art/)
+ for(const bad of [{...one,slot:'basket'},{...one,motion:undefined,slot:'throne'},{...one,motion:undefined,slot:7}]){;[status]=await send(bad);assert.equal(status,400)}
  for(const bad of [{...one,name:''},{...one,look:'x'.repeat(121)},{...one,name:'a\u0007b'},{...one,motion:'spin'},{...one,play:'catch'},{...one,looks:'red'}]){
   ;[status]=await send(bad);assert.equal(status,400,JSON.stringify(bad).slice(0,90))
  }
