@@ -2688,6 +2688,149 @@ arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
   }
  }})
 
+// ------------------------------------------------------------------- dash
+// A run with things in the way: hop the hurdles, take two jumps over the
+// water, and keep your feet on the ground under the low signs.
+arcadeBook.dash=k=>({id:'dash',waves:[20,21,22],goals:[500,1300,2600],
+ names:k.tr(['Find your stride','Mind your head','Two at a time'],['找到节奏','小心碰头','一次两个']),
+ tip:k.tr('Tap to jump. Tap again in the air to go further. Stay down under the low signs.','点一下跳。在空中再点一下跳得更远。遇到低牌子别跳。'),
+ goal:k.tr('You run by yourselves. Tap, or press Space, to jump a hurdle. Tap again in the air for a second jump: water and two hurdles in a row need it. From the second wave low signs hang over the path: do not jump under them. Everything you clear scores, '+k.name+' scores more, and tripping costs your combo.',
+  '你们会自己往前跑。点一下或按空格跳过栏架。在空中再点一下可以二段跳：水坑和连着的两个栏架都需要。第二关起路上挂着低牌子，从下面过的时候不要跳。每过一个障碍得分，拿到'+k.name+'分更高，绊倒会断连击。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),PX=150,FLOOR=304
+  let h=0,vy=0,jumps=0,things=[],items=[],next=260,hurt=0,trail=[],dust=[]
+  const speed=()=>(205+24*s.wave)*min(1.3,s.speed)
+  function jump(){
+   if(jumps>1)return
+   vy=jumps?330:430;jumps++;dust.push({x:PX-8,y:FLOOR-h,t:0})
+  }
+  function trip(o,label){o.done=true;if(hurt>0)return;hurt=.8;s.slip(PX,FLOOR-h-62,label)}
+  return {
+   tap(){jump()},key(q){if(q===' '||q==='ArrowUp'||q==='Enter'){jump();return true}return false},
+   wave(){},
+   step(dt){
+    if(!dt)return
+    const v=speed()
+    hurt=max(0,hurt-dt)
+    if(h>0||vy>0){vy-=1500*dt;h+=vy*dt;if(h<=0){h=0;vy=0;jumps=0}}
+    trail.push(h);if(trail.length>9)trail.shift()
+    if((next-=v*dt)<=0){
+     const r=s.rnd(),kind=s.wave>0&&r<.24?'sign':s.wave>1&&r<.5?'pair':r<.7?'hurdle':'water'
+     const w={hurdle:16,water:104,sign:24,pair:86}[kind]
+     things.push({kind,x:660+w/2,w,done:false})
+     next=w+215-12*s.wave+s.rnd()*110
+     if(s.rnd()<.7)items.push({x:660+w+next*.5,up:s.rnd()<.5?58:6,got:false})
+    }
+    for(const o of things){
+     o.x-=v*dt
+     const d=o.x-PX
+     if(!o.done){
+      if(o.kind==='hurdle'&&abs(d)<o.w/2+9&&h<26)trip(o,s.tr('Tripped!','绊倒了！'))
+      else if(o.kind==='pair'&&(abs(d-35)<17||abs(d+35)<17)&&h<26)trip(o,s.tr('Tripped!','绊倒了！'))
+      else if(o.kind==='water'&&abs(d)<o.w/2-10&&h<=0)trip(o,s.tr('Splash!','踩水了！'))
+      else if(o.kind==='sign'&&abs(d)<o.w/2+9&&h>12)trip(o,s.tr('Mind your head!','小心头！'))
+      else if(d<-o.w/2-14){o.done=true;s.add(o.kind==='hurdle'?10:14,PX+30,FLOOR-h-62,o.kind==='sign'?s.tr('Under!','钻过去！'):'')}
+     }
+    }
+    for(const o of items){o.x-=v*dt;if(!o.got&&abs(o.x-PX)<24&&abs(o.up-h)<34){o.got=true;s.add(12,o.x,FLOOR-o.up-40,'')}}
+    things=things.filter(o=>o.x>-80);items=items.filter(o=>!o.got&&o.x>-30)
+    for(const q of dust){q.t+=dt;q.x-=v*dt}dust=dust.filter(q=>q.t<.35)
+   },
+   bot(){
+    const v=speed(),o=things.filter(o=>!o.done&&o.x+o.w/2>PX-12).sort((a,b)=>a.x-b.x)[0]
+    if(!o)return
+    const near=o.x-o.w/2-PX
+    if(o.kind==='sign')return
+    if(o.kind==='hurdle'){if(!jumps&&near<v*.2&&near>-4)jump()}
+    else{if(!jumps&&near<v*.1+12&&near>-8)jump();else if(jumps===1&&vy<40)jump()}
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.crowd(t,FLOOR-8,s.joy,0,600)
+    rect(0,FLOOR,600,56,base);rect(0,FLOOR+4,600,52,'#d8a26f');rect(0,FLOOR+4,600,5,'#eec394')
+    for(let j=0;j<10;j++){const x=((j*70-s.age*speed())%700+700)%700-50;rect(x,FLOOR+26,34,5,'#c48e5c',2)}
+    for(const o of things){
+     const x=o.x
+     if(o.kind==='water'){oval(x,FLOOR+9,o.w/2,8,base);oval(x,FLOOR+9,o.w/2-3,5.5,pool);oval(x-o.w*.18,FLOOR+7,o.w*.14,1.8,'#ffffff88')}
+     else if(o.kind==='sign'){
+      rect(x-5,56,10,FLOOR-56-58,base,3);rect(x-2.5,56,5,FLOOR-56-60,'#c9ccd8',2)
+      rect(x-34,FLOOR-98,68,44,base,8);rect(x-30,FLOOR-94,60,36,sun,6);poly(base,x-12,FLOOR-84,x+12,FLOOR-84,x,FLOOR-66)
+     }else for(const dx of o.kind==='pair'?[-35,35]:[0]){
+      rect(x+dx-9,FLOOR-34,4,36,base,1);rect(x+dx+5,FLOOR-34,4,36,base,1);rect(x+dx-12,FLOOR-38,24,12,base,3);rect(x+dx-9,FLOOR-35,18,6,milk,2);rect(x+dx-9,FLOOR-35,6,6,ruby,0);rect(x+dx+3,FLOOR-35,6,6,ruby,0)
+     }
+    }
+    for(const o of items){glow(o.x,FLOOR-o.up-22,24,'#ffe07a');k.prop(o.x,FLOOR-o.up-22+(instant?0:2*sin(t*4+o.x*.05)),30,0,t)}
+    for(const q of dust)dot(q.x,q.y-2,5*(1-q.t*2.4)+1,'#ffffffaa')
+    const blink=hurt&&!instant&&sin(t*40)>0
+    oval(PX-50,FLOOR+6,16,4,'#00000022');oval(PX,FLOOR+6,18,4.5,'#00000022')
+    if(!blink){pilot(PX-50,FLOOR+2-(trail[0]||0),1.25,(trail[0]||0)>2?'jump':'run',1,true);pilot(PX,FLOOR+2-h,1.4,h>2?'jump':'run',1)}
+    look.front(t,true)
+   }
+  }
+ }})
+
+// ---------------------------------------------------------------- balance
+// A pile carried on a tray. It stands by itself and sways when the tray
+// moves: the taller it is, the less of a jerk it forgives. Each piece is
+// tossed to a marked spot, and the pile has to be under it in time.
+arcadeBook.balance=k=>({id:'balance',waves:[20,21,22],goals:[250,600,1000],hover:true,
+ names:k.tr(['Keep it up','A bit of wind','Higher and higher'],['别让它倒','起风了','越叠越高']),
+ tip:k.tr('Slide the tray under the marked spot before '+k.name+' lands. Move smoothly: a jerk tips the pile.','在'+k.name+'落下之前，把托盘移到标记的位置下面。动作要稳：猛一下就会倒。'),
+ goal:k.tr('Move the pointer or drag, or use the arrow keys, to slide the tray. Each '+k.name+' is tossed to the ringed spot: have the top of the pile there when it lands. The pile sways when you move, and a taller pile sways more, so glide rather than jerk. Every catch makes the pile taller and worth more. If it topples you lose half of it and your combo. From the second wave the wind pushes it.',
+  '移动鼠标、拖动，或用方向键来移动托盘。每个'+k.name+'都会被抛向有圆圈的位置：落下时让这一摞的顶端在那里。你一动它就会晃，越高晃得越厉害，所以要滑过去，不要猛拉。每接住一个，这一摞就更高、分更多。倒了会丢掉一半，并断连击。第二关起有风吹它。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),FLOOR=304,HY=FLOOR-78,K1=30,K2=11
+  let hx=300,vx=0,tx=300,a=0,w=0,n=3,item=null,wait=1.2,safe=0,gust=4,blow=0,fallen=[],glide=300
+  const L=()=>18+15*n,stiff=()=>40/(1+.25*n),pull=()=>.0133+(n-3)*.003,top=()=>[hx+L()*sin(a),HY-L()*cos(a)],LO=60,HI=520,FROM=[566,FLOOR-52]
+  // The other one tosses the next piece to a marked spot. Be under it when it lands.
+  function drop(){const [x]=top(),T=(2.1-.15*s.wave)/min(1.15,s.speed);let to=x+(s.rnd()<.5?-1:1)*(45+s.rnd()*(70+15*s.wave))/(1+.12*(n-3));if(to<130||to>450)to=2*x-to;item={x:cap(to,130,450),t:T,T,y:HY-L()-4}}
+  const flight=()=>{const q=1-item.t/item.T;return [FROM[0]+(item.x-FROM[0])*q,FROM[1]+(item.y-FROM[1])*q-110*4*q*(1-q)]}
+  return {
+   tap(x){tx=cap(x,LO,HI)},move(x){tx=cap(x,LO,HI)},
+   key(q){if(q==='ArrowLeft'||q==='a'){tx=cap(hx-52,LO,HI);return true}if(q==='ArrowRight'||q==='d'){tx=cap(hx+52,LO,HI);return true}return false},
+   wave(){gust=3+s.rnd()*2;wait=min(wait,.6)},
+   step(dt){
+    if(!dt)return
+    for(const f of fallen){f.t+=dt;f.x+=f.vx*dt;f.vy+=900*dt;f.y+=f.vy*dt}fallen=fallen.filter(f=>f.t<.9)
+    const ax=(tx-hx)*K1-vx*K2
+    vx+=ax*dt;hx+=vx*dt;if(hx<LO||hx>HI){hx=cap(hx,LO,HI);vx=0}
+    safe=max(0,safe-dt);blow*=1-min(1,dt*3)
+    if(s.wave>0&&(gust-=dt)<=0){gust=3.4+s.rnd()*2.6-.5*s.wave;blow=(s.rnd()<.5?-1:1)*(2.2+.6*s.wave);s.note(300,96,s.tr('Wind!','起风了！'),milk)}
+    w+=(-stiff()*a-2.2*w-ax*pull()+blow)*dt;a+=w*dt
+    if(abs(a)>.6){
+     const lost=n-max(2,Math.ceil(n/2));for(let j=0;j<lost;j++)fallen.push({x:hx+L()*sin(a)*(1-j/n),y:HY-L()*cos(a)*(1-j/n),vx:(a>0?1:-1)*(90+40*j),vy:-60,t:0})
+     n-=lost;if(!safe)s.slip(hx,HY-L()-20,s.tr('It toppled!','倒了！'));a=0;w=0;safe=1
+    }
+    if(item){
+     if((item.t-=dt)<=0){
+      const [x,y]=top()
+      if(abs(item.x-x)<30){const dead=abs(item.x-x)<9;n=min(6+s.wave,n+1);s.add(8+3*n+(dead?6:0),x,y-30,dead?s.tr('Dead centre!','正中间！'):n>5?s.tr('So tall!','好高！'):'')}
+      else{s.note(item.x,item.y-24,s.tr('Missed','没接到'));fallen.push({x:item.x,y:item.y,vx:0,vy:40,t:0})}
+      item=null;wait=.5
+     }
+    }else if((wait-=dt)<=0)drop()
+   },
+   bot(dt){
+    // Glide, never jump: slower the taller the pile.
+    const to=item?item.x-L()*sin(a)*.6:hx,far=max(60,215-18*n)*(abs(a)>.2?.25:1)*(dt||1/30)
+    glide=cap(glide+cap(to-glide,-far,far),LO,HI);tx=glide
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,FLOOR);look.crowd(t,FLOOR-6,s.joy,0,600)
+    if(abs(blow)>.2&&!instant)for(let j=0;j<7;j++){const y=90+(j*37)%170,x=(j*83+t*260*(blow>0?1:-1)+6000)%600;line(x,y,x+(blow>0?26:-26),y,'#ffffff77',2.5)}
+    pilot(FROM[0],FLOOR+18,1.4,item&&item.t>item.T-.3?'heave':item?'idle':'cheer',-1,true)
+    if(item){const [ix,iy]=flight(),q=item.t/item.T;for(let j=0;j<10;j++){const an=j/10*PI*2;dot(item.x+(13+16*q)*cos(an),item.y+(5+6*q)*sin(an),2.2,j%2?milk:sun)}line(item.x,item.y+8,item.x,FLOOR+12,'#ffffff33',2);glow(ix,iy,22,'#ffe07a');k.prop(ix,iy,28,0,t)}
+    oval(hx,FLOOR+20,20,5,'#00000022');pilot(hx,FLOOR+18,1.45,'heave',vx<0?-1:1)
+    rect(hx-34,HY-2,68,9,base,4);rect(hx-31,HY,62,5,'#e1e4ee',2)
+    c.save();c.translate(hx,HY);c.rotate(a)
+    for(let j=0;j<n;j++){const y=-12-15*j,dx=(j%2?3:-3);k.prop(dx,y,26,0,0)}
+    c.restore()
+    for(const f of fallen)k.prop(f.x,f.y,24,f.t*6,0)
+    const [x,y]=top();if(abs(a)>.36&&!instant&&sin(t*24)>0){dot(x,y-16,5,ruby)}
+    look.front(t,true)
+   }
+  }
+ }})
+
 // ------------------------------------------------------------------ drive
 // Hills, a wobbly load on the roof, and one pedal.
 arcadeBook.drive=k=>({id:'drive',waves:[19,20,21],goals:[1200,2800,4800],
