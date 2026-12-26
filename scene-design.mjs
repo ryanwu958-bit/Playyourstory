@@ -1242,7 +1242,9 @@ export const partShapes={
  plate:'One empty plate, tray, board or mat seen from above at a low angle, so it looks about three times as wide as it is tall. Nothing on it.',
  bowl:'One empty bowl, cup or small dish seen from the front and slightly above, about twice as wide as it is tall.',
  card:'The back of one playing card standing upright: a rounded rectangle a little taller than wide, filled edge to edge with a simple pattern made from this object. No letters.',
- flowerpot:'One empty plant pot or container for a plant, seen straight from the front, a little wider than it is tall, with earth at the top and no plant.'
+ flowerpot:'One empty plant pot or container for a plant, seen straight from the front, a little wider than it is tall, with earth at the top and no plant.',
+ plank:'One short piece of a straight board, beam, pole or shelf lying flat, seen from the side: about three times as long as it is thick, the same thickness all along, with both ends cut flat so that pieces can be laid end to end.',
+ stand:'One small sturdy thing that a board could rest on, seen from the front: about as wide as it is tall and wider at the bottom.'
 }
 // What each of them does in each game, told to the director.
 export const castParts={
@@ -1252,7 +1254,8 @@ export const castParts={
  share:{plate:'the two plates the main object is shared out onto'},
  guard:{plate:'the big plate in the middle of the table that they guard'},
  match:{card:'the backs of the cards before they are turned over'},
- tend:{flowerpot:'the row of pots that the player waters'}
+ tend:{flowerpot:'the row of pots that the player waters'},
+ mishap:{plank:'the long board that tips like a seesaw, laid from short pieces',stand:'what the board rests on in the middle'}
 }
 export const airs=['steam','snow','rain','petals','leaves','sparkles','fireflies','bubbles','notes','hearts','dust']
 const castFormat=output('cast_memory',{

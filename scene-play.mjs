@@ -137,7 +137,8 @@ function airFx(kind,t,seed){
 // floor wherever a game puts its ground line, and the rest drift in the air.
 // A spot is [x, y, size].
 const castSpots={
- any:{hang:[[26,114,32],[574,114,32],[26,184,30],[574,184,30]],near:[]},
+ // row: places on the floor at the back, behind the players, for what is left over.
+ any:{hang:[[26,114,32],[574,114,32],[26,184,30],[574,184,30]],near:[],row:[[112,262,38],[204,258,36],[396,258,36],[488,262,38]]},
  catch:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[36,326,54],[100,340,36]]},
  aim:{string:true,hang:[[70,96,34],[185,108,34],[300,98,34],[415,108,34],[530,96,34]],near:[[566,328,50]]},
  stack:{string:true,hang:[[60,96,34],[150,110,34],[450,110,34],[540,96,34]],near:[[564,326,54]]},
@@ -150,6 +151,7 @@ const castSpots={
  repair:{hang:[[40,102,30],[108,114,30],[560,102,30],[492,114,30]]},
  guard:{hang:[[36,104,30],[98,122,30],[564,104,30],[502,122,30]]},
  maze:{hang:[[578,150,30]]},
+ fish:{row:[]},glide:{row:[]},climb:{row:[]},rally:{row:[]},
  simmer:{hang:[[230,84,32],[370,84,32]],near:[[34,328,44],[566,328,44]]},
  share:{hang:[]},
  kitchen:{hang:[]},
@@ -168,6 +170,7 @@ function castDressing(k,seed){
  // A place near the camera that no decoration took goes to one of the
  // memory's own things, so a short list still fills the picture.
  const stood=[...near,...hang.slice(spots.hang.length)],low=[...stood,...(cast.props||[]).slice(0,max(0,spots.near.length-stood.length))].slice(0,spots.near.length)
+ const placed=new Set([...up,...low,...cross,...drift]),rest=[...cast.decor.filter(d=>!placed.has(d)),...(cast.props||[]).filter(d=>!placed.has(d))].slice(0,spots.row.length)
  // A game that never draws a ground line has nowhere for a thing to walk,
  // so after its first frames those things hang with the others.
  let walked=false,frames=0
@@ -190,6 +193,12 @@ function castDressing(k,seed){
     if(j%2&&j!==1&&j!==25){const lit=instant||sin(T*2.2+j*1.7)>-.45;if(lit)glow(x,a+6,12,'#ffc65c');rect(x-3,a+1,6,8,base,3);rect(x-1.8,a+2.6,3.6,5,lit?['#ffe08a','#ff9f8f','#9ff0dd'][j%3]:'#a07a86',2)}
    }
   }
+  // What found no other place stands on the floor at the back.
+  rest.forEach((d,j)=>{
+   const [x,y,z]=spots.row[j],size=z*1.25
+   oval(x,y+size*.46,size*.4,4,'#2a17383a')
+   d.draw(x,y,size,0,t,j%2===1)
+  })
   up.forEach((d,j)=>{
    // The pictures keep enough pixels to be shown larger than the spots were first laid out for.
    const [x,y,z]=spots.hang[j],size=z*1.3,swing=.12*sin(T*1.3+j*1.9),top=spots.string?58+15*sin(PI*((x/600*2)%1)):44
@@ -1436,14 +1445,16 @@ arcadeBook.mishap=k=>({id:'mishap',waves:[16,17,18],goals:[600,1300,2100],
     if(gust&&abs(gust)>.2)for(let j=0;j<14;j++){const x=((j*97+t*gust*420)%660+660)%660-30,y=80+(j*41)%190;line(x,y,x-gust*24,y,'#fff5dfaa',2)}
     if(fin){scenery(t,a,cap(fin/2.2),0,1,0);fitBeat(k.p.mishap.beats.at(-1),min(1,(fin-.5)*3));return}
     if(sink){rect(0,262,600,98,'#2f7fa0');for(let row=0;row<5;row++)for(let j=0;j<14;j++){const x=((j*50+row*23+t*(16+row*5))%680+680)%680-40;rect(x,268+row*19,27,3,'#a9ecf266',1)}}
-    else{look.ground(t,300);poly(base,276,304,324,304,310,250,290,250);poly('#c8604a',281,301,319,301,307,253,293,253)}
+    else{look.ground(t,300);if(!k.part('stand')?.(300,277,62,58)){poly(base,276,304,324,304,310,250,290,250);poly('#c8604a',281,301,319,301,307,253,293,253)}}
     if(witness&&!sink)figure({...witness,mood:'neutral'},300+L*.62,292,t,1.7,0,true,fallen>0)
     if(struck&&!sink)struck(300+L*.62,300,46,0,t)
     c.save()
     c.save();c.translate(300,238+(sink?6*sin(s.age*1.6):0));c.rotate(a)
     for(const d2 of [-1,1])pilot(d2*(L+4),-2,1.42,fallen>0?'jump':abs(a)>.22&&(a>0)!==(d2>0)?'cheer':'idle',-d2,d2>0)
     if(sink){for(let j=0;j<7;j++){rect(-L-26+j*61,0,58,21,base,6);rect(-L-23+j*61,3,52,14,j%2?'#d9935c':'#eab077',5);rect(-L-20+j*61,5,40,2.4,'#ffe0b0')}}
-    else{rect(-L-24,0,L*2+48,18,base,8);rect(-L-21,3,L*2+42,11,'#e0a06a',6);rect(-L-18,4,L*2+36,3,'#ffd9a0',2)}
+    // The board is the memory's own, painted as one short piece and laid end to end.
+    else{const piece=k.part('plank'),n=max(2,round((L*2+48)/66)),w=(L*2+48)/n;let made=!!piece;for(let j=0;j<n&&made;j++)made=piece(-L-24+w*(j+.5),9,w+2,24,false)
+     if(!made){rect(-L-24,0,L*2+48,18,base,8);rect(-L-21,3,L*2+42,11,'#e0a06a',6);rect(-L-18,4,L*2+36,3,'#ffd9a0',2)}}
     for(const d2 of [-1,1]){rect(d2*L*.95-3,-7,6,8,ruby,2)}
     c.restore()
     for(const o of stars){const [x,y]=at(o.u,38+(instant?0:3*sin(t*4+o.u*9))),q=min(1,o.t*4,max(0,(5.5-o.t)*2));glow(x,y,30,'#ffe07a');star(x,y,(o.big?16:12)*q,base);star(x,y,(o.big?12.5:9)*q,o.big?'#ff9b5a':sun)}
