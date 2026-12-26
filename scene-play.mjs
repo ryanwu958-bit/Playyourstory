@@ -2551,6 +2551,7 @@ arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
     if(awake)glow(CX,CY,110,'#ff6a5a')
     const shake=stir&&!instant?3*sin(t*46):0
     cat(CX+shake,CY-4,awake?104:92,awake?0:-.06,t)
+    if(!awake&&!stir)for(const d of [-1,1]){rect(CX+d*17-9,CY-16,18,13,'#f2a04a',4);line(CX+d*17-7,CY-8,CX+d*17+7,CY-8,base,3)}
     if(awake){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,ruby,7);fitInk('!',CX,CY-56,20,22,milk)}
     else if(stir){rect(CX-16,CY-74,32,34,base,9);rect(CX-13,CY-71,26,28,sun,7);fitInk('?',CX,CY-56,20,22,base)}
     else for(let j=0;j<3;j++){const u=instant?.5:(t*.5+j*.33)%1;c.save();c.globalAlpha=1-u;fitInk('z',CX+34+j*12+10*u,CY-44-30*u-j*8,16,13+j*3,milk);c.restore()}
@@ -2561,6 +2562,127 @@ arcadeBook.sneak=k=>({id:'sneak',waves:[20,21,22],goals:[700,1500,2400],
     for(const h of ha){c.save();c.globalAlpha=1-h.t/.7;fitInk(s.tr('ha','哈'),h.x,h.y-40*h.t,30,15,sun);c.restore()}
     // How badly it wants out.
     rect(96,150,112,16,base,8);rect(99,153,106*cap(urge),10,urge>.7?ruby:'#ef7d3f',5);if(burst>0&&(instant||sin(t*30)>0))rect(99,153,106,10,ruby,5)
+    look.front(t,true)
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------- pour
+// One pour per glass, to the line and no further. The stream takes a moment
+// to stop, every glass fills at its own speed, and later they will not wait.
+arcadeBook.pour=k=>({id:'pour',waves:[20,21,22],goals:[400,1100,2200],
+ names:k.tr(['To the line','Every shape','On the move'],['倒到线上','杯子各不同','杯子在动']),
+ tip:k.tr('Hold to pour. Let go as it reaches the line. One pour per glass!','按住倒，快到线时松手。每杯只能倒一次！'),
+ goal:k.tr('Hold anywhere to pour and let go as the drink reaches the dotted line. The stream takes a moment to stop, so let go a little early. Each glass gets one pour: on the line scores most, a little off scores less, and far off or over the top costs your combo. Narrow glasses fill faster. In the third wave the glasses slide past. On a keyboard, press Space to start and again to stop.',
+  '按住屏幕倒饮料，快到虚线时松手。水流要一小会儿才停，所以要稍微早一点松。每个杯子只能倒一次：正好到线分最高，差一点分少一些，差太多或溢出来会断连击。细杯子满得快。第三关杯子会从面前滑过。用键盘时，按空格开始，再按一次停下。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),GX=300,FLOOR=300,TOP=104
+  const drink={red:'#e2574c',brown:'#a9683f',yellow:'#f2c14e',green:'#7fc98a',blue:'#6db3f2',pink:'#f2a7c3',purple:'#b48ae0',white:'#f1e6cf',orange:'#f29a4c'}[k.color]||'#f29a4c'
+  let g=null,holding=false,drip=0,served=[],gone=[]
+  const rate=()=>(.6+.09*s.wave)*58/g.w*min(1.25,s.speed),over=()=>g&&abs(g.x-GX)<g.w/2+6
+  function glass(){const w=s.wave?[46,58,74][floor(s.rnd()*3)]:58;g={w,h:112,line:.42+s.rnd()*.46,level:0,poured:false,done:false,x:s.wave>1?GX-w/2-44:GX,slide:s.wave>1,in:0}}
+  function judge(spilt){
+   const e=g.level-g.line,x=g.x,y=FLOOR-g.h-22
+   if(spilt)s.slip(x,y,s.tr('Over the top!','溢出来了！'))
+   else if(abs(e)<.035)s.add(20,x,y,s.tr('On the line!','正好！'))
+   else if(abs(e)<.09)s.add(10,x,y,e>0?s.tr('A drop over','多了一点'):s.tr('A drop under','少了一点'))
+   else s.slip(x,y,e>0?s.tr('Too much','太多了'):s.tr('Too little','太少了'))
+   g.done=true;holding=false;drip=0;gone.push({...g,t:0,good:!spilt&&abs(e)<.09});if(!spilt&&abs(e)<.09){served.push(g.level);if(served.length>7)served.shift()}glass()
+  }
+  glass()
+  return {
+   tap(){if(g&&!g.poured&&over())holding=true},up(){holding=false},cancel(){holding=false},
+   key(q){if(q!==' '&&q!=='Enter')return false;if(holding)holding=false;else if(g&&!g.poured&&over())holding=true;return true},
+   wave(){holding=false;drip=0;glass()},
+   step(dt){
+    if(!dt)return
+    for(const o of gone)o.t+=dt;gone=gone.filter(o=>o.t<.5)
+    g.in=min(1,g.in+dt*4)
+    if(g.slide){g.x+=34*min(1.2,s.speed)*dt;if(g.x>GX+g.w/2+10&&!holding&&drip<=0){if(g.poured)judge(false);else{s.slip(GX,FLOOR-g.h-22,s.tr('It went by','错过了'));glass()}return}}
+    if(holding)drip=.12;else drip=max(0,drip-dt)
+    if((holding||drip>0)&&over()){g.poured=true;g.level+=rate()*dt;if(g.level>1.03){judge(true);return}}
+    else if(holding&&!over())holding=false
+    if(!holding&&drip<=0&&g.poured)judge(false)
+   },
+   bot(){
+    if(!g)return
+    if(!g.poured&&over()&&abs(g.x-GX)<(g.slide?g.w/2-8:99))holding=true
+    else if(holding&&g.level>=g.line-rate()*.12-.004)holding=false
+   },
+   paint(t){
+    look.sky(t);look.garland(t);look.crowd(t,206,s.joy,0,600,.8)
+    rect(0,FLOOR,600,60,base);rect(0,FLOOR+4,600,56,'#b9744e');rect(0,FLOOR+4,600,6,'#d79a6a')
+    pilot(84,FLOOR+2,1.5,s.joy>.5?'cheer':'idle',1);pilot(516,FLOOR+2,1.5,s.joy>.3?'cheer':'idle',-1,true)
+    // The spout and its stream.
+    const flowing=(holding||drip>0)&&over()
+    rect(GX-9,56,18,TOP-56,base,4);rect(GX-6,56,12,TOP-58,'#c9ccd8',3);rect(GX-15,TOP-8,30,12,base,5);rect(GX-12,TOP-6,24,8,'#e1e4ee',4)
+    k.prop(GX+44,78+(instant?0:2*sin(t*3)),34,0,t)
+    const cup=(o,alpha)=>{
+     const x=o.x,w=o.w,h=o.h,top=FLOOR-h,lv=cap(o.level,0,1.03),ly=FLOOR-4-(h-8)*lv
+     c.save();c.globalAlpha=alpha
+     poly(base,x-w/2-9,top-4,x+w/2+9,top-4,x+w/2+3,FLOOR+2,x-w/2-3,FLOOR+2);poly('#eaf4fb',x-w/2-5,top,x+w/2+5,top,x+w/2,FLOOR-2,x-w/2,FLOOR-2)
+     if(lv>0){const k2=(FLOOR-2-ly)/(h-2),half=w/2+5*k2;poly(drink,x-half,ly,x+half,ly,x+w/2,FLOOR-2,x-w/2,FLOOR-2);rect(x-half,ly,2*half,4,'#ffffff77')}
+     const yl=FLOOR-4-(h-8)*o.line;for(let q=-3;q<=3;q++)rect(x+q*((w+8)/7)-3,yl-1.5,6,3,base,1);poly(ruby,x+w/2+8,yl,x+w/2+20,yl-7,x+w/2+20,yl+7)
+     rect(x-w/2-1,top+6,5,h-18,'#ffffff66',2)
+     c.restore()
+    }
+    for(const o of gone){const u=o.t/.5;cup({...o,x:o.x+(o.good?150:0)*smooth(u)},1-u)}
+    if(g){if(flowing){const lv=FLOOR-4-(g.h-8)*cap(g.level,0,1.03);rect(GX-4,TOP+4,8,lv-TOP-4,drink,3);rect(GX-1.5,TOP+4,3,lv-TOP-4,'#ffffff55',1)}c.save();c.globalAlpha=g.in;cup(g,g.in);c.restore()}
+    served.forEach((lv,j)=>{const x=392+j*16;poly(base,x-7,FLOOR-30,x+7,FLOOR-30,x+5,FLOOR-2,x-5,FLOOR-2);poly(drink,x-5.5,FLOOR-4-22*lv,x+5.5,FLOOR-4-22*lv,x+4,FLOOR-4,x-4,FLOOR-4)})
+    look.front(t,true)
+   }
+  }
+ }})
+
+// ------------------------------------------------------------------- echo
+// One of them shows, the other repeats, and every time it is right it grows.
+arcadeBook.echo=k=>({id:'echo',waves:[20,21,22],goals:[400,1000,2000],
+ names:k.tr(['Watch, then repeat','A little longer','Quicker now'],['先看，再照做','再长一点','加快了']),
+ tip:k.tr('Watch the four lights, then tap them in the same order.','先看四个灯怎么亮，再按同样的顺序点。'),
+ goal:k.tr('Watch the four pads light up one after another. When it says your turn, tap them in the same order, or press 1 to 4. Each one right scores, a whole run right scores a bonus and makes the next one longer. A wrong tap costs your combo and the run is shown again. Each wave shows it faster.',
+  '先看四个灯一个接一个亮起来。轮到你时，按同样的顺序点它们，或者按 1 到 4。点对一个得分，整串都对有奖励，下一串会更长。点错会断连击，再给你看一遍。每一关都放得更快。'),
+ make(s){
+  const {base,milk,sun,ruby,pool,plum}=playInk,look=dressing(k),P=[[228,158],[372,158],[228,262],[372,262]],hue=[ruby,pool,sun,'#62c48a'],R=46
+  const flower=charmProp('flower','pink')
+  let seq=[],phase='show',show=0,wait=.6,at=0,lit=-1,litT=0,len=2,w=0
+  const beat=()=>[.56,.47,.39][s.wave]/min(1.2,s.speed)
+  function fresh(){seq=[];for(let j=0;j<len;j++){let n=floor(s.rnd()*4);if(j>1&&n===seq[j-1]&&n===seq[j-2])n=(n+1)%4;seq.push(n)}replay(.6)}
+  function replay(pause){phase='show';show=0;wait=pause;at=0;lit=-1}
+  function press(j){
+   if(phase!=='input'){s.note(300,104,s.tr('Watch first','先看完'));return}
+   const [x,y]=P[j];lit=j;litT=.2
+   if(j!==seq[at]){s.slip(x,y-56,s.tr('Not that one','不是这个'));replay(.7);return}
+   at++;s.add(5+at,x,y-56,'')
+   if(at===seq.length){s.bonus(8*seq.length,300,104,s.tr('That’s it!','就是这样！'));len=min(9,len+1);fresh()}
+  }
+  return {
+   tap(x,y){const j=P.map(([a,b],j)=>[Math.hypot(x-a,y-b),j]).sort((a,b)=>a[0]-b[0])[0];if(j[0]<R+12)press(j[1])},
+   key(q){if(!/^[1-4]$/.test(q))return false;press(+q-1);return true},
+   wave(wv){len=max(len,2+wv);fresh()},
+   step(dt){
+    if(!dt)return
+    litT=max(0,litT-dt);if(litT<=0&&phase==='input')lit=-1
+    if(phase!=='show')return
+    if((wait-=dt)>0)return
+    if(show<seq.length){lit=seq[show++];litT=beat()*.68;wait=beat()}else{phase='input';lit=-1}
+   },
+   bot(dt){if(phase!=='input'){w=.3;return}if((w-=dt)<=0){w=.25;press(seq[at])}},
+   paint(t){
+    look.sky(t);look.garland(t);look.ground(t,306);look.crowd(t,300,s.joy,0,600)
+    pilot(96,322,1.6,phase==='show'?'cheer':'idle',1,true);pilot(504,322,1.6,phase==='input'?(litT>0?'cheer':'idle'):'idle',-1)
+    rect(138,92,324,236,base,26);rect(143,97,314,226,'#4a2b55',22)
+    P.forEach(([x,y],j)=>{
+     const on=lit===j&&litT>0
+     if(on)glow(x,y,R+26,hue[j])
+     dot(x,y,R,base);dot(x,y,R-4,on?hue[j]:hue[j]+'66');dot(x-R*.3,y-R*.3,R*.22,'#ffffff'+(on?'aa':'33'))
+     c.save();c.globalAlpha=on?1:.75
+     if(j===0)k.prop(x,y,40,0,t);else if(j===1)heart(x,y,17,milk);else if(j===2)star(x,y,19,milk);else if(flower)flower(x,y,40,0,t);else dot(x,y,13,milk)
+     c.restore()
+     dot(x+R-9,y+R-9,10,base);fitInk(j+1,x+R-9,y+R-8,12,13,milk)
+    })
+    const say=phase==='show'?s.tr('Watch…','看好……'):s.tr('Your turn','轮到你了')
+    rect(232,66,136,26,base,11);rect(235,69,130,20,phase==='show'?'#ef7d3f':pool,9);fitInk(say,300,80,118,14,milk)
+    for(let j=0;j<seq.length;j++)dot(300+(j-(seq.length-1)/2)*14,338,5,phase==='input'&&j<at?sun:'#ffffff55')
     look.front(t,true)
    }
   }
