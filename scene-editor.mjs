@@ -251,6 +251,19 @@ export function createDesigner(){
    const head=add('div',editor,'','scene-title')
    add('strong',head,plan.title).dir='auto'
    add('span',head,plan.place+' · '+plan.name).dir='auto'
+   // What is painted for this memory, in one line under its name: the place,
+   // the things, and how far the painters are. Its controls are with the details.
+   const painted=add('div',editor,'','scene-painted');painted.setAttribute('role','status');painted.hidden=true
+   const showPainted=()=>{
+    const words=source.trim(),place=stage&&stageWays.includes(way(copy))&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
+    const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
+    painted.replaceChildren()
+    painted.hidden=!place&&!placing&&!things.length&&!busy
+    if(painted.hidden)return
+    if(place){const im=add('img',painted,'','scene-painted-place');im.alt='';im.src=place}
+    for(const part of things.slice(0,12)){const im=add('img',painted);im.alt=part.name;im.title=part.name;im.src=part.art}
+    add('span',painted,busy?job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
+   }
    const goal=add('p',editor,card.goal,'scene-goal')
    const detailsUsed=[plan.journey?.pursuer?.who,plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
    if(detailsUsed.length){
@@ -293,6 +306,7 @@ export function createDesigner(){
      title.textContent=job?.busy?'Painting the place of this memory…':src?'Painted for this memory':'The place of this memory'
      again.textContent=src?'Repaint':'Paint it';again.disabled=!!job?.busy;plain.hidden=!src||!!job?.busy
      said.textContent=job?.busy?'About 20 seconds. You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
+     showPainted()
     }
     const start=()=>{
      const job=paintStage(words,way(copy),stage)
@@ -337,6 +351,7 @@ export function createDesigner(){
      strip.hidden=!n
      const chosen=!busy&&picked>=0?parts[picked]:null
      one.hidden=!chosen||!chosen.look;drop.hidden=!chosen;one.disabled=drop.disabled=mending
+     showPainted()
      title.textContent=busy?n?'Painting '+n+' things of this memory…':'Choosing what to paint…':have?(have.parts.length===1?'One thing':have.parts.length+' things')+' painted for this memory':'The things of this memory'
      again.textContent=have?'Paint them again':'Paint them';again.disabled=busy||mending;plain.hidden=!have||busy||!!chosen
      again.hidden=!!chosen
@@ -1102,6 +1117,12 @@ body #lantern .scene-studio .scene-cast-strip span[role=button]{cursor:pointer}
 body #lantern .scene-studio .scene-cast-strip span[aria-pressed=true]{border-color:#b23a55;box-shadow:0 0 0 2px #b23a5540}
 body #lantern .scene-studio .scene-cast-strip span:focus-visible{outline:2px solid #245349;outline-offset:2px}
 body #lantern .scene-studio .scene-cast-strip img{display:block;width:36px;height:36px;margin:0;border:0;border-radius:0;image-rendering:pixelated;object-fit:contain}
+body #lantern .scene-draft>.scene-painted{order:1}
+body #lantern .scene-studio .scene-painted{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0;font:600 13px/1.3 DM,system-ui,sans-serif;color:#245349}
+body #lantern .scene-studio .scene-painted[hidden]{display:none}
+body #lantern .scene-studio .scene-painted img{display:block;flex:none;width:26px;height:26px;margin:0;border:0;border-radius:7px;background:#fff3dc;image-rendering:pixelated;object-fit:contain;box-shadow:inset 0 0 0 2px #3a1f331f}
+body #lantern .scene-studio .scene-painted img.scene-painted-place{width:54px;height:32px;object-fit:cover;image-rendering:auto}
+body #lantern .scene-studio .scene-painted span{flex:1 1 150px}
 body #lantern .cast-strip{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}
 body #lantern .cast-strip img{display:block;width:30px;height:30px;margin:0;padding:2px;border:0;border-radius:8px;background:#fff3dc;box-shadow:inset 0 0 0 2px #3a1f331f;image-rendering:pixelated;object-fit:contain}
 body .scene-tray{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 20px);pointer-events:none}
