@@ -18,7 +18,7 @@ function noPaint(){
  canvas.getContext=()=>ctx
  return canvas
 }
-function instrument(bundle){
+function instrument(bundle,edges){
  const hooks=[]
  const after=(needle,add,required=false)=>{
   if(!bundle.includes(needle)){
@@ -47,6 +47,17 @@ function instrument(bundle){
  after('function meal(api,auto=false,photo=false){','if(!auto&&!photo)pysObserve.meal(item,kind,who,target,loose);')
  after('const n=amount[j]++',';if(!auto&&!photo)pysObserve.fill(j)')
  after('passed[active]=true',';if(!auto&&!photo)pysObserve.plate(active)')
+ if(edges){
+  after("else{if(friend)gap=min(.95,gap+.03);meter=min(1,meter+(o.kind==='gold'?.34:.1));","if(o.kind==='item')pysObserve.counter('pickup:'+routeItems[o.pick].item);",true)
+  after("get stepName(){return phase},get beneficiary(){","pysObserve.portion(whole,splitX,story.who);",true)
+  after("won.push({p:got,t:0});","pysObserve.counter('prizes');if(got.main)pysObserve.counter('mainPrize');",true)
+  after("if(pics.length&&what.pic>=0)haul.take(what.pic,214,214,0);else catch2.push({draw:what.draw,t:0});","pysObserve.counter('landed');if(what.draw===k.prop)pysObserve.counter('mainCatch');",true)
+  after("if(state==='wait'&&t0<=0){state='bite';","pysObserve.counter('bite');",true)
+  after("inPen.push({y:a.y,ph:a.ph,pic:a.pic});","pysObserve.counter('penned');",true)
+  after("tower.push({x:top.x,w:wide,h:tower.length});","pysObserve.max('stacked',tower.length-1);",true)
+  after("tower.push({x,w:lap,h:tower.length});","pysObserve.max('stacked',tower.length-1);",true)
+  if(bundle.includes("if(scene.print&&facts.blur){"))after("if(scene.print&&facts.blur){","pysObserve.counter('blurredPrint');",true)
+ }
  const inject='c=ctx;d.to="Mia";d.from="Leo";d.suit=1;d.crew=[1,2,1,0,0,0,1,1,1,2,0,0,0];route={n:0};return {storyGame,validStory,gameAPI,frame(t){now=t},motion(v){instant=v}};'
  assert(bundle.includes('if(payload){\n d=payload;'))
  return {src:bundle.replace('if(payload){\n d=payload;',()=>inject+'if(payload){\n d=payload;'),hooks}
@@ -54,9 +65,9 @@ function instrument(bundle){
 
 // The game uses a deterministic local RNG for mechanics. Particle effects can
 // use Math.random, which is irrelevant to all readings here.
-export function makePlayer(){
+export function makePlayer({edges=false}={}){
  const source=readFileSync(sourceURL,'utf8')
- const {src,hooks}=instrument(source)
+ const {src,hooks}=instrument(source,edges)
  const ctx=noPaint().getContext('2d')
  const dom={getElementById:()=>({addEventListener:noop}),addEventListener:noop,createElement:noPaint}
  const storage={getItem:()=>null,setItem:noop}
@@ -73,6 +84,8 @@ export function makePlayer(){
    if(spec.id==='guard')current.thief=k.thief
    if(k.cast?.props?.length)current.cast=k.cast.props.map(q=>q.name)
    if(k.food)current.kitchen={available:k.food.list.map(q=>q.item),method:k.food.method,taken:[],decoys:[]}
+   if(edges&&k.night)current.placement=k.night.apart||!!k.night.ride?'apart':'near'
+   if(edges&&spec.id==='recover')current.rescueHelper=k.jointRescue?'together':k.helperAlt?'sender':'recipient'
    chapters.push(current)
   },
   frame(k,spec,s,w,phase){
@@ -81,6 +94,7 @@ export function makePlayer(){
    if(phase!=='play'&&phase!=='finale')return
    unique(current.waves,s.wave)
    if(w.beneficiary)current.beneficiary=w.beneficiary
+   if(edges&&w.portions)current.portions={sender:w.portions.sender,recipient:w.portions.recipient}
    if(w.stepName)unique(current.steps,w.stepName)
    const status=typeof w.status==='function'?w.status():null
    if(status){
@@ -88,6 +102,9 @@ export function makePlayer(){
     current.status=Object.fromEntries(fields.filter(key=>key in status).map(key=>[key,status[key]]))
     // Count subjects geometrically. A claimed 'ready' state is not proof
     // that every subject actually fits inside a frozen camera frame.
+    if(edges)for(const key of ['coins','prizes','landed','released','bites','cast','map','passed','winner','points','blur','penned','stacked','delivered','served','count']){
+     if(key in status)current.status[key]=status[key]
+    }
     if(status.shots&&Array.isArray(status.targets)&&status.frame){
      const {x,y,w,h}=status.frame
      current.status.subjects=status.targets.length
@@ -96,6 +113,8 @@ export function makePlayer(){
    }
    current.hits=s.hits;current.misses=s.misses
   },
+  portion(whole,splitX,who){if(current)current.portion={whole,splitX,who}},
+  max(key,n){if(current)current.counts[key]=Math.max(n,current.counts[key]||0)},
   counter(key){if(current)current.counts[key]=(current.counts[key]||0)+1},
   meal(item,kind,who,target,loose){
    if(!chapters)return
@@ -113,7 +132,11 @@ export function makePlayer(){
   theft(outcome){if(current?.id==='guard')current.epilogue=outcome},
   scorch(item){if(current?.id==='simmer')current.scorched=item},
   menu(items){if(current)current.menu=items},
-  served(item){if(current)unique(current.dishes??=[],item)},
+  served(item){
+   if(!current)return
+   unique(current.dishes??=[],item)
+   if(edges)current.counts.served=(current.counts.served||0)+1
+  },
 
  }
  const app=Function('ctx','document','requestAnimationFrame','localStorage','pysObserve','Path2D','fetch',src+

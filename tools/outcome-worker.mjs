@@ -67,12 +67,15 @@ function memoryDB(){
 
 // The mock is process-global for the duration of the batch.
 let busy=false
-export async function workerAudit(){
+export async function workerAudit({edges=false}={}){
  if(busy)throw Error('Run one offline batch at a time')
  busy=true
- try{return await batch()}finally{busy=false}
+ try{
+  const rows=edges?(await import('./memory-edge-cases.mjs')).memories:memories
+  return await batch(rows)
+ }finally{busy=false}
 }
-async function batch(){
+async function batch(rows){
  const db=memoryDB(),records=[],problems=[],counts={}
  const env={DB:db,PYS_SCENE_DAILY_LIMIT:'1200',PYS_OPENAI_KEY:'offline-fixture',STRIPE_MODE:'live'}
  let active
@@ -107,8 +110,8 @@ async function batch(){
     throw error
    }
   }
-  for(const {id,memory,locale}of memories){
-   const f=fixture({id,memory,locale})
+  for(const {id,memory,locale,proposal}of rows){
+   const f=fixture({id,memory,locale},proposal)
    active={id,memory,locale,fixture:f,calls:[],control:control(f),eventProposed:!!f.brief.event}
    const request=new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'fixture-'+id},body:JSON.stringify({consent:true,memory})})
    const reply=await design(request,env,origin,r=>r.text())
@@ -120,6 +123,8 @@ async function batch(){
    records.push(record)
   }
  }finally{globalThis.fetch=transport;console.log=log;db.close()}
+ // Additional outcome probes have independent observations and no plan score.
+ if(rows!==memories)return {counts,cases:records}
  const scored=key=>score(records.filter(r=>r[key]).map(r=>({id:r.id,...r[key]})),validStory)
  const check=scored('control'),delivery=scored('answer'),review=scored('reviewed')
  const cases=records.map((r,i)=>({
