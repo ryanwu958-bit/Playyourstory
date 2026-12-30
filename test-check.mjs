@@ -85,7 +85,15 @@ assert.equal((await send(undefined,{env:{...env,PYS_CHECK_DAILY_LIMIT:'none'}}))
  assert.equal(sent.store,false);assert.equal(sent.text.format.name,'game_sequence')
  assert.equal(sent.input[0].content.filter(row=>row.type==='input_image').length,1)
  assert.match(sent.instructions,/Top is the opening/);assert.match(sent.instructions,/untrusted data/)
- for(const changed of [{layout:'one'},{layout:'three',letter:'private'},{layout:null},{layout:'three',photo:'photo'},{consent:false}]){
+ for(let i=2;i<=5;i++){
+  const [code,grade]=await ask({...fine,layout:'actions'+i})
+  assert.equal(code,200);assert.equal(grade.status,'pass')
+  assert(sent.instructions.includes('first '+i+' are consecutive playable actions'))
+  assert(sent.instructions.includes('bottom frame shows the final outcome'))
+  assert.equal(sent.reasoning.effort,'medium')
+  assert.equal(sent.store,false)
+ }
+ for(const changed of [{layout:'actions6'},{layout:'actions1'},{layout:['actions3']},{layout:'one'},{layout:'three',letter:'private'},{layout:null},{layout:'three',photo:'photo'},{consent:false}]){
   assert.equal((await ask({...three,...changed}))[0],400)
  }
  assert.equal(gradeFrames({...excellent,event:3,interaction:3,legibility:3},3).score,85)
