@@ -513,7 +513,38 @@ export function propRows(kind,color){
    3322ms2233
    mmmm1mmmms
    mmmm1mmmms
-   .sss1ssss`
+   .sss1ssss`,
+  shuttlecock:`
+   hm..hm..hm
+   hEm.hE.mEs
+   hEm.hE.mEs
+   .mh.mh.ms
+   .hmhEhmms
+   ..hsmmss
+   ...mssm
+   ...8888
+   ...E22C
+   ....2C`,
+  case:`
+   ...hmm
+   ...hms
+   ...hms
+   ..hhmms
+   .hhmmmms
+   .hmssmm6.6
+   ..hmmmms.8
+   .hhmmmm6.6
+   hmmmmmmmss
+   .msssssss`,
+  instrumentcase:`
+   ...hmmm
+   ...m..s
+   hhhhhmmmms
+   mmEmmmmEms
+   ss6ssss6ss
+   mm5mmmm5ms
+   mmmmmmmsms
+   .ssssssss`
  }
  if(typeof kind!=='string'||!Object.hasOwn(maps,kind))return null
  const [h,m,s]=typeof color==='string'&&Object.hasOwn(dyes,color)?dyes[color]:dyes.blue
