@@ -49,7 +49,7 @@ if(!process.argv.includes('--mock'))try{native=createRequire(import.meta.url)('@
 let jpeg=read('test-recovery.cjs').match(/const photo='data:image\/jpeg;base64,([^']+)'/)[1]
 let flat='/9j/flat'
 let stripes='/9j/stripes'
-let png='iVBORsynthetic'
+let png='iVBORsynthetic',groups=''
 if(native){
  const scene=native.createCanvas(240,144),bg=scene.getContext('2d')
  bg.fillStyle='#654882';bg.fillRect(0,0,240,144)
@@ -64,6 +64,13 @@ if(native){
  const small=native.createCanvas(96,96),ctx=small.getContext('2d')
  ctx.fillStyle='#924428';ctx.fillRect(20,20,56,56);ctx.fillStyle='#fbbb62';ctx.fillRect(25,25,46,46)
  png=small.toDataURL('image/png').split(',')[1]
+ ctx.fillStyle='#ff00ff';ctx.fillRect(0,0,96,96)
+ for(const x of [5,54]){
+  ctx.fillStyle='#238064';ctx.fillRect(x,38,36,16)
+  ctx.fillStyle='#bdd890';ctx.fillRect(x+8,25,18,20)
+  ctx.fillStyle='#6a3530';ctx.fillRect(x+3,53,29,9)
+ }
+ groups=small.toDataURL('image/png').split(',')[1]
 }
 class TestImage{
  async decode(){
@@ -133,7 +140,7 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
  const app=load()
  const studio={wake:noop,cameo:noop,isScene:app.api.isScene,sceneArt:app.api.sceneArt,tryMemory(...args){accepted.push(args);return app.api.tryMemory(...args)}}
  const mockFetch=async(url,init)=>{
-  const body=JSON.parse(init.body),kind=url==='/api/check'?'check':body.action||'plan'
+  const body=JSON.parse(init.body),kind=url==='/api/check'?'check':body.action==='layer'?body.plane:body.action||'plan'
   calls.push({url,body,init,kind})
   if(waiting.has(kind))waiting.get(kind).send()
   if(hold.includes(kind))await gate.wait // Deliberately complete even on abort.
@@ -142,7 +149,7 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
   if(fail==='invalidPlan'&&kind==='plan'||fail==='invalidImages'&&kind!=='plan')
    return new Response('<html>Service unavailable</html>',{headers:{'Content-Type':'text/html'}})
   const result={
-   plan:{plan:story[1]},
+   plan:{plan:story[1]},middle:{image:!fail&&groups||png},near:{image:!fail&&groups||png},
    backdrop:{image:fail==='badStage'?'broken':fail==='flatStage'?flat:fail==='stripes'?stripes:jpeg},
    cast:{cast:{main:{name:story[1].name,look:'A left-facing test object'},air:'sparkles'}},
    sprite:{image:fail==='badSprite'?'broken':png},
@@ -164,7 +171,7 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
   const b=note.panel.querySelector('.memory-output').children.flatMap(c=>c.children).find(q=>q.textContent==='Play now')
   assert.equal(typeof b?.onclick,'function');b.onclick()
  }
- const expire=(deadline=90000)=>{const timer=[...timers].find(([fn,ms])=>ms===deadline);assert(timer);timer[0]()}
+ const expire=(deadline=165000)=>{const timer=[...timers].find(([fn,ms])=>ms===deadline);assert(timer);timer[0]()}
  const leave=()=>{form.isConnected=note.panel.isConnected=false;for(const obs of observers)obs.cb()}
  const settled=()=>{
   assert(!timers.size&&!observers.size,'cleans up timers and observers')
@@ -201,12 +208,13 @@ function checkArt(test,hasStage=true,hasCast=true,missing=[]){
 {
  const test=await run()
  checkArt(test)
- assert.deepEqual(test.kinds(),['plan','backdrop','cast','sprite','sprite','sprite','check'])
+ assert.deepEqual(test.kinds(),['plan','backdrop','middle','near','cast','sprite','sprite','sprite','check'])
  const names=plan.score.objects.map(o=>o.name)
- for(const {body} of test.calls.slice(1,3)){
+ for(const {body} of test.calls.slice(1,5)){
   assert.equal(body.play,'composed')
   assert.deepEqual(body.subjects,names)
   assert.equal(body.setting,plan.score.backdrop)
+  assert.deepEqual(body.framing,{scene:plan.scene,sky:plan.illustration.sky,light:plan.illustration.light,paths:plan.score.beats.map(b=>[b.from,b.to])})
   assert(!body.score&&!body.plan)
  }
  assert.deepEqual(test.calls.filter(q=>q.kind==='sprite').map(q=>q.body.name),names)
@@ -216,6 +224,10 @@ function checkArt(test,hasStage=true,hasCast=true,missing=[]){
  assert.equal(test.app.route.preview.kit.stage.src,test.app.stop.stage)
  assert.equal(test.app.route.useLabel,'Use this memory')
  const {stage,cast}=test.app.stop
+ if(native){
+  const atlas=await native.loadImage(stage)
+  assert.deepEqual([atlas.width,atlas.height],[1200,736],'preview packs all three commissioned layers')
+ }
  test.app.route.use()
  assert.deepEqual(test.writes,[key]);assert.deepEqual(test.edited,[1])
  assert.equal(test.events.at(-1),'scene_accepted')
@@ -406,7 +418,7 @@ for(const action of ['skip','expire','cancel','edit','leave']){
  else assert.equal(test.accepted.length,0)
  assert(test.calls.slice(1).every(r=>r.init.signal.aborted))
  test.release();await next();await next()
- assert.deepEqual(test.kinds(),['plan','backdrop','cast'])
+ assert.deepEqual(test.kinds(),['plan','backdrop','middle','near','cast'])
  assert.equal(test.accepted.length,['skip','expire'].includes(action)?1:0)
  assert.deepEqual(test.writes,[])
 }
@@ -415,7 +427,7 @@ for(const action of ['skip','expire','cancel','edit','leave']){
  // trial, even if the service ignores the browser's abort signal.
  const test=setup({hold:['plan']})
  const waiting=test.click()
- await test.until('plan');test.expire(150000);test.release()
+ await test.until('plan');test.expire(225000);test.release()
  await waiting;test.settled()
  assert(test.calls[0].init.signal.aborted)
  assert(test.events.includes('fall_timeout'))
