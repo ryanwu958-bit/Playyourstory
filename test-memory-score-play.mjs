@@ -1,0 +1,196 @@
+// Offline player integration, including actual gesture inputs and the gift codec.
+// Run node build-stories.mjs before this file. All examples are invented.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {samples} from './tools/score-fixtures.mjs'
+
+const read=name=>readFileSync('.wrangler/story/dist/'+name,'utf8')
+const links=new Function(read('flight-links.js')+'\nreturn FlightLinks')()
+const source=read('pixel-flight.js')
+const marker='if(payload){\n d=payload;'
+const controls='c=ctx;d.to="Mia";d.from="Leo";route={n:0};return {storyGame,validStory,gameAPI,frame(t){now=t},motion(v){instant=v}};'
+assert(source.includes(marker)&&source.includes('function playMemoryScore'))
+let depth=0,now=0,keys=[],painted=[]
+const noop=()=>{},gradient=()=>({addColorStop:noop})
+const ctx=new Proxy({canvas:{width:600,height:360},globalAlpha:1,createLinearGradient:gradient,createRadialGradient:gradient,
+ measureText:t=>({width:10*String(t).length}),save(){depth++},restore(){assert(--depth>=0)},
+ fillText(s){painted.push(String(s))}},{get(o,k){
+  return k in o?o[k]:(...args)=>{for(const x of args)if(typeof x==='number')assert(Number.isFinite(x),'bad coordinate at '+String(k))}
+ }})
+const dom={addEventListener:noop,getElementById:()=>({addEventListener:noop}),createElement(tag){
+ assert.equal(tag,'canvas')
+ const canvas={},ink=Object.create(ctx)
+ ink.canvas=canvas;ink.createImageData=ink.getImageData=undefined
+ canvas.getContext=()=>ink
+ return canvas
+}}
+const nav={getGamepads:()=>[{mapping:'standard',buttons:Array.from({length:16},(_,i)=>({pressed:keys.includes(i)})),axes:[0,0]}]}
+const app=new Function('ctx','document','requestAnimationFrame','navigator',source.replace(marker,()=>controls+marker)+'\nreturn lantern(null,{})')(ctx,dom,noop,nav)
+const keyMap={ArrowLeft:14,ArrowRight:15,ArrowUp:12,ArrowDown:13,Enter:0}
+const padKeys=['ArrowLeft','ArrowUp','ArrowRight']
+
+async function receive([body,plan]){
+ const m={id:plan.id,body,place:'',plan}
+ const gift={to:'Mia',from:'Leo',place:1,pet:0,suit:0,tone:0,item:0,joke:'',note:'Here.',stops:[m,m,m]}
+ const received=await links.decode(await links.encode(gift))
+ assert.deepEqual(received.stops[0].plan,plan)
+ return received.stops[0]
+}
+function session(m,still=false,fps=24){
+ app.motion(still)
+ const g=app.storyGame(m)
+ assert(g.composed&&g.directed&&g.specialist==='composed')
+ assert.equal(g.artScope,'all')
+ assert.equal(g.chapterTips.length,m.plan.score.beats.length)
+ const reports=[],wins=[],tones=[],announcements=[]
+ const run=g.build(app.gameAPI({win:()=>wins.push(now),result:r=>reports.push(r),say:t=>announcements.push(t),tone:v=>tones.push(v)}))
+ const state=run.state,get=()=>run.world.status()
+ function frame(dt=1/fps){
+  now+=dt;app.frame(now);run.draw(now,dt)
+  assert.equal(depth,0,'unbalanced drawing stack')
+  painted=[]
+ }
+ function frames(n){for(let j=0;j<n;j++)frame()}
+ function until(condition,limit=480){
+  for(let j=0;j<limit;j++){if(condition())return;frame()}
+  assert.fail('Stalled '+JSON.stringify({state,world:get()}))
+ }
+ function press(key,pad){
+  if(pad){keys=[keyMap[key]];frame();keys=[];frame()}
+  else assert(run.key(key))
+ }
+ function tap({x,y}){run.tap(x,y);run.up(x,y)}
+ const live=()=>state.phase==='play'
+ function play(method){
+  const pad=method==='pad',touch=method==='touch',q=get(),kind=q.control
+  const point=q.subject
+  if(kind==='echo'){
+   const lights=[]
+   while(get().watching){
+    const light=get().light
+    if(light>=0&&light!==lights.at(-1))lights.push(light)
+    frame()
+   }
+   assert.equal(lights.length,m.plan.score.beats[state.beat].count)
+   for(const i of lights)touch?tap(q.nodes[i]):press(padKeys[i],pad)
+  }else if(kind==='intercept'){
+   until(()=>get().window&&get().position>.989)
+   if(touch)tap(get().destination)
+   else press('Enter',pad)
+  }else if(kind==='release'){
+   if(touch)run.tap(point.x,point.y)
+   else press('Enter',pad)
+   until(()=>get().window&&get().charge>.964)
+   if(touch)run.up(point.x,point.y)
+   else press('Enter',pad)
+   until(()=>!live())
+  }else if(kind==='stay'){
+   if(touch)run.tap(point.x,point.y)
+   else press('Enter',pad)
+   until(()=>!live())
+   if(touch)run.up(point.x,point.y)
+  }else if(!touch){
+   for(let i=0;i<12&&live();i++)press(get().direction,pad)
+  }else if(kind==='uncover'){
+   const {x,y}=q.mist
+   run.tap(x-55,y-36)
+   for(let i=0;i<5;i++){
+    run.move(x+(i%2?55:-55),y-36+18*i)
+    run.move(x+(i%2?-55:55),y-36+18*i)
+   }
+   run.up(x,y)
+  }else if(kind==='steady'){
+   run.tap(point.x,point.y)
+   until(()=>{const {x,y}=get().subject;run.move(x,y);return !live()})
+   run.up(point.x,point.y)
+  }else{
+   run.tap(point.x,point.y)
+   for(const p of q.points)run.move(p.x,p.y)
+   run.up(q.destination.x,q.destination.y)
+  }
+  assert.equal(state.phase,'resolve',kind+' / '+method)
+  until(()=>live()||state.phase==='done')
+ }
+ return {g,run,get,state,wins,tones,reports,announcements,frame,frames,until,play,press}
+}
+const games=await Promise.all(samples.map(receive))
+const inputs=new Set()
+for(const m of games){
+ const {beats,tone}=m.plan.score
+ const quiet=tone==='tender'
+ const practice=session(m)
+ const {g,run,frames,state,get,frame}=practice
+ g.cameo(0);g.cameo(2.5,true)
+ const view=g.preview()
+ for(let j=0;j<beats.length;j++){
+  view(2.6+3.25*j,.05)
+  view(5.1,.05,true,j)
+  assert.equal(depth,0)
+ }
+ assert.equal(state.phase,'ready','preview cannot start real play')
+ assert.equal(run.key('q'),false)
+ run.begin();frames(75)
+ const snap=get()
+ frame(0);assert.deepEqual(get(),snap,'paused frames do not consume input or time')
+ frames(180)
+ assert(!state.done&&!practice.wins.length,'time cannot complete a gesture')
+ for(const method of ['touch','keyboard','pad'])for(const still of [false,true]){
+  const o=session(m,still,still?16:30)
+  if(method==='touch')o.run.tap(300,160)
+  else o.press('Enter',method==='pad')
+  for(let i=0;i<25&&o.state.phase!=='done';i++){
+   inputs.add(o.get().control)
+   o.play(method)
+  }
+  assert.equal(o.state.done,beats.reduce((n,b)=>n+b.count,0),'literal beat count')
+  o.frames(3)
+  assert.equal(o.wins.length,1)
+  assert.equal(o.reports.length,quiet?0:1)
+  if(quiet)assert.deepEqual(o.tones,[],'quiet memories do not play score sounds')
+  else assert(o.reports[0].stars>=2&&o.reports[0].score>0)
+  assert(o.announcements.some(line=>line.includes(beats.at(-1).action)))
+ }
+}
+assert.deepEqual([...inputs].sort(),'carry echo intercept release stay steady trace uncover'.split(' '))
+
+const trial=session(games[0])
+trial.run.begin()
+for(let i=0;i<5;i++){
+ const {x,y}=trial.get().subject
+ trial.run.tap(x,y);trial.run.up(x,y);trial.frames(16)
+}
+assert.equal(trial.state.done,0)
+assert.equal(trial.state.misses,5)
+assert(trial.state.assist>=2)
+trial.run.key('Enter');trial.frames(4);trial.run.cancel();trial.frames(40)
+assert(!trial.get().toggle&&trial.get().charge===0,'a cancelled press cannot fire')
+trial.play('keyboard')
+assert.equal(trial.state.done,1)
+assert.equal(trial.state.repeat,1)
+assert.equal(trial.state.beat,0)
+assert(trial.state.score<100)
+console.log('Generated controls passed on pointer, keyboard and gamepad, with normal and reduced motion. Offline links, retries, counts and tender endings verified.')
+
+// Optional broader sweep for changing the route geometry or timing rules.
+// Only the synthetic inputs here are varied. This never contacts a service.
+if(process.argv.includes('--stress')){
+ const all='carry trace steady release uncover intercept echo stay'.split(' ')
+ const curves='loop arc wave straight zigzag'.split(' '),points='top center bottom left right'.split(' ')
+ const effects='meet scatter spill reveal hide give leave settle lift spin'.split(' ')
+ const pace='brisk steady relaxed'.split(' ')
+ let cases=0
+ for(let i=0;i<32;i++){
+  const [body,p]=structuredClone(samples[2])
+  p.score.tone=i%3===0?'gentle':'playful'
+  p.score.beats=Array.from({length:5},(_,j)=>({...p.score.beats[j%2],control:all[(i+j)%8],pace:pace[(i+j)%3],
+   curve:curves[j],from:points[(i+j)%5],to:points[(i+2*j)%5],effect:effects[(i+3*j)%10],count:1+((i+j)%2)}))
+  const m={body,id:p.id,place:'',plan:p}
+  assert(app.validStory(p,p.id))
+  const run=session(m,i%2===0,16)
+  run.run.begin()
+  for(let j=0;j<12&&run.state.phase!=='done';j++){run.play(i%3===1?'keyboard':'touch');cases++}
+  assert.equal(run.wins.length,1)
+ }
+ assert.equal(cases,240)
+ console.log('Stress passed',cases,'gestures')
+}
