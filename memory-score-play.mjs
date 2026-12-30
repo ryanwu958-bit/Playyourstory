@@ -25,7 +25,7 @@ export function playMemoryScore(card,k){
  const surface=k.p.score.backdrop==='kitchen'
  const pet=i=>['dog','cat'].includes(item(i))
  const drink=i=>['lemonade','smoothie','boba','coffee','bottle'].includes(item(i))
- const dish=i=>/\b(?:plate|dish|tray|platter|bowl|saucer)\b|[盘盤碟碗]/iu.test(objects[i]?.source||'')
+ const dish=i=>/\b(?:plates?|dish(?:es)?|trays?|platters?|bowls?|saucers?|assiettes?|plats?|platos?|bandejas?|bols?|cuencos?|plateaux?)\b|[盘盤碟碗]/iu.test(objects[i]?.source||'')
  const carried=new Map()
  // A plate that just caught the food carries it into the next action.
  for(const [j,b] of beats.entries()){
@@ -37,6 +37,52 @@ export function playMemoryScore(card,k){
    if([next.subject,next.target].includes(food))break
    if([next.subject,next.target].includes(plate))carried.set(next,{plate,food})
   }
+ }
+ // A target can be a passenger or a landmark. Resolve the role once per
+ // beat so a direct preview, a replay and a live gesture all agree.
+ const relationships=new Map(),loot=new Map(),toasted=new Set(),portions=new Map()
+ const food=i=>/^(?:pizza|chicken|bread|sandwich|burger|cake|tart|pancake|waffle|macaron|cookie|donut|croissant|bun|steak|fish|egg|hotdog|dumpling|chocolate|corn|skewer|shrimp)$/u.test(item(i))
+ for(const [idx,b] of beats.entries()){
+  const {subject:i,target:j,source}=b
+  const circuit=pet(i)&&b.curve==='loop'&&b.from===b.to&&b.effect==='leave'
+  const chasing=/\b(?:chas(?:ed|ing|es)|ran after|followed) (?:after )?(?:me|us|you)\b|\b(?:me|nos|te) persigui[oó]|\b(?:me |nous |m['’]a )poursuiv|追(?:着|著|赶|趕)?[我你]/iu.test(source)
+  const runner=chasing&&b.who==='together'&&/\b(?:me|moi)\b|追(?:着|著|赶|趕)?我(?![们們])/iu.test(source)?'sender':b.who
+  const snatch=pet(i)&&!circuit&&j>=0&&b.effect==='leave'&&
+   /\b(?:stole|stolen|steal\w*|snatch\w*|swiped|grabbed|took|carri\w*|with|con|avec)\b|\b(?:rob[oó]|agarr[oó]|llev[oó]|vol[ée]|attrap[ée]|emport[ée])|叼|拿走|偷|抢|搶|帶着|带着/iu.test(source)
+  for(const [animal,theft] of loot)if(i===theft.target||j===theft.target)loot.delete(animal)
+  const drop=b.effect==='spill'&&!drink(i)&&item(i)!=='cup'&&
+   /\b(?:drop(?:s|ped|ping)?|fell|fall\w*|slipp?ed|tumbled)\b|\b(?:cay[oó]|ca[eí]r|tomb[ée]|gliss[ée])|掉|落|摔|滑/iu.test(source)
+  const scorchWords=/\b(?:burnt|burned|scorched|charred|blackened)\b|\b(?:br[ûu]l[ée]|quem[aóé])|[烤煎烧燒炒]糊|焦了|[烤煎烧燒炒]焦/iu
+  const negative=/\b(?:not|never|wasn['’]t|almost|nearly|didn['’]t|without|pas|jamais|sans|no|sin|casi)\b|[没沒未]|差[点點]/iu
+  // The writer may first describe the burn when eating the flipped food.
+  // Require a local, affirmative reference to this exact ingredient.
+  const char=b.effect==='spin'&&food(i)&&(scorchWords.test(source)&&!negative.test(source)||
+   String(k.memory||'').split(/[,.!?;，。！？；]/u).some(phrase=>{
+    if(negative.test(phrase)||!scorchWords.test(phrase))return false
+    const at=phrase.search(scorchWords),near=norm(phrase.slice(max(0,at-12),at+32))
+    return near.includes(norm(objects[i].source))&&confirmedMention(k.memory,phrase.trim())
+   }))
+  const bite=food(i)&&b.effect==='leave'&&/\b(?:ate|eat\w*|bit|devoured|shared a bite)\b|吃|咬|\b(?:mang[ée]|com[ií])/iu.test(source)
+  const split=b.effect==='scatter'&&food(i)&&/\b(?:split|cut|broke|divided|halv\w*|separat\w*|slic\w*|tore)\b|\b(?:coup[ée]|partag[ée]|divis[ée]|cass[ée]|cort[oóé]|part[ií]|divid[ií]|repart[ií])|掰|分|切|撕/iu.test(source)
+  const basket=item(i)==='ball'&&item(j)==='cup'&&b.effect==='meet'&&
+   /\b(?:in|into|inside|landed)\b|[进進入]/iu.test(source)
+  const search=b.effect==='hide'&&/\b(?:lost|misplaced|search\w*|looking for|looked for)\b|\b(?:perd[uíi]|busc[aoó]|cherch[éea])|[丢丟]|寻找|找不到/iu.test(source)
+  const info={circuit,chasing,runner,snatch,drop,char,bite,split,basket,search,cargo:loot.get(i),burned:toasted.has(i),portion:portions.get(i)}
+  if(snatch)loot.set(i,b)
+  if(char)toasted.add(i)
+  if(split){
+   const next=beats[idx+1]
+   const reply=next?.subject===i?next.source:''
+   const evidence=source+' '+reply
+   const unequal=/\b(?:unequal\w*|uneven\w*|larger|smaller|bigger|biggest|plus (?:grosse?|grande?|petite?)|m[aá]s grande|desiguales?)\b|不一|一大一小|大[块塊份]|小[块塊份]/iu.test(evidence)
+   const bigLeft=!/\b(?:(?:for|to) you|para ti|te di|pour toi|te donne)\b|t['’]ai donn|[给給]你/iu.test(evidence)
+   info.share=unequal?(bigLeft?.64:.36):.5
+   if(/\b(?:half|piece|slice|part|portion|moiti[eé]|mitad|trozo|parte)\b|一半|[块塊份]/iu.test(reply)){
+    const small=/\b(?:smaller|plus petite?|menor)\b|小[块塊份]/iu.test(reply)
+    portions.set(i,{share:info.share,left:small?!bigLeft:bigLeft})
+   }
+  }
+  relationships.set(b,info)
  }
  const total=beats.reduce((n,b)=>n+b.count,0)
  const directions=['ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
@@ -51,19 +97,25 @@ export function playMemoryScore(card,k){
  // Re-sample the director's route by distance. A diagonal across the screen
  // needs the same precision as a short turn, even on coalesced touch moves.
  function routeFor(b,index,repeat){
-  let seed=31*index+17*repeat+1
+  const {circuit}=relationships.get(b)
+  let seed=31*index+17*(circuit?0:repeat)+1
   for(const ch of b.source)seed=(Math.imul(31,seed)+ch.codePointAt(0))>>>0
   const side=seed%2?1:-1,shift=((seed>>>3)%33)-16
   const points={left:{x:111,y:196+shift},right:{x:489,y:196-shift},
    top:{x:300+shift,y:96},bottom:{x:300-shift,y:259},center:{x:300,y:180}}
-  const start=points[b.from],end=points[b.to]
+  const phase=({top:-.5,right:0,bottom:.5,left:1,center:1}[b.from])*PI
+  const lap=a=>({x:300+181*cos(phase+a*side),y:183+73*sin(phase+a*side)})
+  const start=circuit?lap(0):points[b.from],end=circuit?start:points[b.to]
   const dx=end.x-start.x,dy=end.y-start.y,len=Math.hypot(dx,dy)
   const vertical=abs(dx)<abs(dy),bend=vertical?1:-1
   const raw=[start],ds=[0]
   for(let n=1;n<=curveSteps;n++){
    const u=n/curveSteps,w=sin(PI*u),a=PI*u*2
    let {x,y}=lerp(start,end,u)
-   if(!len&&b.control==='stay'){
+   if(circuit){
+    const p=lap(a)
+    x=p.x;y=p.y
+   }else if(!len&&b.control==='stay'){
     x=start.x;y=start.y
    }else if(!len){
     const target=points[b.from==='left'?'right':b.from==='right'?'left':side>0?'right':'left']
@@ -104,32 +156,78 @@ export function playMemoryScore(card,k){
   return {at,length,steps,trail,sequence,nodes,start,end,side}
  }
  const paths=beats.map((b,i)=>Array.from({length:b.count},(_,j)=>routeFor(b,i,j)))
+ // A physical cover slides aside as the player searches. A tool used to
+ // look for something, or a pet in the scene, must never become its cover.
+ const hasCover=b=>b.control==='uncover'&&b.target>=0&&(
+  ['backpack','suitcase','blanket','book','scarf','hat','map','letter','gift','umbrella','mitten','shoes'].includes(item(b.target))||
+  item(b.target)==='memento'&&/\b(?:bags?|rucksacks?|coats?|sheet|quilt|pillow|lid|box|basket|napkin|towel|jacket|cushion|cover|rug|paper|blanket|poster|valise|sac|mochila|maleta)\b|书包|書包|背包|毯子|被子|外套|毛巾|盖子|蓋子|箱子|枕头|枕頭/iu.test(objects[b.target].source))
  const cues={
-  carry:tr('Drag to the gold ring','拖进金色圆环'),
-  intercept:tr('Tap inside the ring when it lights up','圆环亮起时点一下'),
+  carry:tr('Drag to the marked spot','拖到标记处'),
+  intercept:tr('Tap the target when it lights up','标记亮起时点一下'),
   trace:tr('Trace the dotted path in order','沿着光点依次描画'),
   steady:tr('Hold and follow the moving light','按住跟随移动的光点'),
-  release:tr('Hold to aim. Let go in the ring.','按住瞄准，进入圆环时松开'),
+  release:tr('Hold to aim. Release on the check mark.','按住瞄准，出现对勾时松开'),
   uncover:tr('Rub away the mist','擦开薄雾'),
   echo:tr('Repeat the lights in order','按顺序点亮光点'),
   stay:tr('Hold the light a little longer','轻轻按住光点')
  }
- const chapterTips=beats.map(b=>b.action+' · '+cues[b.control])
+ const cueFor=b=>hasCover(b)?tr('Brush side to side, from top to bottom','从上到下左右擦动，移开遮挡物'):cues[b.control]
+ const chapterTips=beats.map(b=>b.action+' · '+cueFor(b))
  const keyboard=tr('Use the arrows shown, or Enter for a tap or hold. Press Enter again to release.','跟随箭头键操作，回车键可点击或按住，再按一次松开。')
  const goal=beats.map((b,j)=>(j+1)+'. '+chapterTips[j]).join('   ')+'  '+keyboard
  const tip=chapterTips[0]
  const settleTime=b=>instant?.33:b.effect==='leave'||b.effect==='spill'?1.28:1.08
  const brushCells=Array.from({length:35},(_,i)=>({x:((i%7)-3)*17,y:(floor(i/7)-2)*19,i}))
- function ring(pos,r,color,fill=false,width=4){
+ // Open corners keep both the actual receiver and the approaching object
+ // legible. Shape changes as well as color when the timing window opens.
+ function focusMark(pos,ready,t,distance){
   const {x,y}=pos
-  if(fill)dot(x,y,r,fill)
-  c.beginPath();c.arc(x,y,r,0,2*PI);c.lineWidth=width+3;c.strokeStyle=ink;c.stroke()
-  c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  const span=round((ready?31:29)+(instant||quiet?0:1.5*sin(t*3.1)))
+  const color=ready?mint:quiet?paper:gold
+  c.save();c.globalAlpha*=ready?.72:.47
+  glow(x,y,ready?53:41,color);c.restore()
+  for(const a of [-1,1])for(const b of [-1,1]){
+   const u=round(x+span*a),v=round(y+span*b)
+   for(const [width,col] of [[6,ink],[3,color]]){
+    line(u-10*a,v,u-3*a,v,col,width)
+    line(u-3*a,v,u,v-3*b,col,width)
+    line(u,v-3*b,u,v-10*b,col,width)
+   }
+  }
+  if(!ready&&distance>54){
+   // A diamond marks the actual center of an unoccupied destination.
+   poly(ink,x,y-8,x+7,y,x,y+8,x-7,y)
+   poly(color,x,y-5,x+4,y,x,y+5,x-4,y)
+  }
  }
- function arc(pos,r,u,color){
+ function readyCheck(target,subject){
+  // Keep the timing cue outside the props, including on a vertical catch.
+  const {x,y}=target
+  const below=y<111,dy=below?47:-47
+  const X=dist({x,y:y+dy},subject)>42?x:x+(subject.x>x?-48:48)
+  const Y=X===x?y+dy:y
+  for(const [width,col] of [[8,ink],[4,mint]]){
+   line(X-9,Y,X-3,Y+6,col,width);line(X-3,Y+6,X+9,Y-7,col,width)
+  }
+ }
+ function progressUnder(pos,y,w,u){
   if(u<=0)return
-  c.save();c.beginPath();c.arc(pos.x,pos.y,r,-PI/2,-PI/2+cap(u)*2*PI);c.lineWidth=6;c.strokeStyle=ink;c.stroke()
-  c.lineWidth=3.5;c.strokeStyle=color;c.stroke();c.restore()
+  const x=round(pos.x-w/2)
+  rect(x-2,y-2,w+4,9,ink,4)
+  rect(x,y,w,5,'#714c65',2)
+  rect(x,y,max(2,w*cap(u)),5,mint,2)
+ }
+ // The preview demonstrates finger placement with a small pixel cursor,
+ // visually distinct from the waypoints the player must actually follow.
+ const pointer=['   ##','  #ww#','  #ww#','  #ww###','  #ww#ww##','  #ww#ww#w##',
+  '###ww#ww#w#w#','#ww#wffffffw#',' #wwfffffffw#','  #wwffffffw#','   #wwffffw#',
+  '    #wwwww#','    #######','    #ggggg#','    #######']
+ function cursor(x,y){
+  const px=round(x+4),py=round(y+6)
+  for(let j=0;j<pointer.length;j++)for(let i=0;i<pointer[j].length;i++){
+   const mark=pointer[j][i]
+   if(mark!==' ')rect(px+i*2,py+j*2,2,2,mark==='#'?ink:mark==='w'?paper:mark==='g'?gold:'#efc699')
+  }
  }
  function prop(i,pos,size,t,r=0,alpha=1){
   if(i<0||size<1||alpha<=0)return
@@ -196,16 +294,17 @@ export function playMemoryScore(card,k){
  const shelter=b=>item(b.subject)==='umbrella'&&b.who!=='alone'&&['meet','give','settle','lift'].includes(b.effect)
  const giverRight=b=>b.from==='right'||b.from!=='left'&&b.to==='left'
  function cast(b,t,u,success,wide=false){
-  if(b.who==='alone')return
+  const {circuit,split,bite}=relationships.get(b)
+  if(b.who==='alone'||circuit)return
   for(const i of [0,1]){
    const actor=i===1?'sender':'recipient'
-   if(b.who!=='together'&&b.who!==actor&&!['give','meet'].includes(b.effect))continue
+   if(b.who!=='together'&&b.who!==actor&&!split&&!['give','meet'].includes(b.effect))continue
    const giver=b.who==='sender'?1:0
    const right=giverRight(b)?i===giver:i!==giver
    const sign=right?-1:1
-   const close=shelter(b)||b.effect==='meet'||b.effect==='give'
+   const close=split||bite||shelter(b)||b.effect==='meet'||b.effect==='give'
    const home=wide?92:45
-   const arrive=shelter(b)?(wide?255:264):b.effect==='give'?216:wide?174:193
+   const arrive=shelter(b)?(wide?255:264):split&&wide?131:b.effect==='give'||bite?216:wide?174:193
    const x=(right?600:0)+sign*mix(home,arrive,close?success:0)
    const y=wide?276:262
    const scale=wide?2.28:1.43
@@ -216,10 +315,74 @@ export function playMemoryScore(card,k){
    pilot(x,y,scale,act,sign,!!i)
   }
  }
- function piece(b,i,p,size,t,angle=0,alpha=1){
-  prop(i,p,size,t,angle,alpha)
+ function scorch(size,u){
+  c.save();c.globalAlpha*=u;c.scale(size/72,size/72)
+  for(const [x,y,w] of [[-14,-6,9],[-7,-8,12],[2,-4,11],[-9,1,7],[1,5,6],[10,-8,3],[-13,7,4]]){
+   rect(x-1,y-1,w+2,6,'#934522c9',2)
+   rect(x,y,w,4,'#45202bcf',1)
+  }
+  c.restore()
+ }
+ // Clip the actual personalized sprite into two complementary pieces.
+ // The same seam survives a later handoff of just one half.
+ function slice(i,p,size,t,angle,share,left,alpha,heat){
+  c.save();c.translate(p.x,p.y);c.rotate(angle)
+  const seam=(share-.5)*size
+  c.beginPath();c.rect(left?-size:seam,-size,left?size+seam:size-seam,2*size);c.clip()
+  prop(i,{x:0,y:0},size,t,0,alpha)
+  if(heat)scorch(size,heat*alpha)
+  c.restore()
+ }
+ function piece(b,i,p,size,t,angle=0,alpha=1,finish=0){
+  const info=relationships.get(b)
+  const heat=i===b.subject?(info.burned?1:info.char?cap((finish-.35)/.5):0):0
+  const portion=i===b.subject&&info.portion
+  if(portion){
+   const x=p.x+(portion.left?1-portion.share:-portion.share)*size*.45
+   slice(i,{x,y:p.y},size,t,angle,portion.share,portion.left,alpha,heat)
+  }else{
+   prop(i,p,size,t,angle,alpha)
+   if(heat){
+    c.save();c.translate(p.x,p.y);c.rotate(angle)
+    scorch(size,heat*alpha)
+    c.restore()
+   }
+  }
   const held=carried.get(b)
   if(held?.plate===i)prop(held.food,{x:p.x,y:p.y-size*.23},size*.64,t,angle,alpha)
+ }
+ // Put the obstacle inside the path for every lap. A person can lead or
+ // follow, while the animal keeps hold of the object from the prior beat.
+ function circuit(b,path,u,t,wide=false){
+  const {chasing,runner}=relationships.get(b)
+  if(b.target>=0){
+   const size=wide?116:94
+   oval(300,183+size*.38,size*.39,6,'#29153060')
+   piece(b,b.target,{x:300,y:183},size,t)
+  }
+  if(runner==='alone')return
+  const runners=runner==='together'?2:1
+  for(let j=0;j<runners;j++){
+   const at=(1+u+(chasing?1:-1)*(.15+.09*j))%1
+   const p=path.at(at),ahead=path.at((at+.025)%1)
+   const z=(wide?1.74:1.31)+(p.y-182)*.0019
+   const y=p.y+21*z
+   oval(p.x,y+1,z*14,z*3,'#2a133855')
+   pilot(p.x,y,z,instant||quiet?'idle':'run',ahead.x>=p.x?1:-1,runner==='sender'||!!j)
+  }
+ }
+ function racePet(b,path,u,p,size,t){
+  const theft=relationships.get(b).cargo
+  const ahead=path.at((u+.04)%1),here=path.at(u)
+  const sign=ahead.x>=here.x?1:-1
+  const stride=instant||quiet?0:sin(u*PI*18)
+  const angle=sign*(.06+.04*stride)
+  const q={x:p.x,y:p.y-abs(stride)*size*.05}
+  oval(p.x,p.y+size*.46,size*.39,size*.07,'#30112d58')
+  piece(b,b.subject,q,size,t,angle)
+  if(theft){
+   piece(theft,theft.target,{x:q.x+sign*size*.22,y:q.y+size*.30},size*.53,t,sign*(-.22+.15*stride))
+  }
  }
  // A beat changes the state of its object. The next gesture can retrieve it,
  // give it away, or reveal it again. A departing subject ends in motion at the
@@ -227,19 +390,26 @@ export function playMemoryScore(card,k){
  function outcome(b,path,u,t,large=false){
   const z=large?1.42:1
   const {x,y}=path.end
+  const info=relationships.get(b)
   const facing=x>=300?1:-1,kind=b.effect
   const p={x,y}
   let angle=0,alpha=1,scale=1
   switch(kind){
-   case 'give':p.x=mix(x,giverRight(b)?252:348,u);p.y=mix(y,large?227:231,u)-37*sin(PI*u);break
+   case 'give':p.x=mix(x,300+(giverRight(b)?-1:1)*(large?25:48),u);p.y=mix(y,large?227:231,u)-37*sin(PI*u);break
    case 'meet':p.x=mix(x,b.target<0||dish(b.subject)||dish(b.target)?300:255,u);p.y=mix(y,dish(b.subject)?227:surface?236:205,u);break
-   case 'spill':angle=1.25*u;p.y+=11*u;break
-   case 'hide':scale=1-.55*u;alpha=b.target<0?1-.48*u:1-u;break
+   case 'spill':
+    angle=1.25*u
+    p.y+=info.drop?10*u-28*abs(sin(PI*u*2))*(1-u):11*u
+    break
+   case 'hide':scale=1-.55*u;alpha=b.target<0&&!info.search?1-.48*u:1-u;break
    case 'reveal':scale=1+.2*sin(PI*u);alpha=.35+.65*u;break
    case 'lift':p.y=mix(y,max(89,y-81),u);p.x=mix(x,cap(x,178,422),u);angle=-.14*sin(PI*u);break
    case 'spin':angle=2*PI*u;break
    case 'settle':p.y+=min(32,270-y)*u-15*sin(2*PI*u)*(1-u);break
-   case 'leave':p.x=mix(x,facing>0?486:114,u);p.y=mix(y,233,u)-14*abs(sin(PI*u*2));break
+   case 'leave':
+    if(info.bite){p.x=mix(x,300,u);p.y=mix(y,211,u)-18*sin(PI*u);scale=1-.25*u}
+    else if(!info.circuit){p.x=mix(x,facing>0?486:114,u);p.y=mix(y,233,u)-14*abs(sin(PI*u*2))}
+    break
    case 'scatter':scale=1-.84*u;alpha=1-u;break
   }
   if(b.effect==='give'&&['scarf','hat','mitten','glasses','headphones'].includes(item(b.subject))){
@@ -256,9 +426,47 @@ export function playMemoryScore(card,k){
  function resolvePicture(b,path,u,t,large=false){
   const v=outcome(b,path,u,t,large)
   const {x,y}=path.end
+  const info=relationships.get(b)
+  if(info.circuit){
+   circuit(b,path,1,t,large)
+   racePet(b,path,1,v,69*v.z,t)
+   return v
+  }
+  if(info.split){
+   const size=(83+23*u)*(large?1.14:1)
+   const center=lerp(path.end,{x:300,y:212},u)
+   if(b.target>=0){
+    const p=dish(b.target)?{x:300,y:248}:{x:x<300?444:156,y:183}
+    piece(b,b.target,p,dish(b.target)?118:87,t)
+   }
+   for(const sign of [-1,1]){
+    const q={x:center.x+sign*48*u*v.z,y:center.y-22*sin(PI*u)}
+    oval(q.x+sign*size*.18,center.y+size*.38,22*v.z,5,'#30112d4b')
+    slice(b.subject,q,size,t,sign*.22*u,info.share,sign<0,1,info.burned?1:0)
+   }
+   return v
+  }
+  if(info.basket){
+   const cup=lerp(path.end,{x:300,y:233},u)
+   const ball={x:cup.x,y:cup.y-18*v.z*u-64*sin(PI*u)}
+   piece(b,b.subject,ball,51*v.z,t,PI*2*u)
+   piece(b,b.target,cup,83*v.z,t)
+   return {...v,...ball}
+  }
+  if(hasCover(b)&&b.effect==='reveal'){
+   // Continue from the last brush stroke, including on a direct seek to
+   // the review frame. Do not reset the bag on top of the found keepsake.
+   const center=lerp({x:cap(x,147,453),y:cap(y,134,234)},path.end,u)
+   const sign=x>300?-1:1
+   const cover={x:center.x+sign*(82+10*u)*v.z,y:center.y+13}
+   oval(cover.x,cover.y+42*v.z,41*v.z,6,'#2e183747')
+   piece(b,b.target,cover,(98-10*u)*v.z,t,sign*(.19-.12*u))
+   piece(b,b.subject,center,(88-16*u+12*sin(PI*u))*v.z,t)
+   return v
+  }
   const pour=b.effect==='meet'&&drink(b.subject)&&item(b.target)==='cup'
   const plate=b.effect==='meet'&&dish(b.subject)
-  const leaving=b.effect==='leave',forward=x>=300?1:-1
+  const leaving=b.effect==='leave'&&!info.bite,forward=x>=300?1:-1
   if(leaving){
    const wobble=instant?0:sin(t*12)
    v.y+=5*wobble;v.angle=.08*wobble
@@ -275,7 +483,7 @@ export function playMemoryScore(card,k){
     rect(x,y,6,7,gold)
    }
   }
-  const paint=()=>piece(b,b.subject,v,(plate?100:leaving?88:66)*v.z*v.scale,t,v.angle,v.alpha)
+  const paint=()=>piece(b,b.subject,v,(plate?100:leaving?88:66)*v.z*v.scale,t,v.angle,v.alpha,u)
   if(b.effect==='hide'||plate||leaving)paint()
   if(b.effect==='hide'&&b.target<0){
    // Let a sliver of the hidden shape peek from the mist in a still frame.
@@ -287,13 +495,20 @@ export function playMemoryScore(card,k){
   }
   if(b.target>=0){
    const towards=plate?lerp(path.end,{x:300,y:197},u):
-    leaving&&pet(b.subject)?{x:v.x+34*v.z*forward,y:v.y+20*v.z}:
+    info.snatch?{x:v.x+24*v.z*forward,y:v.y+23*v.z}:
     b.effect==='meet'?lerp(path.end,{x:dish(b.target)?300:347,y:dish(b.target)?230:surface?235:214},u):
     b.effect==='reveal'?lerp(path.end,{x:x>300?x-86:x+86,y:y+14},u):{x,y:y+14*u}
    piece(b,b.target,towards,(plate?54:leaving?60:76)*v.z,t,.09*sin(PI*u))
   }
   if(b.effect!=='hide'&&!plate&&!leaving)paint()
-  if(['spill','scatter'].includes(b.effect)){
+  if(info.drop){
+   oval(v.x,min(299,y+37),31*v.z,5,'#34203b55')
+   if(u<.48&&!instant&&!quiet)for(const sign of [-1,1]){
+    const off=27+u*39
+    line(x+sign*off,y+22,x+sign*(off+8),y+13,paper,3)
+    line(x+sign*(off+4),y+30,x+sign*(off+13),y+28,gold,3)
+   }
+  }else if(['spill','scatter'].includes(b.effect)){
    const scatter=b.effect==='scatter',color=scenePigment[objects[b.subject].color]?.[1]||gold
    for(let j=0;j<13;j++){
     const q=cap(u*1.45-j*.026)
@@ -321,6 +536,7 @@ export function playMemoryScore(card,k){
   if(!auto&&!quiet)try{record=+localStorage.getItem(keyForRecord)||0}catch{}
   const rate=()=>pace(k.p.challenge.pace)*pace(b.pace)*(gentle?.85:1)*(1-.12*s.assist)
   const radius=()=>38+(gentle||api.easy?8:0)+s.assist*6
+  const canDrop=d=>d<=radius()+4&&moved>=min(47,path.length*.45)&&(dist(path.start,path.end)>80||marks>=path.steps-1)
   const catchRange=()=>cap((radius()+2)/path.length,.115,.3)
   const inWindow=()=>abs(1-(b.control==='intercept'?position:charge))<=catchRange()
   const beatTime=()=>still?.77:.53/rate()
@@ -358,8 +574,9 @@ export function playMemoryScore(card,k){
    if(b.control==='intercept'&&inWindow())return keyboardMode?tr('Press Enter','按回车'):tr('Tap now','就是现在，点一下')
    if(b.control==='release'&&(held||toggle)&&inWindow())return toggle?tr('Press again','再按一次'):tr('Release now','现在松开')
    if(b.control==='stay'&&(held||toggle))return b.action
-   if(b.control==='carry'&&b.from===b.to)return tr('Follow the dots back to the ring','沿光点绕回圆环')
-   return cues[b.control]
+   if(b.control==='carry'&&held&&canDrop(dist(point,path.end)))return tr('Let go here','在这里松开')
+   if(b.control==='carry'&&b.from===b.to)return tr('Follow the dots back to the mark','沿光点绕回标记处')
+   return cueFor(b)
   }
   function say(){
    const instruction=clue()
@@ -448,7 +665,7 @@ export function playMemoryScore(card,k){
    }
    if(b.control==='intercept'){
     if(inWindow()&&dist(path.end,p)<=radius()+18)succeed(cap(1-(1-position)/catchRange()))
-    else if(!quiet)slip(inWindow()?tr('Tap inside the ring','点在圆环里'):tr('Wait for the light','等圆环亮起'))
+    else if(!quiet)slip(inWindow()?tr('Tap the target','点一下标记处'):tr('Wait for the light','等标记亮起'))
     return
    }
    if(b.control==='uncover'){held=true;point=p;scratch(p);return}
@@ -488,10 +705,10 @@ export function playMemoryScore(card,k){
    if(b.control==='release'){shoot();return}
    if(b.control==='carry'){
     const d=dist(point,path.end)
-    if(d<=radius()+4&&moved>=min(47,path.length*.45)&&(dist(path.start,path.end)>80||marks>=path.steps-1)){
+    if(canDrop(d)){
      succeed(.75*(1-d/(radius()+5))+.25*marks/path.steps)
     }else{
-     marks=0;slip(tr('Drop inside the ring','在圆环里放下'))
+     marks=0;slip(tr('Drop on the mark','在标记处放下'))
     }
    }
    if(b.control==='trace'&&!marks&&moved>28)slip(tr('Follow each dot in order','沿光点依次描画'))
@@ -526,7 +743,7 @@ export function playMemoryScore(card,k){
     if(b.control==='stay')toggle=!toggle
     if(b.control==='intercept'){
      if(inWindow())succeed(cap(1-(1-position)/catchRange()))
-     else slip(tr('Wait for the light','等圆环亮起'))
+     else slip(tr('Wait for the light','等标记亮起'))
     }
    }
    if(playing())say()
@@ -568,7 +785,9 @@ export function playMemoryScore(card,k){
    if(b.control==='steady'&&held){
     const d=dist(point,path.at(position))
     if(d<radius()+8){
-     position=cap(position+dt*speed/(1.6+path.length/176))
+     // A complete slow loop must still fit a comfortable continuous hold.
+     // Progress stops while the pointer is away from the moving subject.
+     position=cap(position+dt/min(5.8,(1.6+path.length/176)/speed))
      marks=floor(position*path.steps)
      if(position>=1)succeed()
     }
@@ -636,10 +855,15 @@ export function playMemoryScore(card,k){
    }
    path.nodes.forEach((p,i)=>{
     const on=current===i
-    ring(p,40,on?gold:paper,on?'#976132ee':'#331b40ce')
-    if(on)ring(p,46,quiet?mint:gold,false,2)
-    if(frame)dot(p.x,p.y,on?13:6,on?gold:paper)
-    else{drawArrow({x:p.x,y:p.y-5},i,on?gold:paper);fitInk(i+1,p.x,p.y+21,45,17,paper)}
+    const y=p.y+(on?4:0)
+    if(on)glow(p.x,y,58,'#ffe298')
+    rect(p.x-33,p.y-30,66,72,ink,13)
+    rect(p.x-30,p.y-24,60,62,'#825073',10)
+    rect(p.x-33,y-34,66,66,ink,12)
+    rect(p.x-30,y-31,60,60,on?gold:'#54324f',10)
+    rect(p.x-22,y-28,44,3,on?paper:'#936e91',1)
+    if(frame)dot(p.x,y,on?12:5,on?ink:paper)
+    else{drawArrow({x:p.x,y:y-9},i,paper);fitInk(i+1,p.x,y+15,45,17,on?ink:paper)}
    })
    const strike=current>=0
    if(b.target>=0)piece(b,b.target,{x:300,y:235},85,t)
@@ -655,7 +879,34 @@ export function playMemoryScore(card,k){
   }
   function mist(t,frame=false){
    const p=brushPos()
-   // The covering object sits just behind the one being uncovered.
+   if(hasCover(b)){
+    // Keep the search area in place as the cover moves. Its slow initial
+    // movement leaves the remaining strokes over the real subject.
+    const u=frame?.65:cap(brush.size/23),dir=p.x>300?-1:1
+    const slide=smooth(u),q={x:p.x+dir*(6+76*slide),y:p.y+7+6*slide}
+    const size=123-25*slide
+    oval(p.x,p.y+46,40,6,'#2e183746')
+    prop(b.subject,{x:p.x-dir*9*(1-slide),y:p.y-8*(1-slide)},88,t)
+    oval(q.x,q.y+size*.42,size*.39,6,'#2e18374e')
+    prop(b.target,q,size,t,dir*(-.05+.24*slide))
+    if(!frame){
+     // Each row of flecks disappears exactly where a finger has passed.
+     for(const cell of brushCells){
+      if(brush.has(cell.i)||cell.i%2)continue
+      const x=p.x+cell.x,y=p.y+cell.y
+      rect(x-4,y-1,8,3,'#44264675',1);rect(x-3,y-2,6,2,'#fff4d5a8',1)
+     }
+     progressUnder(p,p.y+62,105,u)
+     if(!held){
+      const y=p.y-57
+      if(!keyboardMode)drawArrow({x:p.x-23,y},0,paper)
+      drawArrow({x:p.x+(keyboardMode?0:23),y},keyboardMode?keyForBrush():2,mint)
+      if(!keyboardMode)line(p.x-13,y,p.x+13,y,paper,3)
+     }
+    }
+    return
+   }
+   // A clue or an implement belongs beside the hidden subject.
    if(b.target>=0)prop(b.target,{x:p.x+(p.x>300?-91:91),y:p.y+16},90,t,-.14)
    prop(b.subject,p,93,t)
    for(const cell of brushCells){
@@ -669,7 +920,7 @@ export function playMemoryScore(card,k){
     if(i%4===0)rect(x+3,yy-9,6,2,paper,1)
    }
    if(!frame){
-    arc(p,73,brush.size/23,mint)
+    progressUnder(p,p.y+62,105,brush.size/23)
     const next=brushCells.find(q=>!brush.has(q.i))
     if(next&&!held)drawArrow({x:p.x+next.x,y:p.y+next.y},keyForBrush(),gold)
    }
@@ -683,26 +934,25 @@ export function playMemoryScore(card,k){
 
    const span=path.length
    const travel=frame?.52:shooting?charge:keyboardPath&&kind!=='steady'?marks/path.steps:position
-   const n=Math.ceil(span/12)
+   const orbit=relationships.get(b).circuit
+   if(orbit)circuit(b,path,travel,t)
+   const n=Math.ceil(span/14)
    if(!frame&&kind!=='stay')for(let j=1;j<n;j++){
     const u=j/n,p=path.at(u),passed=u<=travel
-    const r=passed?3.7:2.6
-    dot(p.x,p.y,r+1.6,ink);dot(p.x,p.y,r,passed?mint:paper)
+    if(dist(p,subject)<31||dist(p,target)<30)continue
+    const r=passed?2.2:2.6
+    dot(p.x,p.y,r+1.2,ink);dot(p.x,p.y,r,passed?mint:paper)
    }
    if(keyboardPath&&!frame)for(let i=1;i<path.steps;i++){
     const q=path.trail[i]
+    if(dist(q,subject)<31||dist(q,target)<27)continue
     const on=i<=marks
-    dot(q.x,q.y,on?9:7,ink);dot(q.x,q.y,on?6.8:4.5,on?mint:gold)
+    dot(q.x,q.y,on?5:6,ink);dot(q.x,q.y,on?3:4,on?mint:gold)
    }
-   const allowed=intercept||shooting?inWindow():held&&dist(subject,target)<=radius()
+   const allowed=intercept||shooting?inWindow():kind==='carry'&&held&&canDrop(dist(subject,target))
    if(kind!=='stay'||b.target>=0){
-    const active=allowed?mint:gold
-    if(!frame){
-     const r=38+(atRest?0:sin(t*4)*1.5)
-     ring(target,r,active,allowed?'#145c59ae':'#4b2842a1')
-     if(allowed)ring(target,r+7,active,false,2)
-    }
-    if(b.target>=0){
+    if(!frame&&!flight)focusMark(target,allowed,t,b.target<0||orbit?dist(subject,target):0)
+    if(b.target>=0&&!orbit){
      const offset=dist(subject,target)<66?(target.x>300?-30:30):0
      piece(b,b.target,{x:target.x+offset,y:target.y+(offset?15:0)},frame?78:59,t)
     }
@@ -714,25 +964,37 @@ export function playMemoryScore(card,k){
      projected.x=cap(target.x+(target.x-q.x)*(charge-1)/.14,50,550)
      projected.y=cap(target.y+(target.y-q.y)*(charge-1)/.14,70,290)
     }
-    ring(projected,17,allowed?mint:paper,ink,3)
-    dot(projected.x,projected.y,5,allowed?mint:gold)
+    if(!allowed){
+     const {x,y}=projected
+     poly(ink,x,y-12,x+11,y,x,y+12,x-11,y)
+     poly(paper,x,y-8,x+7,y,x,y+8,x-7,y)
+     dot(x,y,3,ink)
+    }
    }
    const attached=frame||held||toggle
    const pulse=atRest?0:sin(t*3.6)
    const size=frame?83:attached?64:61
    if(!frame&&!flight){
-    ring(subject,35+(attached?0:2*pulse),intercept&&allowed?mint:paper,'#3e223552',2.7)
+    c.save();c.globalAlpha*=attached?.45:.73
+    glow(subject.x,subject.y,47+3*pulse,attached?mint:'#fff3be');c.restore()
     if(keyboardPath){
      const dir=direction()
-     const x=subject.x+[-44,0,44,0][dir],y=subject.y+[0,-44,0,44][dir]
+     const x=subject.x+[-42,0,42,0][dir],y=cap(subject.y+[0,-42,0,42][dir],62,292)
      if(!held||keyboardMode)drawArrow({x,y},dir,mint)
+    }else if(!attached&&!intercept){
+     const y=subject.y>101?subject.y-44:subject.y+44
+     drawArrow({x:subject.x,y:y+2*pulse},subject.y>101?3:1,paper)
     }
-    if(kind==='stay'||kind==='steady')arc(subject,42,position,mint)
+    if(kind==='stay'||kind==='steady')progressUnder(subject,min(296,subject.y+39),60,position)
    }
    const tilt=instant?0:flight?b.effect==='spin'?2*PI*flight:.25*sin(flight*PI):
     kind==='steady'&&held?.22*sin(t*4):.04*pulse
-   if(frame||!intercept)oval(subject.x,subject.y+size*.48,size*.39,size*.07,'#30112d5e')
-   piece(b,b.subject,subject,size,t,tilt)
+   if(orbit)racePet(b,path,travel,subject,size,t)
+   else{
+    if(frame||!intercept)oval(subject.x,subject.y+size*.48,size*.39,size*.07,'#30112d5e')
+    piece(b,b.subject,subject,size,t,tilt)
+   }
+   if(allowed&&!frame&&!flight)readyCheck(target,subject)
   }
   function scene(t,frame=false){
    drawMemoryScenery(k,t,cap(s.done/total),b)
@@ -794,10 +1056,7 @@ export function playMemoryScore(card,k){
     const n=echoLight()
     const aim=b.control==='echo'?path.nodes[n]:b.control==='intercept'?(inWindow()?path.end:null):
      b.control==='release'?(flight?null:path.start):point
-    if(aim){
-     const r=8+2*sin(time*5)
-     ring({x:aim.x+14,y:aim.y+21},r,paper,'#ffb876cc',2.5)
-    }
+    if(aim)cursor(aim.x,aim.y)
    }finally{c.restore()}
   }
   return {state:s,world:{status},draw,tap,move,up,cancel,key,begin,solvedView:draw,
@@ -820,9 +1079,14 @@ export function playMemoryScore(card,k){
     if(shelter(b))cast(b,time,v,u,true)
    }else{
     const pos=path.at(v)
-    if(b.target>=0)piece(b,b.target,path.end,102,time)
-    const tilt=instant?0:b.effect==='spin'?PI*2*v:b.effect==='spill'?.68*v:.08*sin(t*3)
-    piece(b,b.subject,pos,105,time,tilt)
+    if(relationships.get(b).circuit){
+     circuit(b,path,v,time,true)
+     racePet(b,path,v,pos,105,time)
+    }else{
+     if(b.target>=0)piece(b,b.target,path.end,102,time)
+     const tilt=instant?0:b.effect==='spin'?PI*2*v:b.effect==='spill'?.68*v:.08*sin(t*3)
+     piece(b,b.subject,pos,105,time,tilt)
+    }
    }
   }finally{c.restore()}
  }
