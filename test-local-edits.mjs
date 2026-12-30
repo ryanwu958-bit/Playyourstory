@@ -2,9 +2,10 @@
 // editor and validated game preview with synthetic pointer events.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {samples} from './tools/score-fixtures.mjs'
 const read=f=>readFileSync('.wrangler/story/dist/'+f,'utf8')
 const editor=read('pixel-store.js'),player=read('pixel-flight.js'),noop=()=>{}
-const begin=editor.indexOf('function playAs('),end=editor.indexOf('const quietPlan=',begin)
+const begin=editor.indexOf('function playAs('),end=editor.indexOf('// One studio session serves',begin)
 const showAt=player.indexOf('  show:plan=>{'),showEnd=player.indexOf('\n  }})',showAt)
 const marker='if(payload){\n d=payload;'
 assert(begin>=0&&end>begin&&showAt>0&&showEnd>showAt&&player.includes(marker))
@@ -66,7 +67,7 @@ async function open(plan,words='I drew the lantern.',{reply,painted=false,pendin
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const lantern={...base,item:'memento',name:'Lantern',illustration:{...base.illustration,icon:{source:'lantern',rows}}}
 async function pad(width,options,plan=lantern){
- const form=await open(plan,undefined,options)
+ const form=await open(plan,options?.words,options)
  form.get('button',plan===lantern?'Touch it up':'Draw it yourself').onclick()
  const grid=[...form.draft.items()].find(el=>el.tag==='canvas'&&el.width===288)
  const bounds={left:19,top:25,width,height:width}
@@ -75,6 +76,43 @@ async function pad(width,options,plan=lantern){
  const finger=(type,x,y,id=1,samples=[])=>grid['onpointer'+type]({button:0,pointerType:'touch',pointerId:id,preventDefault:noop,
   ...point([x,y]),getCoalescedEvents:()=>samples.map(point)})
  return {...form,finger,rows:()=>form.current().illustration.icon.rows}
+}
+{
+ const [words,plan]=samples[0],first=plan.score.objects[0]
+ const f=await open(plan,words,{painted:true})
+ assert.equal(f.game().composed,true)
+ assert(!f.label('Way to play')&&!f.label('Object picture'))
+ const timeline=[...f.draft.items()].find(el=>el.className==='scene-journey')
+ assert.deepEqual(timeline.children.map(li=>li.textContent),plan.score.beats.map(b=>b.action))
+ assert.deepEqual(timeline.children.map(li=>li.textContent+' · '+li.children[0].textContent),f.game().chapterTips)
+ assert.equal([...f.draft.items()].find(el=>el.className==='scene-goal').textContent,f.game().keyboard)
+ f.change('Setting','kitchen')
+ assert.equal(f.current().score.backdrop,'kitchen')
+ f.change('Setting',plan.scene)
+ assert.equal(f.current().score.backdrop,plan.score.backdrop)
+ const name=f.label('Object name')
+ name.value='grilled chicken';name.oninput()
+ f.change('Object color','red');f.change('Pace','brisk')
+ const edited=f.save()
+ assert.deepEqual(edited.score.objects[0],{...first,name:name.value,color:'red'})
+ assert.deepEqual(edited.score.objects.slice(1),plan.score.objects.slice(1))
+ assert.deepEqual(edited.score.beats,plan.score.beats)
+ assert.equal(edited.challenge.pace,'brisk')
+ assert.equal(edited.chosenArt,'local')
+ assert.equal((await open(edited,words,{painted:true})).game().composed,true)
+ assert.deepEqual(f.requests,[])
+ const p=await pad(200,{words,painted:true},plan)
+ const pens=[...p.draft.items()].find(el=>el.className==='scene-pots')
+ for(let j=1;j<=3;j++){
+  pens.children[j].onclick();p.finger('down',2,j+3);p.finger('up',9,j+3)
+ }
+ assert.equal(p.current().item,'memento')
+ assert.equal(p.current().chosenArt,'local')
+ assert.deepEqual(p.current().score.objects[0],{...first,item:'memento',rows:p.rows()})
+ assert.equal(p.game().composed,true)
+ p.get('button','Use the original').onclick()
+ assert.deepEqual(p.save(),plan)
+ assert.deepEqual(p.requests,[])
 }
 for(const width of [144,209,288]){
  const p=await pad(width)
