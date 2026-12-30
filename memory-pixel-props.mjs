@@ -66,6 +66,28 @@ export function propRows(kind,color){
    .hm1mms
    .hm00ms
    .ms00ss`,
+  door:`
+   .hhhhhh
+   hmmmmmmm
+   hm88558s
+   hm88888s
+   hmmmmmm5
+   hmsmmms5
+   hmshhsss
+   hmshhsss
+   hmmmmmmB
+   BBBBBBBB`,
+  goose:`
+   ..hhhh
+   .hh1h2
+   FFhhh2
+   ...hh2
+   ...hh2..hh
+   ...hhhhhhs
+   ...hh222s
+   ....ssss
+   .....F.F
+   ....FF.FF`,
   sofa:`
    .hhhmhhhm
    .hmmsmmms
