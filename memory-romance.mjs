@@ -4,6 +4,7 @@
 import {compileMemoryProgram} from './memory-composer.mjs'
 import {propRows} from './memory-pixel-props.mjs'
 import {memoryBackdropFor} from './memory-scenery.mjs'
+import {procedurePhysics} from './memory-procedure.mjs'
 
 const words=s=>Array.from(s.matchAll(/[\p{L}\p{M}]+|\d+/gu),m=>({
  text:m[0],key:m[0].normalize('NFC').toLowerCase(),start:m.index,end:m.index+m[0].length
@@ -88,14 +89,24 @@ const lexicon=[
  ['book','red','le livre|le cahier','el libro|el cuaderno'],
  ['pencil','yellow','le crayon','el lápiz'],
  ['gift','pink','le cadeau','el regalo'],
- ['suitcase','brown','la valise','la maleta'],
+ ['suitcase','brown','la valise|le bagage','la maleta|el equipaje'],
+ ['wallet','brown','le portefeuille','la cartera|la billetera'],
+ ['passport','red','le passeport','el pasaporte'],
+ ['spoon','white','la cuillère|la cuiller','la cuchara'],
+ ['shirt','blue','la chemise|la veste','la camisa|la camiseta|la chaqueta'],
+ ['napkin','white','la serviette','la servilleta|la toalla'],
+ ['soup','orange','la soupe','la sopa'],
+ ['box','brown','la boîte|le carton','la caja'],
+ ['jar','blue','le bocal','el tarro|el frasco'],
+ ['sleeper','blue','l’épaule','el hombro'],
+ ['puddle','blue','la flaque','el charco'],
  ['backpack','green','le sac à dos|le sac','la mochila|la bolsa'],
  ['map','brown','la carte|le plan','el mapa'],
  ['ticket','white','le billet|le ticket','la entrada|el billete|el boleto'],
  ['train','blue','le train|le métro|le tram','el tren|el metro|el tranvía'],
  ['traindoor','blue','les portes|la porte','las puertas|la puerta'],
  ['car','red','la voiture|le taxi','el coche|el carro|el auto|el taxi'],
- ['plane','white','l’avion','el avión'],
+ ['plane','white','l’avion|le vol','el avión|el vuelo'],
  ['bus','yellow','le bus|le car','el autobús|el bus'],
  ['boat','brown','le bateau|la barque|le canoë|le voilier','la barca|el barco|el bote|la canoa|el velero'],
  ['bike','blue','le vélo|la bicyclette','la bicicleta|la bici'],
@@ -162,6 +173,18 @@ function drawable(kind,color){
 // Regular inflections and irregular forms map to the same hand movement.
 // Infinitives are deliberately excluded unless a clause proves completion.
 const gestures=[
+ ['delay','stay straight settle','retard-','retras- demor-','Attends # malgré le retard','Espera # a pesar del retraso'],
+ ['whisper','echo wave give','chuchot- murmur-','susurr- murmur-','Chuchote à l’oreille','Susurra al oído'],
+ ['laugh','echo wave lift','ri riait riais riions rigol- glouss-','reí reíste reímos reía reías reíamos rió rio reído entró entraron','Laisse venir le rire','Suelta la risa'],
+ ['burst','release arc lift','éclat-','estall- solt-','Éclate de rire','Suelta la carcajada'],
+ ['hush','stay straight settle','retenu retenais retenait retenir étouff-','aguant- contuve contuviste contuvimos contener aguantar','Retiens le rire','Aguanta la risa'],
+ ['meet','carry arc meet','regard- crois-','mir- cruz-','Croise son regard','Cruza la mirada'],
+ ['smile','carry arc lift','souri souriais souriait','sonreí sonreíste sonrió sonreímos','Souris','Sonríe'],
+ ['sleep','stay straight settle','endormi endormie endormis endormies dormi dormait dormais','dormí dormiste dormimos durmió dormido dormida','Ferme les yeux','Cierra los ojos'],
+ ['trip','trace zigzag spill','trébuch-','tropecé tropezaste tropezó tropezamos resbalé resbalaste resbalamos','Suis le faux pas','Sigue el tropiezo'],
+ ['leap','release arc meet','saut- bondi','salt-','Suis le saut de #','Sigue el salto de #'],
+ ['carry','steady wave settle','port- transport- déplac-','transport- cargué cargaste cargó cargamos','Porte #','Carga #'],
+ ['lend','carry arc give','prêt-','prest-','Prête #','Presta #'],
  // verb, control / path / result, French roots, Spanish roots, imperatives
  ['cut','trace straight scatter','coup- découp- tranch- divisé','cort- divid+ part+','Découpe #','Corta #'],
  ['give','carry arc give','donn- offert offerte tendu tendue pass- apport- rendu rendue rapport-','di diste dio dimos dieron regal- ofrec+ traje trajiste trajo trajimos devolví devolviste devolvió pasé pasaste pasamos','Tends #','Entrega #'],
@@ -265,11 +288,11 @@ const venues={
  river:'rivière río fleuve',harbor:'port puerto',pier:'muelle jetée',bridge:'pont puente',
  market:'marché mercado',rooftop:'balcon balcón terraza terrasse toit azotea',
  street:'rue calle avenue avenida ciudad ville',fair:'feria foire',
- platform:'andén quai',station:'gare estación station',trainhall:'train métro tren metro tranvía tram',
+ platform:'andén quai',station:'gare estación station',trainhall:'train métro tren metro tranvía tram',airport:'aéroport aeropuerto',
  busstop:'autobús bus parada',court:'cancha pista court',stadium:'stade estadio',
  sky:'ciel cielo',observatory:'observatoire observatorio'
 }
-const lightCues={dawn:'aube amanecer alba matin mañana lever',noon:'midi mediodía',dusk:'soir atardecer crépuscule anochecer coucher',night:'nuit noche nocturno nocturna minuit medianoche'}
+const lightCues={dawn:'aube amanecer alba matin mañana lever',noon:'midi mediodía',dusk:'soir atardecer crépuscule anochecer coucher',night:'nuit noche nocturno nocturna minuit medianoche madrugada'}
 const skyCues={rain:'pluie lluvia llovía llovió pleuvait pleut orage tormenta',snow:'neige nieve neigeait nevaba nevó',stars:'étoiles estrellas étoilé estrellado',fog:'brouillard brume niebla',petals:'pétales pétalos'}
 const cue=(entries,k)=>Object.keys(entries).find(id=>contains(entries[id],k))
 const transport='train boat car plane bike bus'
@@ -347,6 +370,7 @@ function setting(memory,parts,fr,checks){
   }
  }
  if(sky==='rain'&&(scene==='city'||!rank&&/\b(?:parapluie|paraguas)\b/iu.test(memory)))scene='rainstreet'
+ if(/\b(?:une|deux|trois|quatre|cinq|[1-5]) heures? du matin|(?:la una|las (?:dos|tres|cuatro|cinco|[1-5])) de la mañana/iu.test(memory))light='night'
  return {place:upper(place),scene,backdrop:memoryBackdropFor(scene),light,sky,pose:'auto'}
 }
 
@@ -441,6 +465,16 @@ function predicate(part,i,lang){
  let v=verbs[lang].get(k)
  const before=part.slice(0,i).map(t=>t.key),all=part.map(t=>t.key)
  if(locked(part,i))return
+ const phrase=all.join(' ')
+ // « éclaté » only means laughter with its stated complement.
+ if(k.startsWith('gliss')&&before.some(x=>contains('je j tu nous',x))&&!all.some(x=>contains('sous dans sur le la',x)))v=verbs.fr.get('trébuché')
+ if(v?.id==='burst'&&!all.some(x=>contains('rire rires risa risas carcajada carcajadas',x)))return
+ if(v?.id==='laugh'&&contains('entró entraron',k)&&!all.some(x=>contains('risa risas',x)))return
+ if(v?.id==='hush'&&!all.some(x=>contains('rire rires risa risas carcajada carcajadas',x)))return
+ if(v?.id==='meet'&&!/(?:nos mir|me mir|te mir|regardés|regardées|regards|miradas?|yeux)/u.test(phrase))return
+ if(v?.id==='delay'&&all.some(x=>contains('reunión examen rendez cours réunion',x)))return
+ if(v?.id==='hush'&&before.some(x=>contains('tenté essayais essayé intenté intentamos intentaste tratando',x)))return v
+ if(v?.id==='sleep'&&lang==='es'&&before.some(x=>contains('quedé quedaste quedamos',x)))return v
  if(k==='regar'&&before.includes('turnamos'))v=verbs.es.get('regamos')
  if(k==='voler'&&before.includes('fait'))v=verbs.fr.get('volait')
  if(k==='tomber'&&before.some(q=>contains('fait laissé',q)))v=verbs.fr.get('tombé')
@@ -468,7 +502,7 @@ function predicate(part,i,lang){
   }else if(k==='pasamos')return
  }
  if(v.id==='blow'&&all.some(w=>contains('viento vent',w)))return
- if(v.id==='sit'&&!all.some(w=>contains('banc banco lune luna étoiles estrellas',w)))return
+ if(v.id==='sit'&&!all.some(w=>contains('banc banco lune luna étoiles estrellas valise valises maleta maletas bagages equipaje',w)))return
  if(v.id==='set'&&all.some(w=>contains('orilla rivage',w)))return
  return v
 }
@@ -494,7 +528,10 @@ function evidence(memory,parts,lang,checks){
    for(let j=1;j<part.length;j++)if(contains('fois veces tours vueltas paradas coups golpes',part[j].key)){
     count=countOf(part[j-1].key)
    }
-   const who=speaker(part,i,lang==='fr',lastVoice)
+   let who=speaker(part,i,lang==='fr',lastVoice)
+   if(v.id==='laugh'&&part.some(w=>w.key==='nos')&&contains('entró entraron',t.key))who='together'
+   if(v.id==='meet'&&part.some(w=>contains('nos nous',w.key)))who='together'
+   if(v.id==='delay'&&who==='alone')who='together'
    if(who!=='alone')lastVoice=who
    events.push({...v,i,at:t.start,word:t.text,source,who,count,part,names})
   }
@@ -549,13 +586,57 @@ function interpret(data,fr){
    ;[control,curve,effect]=fresh[1].split(' ')
    action=fresh[fr?4:5]
   }
-  if(id==='cut'){
+  if(contains('laugh whisper hush burst meet smile sleep trip',id)){
+   const signs={
+    laugh:['giggle','yellow','le rire','la risa'],burst:['laugh','yellow','le fou rire','la carcajada'],
+    whisper:['whisper','blue','le murmure','el susurro'],hush:['hush','yellow','le rire retenu','la risa contenida'],
+    meet:['look','blue','le regard','la mirada'],smile:['smile','yellow','le sourire','la sonrisa'],
+    sleep:['sleep','yellow','le sommeil','el sueño'],trip:['stumble','brown','le faux pas','el tropiezo']
+   }
+   const [kind,color,f,s]=signs[id]
+   const quote=e.source.match(/éclat\p{L}* de rire|(?:reten\p{L}*|étouff\p{L}*|cont\p{L}*|aguant\p{L}*|entr\p{L}*|solt\p{L}*) (?:le |la |un |une |son |les |las )?(?:rire|risa|carcajada)s?/iu)?.[0]
+   subject=synthetic({...e,word:quote||e.word},kind,color,fr?f:s)
+   if(id==='sleep'){
+    target=find('sleeper pillow')
+    if(target){control='carry';action=(fr?'Pose ta tête sur ':'Apoya la cabeza en ')+textOf(target)}
+    pace='relaxed'
+   }
+   if(id==='trip')target=direct
+   if(id==='laugh'||id==='burst'){
+    if(id==='laugh'&&who==='together')action=fr?'Riez ensemble':'Reíd juntos'
+    if(has('encore otra nuevo')||/(?:chaque fois|cada vez)/iu.test(e.source))count=Math.max(count,2)
+    const prev=motions.at(-1)
+    if(prev&&contains('hush whisper meet',prev.id))target=prev.subject
+    else if(is(topic,'suitcase'))target=topic
+   }
+   remember=false
+  }else if(id==='delay'){
+   subject=find(transport)
+   if(!subject)continue
+   pace='relaxed'
+  }else if(id==='leap'){
+   subject=before.findLast(o=>is(o,animals))||pet
+   if(!subject)continue
+   target=direct||topic
+   who='alone'
+   if(has('hors fuera'))effect='leave'
+   if(target)action=(fr?'Suis # vers ':'Sigue a # hacia ')+textOf(target)
+  }else if(id==='carry'){
+   subject=direct||topic
+   if(!subject)continue
+   if(who==='together')action=fr?'Portez # ensemble':'Cargad # juntos'
+   if(fr&&is(subject,'hat shirt scarf sweater shoes')&&!terms.some(k=>k.startsWith('transport'))){action='Mets #';control='carry'}
+  }else if(id==='lend'){
+   subject=direct||topic
+   ;[from,to]=sides(who)
+  }else if(id==='cut'){
    subject=direct||topic
    if(has('travers torcido torcida diagonal')){curve='zigzag';action=fr?'Coupe # de travers':'Corta # en diagonal'}
   }else if(id==='give'||id==='share'){
    const qualifier=e.source.match(/(?:la|le|el) (?:plus (?:grosse?|grande?|petite?)|(?:parte|trozo|mitad) más (?:grande|pequeñ[oa]))(?: (?:part|morceau|moitié))?/iu)
    subject=direct||topic||previous
    if(qualifier)action=(fr?'Tends ':'Entrega ')+qualifier[0]
+   else if(/^(?:rend|rapport|devolv)/iu.test(e.word))action=fr?'Rends #':'Devuelve #'
    else if(has('égales iguales mitad moitié'))action=fr?'Partage # à parts égales':'Reparte # por igual'
    ;[from,to]=sides(who)
   }else if(id==='make'||id==='mix'||id==='pour'){
@@ -640,7 +721,7 @@ function interpret(data,fr){
    if(id==='ride'){from='left';to='right'}
    if(id==='miss'){from='center';to='right'}
   }else if(id==='open'||id==='close'){
-   subject=noun||topic
+   subject=pronoun&&topic?topic:noun||topic
    if(is(subject,'traindoor')&&vehicle)target=vehicle
    if(has('se')&&is(subject,'traindoor')){
     who='alone'
@@ -666,7 +747,8 @@ function interpret(data,fr){
    }
    if(subject&&count===1&&e.names.includes(subject))count=subject.count
   }else if(id==='sit'){
-   subject=find('bench moon star')
+   subject=find('bench moon star suitcase')
+   if(is(subject,'suitcase'))action=fr?'Assieds-toi sur #':'Siéntate sobre #'
    pace='relaxed'
   }else if(id==='call'||id==='stay'||id==='wait'){
    subject=nearby('phone')||topic
@@ -708,7 +790,9 @@ function interpret(data,fr){
 function setup(m,fr,tender,avoid){
  const name=textOf(m.subject)
  let control='trace',curve='arc',effect='lift',action=fr?'Suis le mouvement de ':'Sigue el movimiento de '
- if(m.id==='sit'){
+ if(contains('laugh burst hush whisper',m.id)){
+  control='carry';effect='settle';action=fr?'Prends ton souffle':'Toma aire'
+ }else if(m.id==='sit'){
   control='trace';effect='settle';action=fr?'Porte ton regard vers ':'Dirige la mirada hacia '
  }else if(m.id==='lose'&&m.subject.kind==='footsteps'){
   control='stay';effect='settle';action=fr?'Repère les détours':'Fíjate en los recodos'
@@ -784,16 +868,18 @@ export function deriveLocalized(source,checks,avoid=[]){
  const data=evidence(memory,parts,lang,checks)
  const motions=interpret(data,fr)
  if(!motions.length)return
- const tender=motions.some(m=>contains('hug stay sit',m.id)||m.id==='hold'&&is(m.subject,'hands'))||
+ const comic=motions.some(m=>contains('laugh burst',m.id))
+ const tender=!comic&&motions.some(m=>contains('hug stay sit sleep',m.id)||m.id==='hold'&&is(m.subject,'hands'))||
   /(?:hôpital|hospital|clínica|opération|operación|larmes|lágrimas|silence|silencio|sommeil|dormid[oa]|jusqu['’]à l['’]aube|hasta el amanecer)/iu.test(memory)
  const layout=arrange(motions,fr,tender,avoid)
  if(!layout)return
  const {objects,beats}=layout
- const tone=tender?'tender':beats.some(b=>b.count>1||contains('spin scatter leave spill',b.effect))?'playful':'gentle'
+ const tone=tender?'tender':comic||beats.some(b=>b.count>1||contains('spin scatter leave spill',b.effect))?'playful':'gentle'
  const {place,scene,backdrop,light,sky,pose}=setting(memory,parts,fr,checks)
  const titleCue=motions.find(m=>focus&&m.source.includes(focus))||motions[0]
  const title=upper(titleCue.source.length>48||titleCue.source.length<5?objects[0].name:titleCue.source)
  const candidate={title,place,scene,light,sky,pose,intro:beats[0].action,ending,score:{tone,objects,beats,backdrop}}
+ candidate.score.physics=procedurePhysics(candidate.score,source,checks.confirmedMention)
  const facts={kind:tender?'quiet':'event',essentials:objects.map(o=>o.source),pivot:motions[0].source,resolution:motions.at(-1).source}
  const result=compileMemoryProgram(candidate,source,facts,checks)
  if(result.plan)return result
