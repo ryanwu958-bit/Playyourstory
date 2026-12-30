@@ -23,7 +23,7 @@ export function playMemoryScore(card,k){
  const says=(re)=>Array.from(String(k.memory||'').matchAll(re)).some(([word])=>confirmedMention(k.memory,word))
  const grill=says(/\b(?:barbecu(?:e|ed|ing)|barbeque|bbq|grill(?:ing|ed)?)\b|烧烤|燒烤|烤架/giu)
  const surface=k.p.score.backdrop==='kitchen'
- const pet=i=>['dog','cat'].includes(item(i))
+ const pet=i=>['dog','cat'].includes(item(i))||/\b(?:geese|goose|goslings?)\b|鹅|鵝/iu.test(objects[i]?.source||'')
  const drink=i=>['lemonade','smoothie','boba','coffee','bottle'].includes(item(i))
  const dish=i=>/\b(?:plates?|dish(?:es)?|trays?|platters?|bowls?|saucers?|assiettes?|plats?|platos?|bandejas?|bols?|cuencos?|plateaux?)\b|[盘盤碟碗]/iu.test(objects[i]?.source||'')
  const carried=new Map()
@@ -68,6 +68,33 @@ export function playMemoryScore(card,k){
    /\b(?:in|into|inside|landed)\b|[进進入]/iu.test(source)
   const search=b.effect==='hide'&&/\b(?:lost|misplaced|search\w*|looking for|looked for)\b|\b(?:perd[uíi]|busc[aoó]|cherch[éea])|[丢丟]|寻找|找不到/iu.test(source)
   const info={circuit,chasing,runner,snatch,drop,char,bite,split,basket,search,cargo:loot.get(i),burned:toasted.has(i),portion:portions.get(i)}
+  // Read physical relationships from this action only. A scarf tied to
+  // luggage, for example, must not suddenly appear on the other person.
+  info.attach=j>=0&&/\b(?:tied|wrapped|fastened|pinned|attached|knotted|noué|attaché|atado|atada|até|sujeté)\b|绑|綁|系在|挂在|掛在/iu.test(source)
+  info.onTop=j>=0&&b.effect==='meet'&&/\b(?:put|plac\w*|set|balanc\w*|stack\w*|laid)\b.+\b(?:on|onto|atop)\b|放在.+上|戴在|叠在/iu.test(source)
+  info.conceal=j>=0&&b.effect==='hide'&&!search&&
+   /\b(?:under\w*|behind|beneath|sous|derrière|debajo|detrás|bajo)\b|下面|底下|后面|後面|躲在/iu.test(source)
+  info.under=info.conceal&&/\b(?:under\w*|beneath|sous|debajo|bajo)\b|下面|底下/iu.test(source)
+  info.couch=info.conceal&&/\b(?:sofas?|sofás?|couch(?:es)?|canapés?|sillones?|benches?|beds?|tables?)\b|沙发|沙發|长椅|長椅|床|桌/iu.test(objects[j].source)
+  info.clean=b.control==='uncover'&&/\b(?:wip\w*|clean\w*|scrub\w*|wash\w*|essuy\w*|limpi\w*)\b|擦|洗干净|洗乾淨/iu.test(source)
+  info.hinge=b.effect==='reveal'&&/\b(?:open\w*|unlock\w*|abr[ií]\w*|ouvr\w*)\b|打开|打開|开门|開門/iu.test(source)&&
+   /\b(?:door|porte|puerta)\b|门|門/iu.test(objects[j>=0?j:i].source)
+  // A repair can act on a previous placement. Keep the support in
+  // frame when the displaced item is being straightened or fastened.
+  if(/\b(?:fix\w*|repair\w*|straighten\w*|reattach\w*)\b|修好|扶正/iu.test(source)&&j>=0){
+   const last=beats.slice(0,idx).findLast(q=>q.subject===i&&q.target>=0&&q.target!==j)
+   if(last&&relationships.get(last)?.onTop)info.support=last.target
+  }
+  if(info.clean){
+   const spill=beats.slice(0,idx).findLast(q=>q.effect==='spill')
+   info.stain=spill?.subject??(drink(j)?j:-1)
+   info.cloth=j!==info.stain?j:-1
+  }
+  if(b.control==='trace'&&['heart','moon','star'].includes(item(i))&&
+   /\b(?:draw\w*|drew|trac\w*|paint\w*|doodl\w*|sketch\w*|dessin\w*|dibuj\w*)\b|画|畫|绘|繪|描/iu.test(source)){
+   info.shape=item(i)
+   info.canvas=/\b(?:on|onto) it\b|在上面/iu.test(source)&&idx>0?beats[idx-1].subject:j
+  }
   if(snatch)loot.set(i,b)
   if(char)toasted.add(i)
   if(split){
@@ -97,7 +124,7 @@ export function playMemoryScore(card,k){
  // Re-sample the director's route by distance. A diagonal across the screen
  // needs the same precision as a short turn, even on coalesced touch moves.
  function routeFor(b,index,repeat){
-  const {circuit}=relationships.get(b)
+  const {circuit,shape}=relationships.get(b)
   let seed=31*index+17*(circuit?0:repeat)+1
   for(const ch of b.source)seed=(Math.imul(31,seed)+ch.codePointAt(0))>>>0
   const side=seed%2?1:-1,shift=((seed>>>3)%33)-16
@@ -105,14 +132,33 @@ export function playMemoryScore(card,k){
    top:{x:300+shift,y:96},bottom:{x:300-shift,y:259},center:{x:300,y:180}}
   const phase=({top:-.5,right:0,bottom:.5,left:1,center:1}[b.from])*PI
   const lap=a=>({x:300+181*cos(phase+a*side),y:183+73*sin(phase+a*side)})
-  const start=circuit?lap(0):points[b.from],end=circuit?start:points[b.to]
+  // For drawing verbs the actual contour becomes the playable route. Keep
+  // the star's ten corners as exact checkpoints, including the last tip.
+  function outline(u){
+   const a=2*PI*u
+   if(shape==='heart')return {x:300+104*sin(a)**3,y:173-5*(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))}
+   if(shape==='moon'){
+    const arc=u<=.5?u*2:2-u*2
+    return {x:328-(u<=.5?107:51)*sin(PI*arc),y:180-83*cos(PI*arc)}
+   }
+   const tip=n=>{
+    const angle=PI*n/5,r=n%2?43:91
+    return {x:300+r*sin(angle),y:182-r*cos(angle)}
+   }
+   const n=floor(u*10)
+   return lerp(tip(n),tip(n+1),u*10-n)
+  }
+  const start=shape?outline(0):circuit?lap(0):points[b.from],end=shape||circuit?start:points[b.to]
   const dx=end.x-start.x,dy=end.y-start.y,len=Math.hypot(dx,dy)
   const vertical=abs(dx)<abs(dy),bend=vertical?1:-1
   const raw=[start],ds=[0]
   for(let n=1;n<=curveSteps;n++){
    const u=n/curveSteps,w=sin(PI*u),a=PI*u*2
    let {x,y}=lerp(start,end,u)
-   if(circuit){
+   if(shape){
+    const p=outline(u)
+    x=p.x;y=p.y
+   }else if(circuit){
     const p=lap(a)
     x=p.x;y=p.y
    }else if(!len&&b.control==='stay'){
@@ -142,8 +188,8 @@ export function playMemoryScore(card,k){
    while(hi-lo>1){const m=(lo+hi)>>1;if(ds[m]<d)lo=m;else hi=m}
    return lerp(raw[lo],raw[hi],(d-ds[lo])/(ds[hi]-ds[lo]||1))
   }
-  const steps=cap(Math.ceil(length/56),3,9)
-  const trail=Array.from({length:steps+1},(_,j)=>at(j/steps))
+  const steps=shape==='star'?10:shape?12:cap(Math.ceil(length/56),3,9)
+  const trail=Array.from({length:steps+1},(_,j)=>shape==='star'?outline(j/steps):at(j/steps))
   // Echo is tied to the path and the wording. Replaying a gift repeats
   // the same phrase, even when the score is shared with another device.
   const sequence=[]
@@ -158,7 +204,7 @@ export function playMemoryScore(card,k){
  const paths=beats.map((b,i)=>Array.from({length:b.count},(_,j)=>routeFor(b,i,j)))
  // A physical cover slides aside as the player searches. A tool used to
  // look for something, or a pet in the scene, must never become its cover.
- const hasCover=b=>b.control==='uncover'&&b.target>=0&&(
+ const hasCover=b=>b.control==='uncover'&&!relationships.get(b).clean&&b.target>=0&&(
   ['backpack','suitcase','blanket','book','scarf','hat','map','letter','gift','umbrella','mitten','shoes'].includes(item(b.target))||
   item(b.target)==='memento'&&/\b(?:bags?|rucksacks?|coats?|sheet|quilt|pillow|lid|box|basket|napkin|towel|jacket|cushion|cover|rug|paper|blanket|poster|valise|sac|mochila|maleta)\b|书包|書包|背包|毯子|被子|外套|毛巾|盖子|蓋子|箱子|枕头|枕頭/iu.test(objects[b.target].source))
  const cues={
@@ -171,7 +217,7 @@ export function playMemoryScore(card,k){
   echo:tr('Repeat the lights in order','按顺序点亮光点'),
   stay:tr('Hold the light a little longer','轻轻按住光点')
  }
- const cueFor=b=>hasCover(b)?tr('Brush side to side, from top to bottom','从上到下左右擦动，移开遮挡物'):cues[b.control]
+ const cueFor=b=>relationships.get(b).clean?tr('Wipe across each mark','左右擦干净每处污渍'):hasCover(b)?tr('Brush side to side, from top to bottom','从上到下左右擦动，移开遮挡物'):cues[b.control]
  const chapterTips=beats.map(b=>b.action+' · '+cueFor(b))
  const keyboard=tr('Use the arrows shown, or Enter for a tap or hold. Press Enter again to release.','跟随箭头键操作，回车键可点击或按住，再按一次松开。')
  const goal=beats.map((b,j)=>(j+1)+'. '+chapterTips[j]).join('   ')+'  '+keyboard
@@ -291,7 +337,7 @@ export function playMemoryScore(card,k){
    for(let j=0;j<9;j++)for(let i=0;i<4;i++)rect(99+j*9,265+i*9,9,9,(i+j)%2?'#d14e5a':'#fff1cb')
   }
  }
- const shelter=b=>item(b.subject)==='umbrella'&&b.who!=='alone'&&['meet','give','settle','lift'].includes(b.effect)
+ const shelter=b=>b.target<0&&item(b.subject)==='umbrella'&&b.who!=='alone'&&['meet','give','settle','lift'].includes(b.effect)
  const giverRight=b=>b.from==='right'||b.from!=='left'&&b.to==='left'
  function cast(b,t,u,success,wide=false){
   const {circuit,split,bite}=relationships.get(b)
@@ -302,7 +348,7 @@ export function playMemoryScore(card,k){
    const giver=b.who==='sender'?1:0
    const right=giverRight(b)?i===giver:i!==giver
    const sign=right?-1:1
-   const close=split||bite||shelter(b)||b.effect==='meet'||b.effect==='give'
+   const close=split||bite||shelter(b)||b.effect==='meet'&&relationships.get(b).support===undefined||b.effect==='give'&&b.target<0
    const home=wide?92:45
    const arrive=shelter(b)?(wide?255:264):split&&wide?131:b.effect==='give'||bite?216:wide?174:193
    const x=(right?600:0)+sign*mix(home,arrive,close?success:0)
@@ -412,7 +458,11 @@ export function playMemoryScore(card,k){
     break
    case 'scatter':scale=1-.84*u;alpha=1-u;break
   }
-  if(b.effect==='give'&&['scarf','hat','mitten','glasses','headphones'].includes(item(b.subject))){
+  if(quiet&&b.control==='stay'&&b.target<0){
+   p.x=mix(x,300,u)
+   p.y=mix(y,large?202:193,u)
+  }
+  if(b.effect==='give'&&b.target<0&&['scarf','hat','mitten','glasses','headphones'].includes(item(b.subject))){
    const face=item(b.subject),ear=face==='headphones'||face==='glasses'
    p.x=mix(x,giverRight(b)?216:384,u)
    p.y=mix(y,face==='hat'?large?156:189:ear?large?193:216:large?239:237,u)
@@ -421,7 +471,27 @@ export function playMemoryScore(card,k){
   if(shelter(b)){
    p.x=mix(x,300,u);p.y=mix(y,large?128:153,u);scale=1+u*1.3
   }
+  if(info.shape){
+   p.x=mix(x,300,u);p.y=mix(y,186,u)
+  }else if(info.attach||info.onTop||b.effect==='give'&&b.target>=0){
+   const center=large?300:cap(x,175,425)
+   const side=x>300?-1:1
+   p.x=mix(x,center+(info.attach?21:info.onTop?0:56)*side*z,u)
+   p.y=mix(y,info.attach?183:info.onTop?132:222,u)-20*sin(PI*u)
+  }
   return {x:p.x,y:p.y,angle,alpha,scale,z}
+ }
+ function hidingPlace(b,end,z,t){
+  const info=relationships.get(b)
+  const cx=cap(end.x,119,481),cy=cap(end.y,130,229)
+  const p={x:cx,y:cy-(info.under?28:0)}
+  oval(cx,cy+(info.under?23:42)*z,65*z,8*z,'#2d163961')
+  c.save()
+  c.translate(p.x,p.y)
+  if(info.couch)c.scale(1.63,.88)
+  piece(b,b.target,{x:0,y:0},104*z,t)
+  c.restore()
+  return p
  }
  function resolvePicture(b,path,u,t,large=false){
   const v=outcome(b,path,u,t,large)
@@ -430,6 +500,65 @@ export function playMemoryScore(card,k){
   if(info.circuit){
    circuit(b,path,1,t,large)
    racePet(b,path,1,v,69*v.z,t)
+   return v
+  }
+  if(info.conceal){
+   const side=path.start.x<x?-1:1
+   const px=cap(x,119,481),py=cap(y,130,229)
+   // The pet ducks beneath the furniture. Leave a small recognizable
+   // part in view, including in the still ending and the printed frame.
+   const q=lerp(path.end,{x:px+side*(info.under?10:info.couch?64:38)*v.z,y:py+(info.under?23:-4)*v.z},u)
+   const size=(65-26*u)*v.z
+   piece(b,b.subject,q,size,t,side*.22*u)
+   hidingPlace(b,path.end,v.z,t)
+   return v
+  }
+  if(info.hinge){
+   const z=v.z
+   const p=lerp(path.end,{x:300,y:187},u)
+   const angle=smooth(cap((u-.24)/.76))
+   c.save()
+   c.translate(p.x,p.y)
+   c.scale(z,z)
+   // The door pivots on its left edge as daylight comes through.
+   rect(-44,-53,88,106,ink,3)
+   rect(-40,-48,80,96,'#fff6c9')
+   if(angle>.04){
+    poly('#ffdf8290',-40,48,40,48,67,76,-61,76)
+    rect(-40,51,80,3,gold)
+   }
+   c.save()
+   c.translate(-42,0);c.scale(1-angle*.81,1)
+   piece(b,b.target>=0?b.target:b.subject,{x:42,y:0},111,t)
+   c.restore()
+   if(b.target>=0)piece(b,b.subject,{x:34-62*angle,y:7},47,t,PI*.48*min(1,3*u))
+   c.restore()
+   return v
+  }
+  if(info.support!==undefined){
+   const center=lerp(path.end,{x:300,y:193},u)
+   const z=v.z
+   piece(b,info.support,center,100*z,t)
+   piece(b,b.subject,{x:center.x+28*(1-u),y:center.y-62*u*z},73*z,t,.72*(1-u))
+   piece(b,b.target,{x:center.x+(68-42*u)*z,y:center.y-39*u*z},40*z,t,-.35)
+   return v
+  }
+  if(info.shape){
+   if(info.canvas>=0)piece(b,info.canvas,{x:300,y:189},(92+30*u)*v.z,t)
+   piece(b,b.subject,v,(58-(info.canvas>=0?19:0)*u)*v.z,t)
+   return v
+  }
+  if(info.attach||info.onTop||b.effect==='give'&&b.target>=0){
+   const home=lerp(path.end,{x:large?300:cap(x,175,425),y:200},u)
+   const size=100*v.z
+   oval(home.x,home.y+size*.44,size*.41,6,'#2510314d')
+   piece(b,b.target,home,size,t)
+   piece(b,b.subject,v,(info.attach?60:70)*v.z,t,info.attach?-.27*u:0)
+   return v
+  }
+  if(info.clean){
+   piece(b,b.subject,lerp({x:cap(x,147,453),y:cap(y,134,234)},path.end,u),132*v.z,t)
+   if(info.cloth>=0)piece(b,info.cloth,{x:x+(x>300?-1:1)*86*u,y:y+13},64*v.z,t,.23*u)
    return v
   }
   if(info.split){
@@ -536,7 +665,7 @@ export function playMemoryScore(card,k){
   if(!auto&&!quiet)try{record=+localStorage.getItem(keyForRecord)||0}catch{}
   const rate=()=>pace(k.p.challenge.pace)*pace(b.pace)*(gentle?.85:1)*(1-.12*s.assist)
   const radius=()=>38+(gentle||api.easy?8:0)+s.assist*6
-  const canDrop=d=>d<=radius()+4&&moved>=min(47,path.length*.45)&&(dist(path.start,path.end)>80||marks>=path.steps-1)
+  const canDrop=d=>d<=radius()+4&&moved>=min(47,path.length*.45)&&(b.from!==b.to||marks>=path.steps-1)
   const catchRange=()=>cap((radius()+2)/path.length,.115,.3)
   const inWindow=()=>abs(1-(b.control==='intercept'?position:charge))<=catchRange()
   const beatTime=()=>still?.77:.53/rate()
@@ -751,7 +880,7 @@ export function playMemoryScore(card,k){
   }
   // Poll the standard mapping only during a live, focused play frame.
   // Directional edges are keyboard inputs, preventing held-button repeats.
-  function pad(){
+  function pad(accept){
    if(!gamepad||typeof navigator==='undefined'||typeof navigator.getGamepads!=='function')return
    try{
     const p=Array.from(navigator.getGamepads()).find(q=>q&&q.mapping==='standard')
@@ -759,12 +888,14 @@ export function playMemoryScore(card,k){
     const now=[14,12,15,13,0].map((n,i)=>!!p.buttons[n]?.pressed||i<4&&num(p.axes[i%2])*(i<2?-1:1)>.62)
     const i=now.findIndex((v,j)=>v&&!padLast[j])
     padLast=now
-    if(i>=0)key(i===4?'Enter':directions[i])
+    if(accept&&i>=0)key(i===4?'Enter':directions[i])
    }catch{gamepad=false}
   }
   function step(dt){
    if(dt<=0||s.phase==='done')return
-   if(playing()||s.phase==='ready')pad()
+   // A release between two beats must clear the button edge. Ignore
+   // presses during the transition without carrying them into play.
+   if(s.phase!=='finale')pad(playing()||s.phase==='ready')
    if(s.phase==='ready')return
    s.elapsed+=dt;clock+=dt
    if(s.phase==='resolve'){
@@ -848,7 +979,7 @@ export function playMemoryScore(card,k){
   }
   function echoBoard(t,frame=false){
    const current=frame?path.sequence[0]:flash>0?hit:echoLight()
-   const note={x:300,y:219}
+   const note={x:b.target>=0?257:300,y:219}
    for(const [i,p] of path.nodes.entries()){
     line(p.x,p.y,note.x,note.y,ink,5)
     line(p.x,p.y,note.x,note.y,i===current?gold:'#e4c696',2)
@@ -866,8 +997,8 @@ export function playMemoryScore(card,k){
     else{drawArrow({x:p.x,y:y-9},i,paper);fitInk(i+1,p.x,y+15,45,17,on?ink:paper)}
    })
    const strike=current>=0
-   if(b.target>=0)piece(b,b.target,{x:300,y:235},85,t)
-   oval(300,253,35,5,'#40203873')
+   if(b.target>=0)piece(b,b.target,{x:346,y:212},76,t)
+   oval(note.x,253,35,5,'#40203873')
    piece(b,b.subject,note,strike?80:72,t,!instant&&strike?(current-1)*.14:0)
    for(let j=0;j<b.count;j++){
     const x=300+43*(j-(b.count-1)*.5),y=272
@@ -879,6 +1010,34 @@ export function playMemoryScore(card,k){
   }
   function mist(t,frame=false){
    const p=brushPos()
+   const info=relationships.get(b)
+   if(info.clean){
+    const stain=info.stain,wet=stain>=0
+    const color=wet?scenePigment[objects[stain].color]?.[1]||'#b26f44':'#957b78'
+    const u=frame?.45:cap(brush.size/23)
+    prop(b.subject,p,132,t)
+    // Each actual finger stroke dries individual spill pixels. An
+    // implement stays under the finger rather than covering the subject.
+    for(const cell of brushCells){
+     if(frame?cell.x<0:brush.has(cell.i))continue
+     const x=p.x+cell.x,y=p.y+cell.y
+     const r=6+cell.i*7%9
+     oval(x,y+2,r+1,r*.72,'#37173989')
+     oval(x,y,r,r*.69,color)
+     rect(x-4,y-3,6,2,paper)
+    }
+    if(info.cloth>=0){
+     const q=held&&point?point:brushCells.find(q=>!brush.has(q.i))
+     const x=held&&point?cap(q.x,p.x-61,p.x+61):p.x+(q?.x||0)
+     const y=held&&point?cap(q.y,p.y-41,p.y+41):p.y+(q?.y||0)
+     prop(info.cloth,{x,y},59,t,-.23)
+    }
+    if(!frame){
+     progressUnder(p,p.y+61,105,u)
+     if(!held)drawArrow({x:p.x,y:p.y-55},keyForBrush(),mint)
+    }
+    return
+   }
    if(hasCover(b)){
     // Keep the search area in place as the cover moves. Its slow initial
     // movement leaves the remaining strokes over the real subject.
@@ -934,8 +1093,17 @@ export function playMemoryScore(card,k){
 
    const span=path.length
    const travel=frame?.52:shooting?charge:keyboardPath&&kind!=='steady'?marks/path.steps:position
-   const orbit=relationships.get(b).circuit
+   const {circuit:orbit,shape,conceal,canvas}=relationships.get(b)
    if(orbit)circuit(b,path,travel,t)
+   if(conceal)hidingPlace(b,target,1,t)
+   if(shape){
+    if(canvas>=0)piece(b,canvas,{x:300,y:189},92,t)
+    for(let j=1;j<=curveSteps*travel;j++){
+     const a=path.at((j-1)/curveSteps),p=path.at(j/curveSteps)
+     line(a.x,a.y,p.x,p.y,ink,7)
+     line(a.x,a.y,p.x,p.y,objects[b.target]?.item==='chocolate'?'#e09a61':gold,4)
+    }
+   }
    const n=Math.ceil(span/14)
    if(!frame&&kind!=='stay')for(let j=1;j<n;j++){
     const u=j/n,p=path.at(u),passed=u<=travel
@@ -951,8 +1119,8 @@ export function playMemoryScore(card,k){
    }
    const allowed=intercept||shooting?inWindow():kind==='carry'&&held&&canDrop(dist(subject,target))
    if(kind!=='stay'||b.target>=0){
-    if(!frame&&!flight)focusMark(target,allowed,t,b.target<0||orbit?dist(subject,target):0)
-    if(b.target>=0&&!orbit){
+    if(!frame&&!flight)focusMark(target,allowed,t,b.target<0||orbit||shape||conceal?dist(subject,target):0)
+    if(b.target>=0&&!orbit&&!shape&&!conceal){
      const offset=dist(subject,target)<66?(target.x>300?-30:30):0
      piece(b,b.target,{x:target.x+offset,y:target.y+(offset?15:0)},frame?78:59,t)
     }
@@ -973,7 +1141,7 @@ export function playMemoryScore(card,k){
    }
    const attached=frame||held||toggle
    const pulse=atRest?0:sin(t*3.6)
-   const size=frame?83:attached?64:61
+   const size=shape?44:frame?83:attached?64:61
    if(!frame&&!flight){
     c.save();c.globalAlpha*=attached?.45:.73
     glow(subject.x,subject.y,47+3*pulse,attached?mint:'#fff3be');c.restore()
@@ -1034,11 +1202,20 @@ export function playMemoryScore(card,k){
   // speaking, changing a record, or running the completion callback. Seeking
   // directly to a gesture is also how the editor reviews a wordless frame.
   if(auto)return function previewFrame(t,dt,checking=false,j){
-   const time=instant?0:max(0,num(t)),phase=instant?.38:time/3.45
-   const i=checking?cap(floor(j??beats.length/2),0,beats.length-1):floor(phase)%beats.length
-   const amount=checking?.42:phase%1,v=cap(amount/.73)
-   s.beat=i;b=beats[i];path=paths[i][0]
-   s.done=beats.slice(0,i).reduce((n,a)=>n+a.count,0)+v*b.count
+   const time=instant?0:max(0,num(t))
+   // Show every actual repeat in the editor. Echo already lays out a full
+   // phrase in one pass. Other repetitions each have a distinct route.
+   const spans=beats.map(q=>q.control==='echo'?1:q.count)
+   const totalTime=spans.reduce((sum,n)=>sum+3.45+(n-1)*1.6,0)
+   let elapsed=time%totalTime,i=0
+   while(i<beats.length-1&&elapsed>=3.45+(spans[i]-1)*1.6){
+    elapsed-=3.45+(spans[i]-1)*1.6;i++
+   }
+   if(checking)i=cap(floor(j??beats.length/2),0,beats.length-1)
+   const phase=checking?.42:instant?.38:elapsed*spans[i]/(3.45+(spans[i]-1)*1.6)
+   const repeat=min(spans[i]-1,floor(phase)),amount=phase-repeat,v=cap(amount/.73)
+   s.beat=i;s.repeat=repeat;b=beats[i];path=paths[i][repeat]
+   s.done=beats.slice(0,i).reduce((n,a)=>n+a.count,0)+(b.control==='echo'?v*b.count:repeat+v)
    s.phase=amount<.73?'play':'resolve'
    clock=playing()?v*(b.count+.35)*beatTime():settleTime(b)*(amount-.73)/.27
    position=smooth(v);marks=floor(position*path.steps)
