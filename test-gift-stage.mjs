@@ -64,7 +64,7 @@ console.log('Both herding dogs keep the stage during preview and gift playback. 
 // All art decisions are local. A mocked quota stops every image immediately.
 const {storySchema}=await import(pathToFileURL(resolve('scene-design.mjs')))
 const editor=read('pixel-store.js')
-const first=editor.indexOf('function playAs('),last=editor.indexOf('const quietPlan=',first)
+const first=editor.indexOf('function playAs('),last=editor.indexOf('// One studio session serves',first)
 assert.ok(first>=0&&last>first)
 const next=()=>new Promise(done=>setImmediate(done))
 async function costs(stop,kind,already=''){

@@ -14,10 +14,12 @@ function body(fn){
  const s=fn.toString()
  return s.slice(s.indexOf('{')+1,s.lastIndexOf('}')).trim()+'\n'
 }
-import {storySchema,validStory,memoryLines,vigilContext,quietPlan,confirmedMention,measuredPortion,petTheft} from './scene-design.mjs'
+import {storySchema,validStory,memoryLines,confirmedMention,measuredPortion,petTheft} from './scene-design.mjs'
 import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
+import * as sceneryGames from './memory-scenery.mjs'
+import * as composedGames from './memory-score-play.mjs'
 import * as petGames from './pet-circuit.mjs'
 import * as clothesGames from './memory-outfits.mjs'
 import * as memoryGames from './memory-play.mjs'
@@ -35,9 +37,10 @@ import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({confirmedMention,measuredPortion,...petGames,petTheft,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...flipGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({...sceneryGames,...composedGames,confirmedMention,measuredPortion,...petGames,petTheft,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...flipGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
+for(const unit of ['memory-composer','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'])cpSync(unit+'.mjs',out+unit+'.mjs')
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 cpSync('memory-fit.mjs',out+'memory-fit.mjs')
 cpSync('transit-ride.mjs',out+'transit-ride.mjs')
@@ -84,14 +87,14 @@ start('dist/flight.css')
 code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
-code=playAs.toString()+'\n'+createDesigner.toString()+'\nconst quietPlan=(()=>{'+storySchema.toString()+'\n'+validStory.toString()+'\n'+memoryLines.toString()+'\n'+vigilContext.toString()+'\nreturn '+quietPlan.toString()+'})()\n'+code
+code=[playAs,createDesigner,sceneryGames.visibleMemoryStage].map(fn=>fn.toString()).join('\n')+'\n'+code
 replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
 replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
 replace('const host={','const host={\n  scenes:createDesigner(),')
 replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.value.trim()',`  const resetCustom=host.scenes.mount({
     input:field,anchor:note,trial:true,artScope:studio.sceneArt,submitButton:form.querySelector('button[type=submit]'),current:()=>form.isConnected,
-    show:plan=>studio.isScene(plan)?{accept:art=>openTrial(field.value.trim(),plan,art)}:null
+    show:plan=>studio.isScene(plan,field.value.trim())?{accept:art=>openTrial(field.value.trim(),plan,art)}:null
   })
   form.onsubmit=e=>{
     e.preventDefault()
@@ -121,8 +124,8 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
  const showPreview=plan=>{
   designPreview=null
   const caption=$('draw-label')
-  if(plan&&validStory(plan,plan.id)){
-   const g=storyGame({...m,id:plan.id,plan})
+  const g=plan&&composedCard({...m,...work.preview,id:plan.id,plan})
+  if(g){
    plate(directScene(plan)??venues[plan.id])
    designPreview={game:g,started:performance.now(),render:coach(g,true)}
    if(caption)caption.textContent=plan.title
@@ -136,18 +139,21 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
   if(instant&&cv&&painting===paintDraw&&c)paintDraw(0,0)
  }
  if(!m.plan&&!active&&!m.body.trim())queueMicrotask(()=>{if(box.isConnected&&!m.body.trim())showPreview(null)})
- const canDesign=()=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)
+ const canDesign=plan=>!active&&!drawing&&box.isConnected&&m===draft.stops[of]&&!notePads.has(m)&&
+  (!plan||generatedPlan(plan,plan.id,m.body))
  const work=designSessions.get(m)||{}
  designSessions.set(m,work)
- const resetDesign=site?.scenes?.mount({work,input:area,anchor:$('openers')||area.closest('label'),existing:validStory(m.plan,m.id)?m.plan:null,current:canDesign,peek:showPreview,artScope:sceneArt,
+ const resetDesign=site?.scenes?.mount({work,input:area,anchor:$('openers')||area.closest('label'),existing:composedCard(m)?m.plan:null,current:canDesign,peek:showPreview,artScope:sceneArt,
   // Review three game frames, never the live page. Use a new game and a
   // blank wardrobe so the player's input, photos, note and labels stay local.
   async reviewGame(plan,words,cast,background){
    const chapters=plan?.mode==='sequence'&&plan.sequence?.version===2?plan.sequence.steps?.length:0
+   const count=plan?.mode==='composed'?plan.score?.beats?.length:0
    const stageOnly=chapters||!cast&&sceneArt(plan,words)==='stage'
-   const live=()=>!payload&&canDesign()&&m.body.trim()===words&&validStory(plan,plan?.id)&&
-    (stageOnly?!cast&&m.cast?.of!==words&&!!background:m.cast===cast&&!!cast?.parts?.length)&&
-    (!background||work.generatedStage===background&&m.stage===background&&m.stageOf===words)
+   const images=work.preview,sourceArt=images||m
+   const live=()=>!payload&&canDesign()&&work.preview===images&&m.body.trim()===words&&validStory(plan,plan?.id)&&
+    (stageOnly?!cast&&sourceArt.cast?.of!==words&&!!background:sourceArt.cast===cast&&!!cast?.parts?.length)&&
+    (!background||(images||work.generatedStage===background)&&sourceArt.stage===background&&sourceArt.stageOf===words)
    // A reopened gift or restored draft may contain an imported image.
    // Keep that scene playable locally and skip the external review unless
    // this editor produced its background for this stop in this session.
@@ -169,14 +175,20 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     const source={...newMoment(),id:plan.id,body:words,plan,cast,stage:background,stageOf:words}
     const g=storyGame(source)
     if(typeof g?.cameo!=='function'||typeof g.preview!=='function')return
-    if(chapters&&g.chapterTips?.length!==chapters)return
+    if(chapters&&g.chapterTips?.length!==chapters||count&&(!g.composed||g.chapterTips?.length!==count))return
     // Each chapter gets a play frame. In a two-step story the last frame
     // is its closing scene, featuring the second object or authored echo.
     const play=g.preview()
     const beats=[()=>g.cameo(1.6,false),()=>play(5.1,.05,true),()=>g.cameo(2.55,true)]
     for(let j=0;j<chapters;j++)beats[j]=()=>play(5.1,.05,true,j)
+    // Cover the beginning, middle and end even when there are more
+    // actions than the three frames the reviewer can see.
+    if(count){
+     const indices=count>2?[0,Math.floor(count/2),count-1]:[0,1]
+     indices.forEach((j,i)=>{beats[i]=()=>play(5.1,.05,true,j)})
+    }
     for(let i=0;i<beats.length;i++){
-     now=i<chapters?5.1:[1.6,5.1,2.55][i];c=canvasInk;c.save();c.clearRect(0,0,600,360)
+     now=i<Math.max(chapters,count)?5.1:[1.6,5.1,2.55][i];c=canvasInk;c.save();c.clearRect(0,0,600,360)
      beats[i]()
      canvasInk.restore()
      ink.drawImage(surface,0,i*h,size,h)
@@ -209,21 +221,21 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    get:()=>m.stage&&m.stageOf===m.body.trim()?m.stage:'',
    // The kind of game it was painted for: a board game needs an open middle.
    way:()=>m.stage&&m.stageOf===m.body.trim()?m.stageWay||'':'',
-   set(src,words,way=''){
+   set(src,words,way='',defer=false){
     if(payload||!draft.stops.includes(m))return false
-    if(!src){delete work.generatedStage;delete m.stage;delete m.stageOf;delete m.stageWay;save();return true}
+    if(!src){delete work.generatedStage;delete m.stage;delete m.stageOf;delete m.stageWay;if(!defer)save();return true}
     if(m.body.trim()!==words||typeof FlightLinks!=='undefined'&&!FlightLinks.validPhoto?.(src))return false
     work.generatedStage=src
-    m.stage=src;m.stageOf=words;m.stageWay=String(way).slice(0,12);save();return true
+    m.stage=src;m.stageOf=words;m.stageWay=String(way).slice(0,12);if(!defer)save();return true
    }
   },
   // The things painted for this memory: its own objects and the small things
   // around them. Like the stage, they can arrive after the sender has moved on.
   cast:{
    get:()=>m.cast&&m.cast.of===m.body.trim()&&Array.isArray(m.cast.parts)?m.cast:null,
-   set(cast,words){
+   set(cast,words,defer=false){
     if(payload||!draft.stops.includes(m))return false
-    if(!cast){delete m.cast;save();return true}
+    if(!cast){delete m.cast;if(!defer)save();return true}
     if(m.body.trim()!==words||!Array.isArray(cast.parts))return false
     // The same limits the gift link keeps: fifteen pictures and 45,000 characters of them.
     let room=45000
@@ -232,17 +244,22 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
      .filter(part=>part.art.length<=room&&(room-=part.art.length,true))
      // The painter's brief stays in the draft, so one picture can be painted again. It does not travel with the gift.
      .map(part=>({role:part.role,name:part.name,...(typeof part.title==='string'&&part.title?{title:part.title.slice(0,32)}:{}),...(typeof part.look==='string'&&part.look?{look:part.look.slice(0,120)}:{}),...(part.motion?{motion:part.motion}:{}),art:part.art}))
-    m.cast={of:words,way:String(cast.way||'').slice(0,12),object:String(cast.object||'').slice(0,32),air:typeof cast.air==='string'?cast.air.slice(0,12):'',parts};save();return true
+    m.cast={of:words,way:String(cast.way||'').slice(0,12),object:String(cast.object||'').slice(0,32),air:typeof cast.air==='string'?cast.air.slice(0,12):'',parts};if(!defer)save();return true
    }
   },
   slot:of,
   mood:{get:()=>m.mood||'',set(value){if(value)m.mood=value;else delete m.mood;save()}},
-  avoid:()=>draft.stops.flatMap((stop,j)=>j!==of&&stop.fixed&&games[stop.id]?[{id:stop.id,mode:validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'}]:[]),
+  // Share only gesture codes. The other memories and their titles stay local.
+  avoid:()=>draft.stops.flatMap((stop,j)=>{
+   if(j===of||!stop.fixed||!games[stop.id])return []
+   const mode=validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'
+   return [{id:stop.id,mode,...(mode==='composed'?{controls:stop.plan.score.beats.map(b=>b.control)}:{})}]
+  }),
   // A game that finished being designed after the sender went on to another
   // memory is kept for this one, as long as its words have not changed. If
   // they have come back to this memory meanwhile, the page shows it.
   keep(plan,words){
-   if(payload||!draft.stops.includes(m)||m.body.trim()!==words||!validStory(plan,plan?.id)||!storyGame({...m,id:plan.id,plan})?.plan)return false
+   if(payload||!draft.stops.includes(m)||m.body.trim()!==words||!composedCard({...m,id:plan?.id,plan}))return false
    delete m.pick
    Object.assign(m,{id:plan.id,plan,fixed:true,manual:true,feel:-1})
    save()
@@ -258,11 +275,13 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    if(caption&&!drawing)caption.textContent=on?'Fitting the pieces together…':designPreview?.game.title||'A game for '+(d.to||'your person')
   },
   show:plan=>{
-   if(!validStory(plan,plan?.id)||!canDesign())return null
-   const proposed={...m,id:plan.id,plan}
+   if(!validStory(plan,plan?.id)||!canDesign(plan))return null
+   const proposed={...m,...designSessions.get(m)?.preview,id:plan.id,plan}
    const g=storyGame(proposed)
-   if(!g?.plan)return null
-   return {rememberedOutfit:!!g.rememberedOutfit,specialist:g.specialist||'',artScope:g.artScope||'all',helper:g.helper||null,goal:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
+   if(!g?.plan||plan.mode==='composed'&&!g.composed)return null
+   return {rememberedOutfit:!!g.rememberedOutfit,specialist:g.specialist||'',artScope:g.artScope||'all',helper:g.helper||null,
+    goal:g.composed?g.keyboard:plan.sequence?g.tip:g.goal,chapterTips:g.chapterTips||null,backdropFor:memoryBackdropFor,
+    tale:g.tale||null,inks:colors16,drawn:plan.item==='memento'||!plan.illustration?.icon||!!sceneStencil(plan.illustration.icon.rows),
    // A first sketch for a sender who wants to draw the object themselves: the
    // library picture, read back as twelve rows of the sixteen inks.
    sketch(){
@@ -285,8 +304,8 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
      const used=rows.join('').replaceAll('.','')
      return used.length<18||used.length>126||new Set(used).size<3?null:rows
     }catch{return null}
-   },limits:storySchema().properties,accept(){
-    if(!canDesign())return
+   },limits:storySchema(false,false,plan.mode==='composed').properties,accept(){
+    if(!canDesign(plan))return
     ranking=null;untouched=false;offer=false
     pick={id:plan.id,title:g.title,plan}
     draw(false)
@@ -318,9 +337,9 @@ replace('function storefront(){',`function sceneArt(plan,words){
  return card?.artScope||'all'
 }
 function storefront(){`)
-replace('  tryMemory(body,back){',`  isScene:p=>validStory(p,p?.id),sceneArt,
+replace('  tryMemory(body,back){',`  isScene:(plan,body)=>!!composedCard({...newMoment(),id:plan?.id,body,plan}),sceneArt,
   tryMemory(body,back,custom=null,stage=null,cast=null){
-   if(!custom||!validStory(custom,custom.id))return false`)
+   if(!generatedPlan(custom,custom?.id,body))return false`)
 // A trial may bring the stage painted for its memory.
 replace('const slot=free(),source={...newMoment(),body:text}','const slot=free(),source={...newMoment(),body:text,...(stage?{stage,stageOf:text,stageWay:(custom.mode==="catalog"?custom.play:custom.mode)||""}:{}),...(cast?{cast:{...cast,of:text}}:{})}')
 // stage() shows a painted stage in place of a library backdrop while the game
@@ -333,6 +352,11 @@ replace('draft.stops[slot]={...source,fixed:true,manual:false};d=draft',`draft.s
 replace('function win(){if(over)return;over=true;pressed=null;fingers=[];',`function win(){if(over)return;over=true;pressed=null;fingers=[];
  if(site?.scenes&&!/^#(create|gifts|return|cancel)/.test(location.hash))document.dispatchEvent(new CustomEvent('story-milestone',{detail:'trial_win'}))`)
 
+// A tender memory ends on the last action without the ordinary victory flourish.
+replace("game&&!performsMusic(game.id)?", "game&&!(game.composed&&game.quiet)&&!performsMusic(game.id)?")
+replace("tune([55,62,67,71,74,76+route.n],.14)", "if(!(g.composed&&g.quiet))tune([55,62,67,71,74,76+route.n],.14)")
+replace("if(handler?.solvedView)reveal=.86;musicPaused=true;", "if(g.composed&&g.quiet){musicPaused=true;syncScore();$('hud').textContent=g.ending;return}if(handler?.solvedView)reveal=.86;musicPaused=true;")
+replace("else if(reveal>0){", "else if(g.composed&&g.quiet){g.cameo(time+freeze,true);freeze+=beat}else if(reveal>0){")
 // One stop can remember a particular shirt or scarf without altering the
 // selected avatars, the flight, other stops or the global dressing room.
 replace('const st=uniformFor(d,alt),t=instant?',`const base=uniformFor(d,alt),wardrobe=sceneClothing?.[alt?1:0]
@@ -416,7 +440,24 @@ replace('if(untouched){\n   untouched=false',`if(area.value!==m.body)resetDesign
    untouched=false`)
 replace('const reserve=m=>Object.assign(m,{id:-1','const reserve=m=>Object.assign(m,{plan:undefined,id:-1')
 replace('if(valid){delete m.pick;m.place=name;', 'if(valid){delete m.plan;delete m.pick;m.place=name;')
-replace('source.id=match.id','source.id=custom.id;source.plan=custom')
+replace('source.id=match.id','source.id=custom.id;source.plan=custom\n   if(!composedCard(source))return false')
+
+// Old links and offline players still decode every earlier game. A draft
+// resumed in the live editor keeps its words and photos, but it cannot reach
+// checkout with a stale id or a renderer that fell back to an old activity.
+replace('const validMoment=m=>m.body.trim()&&games[m.id];',`function generatedPlan(plan,id,body){
+ if(plan?.mode!=='composed'||!games[id]||!validStory(plan,id))return false
+ const words=String(body||'').trim(),{objects,beats}=plan.score
+ return [...objects,...beats].every(part=>words.includes(part.source))
+}
+function composedCard(m){
+ if(!generatedPlan(m?.plan,m?.id,m?.body))return null
+ try{
+  const g=storyGame(m)
+  return g?.composed===true&&g.plan&&typeof g.build==='function'&&typeof g.preview==='function'?g:null
+ }catch{return null}
+}
+const validMoment=m=>m.body.trim()&&games[m.id]&&(!site||!!payload||!!composedCard(m));`)
 
 // Only service-generated designs can enter new storefront stops. Old links,
 // offline files and purchased drafts retain their saved game and artwork.
@@ -430,7 +471,7 @@ replace("m.body.trim()?'Choose a game':'Add a memory'", "m.body.trim()?'No game 
 replace("trial(g,()=>back(i),()=>choose?choose(g):takeGame(g),source,choose?'Use game':'Use in my gift')","trial(g,()=>back(i),null,source)")
 replace("solo?btn('Use in my gift',()=>takeGame(g))", "solo?btn('Design my own',()=>site?site.go('create'):home())")
 replace("use(i){if(games[i]){trial(games[i],home);takeGame(games[i])}}", "use(i){if(games[i])trial(games[i],home)}")
-replace('if(!another&&!confirmArt())return', 'if(!pick?.plan||another)return')
+replace('if(!another&&!confirmArt())return', 'if(another||!pick?.plan||!composedCard({...m,id:pick.id,plan:pick.plan}))return')
 replace('const choices=shortlist()\n  if(another)', 'const choices=[pick.plan].map(plan=>storyGame({...m,id:plan.id,plan}))\n  if(another)')
 replace('reel=[...others.slice(0,9).reverse(),winner,others[0]]', 'reel=[winner,winner,winner]')
 replace("if(instant)finish()\n  else setTimeout(finish,1990)", "finish()")
@@ -458,7 +499,7 @@ replace('function paintDraw(t){',`function paintDraw(t,dt=0){
    return
   }`)
 replace("const tag=solo?groups[g.group]", "const tag=solo?(g.plan?'Your game':groups[g.group])")
-replace("let offer=false,ranking=null","if(site?.scenes&&!m.plan)pick=null\n let offer=false,ranking=null")
+replace("let offer=false,ranking=null","if(site?.scenes&&!composedCard(m))pick=null\n let offer=false,ranking=null")
 // The final controller owns its instructions. A generated plate-guard
 // setup must never compete with a lap-based chase on the same screen.
 replace("g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)", "g.plan?'<p dir=\"auto\" class=\"writing\">'+esc(g.story)+(sceneCue(g)&&sceneCue(g)!==quickCue(g)?'</p><p class=\"gold\" dir=\"auto\">'+esc(sceneCue(g)):'')")

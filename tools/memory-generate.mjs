@@ -43,7 +43,7 @@ export function options(argv) {
 }
 function version(){
   const digest=createHash('sha256')
-  for (const file of [engineFile(),inputFile('wrangler.jsonc'),inputFile('pet-circuit.mjs'),
+  for (const file of [engineFile(),...['memory-composer','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'].map(n=>inputFile(n+'.mjs')),inputFile('wrangler.jsonc'),inputFile('pet-circuit.mjs'),
     new URL('memory-cases.mjs',import.meta.url),new URL('memory-score.mjs',import.meta.url)])
     if(existsSync(file))digest.update(readFileSync(file))
   return digest.digest('hex')

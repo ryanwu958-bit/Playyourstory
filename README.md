@@ -4,7 +4,42 @@
 
 ## Files
 
-The storefront, Lantern Flight editor and 206 games are in dist. The current player is pixel-flight.js. The 66 WebP backdrops and the licensed handwriting font are in dist/pixel. Each memory stays editable until Lock & match reveals one game. Change game offers a new draw or a manual selection. Keep flight-links.js tuple ordering stable and preserve the older game.html and Gift-Studio.html players. The new editor reads old browser drafts. A published gift is a fixed snapshot. The browser encrypts each order with its own key and retains the key locally and in the share link fragment. A recipient needs the entire link. Save the offline copy before clearing site data.
+The storefront and historical player assets live in `dist`. The Worker build in `build-stories.mjs` assembles the current editor, gift reader and game runtime into `.wrangler/story`. Edit the source modules and rebuild.
+
+## Generated games
+
+Each new stop needs a validated `composed` program. A failed design keeps the sender’s memory available for a retry or a more specific detail. Catalog entries remain available to open historical gifts and demos. Resuming an old draft preserves the words and photos but requires a generated game for each stop before checkout. The zero in the ID field of a composed plan allows it to travel in the existing gift format. It has no role in selecting the interaction.
+
+### What changes when a memory changes
+
+1. `memory-composer.mjs` extracts the pivotal action, essentials, setting and consequence from a single memory. Only control codes and legacy mode identifiers from other stops inform variety.
+2. Two parallel proposals draw a program from the same evidence. Each specifies one to five objects and two to five actions. Every object must matter as an active subject or a target. A custom 12×12 drawing stands in for a subject that has no matching sprite.
+3. The Worker checks the program against a closed schema and the writer’s words. A separate reviewer selects a valid proposal or asks for repairs. A corrected program must pass the same checks. Time limits preserve review time even if one proposal stalls. A normal request uses four text generations. A repair and another review can add two, excluding transport retries and optional art and writing calls.
+4. `memory-score-play.mjs` interprets the ordered actions. The subject, receiver, initiating person, gesture, path, timing, repeat count and final effect are all part of the saved program. A playful mishap can end in a spill. A quiet scene has no timed challenge or victory fanfare.
+5. `memory-scenery.mjs` renders the setting, lighting and supported weather immediately. The commissioned background omits the moving subjects. A blank or undecoded image leaves the local scene visible. `scene-editor.mjs` matches each painted sprite to its specific name, so missing artwork cannot shift the other subjects into the wrong slots.
+
+For example, in the synthetic barbecue test the player flips the chicken twice, slides a plate underneath and follows the dog carrying away the food. The grill is scenery. The chicken, plate and dog participate in the rules.
+
+In a drawing memory the traced path can be a star, heart or crescent, with the mark appearing on the named surface. If the writer ties a scarf to a suitcase, the suitcase receives it. In a search that ended without a discovery the item must remain missing. Each of these relationships is checked against the current action. Swapping one object or correcting an action can change how the game plays.
+
+When a sender previews a different design for the same words, the editor keeps its artwork separate until the sender chooses it. Dropping a preview also disconnects its late artwork. Closing an older gift or dismissing a preview leaves the previously accepted pictures intact.
+
+### When the text provider is busy
+
+If the text provider returns a capacity error on the first pass, the Worker can still construct a new program directly from concrete English, Chinese, French or Spanish. This path is limited to the initial upstream capacity error. The site’s visitor and daily quotas, safety refusals and rejected proposals still stand. The response identifies a procedural program with the `X-Scene-Source` header. A successful model response uses `X-Scene-Model`.
+
+`memory-lexicon.mjs` locates the original noun phrases. `memory-romance.mjs` handles French and Spanish phrasing. `memory-procedure.mjs` links actions to subjects and receivers, resolves repeated mentions, assigns movement and carries forward object positions. `memory-place.mjs` determines the location and weather. `memory-pixel-props.mjs` draws additional sprites. The program passes the same structural and quotation checks as a model design. It does not receive the independent model review. An ambiguous memory or unsupported correction can still require a retry.
+
+The existing daily text allowance counts logical generation calls. An unavailable model can cause multiple transport attempts for one call. A refusal stops the request. Optional background and sprite work has its own limits.
+
+### How to verify changes
+
+Use Node 24 at the repository root. Run `node build-stories.mjs` first and repeat it after editing the generator or the player. Run `npm test` for the full offline suite, `npm run test:composed` for the Worker and generated player, and `node test-memory-score-play.mjs --stress` for a broader input sweep. Use `node test-memory-score-play.mjs --matrix` for 309,600 control, geometry, timing and device combinations. Set `FIRST` and `LAST` to run a range of cases. The Worker tests use scripted provider responses, synthetic memories and in-memory SQLite. Historical fixtures call `replayRecordedDesign` directly. There is no HTTP parameter that selects that replay path.
+
+`npm run exam` requires an authorized API key and makes paid calls on invented memories. Review the actual actions as well as the checks. A benchmark can spot an absent object, a switched role or a changed ending. Visual fidelity and difficulty still need to be checked in the player. For release verification, use synthetic text in the production preview. Check that the background fills the frame, all active objects are legible and the remembered ending survives play. Branch previews deliberately disable the provider.
+
+The instructions below on numbered activities document the older gift formats and their test fixtures. They are retained so previous recipients can still play their gifts.
+
 
 ## Flight artwork
 
@@ -83,9 +118,9 @@ Run `npm test` on Node 24. The suite uses the distributed player and needs no AP
 
 Before publishing a player change, try a sample gift on a phone and a desktop. Watch a tutorial before playing. A basketball attempt should be possible at any point while aiming, a missed note should travel below the piano keys, and flying again should start with an empty score. Keep old stop IDs stable when adding games.
 
-## Playable templates
+## Previous gift templates
 
-`scene-play.mjs` holds every game a memory can become: 40 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The twenty-six newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row, sneak, pour, echo, dash, balance, dive, herd, tend) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
+`scene-play.mjs` supports earlier gifts with 40 templates on one shared run (three waves, combos, one to three stars, a best score kept on the device). `scene-art.mjs` prepares the props and people, then calls `remaster`. The twenty-six newest (stack, merge, slice, climb, rhythm, match, fish, drive, ski, beat, simmer, maze, rally, glide, snap, trace, dance, row, sneak, pour, echo, dash, balance, dive, herd, tend) are chosen with `play` on a catalog plan. `vigil` never fails and never celebrates. `node test-new-scenes.cjs` checks that each can be won, that doing nothing or tapping at random never wins, that a mistake costs points, and that every frame draws.
 
 ## How hard the games are
 
@@ -204,7 +239,7 @@ Edit the details also lets the sender set the Setting (any scene), the Time of d
 
 The sky can be `fog`, and only when the memory says fog, mist or haze. `groundLines` sets or clears it. A word joined by a hyphen ("off-key", "phone-free") is never drawn as an object.
 
-## Designing a game from a memory
+## Recorded design fixtures for previous gifts
 
 `scene-design.mjs` turns one memory into a plan. In order: a brief finds the heart (who did what to whom, and how it felt) and compares three concepts; a director picks the interaction; a reviewer hides the captions and asks whether the two people would recognize the moment, and can send it back once with the reason; a last pass edits the captions. Plain code then checks every claim against the sender's words. An unusual memory gets a simpler true scene, never an empty result.
 
@@ -214,7 +249,7 @@ After each preview the sender answers "Is this the two of you?". The counts are 
 
 `vigil` is for staying with someone. `mishap` is for things that went wrong. A `journey` can have a `pursuer`. Each needs proof in the sender's own words.
 
-Requests use `gpt-6.2-sol`, then `gpt-6.1-terra`, then `gpt-5.4-mini` if one is unavailable. `PYS_MODEL` on the Worker puts another model first for designing a game; it is set to `gpt-6.2-astra` in `wrangler.jsonc`. The quick helpers (writing, a redrawn icon, the cast) keep `gpt-6.2-sol` first, because they have 24 seconds. Every answer names the model that gave it in an `X-Scene-Model` header. `PYS_SCENE_DAILY_LIMIT` caps paid requests per UTC day. Check the deployed value in `wrangler.jsonc`. Design, writing, imagery and retries all count, so game totals vary.
+Requests use `gpt-6.2-sol`, then `gpt-6.1-terra`, then `gpt-5.4-mini` if one is unavailable. `PYS_MODEL` on the Worker puts another model first for designing a game; it is set to `gpt-6.2-astra` in `wrangler.jsonc`. The quick helpers (writing, a redrawn icon, the cast) keep `gpt-6.2-sol` first, because they have 24 seconds. Every answer names the model that gave it in an `X-Scene-Model` header. `PYS_SCENE_DAILY_LIMIT` caps paid requests per UTC day. Check the deployed value in `wrangler.jsonc`. Design, writing, art direction and retries share a counter. Image generation and checking have separate limits.
 
 Use `npm run test:memories` for offline regression checks and `node tools/memory-bench.mjs check` for the paired story fixtures. These tests do not measure live model performance. The separate `npm run exam` requires an authorized budget and a configured `PYS_OPENAI_KEY` because it makes paid requests. When a customer's game misses the point, add an invented memory of the same kind to `eval-memories.mjs`. Never put an exam memory in a prompt. `eval-holdout.json` is for before and after comparisons only.
 
@@ -248,4 +283,4 @@ Google Search Console has the domain verified by a TXT record in Cloudflare DNS,
 
     SELECT day,stage,n FROM pys_funnel WHERE stage LIKE 'fall_%' OR stage LIKE 'scene_%' ORDER BY day DESC,n DESC
 
-One network may make 30 design and writing requests in ten minutes. Set `PYS_VISITOR_LIMIT` on the Worker to change that. Worker logs are on (`observability` in `wrangler.jsonc`), and a failed design logs its reason and status, never the memory.
+The repository configuration allows 240 requests per network per ten minutes. Set `PYS_VISITOR_LIMIT` on the Worker to change that. Worker logs are on (`observability` in `wrangler.jsonc`), and a failed design logs its reason and status, never the memory.

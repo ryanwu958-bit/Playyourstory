@@ -1,10 +1,11 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // Run beside scene-design.mjs with node --test test-repair-scorch.mjs.
 // All provider responses are fixed fixtures. No network connection is used.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {playableDraft,design,validStory} from './scene-design.mjs'
+import {playableDraft,replayRecordedDesign as design,validStory} from './scene-design.mjs'
 
 const scene={id:35,mode:'repair',scene:'studio',place:'studio',title:'Our camera',
  item:'camera',name:'camera',color:'red',actor:'none',count:1,intro:'Remember this?',ending:'Together again.',evidence:'camera'}

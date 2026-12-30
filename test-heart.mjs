@@ -1,9 +1,10 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // Offline. Run node build-stories.mjs first. Scripted model answers, including
 // the mistakes seen in real use, have to come out right.
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {detailNeeded,design,validStory,quietPlan,memoryLines,wholeLine,groundLines} from './scene-design.mjs'
+import {detailNeeded,replayRecordedDesign as design,validStory,quietPlan,memoryLines,wholeLine,groundLines} from './scene-design.mjs'
 import {cases,grade} from './eval-memories.mjs'
 const origin='https://playyourstory.org',db=new DatabaseSync(':memory:');db.exec(readFileSync('orders.sql','utf8'))
 const DB={prepare:q=>{const x=db.prepare(q);return {bind:(...a)=>({first:async()=>x.get(...a),run:async()=>x.run(...a)})}}}

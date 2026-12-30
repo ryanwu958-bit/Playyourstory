@@ -4075,6 +4075,7 @@ function remaster(card,kit){
  // is too weak to stage a detailed rescue. Keep one player hitbox.
  k.jointRescue=p.chosenHelper==='together'
  k.staged=!!kit.stage
+ if(mode==='composed')return playMemoryScore(card,k)
  // Trips and quiet nights already speak in the sender's words.
  k.tale=['sequence','journey','vigil','drive'].includes(mode)&&(mode!=='drive'||k.road?.beats)?null:taleOf(kit.memory)
  let spec

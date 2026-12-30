@@ -1,9 +1,10 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // Run beside scene-design.mjs. All provider operations are in-process fixtures.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {design,detailNeeded,narrativeLanguage} from './scene-design.mjs'
+import {replayRecordedDesign as design,detailNeeded,narrativeLanguage} from './scene-design.mjs'
 
 const fr='Je pense souvent à ce beau moment qu’on a passé ensemble.'
 const es='Ese día contigo fue especial y no lo voy a olvidar.'

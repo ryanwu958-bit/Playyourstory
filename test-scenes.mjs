@@ -1,8 +1,9 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // Run on Node 24. No network, real credentials or production rows.
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {design,validStory,storySchema,narrativeLanguage} from './scene-design.mjs'
+import {replayRecordedDesign as design,validStory,storySchema,narrativeLanguage} from './scene-design.mjs'
 
 const origin='https://playyourstory.org'
 const db=new DatabaseSync(':memory:')

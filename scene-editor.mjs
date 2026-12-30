@@ -1,8 +1,11 @@
+import {visibleMemoryStage} from './memory-scenery.mjs'
+
 // The same moment, played another way. Only the hands change: the words,
 // the people, the place and every prop stay as they were designed. Games
 // built around one event (a chase, a recipe, a rescue, a quiet night) have
 // no other way to be played, so they offer none.
 export function playAs(plan,kind){
+ if(plan?.mode==='composed'||plan?.score)return kind?null:[]
  const arcade='rhythm match stack climb slice merge fish ski drive beat simmer maze rally glide snap trace dance row sneak pour echo dash balance dive herd tend'.split(' '),plain='catch aim find repair claw'.split(' ')
  const titles={catch:'Catch and carry',aim:'Slingshot toss',find:'Seek and find',repair:'Jigsaw',claw:'Claw machine',rhythm:'Rhythm lanes',match:'Memory cards',
   stack:'Tower stacking',climb:'Bounce climb',slice:'Swipe to slice',merge:'Drop and merge',fish:'Fishing',ski:'Downhill run',drive:'Hill drive',beat:'One-button beat',simmer:'Shared pot',maze:'Lost in a maze',rally:'Back-and-forth rally',glide:'Tap to fly',snap:'Camera and film',trace:'Join the stars',dance:'Dance the arrows',row:'Row the boat',sneak:'Don’t get caught',pour:'Pour to the line',echo:'Watch and repeat',dash:'Run and jump',balance:'Carry the pile',dive:'Dive for it',herd:'Round them up',tend:'Keep them watered'}
@@ -20,7 +23,7 @@ export function createDesigner(){
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
- const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover']
+ const stageWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover','composed']
  // Edition 2 drive and herd also draw a stage, but only ask for one
  // automatically when the specialist uses the backdrop without a cast.
  // Keep a working repaint control when a sender switches to either game.
@@ -28,7 +31,24 @@ export function createDesigner(){
   p.edition===2&&(kind==='drive'||kind==='herd')&&(manual||scope==='stage'))
  // The games the director can cast. Every one of them plays with the
  // memory's painted things. Keep this list in step with castWays in scene-design.mjs.
- const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey']
+ const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey','composed']
+ // Give both painters the same layout and subjects. Keep the full program,
+ // the sender's edits to its dialogue and every other stop on this device.
+ const artBrief=p=>p?.mode==='composed'?{subjects:p.score.objects.map(o=>o.name),setting:p.score.backdrop}:{}
+ // Artwork jobs are shared between visits to a stop. A new design for the
+ // same words can change the location, main subject or supporting objects.
+ const artKey=p=>p?.mode==='composed'?JSON.stringify([p.score.backdrop,p.score.objects,p.scene,p.illustration.light,p.illustration.sky]):''
+ function subjects(plan,brief){
+  const key=s=>String(s||'').trim().normalize('NFKC').toLowerCase()
+  const drawings=[brief.main,...(brief.things||[]),brief.bother].filter(Boolean)
+  return plan.score.objects.map(({name,color,source},i)=>{
+   // Never let a different object move into a gameplay slot when the
+   // illustrator omitted one. Its own words and palette still identify it.
+   const found=drawings.find(part=>key(part.name)===key(name)||key(part.name)===key(source))
+   const look=(found?.look||color+' '+name+', '+source).slice(0,120)
+   return {role:i?'thing':'main',name,look}
+  })
+ }
  const trayRows=new Set()
  let trayTimer=0
  // Painted things are on for everyone. A browser that opened the site once
@@ -52,6 +72,73 @@ export function createDesigner(){
   // trial form. Rejoining a stop reuses only that stop's pending requests.
   const jobs=work.jobs??={stageJobs:new Map(),castJobs:new Map(),designJobs:new Map()}
   const {stageJobs,castJobs,designJobs}=jobs
+  // A different design can be previewed and dismissed without losing a
+  // previously accepted game's artwork. Keep the new images on this page
+  // until "Use this game". Only accepted jobs can follow us to another page.
+  const saved={stage,cast}
+  let proposal=null
+  delete work.preview
+  function detach(words){
+   for(const jobs of [stageJobs,castJobs])if(jobs.get(words)?.pending)jobs.delete(words)
+  }
+  function discardArt(){
+   if(!proposal)return
+   detach(proposal.words)
+   stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
+  }
+  function approveArt(plan){
+   if(!proposal)return
+   const {words,images}=proposal
+   proposal.accepted=true
+   for(const jobs of [stageJobs,castJobs]){
+    const job=jobs.get(words)
+    if(job?.pending)delete job.pending
+   }
+   stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
+   work.artKey=artKey(plan)
+   // The immediately following game acceptance saves all three together.
+   stage?.set(images.stage,words,images.stageWay,true)
+   cast?.set(images.cast,words,true)
+  }
+  function beginArt(plan,words,kept=false){
+   const key=artKey(plan)
+   if(proposal?.key===key&&proposal.words===words&&!kept)return
+   discardArt()
+   if(!key)return
+   const different=key!==(work.artKey||artKey(existing))
+   if(!different)return
+   // An earlier request can complete out of order. Detach its callbacks
+   // before painting the new subjects. Never clear an attached photograph.
+   stageJobs.delete(words);castJobs.delete(words)
+   if(existing&&!kept){
+    const images=work.preview={stage:'',stageOf:words,stageWay:'',cast:null}
+    const draft=proposal={key,words,images,accepted:false}
+    const active=()=>work.preview===images&&panel.isConnected&&input.value.trim()===words
+    if(stage)stage={
+     get:()=>draft.accepted?saved.stage.get():images.stage,
+     way:()=>images.stageWay,
+     set(src,source,way=''){
+      if(draft.accepted)return saved.stage.set(src,source,way)
+      if(!active())return false
+      images.stage=src;images.stageWay=way
+      return true
+     }
+    }
+    if(cast)cast={
+     get:()=>draft.accepted?saved.cast.get():images.cast,
+     set(value,source){
+      if(draft.accepted)return saved.cast.set(value,source)
+      if(!active())return false
+      images.cast=value?{...value,of:words}:null
+      return true
+     }
+    }
+    return
+   }
+   work.artKey=key
+   if(stage?.get())stage.set('',words)
+   if(cast?.get())cast.set(null,words)
+  }
   const panel=document.createElement('section')
   panel.className='scene-studio'
   panel.hidden=false
@@ -62,7 +149,7 @@ export function createDesigner(){
   <div class="priority-detail" aria-live="polite"></div><div class="memory-output"></div>
   <div class="scene-mood" role="radiogroup" aria-label="How should it feel to play?"><span aria-hidden="true">How should it feel?</span></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
-    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>About 40 seconds</span></div>
+    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>Allow 1–2 minutes for the game</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
   anchor.after(panel)
   const $=s=>panel.querySelector(s)
@@ -85,7 +172,7 @@ export function createDesigner(){
    }
   }else moods.remove()
   const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
-  let flight=null,version=0,focus='',asked=0
+  let flight=null,version=0,focus='',answeredWords=''
   const priority=$('.priority-detail')
   // Only offer a focus on deliberate selection. Typing is never a request.
   function showSelection(){
@@ -122,6 +209,8 @@ export function createDesigner(){
    unlock()
   }
   function reset(){
+   discardArt()
+   answeredWords=''
    version++
    focus='';priority.replaceChildren()
    cancel()
@@ -233,18 +322,6 @@ export function createDesigner(){
     }
    }
   }
-  // Never leave someone stuck on one memory because a service is busy.
-  // Every game is made for its memory, so there is no ready-made one to
-  // offer here any more. The memory is kept, and the button tries again.
-  function offerReady(){
-   if(trial){
-    const row=add('div',editor,'','scene-ready')
-    add('span',row,'Meanwhile, see what a finished gift feels like.')
-    const link=add('a',row,'Play the demo');link.href='#demo'
-    return
-   }
-   button.textContent='Try again'
-  }
   const wrong=()=>status.textContent='Start with a memory. A few words about what happened are enough.'
   // A game that was just designed is painted for, even when nothing was typed
   // since the page opened. One that was only brought back is left as it was.
@@ -256,9 +333,18 @@ export function createDesigner(){
    const card=show(plan)
    if(!card){status.textContent='This preview couldn’t load. Please try again. Your memory is unchanged.';event('scene_fallback');return}
    if(trial){card.accept();return}
+   if(fresh)beginArt(plan,source.trim())
    peek(plan)
    editor.replaceChildren()
    const copy={...plan}
+   const composed=copy.mode==='composed'
+   const syncLead=p=>{
+    if(!composed)return p
+    const [first,...rest]=p.score.objects
+    const lead={...first,name:p.name,item:p.item,color:p.color,rows:p.item==='memento'?p.illustration.icon?.rows:null}
+    p.score={...p.score,objects:[lead,...rest]}
+    return p
+   }
    // Controls describe what is actually visible. A change of game or the
    // arrival of a painting can change which controls are useful.
    const controls={},menus={}
@@ -282,7 +368,7 @@ export function createDesigner(){
     hide('casts',fixed)
     hide('drawing',fixed)
     if(fixed)hide('sheet',true)
-    hide('Setting',local||chase||ride||sport||scene&&(rescue||id==='passing'))
+    hide('Setting',local||chase||ride||sport||scene&&(rescue||id==='passing'||composed))
     hide('Weather',local||ride||sport||rescue||scene&&id==='passing')
     hide('Time of day',local||id==='knockBack'||ride||scene&&(chase||rescue||id==='passing'))
     for(const key of ['Time of day','Weather']){
@@ -314,7 +400,7 @@ export function createDesigner(){
     add('span',painted,busy?job.checking?'Checking the pictures…':job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
    }
    const goal=add('p',editor,card.goal,'scene-goal')
-   const detailsUsed=[plan.journey?.pursuer?.who,plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
+   const detailsUsed=[...(plan.score?.objects||[]).map(q=>q.source),plan.journey?.pursuer?.who,plan.recovery?.event,plan.recovery?.reply,plan.illustration?.echo?.source,...(plan.illustration?.details||[]).map(x=>x.source),plan.illustration?.icon?.source].filter(Boolean)
    if(detailsUsed.length){
     const cues=add('div',editor,'','scene-cues')
     for(const word of [...new Set(detailsUsed)])add('span',cues,word).dir='auto'
@@ -327,10 +413,11 @@ export function createDesigner(){
     const path=add('ol',editor,'','scene-journey')
     for(const beat of plan.journey.beats)add('li',path,beat).dir='auto'
    }
-   if(plan.sequence){
+   if(plan.sequence||composed){
     const path=add('ol',editor,'','scene-journey')
-    for(const [j,step] of plan.sequence.steps.entries()){
-     const row=add('li',path,step.action),tip=card.chapterTips?.[j]
+    for(const [j,step] of (composed?plan.score.beats:plan.sequence.steps).entries()){
+     const row=add('li',path,step.action),cue=card.chapterTips?.[j],prefix=step.action+' · '
+     const tip=composed&&cue?.startsWith(prefix)?cue.slice(prefix.length):cue
      row.dir='auto'
      if(tip&&tip!==step.action)add('small',row,tip).dir='auto'
     }
@@ -351,14 +438,14 @@ export function createDesigner(){
     const box=controls.backdrop=add('div',editor,'','scene-drawn scene-stage')
     const shot=add('img',box);shot.alt='';shot.hidden=true
     const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
-    const again=add('button',tools,'','bare'),plain=add('button',tools,'Use a library scene','bare');again.type=plain.type='button'
+    const again=add('button',tools,'','bare'),plain=add('button',tools,composed?'Use the game’s own scenery':'Use a library scene','bare');again.type=plain.type='button'
     const said=add('small',side,'');said.setAttribute('role','status')
     const refresh=()=>{
      const src=stage.get(),job=stageJobs.get(words)
      shot.hidden=!src;if(src&&shot.src!==src)shot.src=src
      title.textContent=job?.busy?'Painting the place of this memory…':src?'Painted for this memory':'The place of this memory'
      again.textContent=src?'Repaint':'Paint it';again.disabled=!!job?.busy;plain.hidden=!src||!!job?.busy
-     said.textContent=job?.busy?'About 20 seconds. You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
+     said.textContent=job?.busy?'You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
      showPainted()
     }
     const watchStage=job=>{
@@ -394,7 +481,7 @@ export function createDesigner(){
     const box=controls.casts=add('div',editor,'','scene-drawn scene-cast')
     const strip=add('div',box,'','scene-cast-strip')
     const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
-    const again=add('button',tools,'','bare'),plain=add('button',tools,'Use library pictures','bare'),one=add('button',tools,'Paint this one again','bare'),drop=add('button',tools,'Leave it out','bare')
+    const again=add('button',tools,'','bare'),plain=add('button',tools,composed?'Use the game’s own drawings':'Use library pictures','bare'),one=add('button',tools,'Paint this one again','bare'),drop=add('button',tools,'Leave it out','bare')
     again.type=plain.type=one.type=drop.type='button'
     const said=add('small',side,'');said.setAttribute('role','status')
     // One picture can be chosen, to paint it again or to leave it out.
@@ -467,7 +554,7 @@ export function createDesigner(){
    const blank=Array(12).fill('............')
    const mine=p=>({...p,item:'memento',illustration:{...p.illustration,icon:{source:String(p.name).slice(0,32),rows:blank}}})
    const art=plan.illustration?.icon
-   if(card.inks&&plan.illustration&&(art||show(mine(plan)))){
+   if(card.inks&&plan.illustration&&(art||composed||show(mine(plan)))){
     const original={item:plan.item,illustration:plan.illustration}
     const box=add('div',editor,'','scene-drawn')
     controls.drawing=box
@@ -513,7 +600,7 @@ export function createDesigner(){
      const from=icon()?copy:mine(copy)
      const next={...from,illustration:{...from.illustration,icon:{source:from.illustration.icon.source,rows:rows.slice()}}}
      if(next.item==='memento')useLocal(next)
-     const seen=show(next)
+     const seen=show(syncLead(next))
      if(!seen){told2.textContent='That drawing can’t be used. Undo the last change.';return false}
      Object.assign(copy,next);updateControls(seen);peek(copy)
      told2.textContent=seen.drawn===false?'Join it up into one shape and it will show in the game.':'Saved to the game.'
@@ -574,7 +661,7 @@ export function createDesigner(){
      const next={...copy,item:original.item,illustration:{...copy.illustration,icon:original.illustration.icon}}
      if(plan.chosenArt)next.chosenArt=plan.chosenArt
      else delete next.chosenArt
-     const seen=show(next)
+     const seen=show(syncLead(next))
      if(!seen)return
      revision++
      delete copy.chosenArt;Object.assign(copy,next);updateControls(seen);rows=(icon()?.rows||blank).slice();undo.length=0
@@ -613,7 +700,7 @@ export function createDesigner(){
       if(!valid())return
       const next={...copy,illustration:{...copy.illustration,icon:{source:icon().source,rows:fresh}}}
       if(next.item==='memento')useLocal(next)
-      if(!Array.isArray(fresh)||!show(next)){told2.textContent='That didn’t work this time. The first drawing is still here.';return}
+      if(!Array.isArray(fresh)||!show(syncLead(next))){told2.textContent='That didn’t work this time. The first drawing is still here.';return}
       remember(rows.slice());Object.assign(copy,next);rows=fresh.slice();updateControls();peek(copy);event('icon_redrawn')
       if(!sheet.hidden)paint(grid,288,true)
       told2.textContent='Here’s another try. Redraw again, or touch it up yourself.'
@@ -677,7 +764,7 @@ export function createDesigner(){
      copy[key]=el.value.trim()
      head.firstElementChild.textContent=copy.title
      head.lastElementChild.textContent=copy.place+' · '+copy.name
-     if(key==='name')goal.textContent=show(copy)?.goal||''
+     if(key==='name')goal.textContent=show(syncLead(copy))?.goal||''
      if(show(copy))peek(copy)
      status.textContent=''
     }
@@ -687,7 +774,7 @@ export function createDesigner(){
     const opt=add('option',color,value[0].toUpperCase()+value.slice(1))
     opt.value=value;opt.selected=value===plan.color
    }
-   color.onchange=()=>{copy.color=color.value;useLocal(copy);updateControls();peek(copy)}
+   color.onchange=()=>{copy.color=color.value;useLocal(copy);updateControls();peek(syncLead(copy))}
    // Where and when it happened. The sender was there and the designer
    // only guessed, so the place, the hour, the weather and the picture of
    // the object are theirs to set. Nothing here needs a new design.
@@ -697,7 +784,7 @@ export function createDesigner(){
     el.onchange=()=>{
      const before=read(),prior={...copy}
      write(el.value)
-     const next=show(copy)
+     const next=show(syncLead(copy))
      if(!next||['memoryRescue','memorySearch'].includes(view.specialist)&&next.specialist!==view.specialist){
       for(const key of Object.keys(copy))if(!(key in prior))delete copy[key]
       Object.assign(copy,prior);el.value=before
@@ -748,11 +835,14 @@ export function createDesigner(){
     const places={original:'Game default',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
      readingroom:'Reading room',snowfield:'Snowy field',parkway:'Park path',court:'Sports court',sky:'Up in the sky',city:'City street',platform:'Train platform',station:'Train station',fair:'Funfair',blossom:'Blossom trees',brook:'Brook',
      skyline:'City skyline',seaside:'Seaside town',coast:'Coast road',arcade:'Arcade',paris:'Paris',singapore:'Singapore'}
-    pick('Setting',card.limits.scene.enum.map(v=>[v,places[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.scene,v=>{copy.scene=v})
+    pick('Setting',card.limits.scene.enum.map(v=>[v,places[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.scene,v=>{
+     copy.scene=v
+     if(composed)copy.score={...copy.score,backdrop:v===plan.scene?plan.score.backdrop:card.backdropFor(v)}
+    })
     pick('Time of day',[['natural','Daylight'],['dawn','Dawn'],['noon','Noon'],['dusk','Dusk'],['night','Night']],()=>copy.illustration.light,v=>{copy.illustration={...copy.illustration,light:v}})
     pick('Weather',[['clear','Clear'],['rain','Rain'],['snow','Snow'],['fog','Fog'],['leaves','Falling leaves'],['petals','Petals'],['stars','Starry sky']],()=>copy.illustration.sky,v=>{copy.illustration={...copy.illustration,sky:v}})
    }
-   if(plan.item!=='memento'&&!plan.sequence&&!plan.kitchen){
+   if(!composed&&plan.item!=='memento'&&!plan.sequence&&!plan.kitchen){
     const names={icecream:'Ice cream',paperplane:'Paper plane',hotdog:'Hot dog',boba:'Bubble tea',controller:'Game controller',pine:'Pine tree',skate:'Ice skate',bun:'Steamed bun',bike:'Bicycle',fries:'French fries'}
     pick('Object picture',[...new Set(card.limits.item.enum)].filter(v=>v!=='memento').map(v=>[v,names[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.item,v=>{copy.item=v;useLocal(copy)})
    }
@@ -792,6 +882,7 @@ export function createDesigner(){
      return
     }
     use.disabled=true
+    approveArt(copy)
     approved.accept()
     event('scene_accepted')
    }
@@ -834,7 +925,7 @@ export function createDesigner(){
   // One painter per memory. It belongs to the words, so leaving this
   // page does not stop it, and the same words never paint twice at once.
   function paintStage(words,kind,keeper,plan){
-   const job={busy:true,note:'',slot}
+   const job={busy:true,note:'',slot,pending:!!proposal}
    if(kind==='sequence'&&plan?.sequence?.version===2){
     job.chapters=plan.sequence.steps.length
     job.design=JSON.stringify(plan)
@@ -846,15 +937,15 @@ export function createDesigner(){
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
     try{
      const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-      body:JSON.stringify({consent:true,action:'backdrop',memory:words,play:kind})})
+      body:JSON.stringify({consent:true,action:'backdrop',memory:words,play:kind,...artBrief(plan)})})
      if(!response.ok){
       const info=await response.json().catch(()=>null)
-      job.note=info?.reason==='daily'?'Today’s paintings are all used. The library scene still works.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. The library scene still works.':'The painting didn’t work this time. Try again.'
+      job.note=info?.reason==='daily'?'Today’s paintings are all used. Your game is still playable.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. Your game is still playable.':'The painting didn’t work this time. Try again.'
      }else{
-      const src=await fitStage((await response.json())?.image)
+      const src=await fitStage((await response.json())?.image,kind==='composed')
       // A false answer means the words changed meanwhile, which needs no message.
       if(!src)job.note='The painting didn’t work this time. Try again.'
-      else if(keeper.set(src,words,kind)){
+      else if(stageJobs.get(words)===job&&keeper.set(src,words,kind)){
        if(job.chapters||job.stageOnly)job.background=src
        event('stage_painted')
       }
@@ -867,6 +958,7 @@ export function createDesigner(){
   }
   // A game that was kept while the sender was elsewhere is painted the same way.
   function paintAfter(words,plan){
+   beginArt(plan,words,true)
    const scope=artScope(plan,words)
    if(scope==='local')return
    const kind=plan.mode==='catalog'?plan.play:plan.mode
@@ -877,7 +969,7 @@ export function createDesigner(){
    if(cast&&castWays.includes(kind)&&castOn()&&scope!=='stage'&&!castJobs.get(words)?.busy&&
       (!have||have.way!==kind||have.object!==plan.name))paintCast(words,plan,cast,slot)
   }
-  const sorry=reason=>reason==='daily'?'Today’s paintings are all used. The library pictures still work.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. The library pictures still work.':'The painting didn’t work this time. Try again.'
+  const sorry=reason=>reason==='daily'?'Today’s paintings are all used. Your game is still playable.':reason==='visitor'?'Please wait 10 minutes and try again.':reason==='declined'?'These can’t be painted. Your game is still playable.':'The painting didn’t work this time. Try again.'
   async function askPainter(words,body,ms){
    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),ms)
    try{
@@ -903,12 +995,13 @@ export function createDesigner(){
   }
   // The director, then one painter for each thing, all at the same time.
   function paintCast(words,plan,keeper,slot){
-   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot,design:JSON.stringify(plan)}
+   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot,design:JSON.stringify(plan),pending:!!proposal}
    const tell=()=>{for(const fn of job.watch)try{fn()}catch{}tray(words,slot)}
    const ask=(body,ms)=>askPainter(words,body,ms)
    job.finished=(async()=>{
     try{
-     const brief=(await ask({action:'cast',play:kind,object:plan.name},30000))?.cast
+     const brief=(await ask({action:'cast',play:kind,object:plan.name,...artBrief(plan)},35000))?.cast
+     if(castJobs.get(words)!==job)return
      if(!brief?.main?.name)throw Error('empty')
      // Counts only. The memory and the director's brief stay off window.
      try{window.pysCast={game:kind}}catch{}
@@ -917,10 +1010,12 @@ export function createDesigner(){
      // dodge and the game's own furniture. The place is one painting of its
      // own, so at most two more things move through it.
      const all=brief.decor||[],firsts=['hang','corner','cross','float'].map(motion=>all.find(part=>part.motion===motion)).filter(Boolean)
-     const core=[{role:'main',...brief.main},...(brief.things||[]).slice(0,8).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),
+     const core=kind==='composed'?subjects(plan,brief):[{role:'main',...brief.main},...(brief.things||[]).slice(0,8).map(part=>({role:'thing',...part})),...(brief.bother?[{role:'bother',...brief.bother}]:[]),
       // A piece of furniture is kept under the name of its place in the game.
       ...(brief.parts||[]).slice(0,3).map(part=>({role:'part',name:part.slot,title:part.name,look:part.look}))]
-     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))].slice(0,Math.min(2,15-core.length))
+     const decor=[...firsts,...all.filter(part=>!firsts.includes(part))]
+      .filter(part=>kind!=='composed'||!core.some(o=>o.name.toLowerCase()===part.name.toLowerCase()))
+      .slice(0,Math.min(2,15-core.length))
      const list=artScope(plan,words)==='main'?[core[0]]:[...core,...decor.map(part=>({role:'decor',...part}))]
      job.total=list.length;tell()
      let why=''
@@ -933,10 +1028,11 @@ export function createDesigner(){
       return null
      }))
      let parts=made.filter(Boolean)
+     if(castJobs.get(words)!==job)return
      if(parts.length){job.checking=true;tell();parts=await lookedOver(words,parts);job.checking=false}
      if(!parts.length)job.note=sorry(why)
      // A false answer means the words changed meanwhile, which needs no message.
-     else if(keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words)){job.approved=keeper.get();event('cast_painted')}
+     else if(castJobs.get(words)===job&&keeper.set({way:kind,object:plan.name,air:brief.air||'',parts},words)){job.approved=keeper.get();event('cast_painted')}
     }catch(error){job.note=sorry(error.reason)}
     finally{job.busy=false;if(!job.note&&castJobs.get(words)===job)castJobs.delete(words);tell()}
    })()
@@ -1226,11 +1322,21 @@ export function createDesigner(){
   }
   // The painter returns a large picture. The gift keeps it at the size the
   // game is drawn, as a JPEG small enough to travel like a photo.
-  async function fitStage(image){
+  async function fitStage(image,composed=false){
    if(typeof image!=='string'||!image.startsWith('/9j/'))return ''
    const im=new Image();im.src='data:image/jpeg;base64,'+image
    try{await im.decode()}catch{return ''}
    const tall=Math.min(im.naturalHeight,Math.round(im.naturalWidth*.6)),top=Math.round((im.naturalHeight-tall)/2)
+   // An empty image can still be valid JPEG. Check the actual crop before
+   // storing it or using it in a gift. The generated scene can stand alone.
+   if(composed){
+    const sample=document.createElement('canvas');sample.width=16;sample.height=10
+    const ctx=sample.getContext('2d')
+    if(ctx?.getImageData){
+     ctx.drawImage(im,0,top,im.naturalWidth,tall,0,0,16,10)
+     if(!visibleMemoryStage(ctx.getImageData(0,0,16,10).data))return ''
+    }
+   }
    const page=document.createElement('canvas');page.width=900;page.height=540
    const ink=page.getContext('2d');ink.imageSmoothingQuality='high';ink.drawImage(im,0,top,im.naturalWidth,tall,0,0,900,540)
    for(const q of [.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691&&(typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(url)))return url}
@@ -1296,9 +1402,8 @@ export function createDesigner(){
    looks.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!flight)go.click()}}
    return box
   }
-  // A first try has no draft. Keep its artwork in memory and hand it directly
-  // to the player. One background and one subject at most, with no repaints.
-  // The original design is always playable, even during a slow image request.
+  // A first try has no draft. Paint the stage and each interactive object in
+  // parallel. "Play now" always starts the same game with the art ready so far.
   async function tryArt(plan,words,signal,current){
    const kind=plan.mode==='catalog'?plan.play:plan.mode
    // A procedural camera scene owns every pixel of the subject and its
@@ -1314,7 +1419,7 @@ export function createDesigner(){
    const skip=new Promise(r=>{release=r})
    function finish(){controller.abort();release()}
    const active=()=>!controller.signal.aborted&&current()
-   const timer=setTimeout(finish,26000)
+   const timer=setTimeout(finish,kind==='composed'?90000:26000)
    signal.addEventListener('abort',finish,{once:true})
    const hint=add('div',result,'','memory-options')
    const heading=add('strong',hint,plan.title)
@@ -1331,26 +1436,31 @@ export function createDesigner(){
    }
    const scene=async()=>{
     if(!place)return
-    const reply=await ask(endpoint,{action:'backdrop',play:kind})
+    const reply=await ask(endpoint,{action:'backdrop',play:kind,...artBrief(plan)})
     if(!active()||!reply?.image)return
-    const stage=await fitStage(reply.image)
+    const stage=await fitStage(reply.image,kind==='composed')
     if(stage&&active())art.stage=stage
    }
    const piece=async()=>{
     if(!subject)return
-    const brief=(await ask(endpoint,{action:'cast',object:plan.name,play:kind}))?.cast
+    const brief=(await ask(endpoint,{action:'cast',object:plan.name,play:kind,...artBrief(plan)}))?.cast
     const main=brief?.main
     if(!active()||!main?.name||!main.look)return
-    const reply=await ask(endpoint,{action:'sprite',name:main.name,look:main.look})
-    if(!reply?.image||!active())return
-    const image=await cutOut(reply.image,true)
-    if(!image||image.length>6000||!active())return
-    const part={role:'main',name:main.name,look:main.look,art:image}
-    const sheet=await sheetOf([part])
+    const list=kind==='composed'?subjects(plan,brief):[{role:'main',name:main.name,look:main.look}]
+    const painted=await Promise.allSettled(list.map(async part=>{
+     const reply=await ask(endpoint,{action:'sprite',name:part.name,look:part.look})
+     if(!reply?.image||!active())return
+     const image=await cutOut(reply.image,part.role==='main')
+     if(image&&image.length<=6000&&active())return {...part,art:image}
+    }))
+    const parts=painted.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[])
+    if(!parts.length||!active())return
+    const sheet=await sheetOf(parts)
     if(!sheet||!active())return
-    const report=await ask(checkpoint,{names:[main.name],sheet})
-    if(!active()||!Array.isArray(report?.redo)||report.redo.length)return
-    art.cast={way:kind,object:plan.name,air:brief.air||'',parts:[part]}
+    const report=await ask(checkpoint,{names:parts.map(part=>part.name),sheet})
+    if(!active()||!Array.isArray(report?.redo)||!report.redo.every(r=>Number.isInteger(r?.n)&&r.n>0&&r.n<=parts.length))return
+    const kept=parts.filter((_,i)=>!report.redo.some(r=>r.n===i+1))
+    if(kept.length)art.cast={way:kind,object:plan.name,air:brief.air||'',parts:kept}
    }
    try{
     await Promise.race([skip,Promise.allSettled([scene(),piece()])])
@@ -1378,8 +1488,7 @@ export function createDesigner(){
     const used=avoid()
     if(used.length)payload.avoid=used
     if(mood?.get())payload.mood=mood.get()
-    // Answering means the memory grew. Pressing the button again does not.
-    if(asked&&memory.length>=asked+6)payload.asked=true
+    if(answeredWords===memory)payload.asked=true
    }
    const restore=extra?[...result.childNodes]:[]
    if(extra)Object.assign(payload,extra)
@@ -1389,7 +1498,7 @@ export function createDesigner(){
    const timers=[]
    let stuck=false
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
-   const deadline=setTimeout(()=>controller.abort(),design?78000:27000)
+   const deadline=setTimeout(()=>controller.abort(),design?150000:27000)
    // A game being designed is finished after the sender has gone on to the
    // next memory, and kept for this one. Everything else stops with the page.
    const away=design&&keep&&!extra?{busy:true,note:'',slot}:null
@@ -1412,7 +1521,8 @@ export function createDesigner(){
     later(14500,'Working on the controls and pixel art…')
     later(23000,'Checking the challenge and the ending…')
     later(34500,'Making sure the two of you would recognize it…')
-    later(50000,'Almost there. You can keep waiting or cancel.')
+    later(50000,'Still working on your game. Your words are unchanged.')
+    later(95000,'This one is taking longer. You can keep waiting or cancel.')
    }else{
     button.disabled=true
     const row=add('div',result,'','memory-options')
@@ -1462,6 +1572,7 @@ export function createDesigner(){
      throw Error()
     }
     const data=await response.json()
+    if(controller.signal.aborted)throw Error('aborted')
     // The writer may have gone on between the headers and the final byte.
     if(gone()){keepAway(data);return}
     if(!live())return
@@ -1489,7 +1600,7 @@ export function createDesigner(){
     designed=true;drawPlan(data.plan,token,source)
    }catch{
     if(live()){
-     if(design){event('scene_fallback');if(!named)event('fall_network');stuck=true}
+     if(design){event('scene_fallback');if(!named)event(controller.signal.aborted?'fall_timeout':'fall_network');stuck=true}
      status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
     }
    }finally{
@@ -1505,14 +1616,14 @@ export function createDesigner(){
     if(flight===controller&&token===version){
      if(!design&&status.textContent)recover()
      flight=null;unlock()
-     if(stuck&&!offerSimple(source))offerReady()
+     if(stuck)button.textContent='Try again'
     }
    }
   }
   // Too little to make it theirs yet. There is no way around this step, so it
   // has to be easy: one question, and examples to react to.
   function askFirst(question,ideas,source){
-   asked=source.trim().length;result.replaceChildren()
+   answeredWords='';result.replaceChildren()
    add('strong',result,'One more detail, and we can make it yours')
    const q=add('p',result,question);q.dir='auto'
    const box=add('div',result,'','memory-answer'),answer=add('input',box)
@@ -1535,25 +1646,13 @@ export function createDesigner(){
     if(go.disabled||flight||!eligibility()||input.value!==source)return
     const base=source.trim(),extra=answer.value.trim(),zh=/\p{Script=Han}/u.test(base)
     write(base+(/[.!?。！？…]$/u.test(base)?'':zh?'。':'.')+(zh?'':' ')+extra)
-    queueMicrotask(()=>request('design'))
+    // write dispatches input and clears obsolete state. Mark only this
+    // exact answer, even if the new four characters need no separator.
+    const revised=answeredWords=input.value.trim()
+    queueMicrotask(()=>{if(revised===answeredWords&&input.value.trim()===revised)request('design')})
    }
    answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go.click()}}
    answer.focus()
-  }
-  // The workshop can be full. A quiet scene made only of the sender's own
-  // words needs no service, so nobody is stuck on a deadline.
-  function offerSimple(source){
-   const plan=typeof quietPlan==='function'&&quietPlan(source)
-   if(!plan||!show(plan))return false
-   const row=add('div',editor,'','memory-options')
-   add('span',row,'Need it now?')
-   add('button',row,'Make a simple version','memory-use').onclick=()=>{
-    if(flight||!eligibility()||input.value!==source)return
-    editor.replaceChildren();status.textContent=''
-    drawPlan(plan,version,source)
-   }
-   add('small',editor,'A calm, hold-to-stay scene using only your own words. You can redesign it later.')
-   return true
   }
   const requestDesign=()=>request('design')
   if(!submitButton)button.onclick=requestDesign
@@ -1566,6 +1665,7 @@ export function createDesigner(){
   input.addEventListener('input',reset)
   // Rejoining an unfinished redesign should not issue a second request
   // or let its result replace edits to the previous version.
+  detach(input.value.trim())
   const making=designJobs.get(input.value.trim())
   if(making?.busy){
    const token=version

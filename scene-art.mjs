@@ -2747,12 +2747,12 @@ function illustratedBeat(t,finish){
  const drawnBit=pixels?[{source:paperArt.icon.source,item:'icon',color:'yellow',motion:'perch',draw:drawMemento(paperArt.icon.rows)}]:[]
  // A painted stage is used by the games that play on an open floor or
  // around a board. Keep this list in step with stageWays in scene-editor.mjs.
- const staged=p.edition===2&&(p.play==='drive'||p.play==='herd')||['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover'].includes(p.mode==='catalog'?p.play:p.mode)
+ const staged=p.edition===2&&(p.play==='drive'||p.play==='herd')||['catch','aim','find','repair','claw','guard','rhythm','match','stack','slice','merge','beat','maze','rally','glide','fish','climb','simmer','snap','trace','dance','sneak','pour','echo','dash','balance','tend','share','kitchen','vigil','mishap','journey','sequence','recover','composed'].includes(p.mode==='catalog'?p.play:p.mode)
  // Painted things come first, so a game that shows a few of the memory's
  // things shows these before any library picture.
- const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',draw:castProp(part.im)}))
+ const castBits=(painted?.parts||[]).filter(part=>part.role==='thing').map((part,j)=>({source:part.name,item:'cast'+j,color:'yellow',motion:'perch',ready:()=>part.im.complete&&part.im.naturalWidth>0,draw:castProp(part.im)}))
  const nuisance=painted?.parts.find(part=>part.role==='bother')
- const cast=painted?{air:painted.air,way:painted.way,things:castBits.length,props:castBits.map(bit=>({name:bit.source,draw:bit.draw})),bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
+ const cast=painted?{air:painted.air,way:painted.way,things:castBits.length,props:castBits.map(bit=>({name:bit.source,draw:bit.draw,ready:bit.ready})),bother:nuisance?{name:nuisance.name,draw:castProp(nuisance.im)}:null,decor:painted.parts.filter(part=>part.role==='decor').map(part=>({name:part.name,motion:part.motion,draw:castProp(part.im)}))}:null
  // The game's own furniture, painted for this memory. A game asks for a piece
  // by its place ('basket', 'cart') and draws it into the box it gives.
  const furniture=new Map((painted?.parts||[]).filter(part=>part.role==='part').map(part=>[part.name,castBox(part.im)]))
@@ -2762,6 +2762,7 @@ function illustratedBeat(t,finish){
  const card={...g,kit,plan:p,sceneInk:stampInk,cameo,worldInk,framedScene,title:p.title||m.place||g.title,story:p.intro||g.story,ending:p.ending||g.ending}
  // Give the guard game its own cast. The game can be won even when the
  // original story ended with a theft. Only the epilogue replays that ending.
+ if(mode==='composed')return card
  const supper=guard?guardCast():null
  function guardCast(){
   const info=paperArt?.culprit
