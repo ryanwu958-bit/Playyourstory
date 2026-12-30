@@ -48,6 +48,7 @@ cpSync('look-design.mjs',out+'look-design.mjs')
 cpSync('cast-check.mjs',out+'cast-check.mjs')
 write(out+'feedback.js',body(feedbackServer).replace('async function feedback(', 'export async function feedback('))
 write(out+'dist/reactions.js',body(feedbackUI))
+cpSync('gift-archive.js',out+'dist/gift-archive.js')
 let code,name
 function start(f){name=f;code=file(f)}
 function replace(a,b){
@@ -70,6 +71,7 @@ for(const page of ['dist/index.html','dist/flight.html']){
   replace('We baked cookies.', 'Our dog stole the last heart-shaped cookie.')
   replace('Explore 206 games','Play sample games')
  }
+ replace('<script src="gift-vault.js">','<script src="gift-archive.js"></script><script src="gift-vault.js">')
  replace('</body>','<script defer src="/reactions.js"></script>\n</body>')
  finish()
 }
@@ -103,6 +105,9 @@ replace('  form.onsubmit=e=>{\n    e.preventDefault()\n    const body=field.valu
   function openTrial(body,plan,art){`)
 replace('    })\n    if(played===false){','    },plan,art?.stage||null,art?.cast||null)\n    if(played===false){')
 replace('Your draft, including photos, stays in this browser while you edit.', 'Your browser saves your draft, including photos, while you edit.')
+replace('<h2>Sharing and storage</h2>', `<h2>Sharing and storage</h2>
+      <p>When you save a received game or import an archive, this browser keeps the private link, names and character choices. Favorites also stay in this browser. Removing a saved link here leaves the original game available. A private archive backup holds gift links and favorites. Anyone with the file can open those games. Keep the separate .txt backups if you need your edit codes.</p>
+      <p>Social cards are made on this device from the pixel characters and scenery. Your photos, names, memories, letter and playable link stay off the image. You choose where to share it.</p>`)
 replace('<h2>While you write</h2>',`<h2>Designing your game</h2><p>Choosing Polish, Suggest details or a design button sends the text from this memory box to an external story service. To vary the games, a design request can include game numbers and types already used in your gift, and anything you write when we ask a question or what a version missed. This includes any names or other details you type there. The same service can check generated artwork and three wordless game views made with default characters. The check leaves out photos, letters and the names from other fields. If you choose Paint it, the text from this memory box and your description of how you two look are sent to the same service to make a picture. It is saved with your draft only if you put it in the gift. Leave sensitive details out. Other fields, photos and letters stay on your device while you edit.</p>
       <p>We do not save these requests in our database. Our processor may keep content in abuse-prevention logs for up to 30 days. <a class="gift-access" href="https://developers.openai.com/api/docs/guides/your-data/" target="_blank" rel="noopener noreferrer">Processor data practices</a>. We use a temporary code derived from your network address to limit requests.</p>
       <h2>While you write</h2>`)
@@ -549,11 +554,36 @@ replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "ar
 replace(`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'`,`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details><p class="turn-hint" style="display:none">Turn your phone sideways for a bigger game.</p>'`)
 // A trial keeps the stage painted for its memory when play starts.
 replace('photo:source?.photo,plan:source?.plan};','photo:source?.photo,plan:source?.plan,stage:source?.stage,stageOf:source?.stageOf,cast:source?.cast};')
+// The editor and recipient share the same avatar renderer. Keep the public
+// image separate from the printable card (QR) and private letter keepsake.
+const method=code.match(/  async portrait\(node,gift\)\{[\s\S]*?\n  \},/)?.[0]
+if(!method)throw Error('Update archive portrait integration')
+replace(method,'  portrait:archivePortrait,')
+replace('function storefront(){',method.replace('  async portrait','async function archivePortrait').slice(0,-1)+'\nfunction storefront(){')
+replace('}else if(!site)home()',` if(!packed&&typeof window!=='undefined')window.GiftArchive?.recipient(root.querySelector('.enter:not(.departed) .delivery .copy'),payload,archivePortrait,false)
+}else if(!site)home()`)
+replace("if(!site&&!route.solo)try{localStorage.setItem(giftMark(),'1')}catch{}",`if(!site&&!route.solo)try{localStorage.setItem(giftMark(),'1')}catch{}
+ if(payload&&!packed&&typeof window!=='undefined')window.GiftArchive?.recipient(root.querySelector(live+'.keep'),payload,archivePortrait,true)`)
+finish()
+start('dist/checkout.js')
+replace("    if(!id && (route==='gifts' || saved.length)){",`    if(!id && route==='gifts' && typeof window!=='undefined' && window.GiftArchive){
+      try{
+        return await window.GiftArchive.list(panel,saved,{unpack,request,studio,open:id=>host.go('gifts/'+id),refresh:()=>host.go('gifts')})
+      }catch{panel.classList.remove('pys-shelf')}
+    }
+    if(!id && (route==='gifts' || saved.length)){`)
+replace("action(row,'Share',()=>navigator.share({title:'A gift for '+gift.to,url}).catch(()=>{}),'green')",
+ "action(row,'Send private link',()=>navigator.share({title:'A gift for '+gift.to,url}).catch(e=>{if(e.name!=='AbortError')msg.textContent='Use Copy gift link and send it privately.'}),'green')")
+replace('    let redraw=()=>{}',`    const warning=document.createElement('p')
+    warning.textContent='Anyone with this link can see your photos and read your letter. Send it privately.'
+    row.before(warning)
+    if(typeof window!=='undefined')window.GiftArchive?.ready(panel,gift,studio.portrait)
+    let redraw=()=>{}`)
 finish()
 
 // Keep the generated player, editor, decoder and styles together on refresh.
 // Old links are still served at their original paths, including /game#gift.
-const bundles=['flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js','checkout.js','gift-vault.js','gift-card.js','style.css','holiday.css']
+const bundles=['gift-archive.js','flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js','checkout.js','gift-vault.js','gift-card.js','style.css','holiday.css']
 const revision=createHash('sha256')
 for(const name of bundles)revision.update(file(out+'dist/'+name))
 const version=revision.digest('hex').slice(0,12)
@@ -612,12 +642,12 @@ for(const name of ['pixel-flight.js','pixel-store.js','index.html']){
 }
 // The storefront describes the gift, not the tools. The privacy page still says
 // that text goes to an outside service and links to its data policy.
-for(const name of ['index.html','pixel-store.js','pixel-flight.js','reactions.js','checkout.js','gift-vault.js','Gift-Studio.html','flight.html','lantern.js','friends.js','critters.js','404.html',...pages.map(page=>page.slug+'.html')]){
+for(const name of ['gift-archive.js','index.html','pixel-store.js','pixel-flight.js','reactions.js','checkout.js','gift-vault.js','Gift-Studio.html','flight.html','lantern.js','friends.js','critters.js','404.html',...pages.map(page=>page.slug+'.html')]){
  const file=out+'dist/'+name
  const found=existsSync(file)&&read(file,'utf8').replace(/base64,[A-Za-z0-9+/=]+/g,'').match(/.{0,40}(?:\bAI\b|\bA\.I\.|\bChatGPT\b|人工智能|[Aa]rtificial intelligence).{0,40}/u)
  if(found)throw Error('Tool wording found in '+name+': '+found[0])
 }
-for(const part of ['worker.js','feedback.js','dist/reactions.js','dist/pixel-flight.js','dist/pixel-store.js','dist/flight-links.js']){
+for(const part of ['worker.js','feedback.js','dist/gift-archive.js','dist/checkout.js','dist/reactions.js','dist/pixel-flight.js','dist/pixel-store.js','dist/flight-links.js']){
  execFileSync(process.execPath,['--check',out+part])
 }
 
