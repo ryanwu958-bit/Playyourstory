@@ -15,7 +15,7 @@ export function memoryWorld(score,acts=[],seed=0){
  const item=i=>props[i]?.item
  const isPet=i=>['cat','dog'].includes(item(i))||/\b(?:pupp(?:y|ies)|kittens?|goose|geese|lapin|chien|gato|perro|chat)\b|猫|貓|小狗|鹅|鵝/u.test(text(props[i]?.source))
  const petIndex=props.findIndex((_,i)=>isPet(i))
- const hot=/\b(?:bbq|barbecu\w*|grill\w*|toast(?:ed|ing)?|cook\w*|flipp?\w*|crispy|crispiest|scorch\w*|burn(?:ed|t)?|baked?|baking|oven|fry|fried|pan|parrilla|asado|grill[ée]e?)\b|烤|烧|燒|煎|翻(?:面|了|过|過|转|轉|两次|兩次|一次|三次)|颠锅|顛鍋|脆|焦/u
+ const hot=/\b(?:bbq|barbecu\w*|grill\w*|toast(?:ed|ing)?|cook\w*|flipp?\w*|crispy|crispiest|scorch\w*|burn(?:ed|t)?|baked?|baking|oven|griddle|skillet|broiler|stove(?:top)?|toaster|flames?|hob|fry|fried|pan|parrilla|asado|grill[ée]e?)\b|烤|烧|燒|煎|翻(?:面|了|过|過|转|轉|两次|兩次|一次|三次)|颠锅|顛鍋|脆|焦/u
  const meal=i=>/^(?:chicken|burger|pancake|steak|hotdog|waffle|shrimp|cookie|corn|cake|pizza|bread|toast|skewer|fish|egg|dumpling|bun|croissant)$/.test(item(i))||
   /\b(?:wings?|food|steaks?|nuggets?|pollo|poulet|cr[eê]pes?)\b|鸡|雞|牛排|肉串|饼|餅/u.test(text(props[i]?.source))
  const wet=i=>/^(?:coffee|lemonade|smoothie|boba|bottle|soup)$/.test(item(i))||
@@ -254,7 +254,7 @@ export function memoryWorld(score,acts=[],seed=0){
   }else if(b.effect==='hide'||b.effect==='leave'){
    subject.visible=false
    if(b.effect==='hide'&&target)move(target)
-  }else if(b.effect==='meet'&&target){
+  }else if((b.effect==='meet'||performance.plated)&&target){
    move(target)
    if(isDish(b.subject))target.carrier=b.subject
    else subject.carrier=b.target
