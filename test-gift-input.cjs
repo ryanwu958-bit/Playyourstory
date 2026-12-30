@@ -17,8 +17,9 @@ const gift=ids=>({from:'Alex',to:'Nico',toName:'Nico',pet:0,suit:0,tone:0,place:
 // through the bundled DOM handlers and the requestAnimationFrame callback.
 const instrumented=source
  .replace('if(payload){\n d=payload;', "window.__journey=()=>({cine,page,turn,t:showAt,n:route?.n,transit:inTransit,instant,marks:route?.marks,focus:document.activeElement?.id||document.activeElement?.tagName});\nif(payload){\n d=payload;")
- .replace('update=()=>{if(over&&freeze>.71)winScene(false)};', 'window.__game=()=>({id:g.id,specialist:g.specialist,phase:handler.state?.phase,left:handler.state?.left,assist:handler.state?.assist,age:handler.state?.age,stars:handler.state?.stars?.(),score:handler.state?.score,aim:handler.world?.status?.(),time,over,paused,pressed,painted,freeze});update=()=>{if(over&&freeze>.71)winScene(false)};')
+ .replace('update=()=>{if(over&&freeze>.71)winScene(', 'window.__game=()=>({id:g.id,specialist:g.specialist,phase:handler.state?.phase,left:handler.state?.left,assist:handler.state?.assist,age:handler.state?.age,stars:handler.state?.stars?.(),score:handler.state?.score,aim:handler.world?.status?.(),time,over,paused,pressed,painted,freeze});update=()=>{if(over&&freeze>.71)winScene(')
 const assert=require('node:assert/strict')
+assert(instrumented.includes('window.__game='),'the bundled player no longer matches the game probe')
 const noop=()=>{},gradient={addColorStop:noop}
 function journey({width=390,touch=true,reduced=false,ids=['photo','train','chase'],dpr=1}={}){
  let tick,time=100,markup='',press,buttons=[],nodes={},heading=null,focus=null

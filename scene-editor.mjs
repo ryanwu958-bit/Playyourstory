@@ -34,10 +34,11 @@ export function createDesigner(){
  const castWays=['catch','aim','find','repair','claw','guard','rhythm','match','stack','climb','slice','merge','fish','ski','drive','beat','maze','rally','glide','simmer','snap','trace','dance','row','pour','echo','dash','balance','dive','herd','tend','sneak','share','kitchen','recover','vigil','mishap','journey','composed']
  // Give both painters the same layout and subjects. Keep the full program,
  // the sender's edits to its dialogue and every other stop on this device.
- const artBrief=p=>p?.mode==='composed'?{subjects:p.score.objects.map(o=>o.name),setting:p.score.backdrop}:{}
+ const artBrief=p=>p?.mode==='composed'?{subjects:p.score.objects.map(o=>o.name),setting:p.score.backdrop,
+  framing:{scene:p.scene,sky:p.illustration.sky,light:p.illustration.light,paths:p.score.beats.map(b=>[b.from,b.to])}}:{}
  // Artwork jobs are shared between visits to a stop. A new design for the
  // same words can change the location, main subject or supporting objects.
- const artKey=p=>p?.mode==='composed'?JSON.stringify([p.score.backdrop,p.score.objects,p.scene,p.illustration.light,p.illustration.sky]):''
+ const artKey=p=>p?.mode==='composed'?JSON.stringify([p.score.objects,artBrief(p)]):''
  function subjects(plan,brief){
   const key=s=>String(s||'').trim().normalize('NFKC').toLowerCase()
   const drawings=[brief.main,...(brief.things||[]),brief.bother].filter(Boolean)
@@ -149,7 +150,7 @@ export function createDesigner(){
   <div class="priority-detail" aria-live="polite"></div><div class="memory-output"></div>
   <div class="scene-mood" role="radiogroup" aria-label="How should it feel to play?"><span aria-hidden="true">How should it feel?</span></div>
   <div class="scene-offer"><button class="scene-start" type="button">Design my game</button>
-    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>Allow 1–2 minutes for the game</span></div>
+    <span class="scene-eta"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>Allow a few minutes for the game and artwork</span></div>
   <div role="status" class="scene-status" aria-live="polite" aria-atomic="true"></div><div class="scene-draft"></div>`
   anchor.after(panel)
   const $=s=>panel.querySelector(s)
@@ -416,10 +417,14 @@ export function createDesigner(){
    if(plan.sequence||composed){
     const path=add('ol',editor,'','scene-journey')
     for(const [j,step] of (composed?plan.score.beats:plan.sequence.steps).entries()){
-     const row=add('li',path,step.action),cue=card.chapterTips?.[j],prefix=step.action+' · '
+     // A physical event can play itself, e.g. the dog runs from the
+     // catch point. Show only the player's actual cue for that action.
+     const cue=card.chapterTips?.[j],prefix=step.action+' · '
+     const standalone=composed&&cue&&!cue.startsWith(prefix)
+     const row=add('li',path,standalone?cue:step.action)
      const tip=composed&&cue?.startsWith(prefix)?cue.slice(prefix.length):cue
      row.dir='auto'
-     if(tip&&tip!==step.action)add('small',row,tip).dir='auto'
+     if(!standalone&&tip&&tip!==step.action)add('small',row,tip).dir='auto'
     }
    }
    // Their own sentences, in the order the player will meet them.
@@ -437,12 +442,23 @@ export function createDesigner(){
     const words=source.trim()
     const box=controls.backdrop=add('div',editor,'','scene-drawn scene-stage')
     const shot=add('img',box);shot.alt='';shot.hidden=true
+    let thumbnail=''
+    async function showStage(src){
+     if(src===thumbnail)return
+     thumbnail=src;shot.hidden=true
+     if(!src)return
+     const image=new Image();image.src=src
+     try{await image.decode()}catch{return}
+     if(src!==thumbnail||!box.isConnected)return
+     const poster=image.naturalWidth===1200&&image.naturalHeight===736?memoryPoster(image):src
+     if(poster){shot.src=poster;shot.hidden=false}
+    }
     const side=add('div',box),title=add('strong',side,''),tools=add('div',side,'','scene-drawn-tools')
     const again=add('button',tools,'','bare'),plain=add('button',tools,composed?'Use the game’s own scenery':'Use a library scene','bare');again.type=plain.type='button'
     const said=add('small',side,'');said.setAttribute('role','status')
     const refresh=()=>{
      const src=stage.get(),job=stageJobs.get(words)
-     shot.hidden=!src;if(src&&shot.src!==src)shot.src=src
+     showStage(src)
      title.textContent=job?.busy?'Painting the place of this memory…':src?'Painted for this memory':'The place of this memory'
      again.textContent=src?'Repaint':'Paint it';again.disabled=!!job?.busy;plain.hidden=!src||!!job?.busy
      said.textContent=job?.busy?'You can keep going while it paints.':job?.note||(src?'The game plays in the place it happened.':'Paint where it happened, and the game plays there.')
@@ -832,7 +848,7 @@ export function createDesigner(){
    }
    const said=word=>word[0].toUpperCase()+word.slice(1)
    if(plan.illustration&&plan.mode!=='vigil'){
-    const places={original:'Game default',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
+    const places={original:'Game default',airport:'Airport terminal',homefire:'Home by the fire',rainstreet:'Rainy street',busstop:'Bus stop',trainhall:'Station hall',artroom:'Art room',teashop:'Tea shop',bakerycafe:'Bakery café',
      readingroom:'Reading room',snowfield:'Snowy field',parkway:'Park path',court:'Sports court',sky:'Up in the sky',city:'City street',platform:'Train platform',station:'Train station',fair:'Funfair',blossom:'Blossom trees',brook:'Brook',
      skyline:'City skyline',seaside:'Seaside town',coast:'Coast road',arcade:'Arcade',paris:'Paris',singapore:'Singapore'}
     pick('Setting',card.limits.scene.enum.map(v=>[v,places[v]||said(v)]).sort((a,b)=>a[1].localeCompare(b[1])),()=>copy.scene,v=>{
@@ -924,6 +940,18 @@ export function createDesigner(){
   // when the sender asks, and only kept when they choose it.
   // One painter per memory. It belongs to the words, so leaving this
   // page does not stop it, and the same words never paint twice at once.
+  // Independent scenery artists see only this stop and its sanitized
+  // blocking. A missing group is transparent. A late response is discarded
+  // along with the stage request it belongs to.
+  function paintDepth(plan,ask){
+   if(plan?.mode!=='composed')return Promise.resolve(null)
+   return Promise.all(['middle','near'].map(async plane=>{
+    try{
+     const result=await ask({action:'layer',play:'composed',plane,...artBrief(plan)})
+     return [plane,result?.image||'']
+    }catch{return [plane,'']}
+   })).then(pairs=>Object.fromEntries(pairs))
+  }
   function paintStage(words,kind,keeper,plan){
    const job={busy:true,note:'',slot,pending:!!proposal}
    if(kind==='sequence'&&plan?.sequence?.version===2){
@@ -934,15 +962,18 @@ export function createDesigner(){
     job.design=JSON.stringify(plan)
    }
    job.done=(async()=>{
-    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),110000)
+    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),kind==='composed'?165000:110000)
     try{
-     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-      body:JSON.stringify({consent:true,action:'backdrop',memory:words,play:kind,...artBrief(plan)})})
+     const draw=body=>fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+      body:JSON.stringify({consent:true,memory:words,...body})})
+     const base=draw({action:'backdrop',play:kind,...artBrief(plan)})
+     const planes=paintDepth(plan,async body=>{const r=await draw(body);return r.ok?r.json():null})
+     const response=await base
      if(!response.ok){
       const info=await response.json().catch(()=>null)
-      job.note=info?.reason==='daily'?'Today’s paintings are all used. Your game is still playable.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. Your game is still playable.':'The painting didn’t work this time. Try again.'
+      job.note=info?.reason==='unsuitable'?'The artwork missed the mark. Your game will use its illustrated scene.':info?.reason==='daily'?'Today’s paintings are all used. Your game is still playable.':info?.reason==='visitor'?'Please wait 10 minutes and try again.':info?.reason==='declined'?'This memory can’t be painted. Your game is still playable.':'The painting didn’t work this time. Try again.'
      }else{
-      const src=await fitStage((await response.json())?.image,kind==='composed')
+      const src=await fitStage((await response.json())?.image,kind==='composed',await planes,plan)
       // A false answer means the words changed meanwhile, which needs no message.
       if(!src)job.note='The painting didn’t work this time. Try again.'
       else if(stageJobs.get(words)===job&&keeper.set(src,words,kind)){
@@ -951,7 +982,7 @@ export function createDesigner(){
       }
      }
     }catch{job.note='The painting didn’t work this time. Try again.'}
-    finally{clearTimeout(deadline);job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words);tray(words,slot)}
+    finally{clearTimeout(deadline);controller.abort();job.busy=false;if(!job.note&&stageJobs.get(words)===job)stageJobs.delete(words);tray(words,slot)}
    })()
    stageJobs.set(words,job);tray(words,slot)
    return job
@@ -1089,7 +1120,7 @@ export function createDesigner(){
    try{window.pysCast={...window.pysCast,dropped:again.length-redone.length+out.size}}catch{}
    return parts.map(part=>!again.includes(part)?part:fresh.has(part)&&!out.has(fresh.get(part))?fresh.get(part):null).filter(Boolean)
   }
-  // Judge the actual composition in a single request. All three views use
+  // Judge the actual composition in a single request. All of the views use
   // the same scene. We skip the check if someone moves on, changes the
   // memory, edits the design or replaces one of its pictures.
   async function lookAtGame(words,keeper,plan,job,active,changed){
@@ -1122,7 +1153,7 @@ export function createDesigner(){
     try{
      const names=chapters?plan.sequence.steps.map(q=>q.item):job.stageOnly?[plan.item]:have.parts.map(part=>part.title||part.name)
      const response=await fetch(reviewpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-       body:JSON.stringify({consent:true,memory:words,names,frame,layout:chapters?'steps'+chapters:'three'})})
+       body:JSON.stringify({consent:true,memory:words,names,frame,layout:plan.mode==='composed'?'actions'+plan.score.beats.length:chapters?'steps'+chapters:'three'})})
      if(response.ok)verdict=await response.json()
     }finally{clearTimeout(deadline)}
     if(!current())return
@@ -1322,7 +1353,7 @@ export function createDesigner(){
   }
   // The painter returns a large picture. The gift keeps it at the size the
   // game is drawn, as a JPEG small enough to travel like a photo.
-  async function fitStage(image,composed=false){
+  async function fitStage(image,composed=false,layers=null,plan=null){
    if(typeof image!=='string'||!image.startsWith('/9j/'))return ''
    const im=new Image();im.src='data:image/jpeg;base64,'+image
    try{await im.decode()}catch{return ''}
@@ -1339,7 +1370,13 @@ export function createDesigner(){
    }
    const page=document.createElement('canvas');page.width=900;page.height=540
    const ink=page.getContext('2d');ink.imageSmoothingQuality='high';ink.drawImage(im,0,top,im.naturalWidth,tall,0,0,900,540)
-   for(const q of [.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691&&(typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(url)))return url}
+   if(composed&&layers&&(layers.middle||layers.near)){
+    try{
+     const atlas=await memoryAtlas(page,layers,artBrief(plan).framing)
+     if(atlas)return atlas
+    }catch{} // Keep the approved distant view if a layer cannot be decoded.
+   }
+   for(const q of [.91,.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691&&(typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(url)))return url}
    return ''
   }
   function paintBox(isCurrent,source){
@@ -1419,14 +1456,14 @@ export function createDesigner(){
    const skip=new Promise(r=>{release=r})
    function finish(){controller.abort();release()}
    const active=()=>!controller.signal.aborted&&current()
-   const timer=setTimeout(finish,kind==='composed'?90000:26000)
+   const timer=setTimeout(finish,kind==='composed'?165000:26000)
    signal.addEventListener('abort',finish,{once:true})
    const hint=add('div',result,'','memory-options')
    const heading=add('strong',hint,plan.title)
    heading.dir='auto'
    const now=add('button',hint,'Play now','memory-use')
    now.onclick=finish
-   status.textContent=place?'Painting your scene… You can play now or wait for the artwork.':'Drawing the main object… You can play now or wait for the artwork.'
+   status.textContent=place?'Painting your scene in layers… Play now or wait for the artwork.':'Drawing the main object… You can play now or wait for the artwork.'
    const ask=async (url,data)=>{
     if(!active())return
     const response=await fetch(url,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
@@ -1436,9 +1473,12 @@ export function createDesigner(){
    }
    const scene=async()=>{
     if(!place)return
-    const reply=await ask(endpoint,{action:'backdrop',play:kind,...artBrief(plan)})
+    const [reply,layers]=await Promise.all([
+     ask(endpoint,{action:'backdrop',play:kind,...artBrief(plan)}),
+     paintDepth(plan,body=>ask(endpoint,body))
+    ])
     if(!active()||!reply?.image)return
-    const stage=await fitStage(reply.image,kind==='composed')
+    const stage=await fitStage(reply.image,kind==='composed',layers,plan)
     if(stage&&active())art.stage=stage
    }
    const piece=async()=>{
@@ -1498,7 +1538,7 @@ export function createDesigner(){
    const timers=[]
    let stuck=false
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
-   const deadline=setTimeout(()=>controller.abort(),design?150000:27000)
+   const deadline=setTimeout(()=>controller.abort(),design?225000:27000)
    // A game being designed is finished after the sender has gone on to the
    // next memory, and kept for this one. Everything else stops with the page.
    const away=design&&keep&&!extra?{busy:true,note:'',slot}:null

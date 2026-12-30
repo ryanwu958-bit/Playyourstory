@@ -17,7 +17,7 @@ function charmProp(item,color='yellow'){
  return charmShelf.get(key)
 }
 const sceneKind=(()=>{
- const sets={inside:'kitchen arcade cafe library home cinema studio bedroom workshop artroom teashop bakery diner bakerycafe readingroom ballroom trainhall aquarium',
+ const sets={inside:'kitchen arcade cafe library home cinema studio bedroom workshop artroom teashop bakery diner bakerycafe readingroom ballroom trainhall airport aquarium',
   water:'beach river harbor pier coast lake seaside',nature:'park garden mountain forest brook farm campsite blossom snowfield parkway sky observatory',
   sport:'court stadium school fair'}
  return scene=>Object.keys(sets).find(k=>sets[k].split(' ').includes(scene))||'city'

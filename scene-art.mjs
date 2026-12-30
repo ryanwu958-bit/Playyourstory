@@ -9,7 +9,7 @@ function directScene(p){
   paris:2,singapore:3,seaside:14,harbor:1,skyline:22,brook:23,forest:43,rooftop:22,bakery:57,
   pier:11,ballroom:49,rainstreet:38,campsite:4,workshop:61,observatory:16,homefire:15,diner:56,
   farm:24,bedroom:63,snowfield:19,bridge:45,busstop:41,fair:11,aquarium:42,blossom:18,coast:28,
-  artroom:21,teashop:60,parkway:40,trainhall:51,stadium:17,bakerycafe:58,readingroom:64,lake:62}
+  artroom:21,teashop:60,parkway:40,trainhall:51,airport:51,stadium:17,bakerycafe:58,readingroom:64,lake:62}
  if(!p||!Object.hasOwn(a,p.scene))return
  const {pose,light,sky}=p.illustration||{}
  if(pose){

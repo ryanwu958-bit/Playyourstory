@@ -116,7 +116,8 @@ for(const away of [true,false]){
  await next()
  if(away)page.leave()
  t.gate.release();await job;await next()
- assert.deepEqual(t.calls,['plan','backdrop','cast'])
+ assert.deepEqual(t.calls,['plan','backdrop','layer','layer','cast'])
+ assert.deepEqual(t.requests.filter(r=>r.action==='layer').map(r=>r.plane).sort(),['middle','near'])
  assert.deepEqual(t.rejected,away?['stage','cast']:[])
  for(const request of t.requests.slice(1)){
   assert.equal(request.play,'composed')

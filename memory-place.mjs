@@ -1,6 +1,7 @@
 // Local art direction for a composed memory. These cues choose the set,
 // never the controls, objects, characters or ending. Keep scene / backdrop
 // pairs aligned with memoryBackdropFor in the player.
+import {memoryTravelContext} from './memory-scenery.mjs'
 const venues={
  transit:[
   ['busstop',/\b(?:bus|tram|trolley) (?:stop|shelter|station|terminal)\b|(?:公交[车車]?|公[车車]|巴士|大巴)站(?:台|臺|牌)?/giu,9],
@@ -140,6 +141,7 @@ function label(clue){
 }
 export function memoryPlace(memory,confirmedMention){
  const text=String(memory||'').trim()
+ const travel=memoryTravelContext(text,confirmedMention)
  let found=null,surface,sky,light
  for(const clause of text.split(clauseBreak)){
   if(!clause.trim())continue
@@ -171,9 +173,17 @@ export function memoryPlace(memory,confirmedMention){
    }
   }
  }
+ // Prefer a concrete location over an incidental mention of a later flight.
+ // A cafe inside the airport can still be shown in the terminal.
+ if(travel.airport){
+  const hit=travel.airport,before=text.slice(0,text.normalize('NFKC').indexOf(hit))
+  const explicit=/airport|aeropuerto|aéroport|[机機][场場]|航站|lounge|gate|候[机機]|登[机機]口|claim|carousel|terminal/iu.test(hit)
+  const rank=(explicit?9:3)+(locative.test(before)?6:0)
+  if(!found||found.rank<rank)found={scene:'airport',backdrop:'transit',hit,before,rank}
+ }
  const place=found?label(found):/\p{Script=Han}/u.test(text)?'那一刻':'That moment'
  let scene=found?.scene||surface?.[0]||'home'
  const backdrop=found?.backdrop||surface?.[1]||'interior'
  if(scene==='city'&&sky==='rain')scene='rainstreet'
- return {place,scene,backdrop,light:light||(sky==='stars'?'night':'natural'),sky:sky||'clear',pose:'auto'}
+ return {place,scene,backdrop,light:light||travel.light||(sky==='stars'?'night':'natural'),sky:sky||'clear',pose:'auto'}
 }

@@ -43,7 +43,7 @@ export function options(argv) {
 }
 function version(){
   const digest=createHash('sha256')
-  for (const file of [engineFile(),...['memory-composer','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'].map(n=>inputFile(n+'.mjs')),inputFile('wrangler.jsonc'),inputFile('pet-circuit.mjs'),
+  for (const file of [engineFile(),...['memory-composer','memory-direction','memory-audition','memory-world','memory-score-play','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'].map(n=>inputFile(n+'.mjs')),inputFile('wrangler.jsonc'),inputFile('pet-circuit.mjs'),
     new URL('memory-cases.mjs',import.meta.url),new URL('memory-score.mjs',import.meta.url)])
     if(existsSync(file))digest.update(readFileSync(file))
   return digest.digest('hex')
@@ -116,8 +116,12 @@ export async function generate(argv){
       if(stopped==='provider-limit-or-auth'){halted=true;throw Error('Stop after provider limit')}
       if(halted || requests>=opts.cap){halted=true; stopped='call-cap';throw Error('Call ceiling')}
       const body=JSON.parse(init?.body || '{}')
+      const input=JSON.parse(body.input)
+      const blind=body.text?.format?.name==='memory_playtest'
+      const scoped=blind?Object.keys(input).length===1&&Array.isArray(input.reels)&&input.reels.length>0&&input.reels.length<=3&&
+        !/"(?:title|intro|source|action|memory|note|ending|name)"\s*:/.test(body.input):input.memory===current.memory
       if(url!=='https://api.openai.com/v1/responses' || init.method!=='POST' || init.redirect!=='manual' ||
-        body.store!==false || JSON.parse(body.input).memory!==current.memory){
+        body.store!==false || !scoped){
         halted=true; stopped='unexpected-request';throw Error('Unexpected request')
       }
       requests++

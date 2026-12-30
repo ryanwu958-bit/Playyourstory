@@ -1,3 +1,4 @@
+import {installMemoryContinuity} from './memory-continuity-build.mjs'
 // PlayYourStory. Run node build-stories.mjs or let Wrangler run it at deploy.
 // Generates a standalone player and Worker under .wrangler/story. Keep the
 // original art engine in dist editable. An ambiguous integration stops the build.
@@ -19,6 +20,8 @@ import {storySchema,validStory,memoryLines,confirmedMention,measuredPortion,petT
 import {createDesigner,designCSS,playAs} from './scene-editor.mjs'
 import {gameScenes} from './scene-art.mjs'
 import {arcadeGames} from './scene-play.mjs'
+import {memoryWorld} from './memory-world.mjs'
+import * as planes from './memory-planes.mjs'
 import * as sceneryGames from './memory-scenery.mjs'
 import * as composedGames from './memory-score-play.mjs'
 import * as petGames from './pet-circuit.mjs'
@@ -38,10 +41,10 @@ import * as searchGames from './memory-search.mjs'
 import * as rescueGames from './memory-rescue.mjs'
 // Serialize only trusted local functions. Both the hosted player and the
 // standalone gift get identical controls without a second network request.
-const extensions=Object.values({...sceneryGames,...composedGames,confirmedMention,measuredPortion,...petGames,petTheft,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...flipGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
+const extensions=Object.values({memoryWorld,memoryPlanes:planes.memoryPlanes,...sceneryGames,...composedGames,confirmedMention,measuredPortion,...petGames,petTheft,...memoryGames,...clothesGames,...sportGames,...transitGames,...rescueGames,...searchGames,...echoGames,...instrumentGames,...photoGames,...attemptGames,...quantityGames,...flipGames,...grillGames,...gardenGames}).map(fn=>fn.toString()).join('\n')+'\n'
 import {pages,pagesCSS,renderPage,renderNotFound,occasionLinks,sitemap,robots,ORIGIN as siteOrigin} from './site-pages.mjs'
 const schema=storySchema.toString()+'\n'+validStory.toString()+'\n',director=body(gameScenes)+extensions+body(arcadeGames)
-for(const unit of ['memory-composer','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'])cpSync(unit+'.mjs',out+unit+'.mjs')
+for(const unit of ['memory-composer','memory-direction','memory-audition','memory-world','memory-score-play','memory-procedure','memory-lexicon','memory-place','memory-pixel-props','memory-romance','memory-scenery'])cpSync(unit+'.mjs',out+unit+'.mjs')
 cpSync('scene-design.mjs',out+'scene-design.mjs')
 cpSync('memory-fit.mjs',out+'memory-fit.mjs')
 cpSync('transit-ride.mjs',out+'transit-ride.mjs')
@@ -90,7 +93,7 @@ start('dist/flight.css')
 code+='\n'+designCSS
 finish()
 start('dist/pixel-store.js')
-code=[playAs,createDesigner,sceneryGames.visibleMemoryStage].map(fn=>fn.toString()).join('\n')+'\n'+code
+code=[playAs,createDesigner,sceneryGames.visibleMemoryStage,...Object.values(planes)].map(fn=>fn.toString()).join('\n')+'\n'+code
 replace(`<button onclick="studio.use('+i+')">Use in gift</button>`, '')
 replace('<button class="link" id="startSample">Use this story</button>', '<a href="#create" class="link">Make your own</a>')
 replace("    $('startSample').onclick=()=>studio.adopt(gift)",'')
@@ -120,6 +123,9 @@ start('dist/pixel-flight.js')
 // still uses its own example. No draft or shared game is modified.
 replace('featured(i){if(games[i])trial(games[i],home)}',
  'featured(i,example){if(games[i])trial(example?{...games[i],example}:games[i],home)}')
+replace("else if(e.key==='Escape'&&timed)pauseGame()};","else if(e.key==='Escape'&&timed)pauseGame()};\n onKey.release=key=>handler?.keyup?.(key)")
+replace("function leavePlayer(){", "document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')onKey?.release?.(e.key)})\nfunction leavePlayer(){\n onKey?.release?.('all')")
+
 replace('function emblem(g){return ',"function emblem(g){return g.sceneInk?'@'+g.sceneInk:")
 replace("(g.look?.code||'')+'\" data-token=", "(g.sceneInk||g.look?.code||'')+'\" data-token=")
 replace('function paintCharm(ctx,symbol,x,y,size,t){',"function paintCharm(ctx,symbol,x,y,size,t){\n if(typeof symbol==='string'&&symbol.startsWith('@!'))return paintSceneInk(ctx,symbol.slice(1),x,y,size)")
@@ -154,7 +160,7 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
  const work=designSessions.get(m)||{}
  designSessions.set(m,work)
  const resetDesign=site?.scenes?.mount({work,input:area,anchor:$('openers')||area.closest('label'),existing:composedCard(m)?m.plan:null,current:canDesign,peek:showPreview,artScope:sceneArt,
-  // Review three game frames, never the live page. Use a new game and a
+  // Review the actions and ending, never the page. Use a new game and a
   // blank wardrobe so the player's input, photos, note and labels stay local.
   async reviewGame(plan,words,cast,background){
    const chapters=plan?.mode==='sequence'&&plan.sequence?.version===2?plan.sequence.steps?.length:0
@@ -172,8 +178,9 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
    if(background)art.push(stagePlate(background))
    try{await Promise.all(art.map(im=>im?.decode?.()))}catch{return}
    if(!live()||art.some(im=>!im?.complete||!im.naturalWidth))return
-   const size=500,h=size*3/5,sheet=document.createElement('canvas')
-   sheet.width=size;sheet.height=h*3
+   const rows=count?count+1:3
+   const size=[0,0,0,500,450,400,370][rows],h=size*3/5,sheet=document.createElement('canvas')
+   sheet.width=size;sheet.height=h*rows
    const ink=sheet.getContext('2d'),surface=document.createElement('canvas')
    surface.width=600;surface.height=360
    const canvasInk=surface.getContext('2d')
@@ -191,26 +198,27 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
     const play=g.preview()
     const beats=[()=>g.cameo(1.6,false),()=>play(5.1,.05,true),()=>g.cameo(2.55,true)]
     for(let j=0;j<chapters;j++)beats[j]=()=>play(5.1,.05,true,j)
-    // Cover the beginning, middle and end even when there are more
-    // actions than the three frames the reviewer can see.
+    // For a new game, review every action in order. Include a separate
+    // view of the last resolved action, even in a five-action memory.
     if(count){
-     const indices=count>2?[0,Math.floor(count/2),count-1]:[0,1]
-     indices.forEach((j,i)=>{beats[i]=()=>play(5.1,.05,true,j)})
+     beats.length=0
+     for(let i=0;i<count;i++)beats.push(()=>play(5.1,.05,true,i))
+     beats.push(()=>g.cameo(2.55,true))
     }
+    const sample=document.createElement('canvas');sample.width=24;sample.height=15
+    const small=sample.getContext('2d')
     for(let i=0;i<beats.length;i++){
-     now=i<Math.max(chapters,count)?5.1:[1.6,5.1,2.55][i];c=canvasInk;c.save();c.clearRect(0,0,600,360)
+     now=i<Math.max(chapters,count)?5.1:i===0?1.6:i===1?5.1:2.55
+     c=canvasInk;c.save();c.clearRect(0,0,600,360)
      beats[i]()
      canvasInk.restore()
      ink.drawImage(surface,0,i*h,size,h)
-    }
-    // Skip an empty or flat frame before calling the reviewer.
-    const sample=document.createElement('canvas');sample.width=24;sample.height=45
-    const small=sample.getContext('2d')
-    small.drawImage(sheet,0,0,24,45)
-    const pixels=small.getImageData(0,0,24,45).data
-    for(let row=0;row<3;row++){
+     // Skip an empty frame before transmitting this sheet.
+     small.clearRect(0,0,24,15)
+     small.drawImage(surface,0,0,24,15)
+     const pixels=small.getImageData(0,0,24,15).data
      let low=765,high=0
-     for(let j=row*360*4;j<(row+1)*360*4;j+=4){
+     for(let j=0;j<360*4;j+=4){
       if(pixels[j+3]<128)continue
       const value=pixels[j]+pixels[j+1]+pixels[j+2]
       low=Math.min(low,value);high=Math.max(high,value)
@@ -263,7 +271,10 @@ replace("const box=$('panel'),area=$('body'),place=$('loc')",`const box=$('panel
   avoid:()=>draft.stops.flatMap((stop,j)=>{
    if(j===of||!stop.fixed||!games[stop.id])return []
    const mode=validStory(stop.plan,stop.id)?stop.plan.mode:'catalog'
-   return [{id:stop.id,mode,...(mode==='composed'?{controls:stop.plan.score.beats.map(b=>b.control)}:{})}]
+   if(mode!=='composed')return [{id:stop.id,mode}]
+   const score=stop.plan.score
+   const {core}=memoryWorld(score,memoryPerformance(score,stop.body,confirmedMention))
+   return [{id:stop.id,mode,controls:score.beats.map(b=>b.control),core}]
   }),
   // A game that finished being designed after the sender went on to another
   // memory is kept for this one, as long as its words have not changed. If
@@ -559,6 +570,7 @@ replace("aria-live=\"polite\">'+esc(cue)+'</div>'+closeup(instructions(g),", "ar
 replace(`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details>'`,`(intro?'<p class="writing">'+esc(g.story)+'</p>':'')+'</details><p class="turn-hint" style="display:none">Turn your phone sideways for a bigger game.</p>'`)
 // A trial keeps the stage painted for its memory when play starts.
 replace('photo:source?.photo,plan:source?.plan};','photo:source?.photo,plan:source?.plan,stage:source?.stage,stageOf:source?.stageOf,cast:source?.cast};')
+installMemoryContinuity(replace)
 // The editor and recipient share the same avatar renderer. Keep the public
 // image separate from the printable card (QR) and private letter keepsake.
 const method=code.match(/  async portrait\(node,gift\)\{[\s\S]*?\n  \},/)?.[0]

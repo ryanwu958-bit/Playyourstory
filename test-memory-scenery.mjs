@@ -2,7 +2,7 @@
 // helpers that ship with an offline gift. No browser, API key or network.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {memoryBackdropFor,paintMemoryLandscape,drawMemoryScenery,visibleMemoryStage} from './memory-scenery.mjs'
+import {memoryBackdropFor,memoryTravelContext,paintMemoryLandscape,drawMemoryScenery,memoryForeground,visibleMemoryStage} from './memory-scenery.mjs'
 import {confirmedMention,storySchema} from './scene-design.mjs'
 import {memoryPlace} from './memory-place.mjs'
 
@@ -16,12 +16,13 @@ test('a manual location edit chooses a compatible background',()=>{
  for(const [kind,scene] of Object.entries(places))assert.equal(memoryBackdropFor(scene),kind)
  assert.equal(memoryBackdropFor('stadium'),'court')
  assert.equal(memoryBackdropFor('trainhall'),'transit')
+ assert.equal(memoryBackdropFor('airport'),'transit')
 })
 function make(backdrop,memory='You found my red scarf.',sky='clear',light='natural'){
  return {memory,arrangement:53,p:{place:'Here',scene:places[backdrop],illustration:{sky,light},
   score:{backdrop,tone:'playful',objects:[{item:'scarf',source:'red scarf',name:'scarf'}]}}}
 }
-function harness({view=normal,still=false,sample='detailed'}={}){
+function harness({view=normal,still=false,sample='detailed',decode}={}){
  const canvases=[],effects=[]
  function canvas(w,h){
   const sheet={width:w,height:h}
@@ -33,7 +34,7 @@ function harness({view=normal,still=false,sample='detailed'}={}){
   const gradient=(...args)=>{record('gradient',...args);return {addColorStop:(n,col)=>record('stop',n,col)}}
   const ctx={canvas:sheet,globalAlpha:1,calls,stack,colors,
    createLinearGradient:gradient,createRadialGradient:gradient,
-   drawImage(im,...args){record('image',im.width,...args)},
+   drawImage(im,...args){record('image',im.label||im.width,...args)},
    getImageData(){
     const data=new Uint8ClampedArray(160*4)
     for(let j=0;j<data.length;j+=4){
@@ -53,17 +54,17 @@ function harness({view=normal,still=false,sample='detailed'}={}){
   canvases.push(ctx);return sheet
  }
  const c=canvas(600,360).getContext()
- const draw=Function('c','view','instant','glow','airFx','paintStage',
-  [confirmedMention,visibleMemoryStage,paintMemoryLandscape,drawMemoryScenery].join('\n')+'\nreturn drawMemoryScenery')(
+ const [draw,foreground]=Function('c','view','instant','glow','airFx','paintStage','memoryPlanes',
+  [confirmedMention,memoryTravelContext,visibleMemoryStage,paintMemoryLandscape,drawMemoryScenery,memoryForeground].join('\n')+'\nreturn [drawMemoryScenery,memoryForeground]')(
    c,view,still,(...a)=>effects.push(['glow',...a,c.globalAlpha]),(...a)=>effects.push(['air',...a]),
-   (im,t)=>{if(!im.complete||!im.naturalWidth)return false;effects.push(['painting',t]);return true})
+   (im,t)=>{if(!im.complete||!im.naturalWidth)return false;effects.push(['painting',t]);return true},decode)
  const paint=(kit,t=0,progress=.5)=>{
   draw({...kit,newCanvas:canvas},t,progress,{to:'right'})
   assert.equal(c.stack.length,0)
   assert.equal(c.globalAlpha,1)
   return draw.frames.get(kit.p.score)
  }
- return {paint,canvases,effects,c}
+ return {paint,foreground,canvases,effects,c}
 }
 test('all generated settings cover every camera edge and cache their static pixels',()=>{
  const cases=storySchema(true,true,true).properties.score.properties.backdrop.enum
@@ -110,6 +111,66 @@ test('a decoded, detailed commissioned stage wins. Loading, blank and transparen
   assert.ok(!h.effects.some(q=>q[0]==='painting'))
  }
 })
+test('the three paintings surround the actors at different depths without hiding the controls',()=>{
+ const atlas={complete:true,naturalWidth:1200,naturalHeight:736}
+ const art={far:{label:'far'},middle:{label:'middle'},near:{label:'near'}}
+ const kit=make('kitchen');kit.stage=atlas
+ let decodes=0
+ const decode=im=>{assert.equal(im,atlas);decodes++;return art}
+ const {c,paint,foreground,canvases,effects}=harness({decode})
+ const first=paint(kit,0)
+ assert.equal(first.layer,undefined)
+ assert.deepEqual(canvases[1].calls,[['image','far',0,0,16,10]])
+ assert.deepEqual(c.calls,[['image','far',0,0,600,360],['image','middle',0,0,600,360]])
+ assert.ok(!effects.some(e=>e[0]==='painting'))
+ foreground(kit,0)
+ assert.ok(c.calls.some(row=>row[1]==='near'))
+ assert.equal(c.globalAlpha,1)
+ assert.equal(c.stack.length,0)
+ c.calls.length=0
+ assert.equal(paint(kit,5),first)
+ assert.equal(decodes,1)
+ assert.ok(c.calls.some(([op,name,x])=>name==='far'&&x===2))
+ assert.ok(c.calls.some(([op,name,x])=>name==='middle'&&x===4))
+ assert.ok(c.calls.some(([op,name,x,y,w])=>name==='far'&&w===1))
+ c.calls.length=0
+ foreground(kit,5)
+ assert.equal(c.calls[0][6],7)
+ for(const [,label,,,,,x,y,w,h] of c.calls){
+  assert.equal(label,'near')
+  assert.ok(x+w<=155||x>=445)
+  assert.ok(y>=267&&y+h<=360)
+ }
+ for(const options of [{still:true},{still:false}]){
+  const stage=harness({decode,...options})
+  kit.reducedMotion=!options.still
+  const frame=t=>{
+   stage.c.calls.length=0;stage.effects.length=0
+   stage.paint(kit,t);stage.foreground(kit,t)
+   return [...stage.c.calls,...stage.effects]
+  }
+  assert.deepEqual(frame(0),frame(5))
+ }
+})
+test('a bad atlas never shows its packed image or paints a stale foreground',()=>{
+ const kit=make('street')
+ kit.stage={complete:true,naturalWidth:1200,naturalHeight:736}
+ const art={far:{label:'far'},middle:null,near:{label:'near'}}
+ for(const options of [{decode:()=>null},{decode:()=>{throw Error('decode')}},{},{decode:()=>art,sample:'clear'}]){
+  const {paint,effects,foreground,c}=harness(options)
+  assert.ok(paint(kit).layer)
+  foreground(kit,3)
+  assert.ok(!effects.some(e=>e[0]==='painting'))
+  assert.ok(!c.calls.some(row=>row[1]==='near'))
+ }
+ const {paint,foreground,c}=harness({decode:()=>art})
+ paint(kit,0)
+ assert.ok(c.calls.some(row=>row[1]==='far'))
+ kit.stage=null
+ paint(kit,1)
+ foreground(kit,1)
+ assert.ok(!c.calls.some(row=>row[1]==='near'))
+})
 test('a setting reacts to words with affirmative evidence and keeps the moving weather outside',()=>{
  function environment(...args){return harness().paint(make(...args))}
  assert.ok(environment('garden','At our backyard barbecue.').features.yard)
@@ -141,7 +202,7 @@ test('no picture from a negated phrase, a duplicate game piece or a second decor
  assert.ok(effects.some(q=>q[0]==='air'&&q[1]==='dust'))
 })
 test('motion reduction keeps landscape, weather and highlights fixed at a given beat',()=>{
- for(const scene of ['coast','arcade','homefire','cafe']){
+ for(const scene of ['coast','arcade','homefire','cafe','airport','fair','forest']){
   const kit=make(memoryBackdropFor(scene),'We laughed in the rain.','rain')
   kit.p.scene=scene
   function frame(still,t){
@@ -210,7 +271,7 @@ test('painted locations accept lighting edits and avoid invented indoor windows'
 })
 test('the location choice changes architecture with unchanged words, seed and weather',()=>{
  const groups=[
-  'station platform busstop trainhall','lake beach river brook pier harbor seaside coast',
+  'station platform busstop trainhall airport','lake beach river brook pier harbor seaside coast',
   'city market paris bridge rooftop skyline singapore fair rainstreet',
   'bedroom homefire home ballroom','kitchen bakery bakerycafe',
   'school library readingroom','teashop diner cafe','court stadium',
@@ -250,4 +311,50 @@ test('weather and time follow the event with indoor and in-transit clues',()=>{
  const hall=scenario('We waited in the station waiting room.')
  assert.ok(hall.inside&&!hall.features.riding)
  assert.equal(scenario('We sang at the bus stop.').inside,false)
+})
+test('flight and station clues resolve to different locations and clocks use supplied time only',()=>{
+ const place=s=>memoryPlace(s,confirmedMention)
+ for(const text of [
+  'We held hands at the airport at 3 AM.', 'I gave you a scarf at the departure lounge at 03:07.',
+  'You had coffee by the flight gate at 3 a.m.', 'We waited for our red-eye flight at the boarding gate.',
+  'We waited at baggage claim at 23:14.', '凌晨三点，我们在机场拥抱。', '我在登機口等你，凌晨三點半。',
+  'We held hands by the baggage belt at three in the morning.',
+  '我在航站楼给你买了杯咖啡，凌晨３：１５。'
+ ]){
+  const {scene,backdrop,light}=place(text)
+  assert.equal(scene,'airport',text);assert.equal(backdrop,'transit',text);assert.equal(light,'night',text)
+ }
+ for(const text of ['We never went to the airport.','We climbed a flight of stairs.',
+  'At home I held the airport map.', 'We waited for the airport shuttle bus.',
+  'You sent a photo of the airport.', 'In the kitchen, I packed for my flight.']){
+  assert.notEqual(place(text).scene,'airport',text)
+ }
+ const clock=s=>memoryTravelContext(s,confirmedMention).clock
+ assert.deepEqual(clock('At 3 a.m. in the terminal'),{hour:3,minute:0,period:'AM'})
+ assert.deepEqual(clock('At three in the morning'),{hour:3,minute:0,period:'AM'})
+ assert.deepEqual(clock('到达机场时是下午三点半'),{hour:15,minute:30,period:'PM'})
+ assert.deepEqual(clock('Meet me at 00:44'),{hour:0,minute:44,period:''})
+ assert.deepEqual(clock('At 12:20 a.m.'),{hour:0,minute:20,period:'AM'})
+ for(const phrase of ['Terminal 3, gate A04','3 hours late.','Gate 7, not 3 AM.','At 29:24.'])assert.equal(clock(phrase),null,phrase)
+})
+test('airport signs, travel light and old gifts preserve user choices and commissioned artwork',()=>{
+ function terminal({scene='airport',place='Here',text='At the airport café at 3 AM.',light='night',stage}={}){
+  const kit=make(memoryBackdropFor(scene),text,'clear',light)
+  Object.assign(kit.p,{scene,place});kit.stage=stage
+  const {paint,canvases,effects}=harness()
+  const env=paint(kit)
+  return {...env,calls:canvases[1].calls,effects}
+ }
+ const airport=terminal()
+ assert.ok(airport.inside&&airport.night&&airport.features.kiosk&&!airport.features.riding)
+ assert.deepEqual(airport.features.clockTime,{hour:3,minute:0,period:'AM'})
+ assert.equal(terminal({text:'We waited at the airport.'}).features.clockTime,null)
+ assert.notDeepEqual(airport.calls,terminal({text:'At the airport café at 3:26 AM.'}).calls)
+ assert.equal(terminal({scene:'station',place:'Airport',light:'natural'}).night,true)
+ assert.equal(terminal({scene:'station',place:'Airport'}).scene,'airport')
+ for(const scene of ['station','platform','trainhall','home','cafe'])assert.equal(terminal({scene}).scene,scene)
+ assert.equal(terminal({light:'noon'}).night,false)
+ const painted=terminal({stage:{complete:true,naturalWidth:900,width:900}})
+ assert.ok(painted.effects.some(e=>e[0]==='painting'))
+ assert.ok(!painted.layer&&!painted.effects.some(e=>e[4]==='#ff5568'))
 })

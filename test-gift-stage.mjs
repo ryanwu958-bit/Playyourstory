@@ -32,6 +32,7 @@ try{
 if(!/gate/i.test(backdropPrompt(body,'herd').split('The memory below')[0]))issue.push('no instruction to leave the interactive gate to the game')
 const trace=[],painted=new WeakSet()
 class Image{
+ async decode(){assert.equal(this.complete,true)}
  set src(s){this.url=s;this.width=this.naturalWidth=600;this.height=this.naturalHeight=360;this.complete=true}
  get src(){return this.url}
 }
@@ -90,8 +91,8 @@ async function costs(stop,kind,already=''){
   return {ok:true,status:200,json:async()=>({plan:stop.plan})}
  }
  class Observer{constructor(cb){watchers.push(cb)}observe(){}disconnect(){}}
- const designer=new Function('document','MutationObserver','fetch','setTimeout','clearTimeout','setInterval','clearInterval','localStorage',
-  editor.slice(first,last)+'\nreturn createDesigner()')(dom,Observer,mock,noop,noop,noop,noop,{getItem:()=>null})
+ const designer=new Function('document','MutationObserver','fetch','setTimeout','clearTimeout','setInterval','clearInterval','localStorage','Image',
+  editor.slice(first,last)+'\nreturn createDesigner()')(dom,Observer,mock,noop,noop,noop,noop,{getItem:()=>null},Image)
  const input=node('input'),anchor=node('label')
  input.value=stop.body
  const form=designer.mount({input,anchor,trial:kind==='trial',current:()=>true,
