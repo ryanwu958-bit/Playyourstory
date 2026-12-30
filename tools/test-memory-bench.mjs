@@ -311,8 +311,11 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
     const fixtures={
       scene_evidence:{kind:'event',pivot:'we rallied with two orange rackets on the squash court',
         resolution:'the ball hit the tin',essentials:['orange rackets','ball'],setting:'squash court',contrast:null,question:null},
+      memory_concepts:{concepts:['aim','timing','pursuit','balance','movement','coordination'].map(family=>({
+       family,anchor:'orange rackets',decision:'Use '+family,consequence:'Return',fidelity:9,agency:9}))},
       memory_program:squashProgram(),
-      scene_judgement:{choice:0,issues:[],correction:null}
+      memory_playtest:{readings:Array(3).fill({event:'racket return',challenge:'make contact',lastImage:'ball at tin',confusion:null})},
+      scene_judgement:{choice:0,issues:[],correction:null,repeatReason:null,ratings:{memory:10,decisions:9,art:9,emotion:9,originality:9,physics:9,clarity:9}}
     }
     globalThis.fetch=async(url,opts)=>{
       const name=JSON.parse(opts.body).text.format.name
@@ -322,9 +325,9 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
     }
     const run=await generate(['--resume','--range','13a','--allow-paid','--max-calls','10','--out',file])
     assert.equal(run.totals.plan.pass,2)
-    assert.deepEqual(calls,['scene_evidence','memory_program','memory_program','scene_judgement'])
+    assert.deepEqual(calls,['scene_evidence','memory_concepts','memory_program','memory_program','memory_program','memory_playtest','scene_judgement'])
     const saved=JSON.parse(readFileSync(file,'utf8'))
-    assert.equal(saved.generation.requests,6)
+    assert.equal(saved.generation.requests,9)
     assert.equal(saved.cases.find(x=>x.id==='13a').plan.status,'pass')
     assert.equal(saved.cases.find(x=>x.id==='13a').complete.status,'unknown')
     assert.equal(saved.cases.find(x=>x.id==='13a').seen.status,'unknown')
