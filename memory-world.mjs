@@ -41,7 +41,7 @@ export function memoryWorld(score,acts=[],seed=0){
   if(b.control==='echo')return 'rhythm'
   if(meal(b.subject)&&(hot.test(words)||f.grill)&&['steady','release','intercept','stay'].includes(b.control))return 'heat'
   if(b.control==='release')return 'projectile'
-  if(wet(b.subject)||f.clean||f.pour||f.stir||b.effect==='spill'||/\b(?:pour\w*|spill\w*|spilt)\b|倒入|泼|洒|灑/u.test(text(b.source)))return 'liquid'
+  if(wet(b.subject)||f.clean||f.pour||f.stir||b.effect==='spill'||/\b(?:poured|pouring|pours|spill(?:ed|s|ing)?|spilt)\b|倒入|泼|洒|灑/u.test(text(b.source)))return 'liquid'
   if(b.control==='steady'||['bike','skateboard','skate'].includes(item(b.subject)))return 'balance'
   if(shielding)return 'weather'
   return 'gesture'
@@ -117,7 +117,7 @@ export function memoryWorld(score,acts=[],seed=0){
   const rawX=prev?.end.x??start.x
   const vessel=world.objects[f.vesselIndex]
   const transferring=kind==='liquid'&&!f.clean&&!f.stir&&(f.pour||b.effect==='spill'||
-   /\b(?:poured|pouring|pour|vers[ée]\w*|vert[íi]\w*|spilled|spilt)\b|倒入|倒进|倒進|泼|灑|洒/u.test(text(b.source)))
+   /\b(?:poured|pouring|pours|vers[ée]\w*|vert[íi]\w*|spilled|spilt)\b|倒入|倒进|倒進|泼|灑|洒/u.test(text(b.source)))
   const a={kind,path,start,end,transferring,vessel:f.vesselIndex,origin:{...start},landing,ball:{...start},plate,cover:{...end},active:false,
    heat:subject.heat,fill:transferring?0:vessel?.fill??subject.fill,level:subject.fill,progress:0,accuracy:0,miss:false,success:false,
    elapsed:0,petIndex,animal:point(rawX<300?480:120,251),glance:0,wind:0,sway:0,tilt:0,vx:0,offset:0,
