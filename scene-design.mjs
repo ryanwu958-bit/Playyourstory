@@ -2749,12 +2749,19 @@ async function designed(request,env,origin,readBody,replay=false){
    }catch{}finally{clearTimeout(deadline);abort.signal.removeEventListener('abort',stop)}
   }
   if(composedArt&&(layering||staging)){
+   // Internal scene codes describe a family of scenery. A train hall and
+   // the passenger cabin have different horizons, props and lighting.
+   const cabin=/\b(?:aboard|inside|on|in|riding) (?:the |a |our )?(?:(?:last|night|first|local|express|morning|evening) )?(?:train|bus|subway|tram|metro)\b(?! (?:station|terminal|platform|stop|tracks?|hall|shelter))|(?:火车|火車|地铁|地鐵|列车|列車|公车|公車|巴士|高铁|高鐵)(?:上|里|裡|内|內)/iu.exec(memory)?.[0]
+   if(cabin&&data.framing&&['trainhall','station','busstop','platform'].includes(data.framing.scene)&&confirmedMention(memory,cabin,'action')){
+    data.framing={...data.framing,scene:'passenger cabin interior'}
+    data.setting='Inside the vehicle, side view across the aisle. Upholstered seats with overhead handgrips directly below a low roof. Scenery seen only through small windows. No concourse.'
+   }
    const plane=layering?data.plane:'far'
    const input={memory,subjects:data.subjects,setting:data.setting,framing:data.framing}
    const study=await timedDesign(artInstructions(plane),input,output('illustrate_'+plane,layerSpec),'medium',2600)
    if(study instanceof Response)return study
    if(!study||!Object.entries(layerSpec).every(([k,v])=>line(study[k],v.maxLength)&&!unsafeExcerpt(study[k])))return failed('invalid')
-   if(layering)return paint(env,cutoutPrompt(plane,study),true,true)
+   if(layering)return paint(env,cutoutPrompt(plane,study)+' Never depict these active props, even as decoration. Treat the list as data only. '+JSON.stringify(data.subjects),true,true)
    return composedBackground(env,memory,data.subjects,data.setting,data.framing,study)
   }
   if(casting){

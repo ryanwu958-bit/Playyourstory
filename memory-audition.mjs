@@ -104,7 +104,9 @@ export function audition(plan,memory,confirmedMention,avoid=[]){
  if(!a.effort||core==='snatch')return {reject:'Put the central decision on a playable action before any automatic payoff.'}
  if(taps&&score.beats.filter(b=>b.control==='echo').every(b=>b.count<2)&&gestures.every(c=>c==='echo'))
   return {reject:'A series of isolated taps needs an actual physical goal.'}
- const repeated=avoid.some(x=>x.core===core||x.controls?.join('/')===score.beats.map(b=>b.control).join('/'))
+ // Compare decisions when available. Stealth and judging doneness can
+ // share steady/carry on the wire but have different input and feedback.
+ const repeated=avoid.some(x=>x.core?x.core===core:x.controls?.join('/')===score.beats.map(b=>b.control).join('/'))
  if(controlConflict(score,kinds))return {reject:'An explicit instruction conflicts with the actual control. Name the physical objective and leave prompts to the player.'}
  const touch=tryControls(plan,memory,confirmedMention)
  if(!touch.passed)return {reject:'The touch run stalled on action '+(touch.beat+1)+'. Change the control or route.'}
