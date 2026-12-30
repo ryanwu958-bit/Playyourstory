@@ -1,9 +1,10 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // node build-stories.mjs && node test-pet-guard.mjs. Synthetic memories only,
 // ephemeral SQLite, mocked responses and a drawing spy. No network or DOM.
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {design,petTheft,theftActor,validStory} from './scene-design.mjs'
+import {replayRecordedDesign as design,petTheft,theftActor,validStory} from './scene-design.mjs'
 import {petCircuitFacts} from './pet-circuit.mjs'
 import {memories} from './tools/memory-cases.mjs'
 import {fixture} from './tools/outcome-fixtures.mjs'
