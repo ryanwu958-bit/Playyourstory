@@ -95,6 +95,8 @@ const sprites=[
 
 // Additional hand-drawn objects, defined in memory-pixel-props.mjs.
 const mementos=[
+ ['door','brown','(?:front |back |side |wooden |apartment |bedroom |garden |hotel room |locker )?doors?','(?:房|家|木|大|前|后|後|卧室|宿舍)[门門]|(?<=[开開锁鎖推])[门門]'],
+ ['goose','white','geese|goose|goslings?','(?:一只|那只)?(?:大白|白|大|小)鹅|(?:一隻|那隻)?(?:大白|白|大|小)鵝'],
  ['plate','blue','(?:paper |dinner |ceramic |plastic |porcelain |glass )?(?:plates?|platters?|saucers?)','(?:[纸紙]|瓷|餐|玻璃|塑料)?[盘盤](?:子)?|碟子|餐碟'],
  ['bowl','blue','(?:rice |soup |mixing |ceramic |glass |wooden |porcelain )?bowls?','(?:[饭飯]|汤|湯|瓷|玻璃|大)?碗'],
  ['pan','brown','(?:frying |fry |baking |cake |cast iron |round |sauce ?|nonstick )?pans?|skillets?|woks?','平底[锅鍋]|[煎炒烤铁鐵][锅鍋]|[锅鍋]子'],
