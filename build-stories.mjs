@@ -115,6 +115,10 @@ replace('<h2>At checkout</h2>',`<h2>Progress and replies</h2><p>We count milesto
       <h2>At checkout</h2>`)
 finish()
 start('dist/pixel-flight.js')
+// Keep the displayed memory in a one-game sample. A normal gallery game
+// still uses its own example. No draft or shared game is modified.
+replace('featured(i){if(games[i])trial(games[i],home)}',
+ 'featured(i,example){if(games[i])trial(example?{...games[i],example}:games[i],home)}')
 replace('function emblem(g){return ',"function emblem(g){return g.sceneInk?'@'+g.sceneInk:")
 replace("(g.look?.code||'')+'\" data-token=", "(g.sceneInk||g.look?.code||'')+'\" data-token=")
 replace('function paintCharm(ctx,symbol,x,y,size,t){',"function paintCharm(ctx,symbol,x,y,size,t){\n if(typeof symbol==='string'&&symbol.startsWith('@!'))return paintSceneInk(ctx,symbol.slice(1),x,y,size)")
@@ -585,6 +589,7 @@ finish()
 // Old links are still served at their original paths, including /game#gift.
 const bundles=['gift-archive.js','flight.css','pixel-store.js','pixel-flight.js','flight-links.js','reactions.js','checkout.js','gift-vault.js','gift-card.js','style.css','holiday.css']
 const revision=createHash('sha256')
+bundles.push('flight-stories.js','calm.css')
 for(const name of bundles)revision.update(file(out+'dist/'+name))
 const version=revision.digest('hex').slice(0,12)
 for(const name of ['index.html','flight.html']){
