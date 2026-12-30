@@ -9,11 +9,12 @@ import {propRows} from './memory-pixel-props.mjs'
 import {lexMemory} from './memory-lexicon.mjs'
 import {memoryWorld} from './memory-world.mjs'
 import {memoryPerformance} from './memory-score-play.mjs'
+import {audition} from './memory-audition.mjs'
 
 const checks={validStory,drawnRows,confirmedMention,objectColor:()=>undefined,unsafeExcerpt:()=>false}
-function scene(memory){
+function scene(memory,avoid=[]){
  const design=isLocalized(memory)?deriveLocalized:deriveProgram
- const result=design({memory},checks)
+ const result=design({memory},checks,avoid)
  const p=result?.plan
  assert(p?.mode==='composed'&&validStory(p,0),memory+' '+(result?.reason||''))
  assert(!p.play&&memory.includes(p.ending))
@@ -28,8 +29,106 @@ function scene(memory){
  const {centralBeat}=p.score.physics
  assert(Number.isInteger(centralBeat)&&centralBeat>=0&&centralBeat<beats.length)
  assert.notEqual(world.kinds[centralBeat],'snatch','A bystander action cannot be the player decision')
- return {p,objects,steps,first:steps[0],end:steps.at(-1),kinds:world.kinds}
+ const codes={id:0,mode:'composed',controls:beats.map(b=>b.control),core:world.core}
+ return {p,objects,steps,first:steps[0],end:steps.at(-1),kinds:world.kinds,codes}
 }
+
+function playable(memory,avoid=[]){
+ const result=scene(memory,avoid)
+ const trial=audition(result.p,memory,confirmedMention,avoid)
+ assert(!trial.reject,memory+' '+trial.reject)
+ assert(trial.touch.passed)
+ assert(Number.isInteger(trial.tapsStoppedAt))
+ return {...result,trial}
+}
+
+test('a shared opening motion alone never replaces a meaningful gesture',()=>{
+ for(const memory of [
+  'I squeezed your hand twice on the bus. You squeezed mine back three times.',
+  '你轻轻捏了两下我的手，我回捏了三下。',
+  'Before the concert I played four notes on the piano and you copied them on the violin.',
+  'J’ai lancé la balle jaune dans ton chapeau.'
+ ]){
+  const original=playable(memory)
+  const other={id:0,mode:'composed',controls:[original.first.control,'uncover'],core:'search'}
+  assert.deepEqual(playable(memory,[other]).p.score,original.p.score)
+ }
+ const pass=playable('I handed you the key and you passed it back to me.')
+ assert.deepEqual(pass.steps.slice(-2).map(b=>[b.control,b.who]),[['carry','sender'],['carry','recipient']])
+})
+
+test('retrieval from behind a movable cover supports a search and a literal handoff',()=>{
+ const memory='I dropped the ring. You picked it up from under a shell and slipped it back into my palm.'
+ const original=playable(memory)
+ assert.deepEqual(original.codes.controls,['release','uncover','carry'])
+ assert.deepEqual(original.trial.touch.inputs,['release','search','carry'])
+ assert.equal(original.codes.core,'search')
+ assert.equal(original.steps[1].other.item,'shell')
+ assert(original.steps.every(b=>b.thing===original.first.thing))
+ const next=playable(memory,[original.codes])
+ assert.equal(next.trial.repeated,false)
+ assert.deepEqual(next.trial.touch.inputs,['release','carry','carry'])
+ assert.equal(next.steps[1].other.item,'shell')
+ assert.equal(next.end.effect,'give')
+ assert.deepEqual(next.steps.map(b=>b.source),original.steps.map(b=>b.source))
+ const received=playable('You picked up the coin from behind the blue hat. I slipped it in my pocket.')
+ assert.equal(received.first.control,'uncover')
+ assert.equal(received.first.other.color,'blue')
+ for(const [body,item] of [
+  ['我掉了戒指。你从帽子下面捡起戒指，还给了我。','hat'],
+  ['En la playa se me cayó el anillo. Lo recogiste debajo de un sombrero.','hat'],
+  ['À la plage, j’ai perdu ma clé. Tu l’as retrouvée sous ton écharpe.','scarf']
+ ]){
+  const run=playable(body)
+  assert(run.steps.some((b,i)=>b.control==='uncover'&&b.other?.item===item&&run.trial.touch.inputs[i]==='search'))
+ }
+ assert(!playable('I picked up a shell from beneath a tree.').steps.some(b=>b.control==='uncover'))
+})
+
+test('a bounce into a named cup links the real launch to its landing',()=>{
+ const rally=playable('In the common room we used the orange ping-pong ball to play table tennis. You returned my serve left-handed.')
+ assert.equal(rally.objects.length,1)
+ assert.equal(rally.end.thing.color,'orange')
+ for(const memory of [
+  'In the common room we used the orange ping-pong ball to play a trick shot game. You bounced it into a green cup.',
+  'I bounced the yellow ball into the blue bowl.',
+  '我把乒乓球弹进了红色杯子。'
+ ]){
+  const shot=playable(memory,[rally.codes])
+  assert.equal(shot.trial.repeated,false)
+  assert.deepEqual(shot.trial.touch.inputs,['release','catch'])
+  assert.equal(shot.trial.stationaryCatch,false)
+  assert.equal(shot.first.thing,shot.end.thing)
+  assert(shot.end.other)
+ }
+ const missed=playable('We had a trick shot contest. You tried to bounce a ball into a cup but missed.')
+ assert(!missed.kinds.includes('catch'))
+})
+
+test('an automatic theft does not replace a real lap with a generic balance action',()=>{
+ for(const memory of [
+  'Our cat Boots stole the red scarf. I chased Boots around the oak tree three times.',
+  '小狗叼走红围巾，我追着它绕石凳跑了三圈。'
+ ]){
+  const first=playable(memory)
+  assert.deepEqual(first.trial.touch.inputs,['carry','snatch','trace'])
+  const second=playable(memory,[first.codes])
+  assert.deepEqual(second.trial.touch.inputs,['carry','snatch','steady'])
+  assert.equal(second.trial.repeated,false)
+  assert.equal(first.end.count,3)
+  assert.equal(second.end.count,3)
+  assert.equal(first.end.curve,'loop')
+  assert.deepEqual(first.end.other,second.end.other)
+  assert.deepEqual(first.end.thing,second.end.thing)
+  assert.deepEqual(playable(memory,[first.codes,second.codes]).p.score,first.p.score)
+ }
+ const chase=playable('J’ai poursuivi mon chien autour de la chaise trois fois.')
+ assert(!chase.kinds.includes('liquid'))
+ assert.equal(chase.end.thing.item,'dog')
+ assert.equal(chase.end.other.name,'chaise')
+ assert.equal(chase.end.curve,'loop')
+ assert.equal(chase.end.count,3)
+})
 
 test('delay, actual time, luggage and a bout of laughter stay connected',()=>{
  const a=scene('Our flight was delayed for hours. At 3:00 AM we sat on our suitcases at the airport and couldn’t stop giggling.')
