@@ -1,3 +1,4 @@
+// Replays captured pre-composer proposals for compatibility. New generation is tested in test-composer.mjs.
 // Offline audit. Every provider response is fabricated here and checked against
 // the live Worker request schema. No transport function or API credentials enter.
 import {readFileSync} from 'node:fs'
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict'
 import {fixture} from './outcome-fixtures.mjs'
 import {memories} from './memory-cases.mjs'
 import {score,actionOf} from './memory-score.mjs'
-import {design,validStory} from '../scene-design.mjs'
+import {replayRecordedDesign as design,validStory} from '../scene-design.mjs'
 
 const url=path=>new URL(path,import.meta.url)
 export const fingerprint=path=>createHash('sha256').update(readFileSync(url(path))).digest('hex')
