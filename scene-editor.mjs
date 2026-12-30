@@ -72,15 +72,70 @@ export function createDesigner(){
   // trial form. Rejoining a stop reuses only that stop's pending requests.
   const jobs=work.jobs??={stageJobs:new Map(),castJobs:new Map(),designJobs:new Map()}
   const {stageJobs,castJobs,designJobs}=jobs
-  function beginArt(plan,words){
+  // A different design can be previewed and dismissed without losing a
+  // previously accepted game's artwork. Keep the new images on this page
+  // until "Use this game". Only accepted jobs can follow us to another page.
+  const saved={stage,cast}
+  let proposal=null
+  delete work.preview
+  function detach(words){
+   for(const jobs of [stageJobs,castJobs])if(jobs.get(words)?.pending)jobs.delete(words)
+  }
+  function discardArt(){
+   if(!proposal)return
+   detach(proposal.words)
+   stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
+  }
+  function approveArt(plan){
+   if(!proposal)return
+   const {words,images}=proposal
+   proposal.accepted=true
+   for(const jobs of [stageJobs,castJobs]){
+    const job=jobs.get(words)
+    if(job?.pending)delete job.pending
+   }
+   stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
+   work.artKey=artKey(plan)
+   // The immediately following game acceptance saves all three together.
+   stage?.set(images.stage,words,images.stageWay,true)
+   cast?.set(images.cast,words,true)
+  }
+  function beginArt(plan,words,kept=false){
    const key=artKey(plan)
+   if(proposal?.key===key&&proposal.words===words&&!kept)return
+   discardArt()
    if(!key)return
    const different=key!==(work.artKey||artKey(existing))
-   work.artKey=key
    if(!different)return
    // An earlier request can complete out of order. Detach its callbacks
    // before painting the new subjects. Never clear an attached photograph.
    stageJobs.delete(words);castJobs.delete(words)
+   if(existing&&!kept){
+    const images=work.preview={stage:'',stageOf:words,stageWay:'',cast:null}
+    const draft=proposal={key,words,images,accepted:false}
+    const active=()=>work.preview===images&&panel.isConnected&&input.value.trim()===words
+    if(stage)stage={
+     get:()=>draft.accepted?saved.stage.get():images.stage,
+     way:()=>images.stageWay,
+     set(src,source,way=''){
+      if(draft.accepted)return saved.stage.set(src,source,way)
+      if(!active())return false
+      images.stage=src;images.stageWay=way
+      return true
+     }
+    }
+    if(cast)cast={
+     get:()=>draft.accepted?saved.cast.get():images.cast,
+     set(value,source){
+      if(draft.accepted)return saved.cast.set(value,source)
+      if(!active())return false
+      images.cast=value?{...value,of:words}:null
+      return true
+     }
+    }
+    return
+   }
+   work.artKey=key
    if(stage?.get())stage.set('',words)
    if(cast?.get())cast.set(null,words)
   }
@@ -117,7 +172,7 @@ export function createDesigner(){
    }
   }else moods.remove()
   const original=button.textContent,eligibility=()=>panel.isConnected&&!panel.hidden&&current()
-  let flight=null,version=0,focus='',asked=0
+  let flight=null,version=0,focus='',answeredWords=''
   const priority=$('.priority-detail')
   // Only offer a focus on deliberate selection. Typing is never a request.
   function showSelection(){
@@ -154,6 +209,8 @@ export function createDesigner(){
    unlock()
   }
   function reset(){
+   discardArt()
+   answeredWords=''
    version++
    focus='';priority.replaceChildren()
    cancel()
@@ -825,6 +882,7 @@ export function createDesigner(){
      return
     }
     use.disabled=true
+    approveArt(copy)
     approved.accept()
     event('scene_accepted')
    }
@@ -867,7 +925,7 @@ export function createDesigner(){
   // One painter per memory. It belongs to the words, so leaving this
   // page does not stop it, and the same words never paint twice at once.
   function paintStage(words,kind,keeper,plan){
-   const job={busy:true,note:'',slot}
+   const job={busy:true,note:'',slot,pending:!!proposal}
    if(kind==='sequence'&&plan?.sequence?.version===2){
     job.chapters=plan.sequence.steps.length
     job.design=JSON.stringify(plan)
@@ -900,7 +958,7 @@ export function createDesigner(){
   }
   // A game that was kept while the sender was elsewhere is painted the same way.
   function paintAfter(words,plan){
-   beginArt(plan,words)
+   beginArt(plan,words,true)
    const scope=artScope(plan,words)
    if(scope==='local')return
    const kind=plan.mode==='catalog'?plan.play:plan.mode
@@ -937,7 +995,7 @@ export function createDesigner(){
   }
   // The director, then one painter for each thing, all at the same time.
   function paintCast(words,plan,keeper,slot){
-   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot,design:JSON.stringify(plan)}
+   const kind=plan.mode==='catalog'?plan.play:plan.mode,job={busy:true,note:'',total:0,done:0,parts:[],watch:new Set(),slot,design:JSON.stringify(plan),pending:!!proposal}
    const tell=()=>{for(const fn of job.watch)try{fn()}catch{}tray(words,slot)}
    const ask=(body,ms)=>askPainter(words,body,ms)
    job.finished=(async()=>{
@@ -1430,8 +1488,7 @@ export function createDesigner(){
     const used=avoid()
     if(used.length)payload.avoid=used
     if(mood?.get())payload.mood=mood.get()
-    // Answering means the memory grew. Pressing the button again does not.
-    if(asked&&memory.length>=asked+6)payload.asked=true
+    if(answeredWords===memory)payload.asked=true
    }
    const restore=extra?[...result.childNodes]:[]
    if(extra)Object.assign(payload,extra)
@@ -1566,7 +1623,7 @@ export function createDesigner(){
   // Too little to make it theirs yet. There is no way around this step, so it
   // has to be easy: one question, and examples to react to.
   function askFirst(question,ideas,source){
-   asked=source.trim().length;result.replaceChildren()
+   answeredWords='';result.replaceChildren()
    add('strong',result,'One more detail, and we can make it yours')
    const q=add('p',result,question);q.dir='auto'
    const box=add('div',result,'','memory-answer'),answer=add('input',box)
@@ -1589,7 +1646,10 @@ export function createDesigner(){
     if(go.disabled||flight||!eligibility()||input.value!==source)return
     const base=source.trim(),extra=answer.value.trim(),zh=/\p{Script=Han}/u.test(base)
     write(base+(/[.!?。！？…]$/u.test(base)?'':zh?'。':'.')+(zh?'':' ')+extra)
-    queueMicrotask(()=>request('design'))
+    // write dispatches input and clears obsolete state. Mark only this
+    // exact answer, even if the new four characters need no separator.
+    const revised=answeredWords=input.value.trim()
+    queueMicrotask(()=>{if(revised===answeredWords&&input.value.trim()===revised)request('design')})
    }
    answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go.click()}}
    answer.focus()
@@ -1605,6 +1665,7 @@ export function createDesigner(){
   input.addEventListener('input',reset)
   // Rejoining an unfinished redesign should not issue a second request
   // or let its result replace edits to the previous version.
+  detach(input.value.trim())
   const making=designJobs.get(input.value.trim())
   if(making?.busy){
    const token=version
