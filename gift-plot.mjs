@@ -211,7 +211,7 @@ const catalogue={
     ],
     "goal": "Earn one stamp for your boarding pass in each memory.",
     "stops": [
-      "A gold star lands on the first circle of your pass.",
+      "A red paper plane stamps the first circle on your pass.",
       "Two stamps. The paper plane starts to lift off.",
       "Three stamps. Your pass is good for any destination."
     ],
@@ -322,7 +322,7 @@ const catalogue={
     "done": "Midnight. A whole new year to fill together."
   }
 }
-function plotPicture(ctx,id,count,time,quiet,opened=false){
+function plotPicture(ctx,id,count,time,quiet,opened=false,age=0){
   // Each scene fits a 160 × 80 grid in the editor, on the journey
   // and in a saved gift. Nothing depends on a network, font or frame rate.
   const ink='#401f3a',wine='#8b354d',rose='#e75062',pink='#ff9890',shell='#ffd1ac',
@@ -581,8 +581,9 @@ function plotPicture(ctx,id,count,time,quiet,opened=false){
         line(x+5,47,x-8,57,white);line(x-2,54,x-2,60,k,2)
       }
     }
-    const x=94+wave(1)*2,y=5+wave(0)
-    for(let j=0;j<12;j++)dot(19+5*j,17+R(4*sin(j*.45+t*.3)),sea,2)
+    const u=opened?(quiet?1:Math.min(1,age/1.55)):0
+    const x=94+R(u*35)+wave(1)*2,y=5-R(u*3)+R(5*sin(u*6.28))+wave(0)
+    for(let j=0;j<12+R(u*7);j++)dot(19+5*j,17+R(4*sin(j*.45+t*.3)),sea,2)
     for(let j=0;j<46;j++){
       const h=R(j*.35)
       box(x+23-j,y+R(j*.13),1,h+2,ink)
@@ -592,7 +593,7 @@ function plotPicture(ctx,id,count,time,quiet,opened=false){
     line(x+21,y+1,x-10,y+15,blue,2);line(x-10,y+15,x-9,y+23,blue,2)
     line(x-9,y+23,x+2,y+14,ink,2);line(x+2,y+14,x+22,y+1,ink,2)
     line(x-22,y+6,x-10,y+15,ink,2);line(x-10,y+15,x-22,y+22,ink,2)
-    if(done){glint(x+30,y+4);glint(x+40,y+15,rose)}
+    if(done){glint(x-29,y+5);glint(x-42,y+19,rose)}
   }else if(id==='thanks'){
     sparkle()
     panel(39,47,82,25,cocoa,5);box(44,51,69,16,sand);box(46,57,3,8,shell)
@@ -968,10 +969,7 @@ function plotFinale(ctx,id,age,quiet,gift){
    dot(x+s*20,y,'#c44941',3);dot(x+s*22,y-4,'#d79935',3);dot(x+s*21,y+4,'#d79935',2)
   }
  }else if(id==='graduation'){
-  const x=18+122*u,y=17-9*Math.sin(u*3)
-  for(let j=0;j<14;j++)dot(x-3*j,y+j*.36,j%3?'#69a69a':'#fff7dc',1)
-  for(let j=0;j<13;j++){dot(x-j,y-j*.38,'#4b2441');dot(x-j,y+j*.38,'#4b2441')}
-  for(let j=0;j<8;j++)dot(x-3-j,y,'#fff6dd',2)
+  for(let j=0;j<10;j++)dot(15+10*j,9+4*Math.sin(u*4+j),j%2?'#e35f63':'#eca148')
  }else if(id==='family'){
   ctx.fillStyle='#512547';ctx.fillRect(71,38,18,27)
   ctx.fillStyle='#ffdf88';ctx.fillRect(73,40,14,25)
@@ -1019,7 +1017,7 @@ function animatePlot(section){
      const text=age===null?Math.max(1,3-Math.floor(elapsed/.6))+'…':p.done
      if(line.textContent!==text)line.textContent=text
     }
-    plotPicture(ctx,id,count,t,!anim,age!==null)
+    plotPicture(ctx,id,count,t,!anim,age!==null,age??0)
     plotFrames(ctx,photos)
     if(age!==null)plotFinale(ctx,id,age,instant||settled,gift)
    }finally{ctx.restore()}
@@ -1233,6 +1231,8 @@ const newMoment=()=>`)
   replace(' transition?.()\n if(cine&&root.querySelector)',` transition?.()
  if(currentPlot()&&cine&&root.querySelector)animatePlot(root.querySelector('.enter:not(.departed)'))
  if(cine&&root.querySelector)`)
+  // Fit the opening dialogue inside its padded parent on narrow screens.
+  replace('width:min(780px,calc(100vw - 28px));max-width:none;display:grid;', 'width:min(780px,100%);max-width:100%;display:grid;')
   // The opening panel and the three writing steps.
   replace("field('from','From',d.from,36,'Your name')+'</div></div>'","field('from','From',d.from,36,'Your name')+'</div>'+plotOptions()+'</div>'")
   replace('  dressing.mount()','  dressing.mount()\n  attachPlotPicker()')
@@ -1264,7 +1264,7 @@ const newMoment=()=>`)
 
   // Public samples and private previews get the same acts and ending.
   replace("btn('Make a gift',()=>site.go('create'),'bare')", "btn(currentPlot()&&!site.hasDraft?.()?'Make a gift like this':'Make a gift',()=>currentPlot()&&site.makeOccasion?site.makeOccasion(d.plot):site.go('create'),'bare')")
-  replace("const label=route.albumHome?'Replaying memory '", "const label=currentPlot()&&!route.albumHome?currentPlot().title+' · '+lit+' of 3 memories':route.albumHome?'Replaying memory '")
+  replace("const label=route.albumHome?'Replaying memory '", "const label=currentPlot()&&!route.albumHome&&!between&&(complete||booking||kind==='memory')?currentPlot().title+' · '+lit+' of 3 memories':route.albumHome?'Replaying memory '")
   replace("const next=n<3?'Next · Memory '+(n+1)+' of 3':'All three lanterns lit'", "const next=n<3?'Next · Memory '+(n+1)+' of 3':currentPlot()?'All three memories complete':'All three lanterns lit'")
   replace("const beats=script()","const beats=plotScript(script())")
   replace(":'Three memories, three little games, and a letter at the end.'",":currentPlot()?esc(currentPlot().title)+' · '+esc(currentPlot().goal):'Three memories, three little games, and a letter at the end.'")
@@ -1282,6 +1282,8 @@ const newMoment=()=>`)
   replace("k.fillText(day.toUpperCase(),M+6,y+44)", "k.fillText((currentPlot()?currentPlot().label+'  ·  ':'').toUpperCase()+day.toUpperCase(),M+6,y+44,sw-(src?290:0))")
  }
  if(name==='dist/pixel-store.js'){
+  // Keep sample pins only where the memory mentions them.
+  replace("item:[6,1,3,0,1][n]", "item:[0,0,3,0,1][n]")
   replace("return {from:'Leo',to:'Mia',place:", "return {plot:['birthday','friends','anniversary','distance','christmas'][n],from:'Leo',to:'Mia',place:")
   replace('  share:reviewGift',`  hasDraft:()=>studio.hasDraft(),
   plotSample:occasionExample,
