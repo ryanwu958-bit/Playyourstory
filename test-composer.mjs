@@ -3,13 +3,20 @@
 import test from 'node:test'
 import './test-memory-lexicon.mjs'
 import './test-romance.mjs'
+import './test-physical-memories.mjs'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {samples} from './tools/score-fixtures.mjs'
-import {design,validStory,storySchema} from './scene-design.mjs'
+import {design,validStory,storySchema,confirmedMention} from './scene-design.mjs'
+import {quality,weights,shortlist,audition,rehearse,tryControls} from './memory-audition.mjs'
+import {memoryPerformance} from './memory-score-play.mjs'
+import {directionClues,continuity} from './memory-direction.mjs'
 import {composerFormats} from './memory-composer.mjs'
 
+const goodRatings=Object.fromEntries(Object.keys(weights).map(k=>[k,9]))
+const pitches=anchor=>({concepts:['aim','timing','pursuit','balance','movement','coordination'].map(family=>({
+ family,anchor,decision:'Use '+family,consequence:'Change of position',fidelity:9,agency:9}))})
 const origin='https://fixtures.invalid'
 const ok=answer=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(answer)}]}]})
 function script([memory,plan]){
@@ -19,41 +26,60 @@ function script([memory,plan]){
   essentials:score.objects.map(o=>o.source),setting:null,contrast:null,question:null}
  return {memory,facts,program}
 }
-async function submit({sample=samples[0],body={},override={},limit=100,production=design}={}){
+async function submit({sample=samples[0],body={},override={},limit=100,production=design,pictures,paintLimit=60}={}){
  const db=new DatabaseSync(':memory:')
  db.exec(readFileSync('orders.sql','utf8'))
  const DB={prepare:q=>{const x=db.prepare(q);return {bind:(...a)=>({first:async()=>x.get(...a),run:async()=>x.run(...a)})}}}
  const {memory,facts,program}=script(sample)
- const calls=[],answers={scene_evidence:facts,memory_program:program,scene_judgement:{choice:0,issues:[],correction:null},...override}
+ const study={palette:'warm gold',left:'grill smoke',right:'oak shade',light:'soft bounced light'}
+ const calls=[],answers={illustrate_far:study,illustrate_near:study,illustrate_middle:study,scene_evidence:facts,memory_concepts:pitches(facts.pivot),memory_program:program,
+  memory_playtest:({reels})=>({readings:reels.map(()=>({event:'movement',challenge:'touch',lastImage:'reunion',confusion:null}))}),
+  scene_judgement:{choice:0,issues:[],correction:null},...override}
  const previous=globalThis.fetch
  let problem
  globalThis.fetch=async(url,o)=>{
   try{
    const sent=JSON.parse(o.body)
    if(url.endsWith('images/generations')){
+    const index=calls.filter(c=>c.prompt).length
     calls.push(sent)
+    if(pictures)return pictures(index,sent)
     return Response.json({data:[{b64_json:'/9j/'+'A'.repeat(400)}]})
    }
    assert.equal(url,'https://api.openai.com/v1/responses')
    assert.equal(sent.store,false)
    assert.equal(sent.text.format.strict,true)
    const {name,schema}=sent.text.format
+   if(name==='stage_comparison'){
+    const content=sent.input[0].content
+    assert.equal(JSON.parse(content[0].text).memory,memory)
+    assert.equal(content.length,3)
+    for(const img of content.slice(1))assert.equal(img.type,'input_image')
+    calls.push({name,content})
+    const check=override[name]
+    assert(check)
+    return check instanceof Response?check:ok(check)
+   }
    const input=JSON.parse(sent.input)
-   assert.equal(input.memory,memory)
+   if(name==='memory_playtest'){
+    assert.deepEqual(Object.keys(input),['reels'])
+    assert(!JSON.stringify(input).includes(memory))
+   }else assert.equal(input.memory,memory)
    assert(!sent.instructions.includes(memory))
    const i=calls.filter(q=>q.name===name).length
-   calls.push({name,input,schema,model:sent.model,effort:sent.reasoning.effort})
+   calls.push({name,input,schema,instructions:sent.instructions,model:sent.model,effort:sent.reasoning.effort})
    assert(Object.hasOwn(answers,name),'unexpected call '+name)
    const handler=answers[name],value=typeof handler==='function'?await handler(input,i):handler
+   if(name==='scene_judgement'&&!(value instanceof Response))return ok({ratings:goodRatings,repeatReason:null,...value})
    return value instanceof Response?value:ok(value)
   }catch(e){problem=e;throw e}
  }
  try{
   const data={consent:true,memory,...body}
   const req=new Request(origin+'/api/scene',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'fixture'},body:JSON.stringify(data)})
-  const r=await production(req,{DB,PYS_OPENAI_KEY:'offline-fixture',STRIPE_MODE:'live',PYS_MODEL:'gpt-6.2-astra',PYS_SCENE_DAILY_LIMIT:String(limit)},origin,r=>r.text())
+  const r=await production(req,{DB,PYS_OPENAI_KEY:'offline-fixture',STRIPE_MODE:'live',PYS_MODEL:'gpt-6.2-astra',PYS_PAINT_DAILY_LIMIT:String(paintLimit),PYS_SCENE_DAILY_LIMIT:String(limit)},origin,r=>r.text())
   if(problem)throw problem
-  return {status:r.status,calls,reply:await r.json(),source:r.headers.get('X-Scene-Source'),model:r.headers.get('X-Scene-Model')}
+  return {status:r.status,calls,reply:await r.json(),estimate:r.headers.get('X-Scene-Estimate'),source:r.headers.get('X-Scene-Source'),model:r.headers.get('X-Scene-Model')}
  }finally{globalThis.fetch=previous;db.close()}
 }
 test('production Worker has no game selector and composes each memory from verified actions',async()=>{
@@ -62,13 +88,15 @@ test('production Worker has no game selector and composes each memory from verif
   const {status,calls,reply,model}=await submit({sample,production:bundled.design,body:{avoid:[{id:0,mode:'composed'}]}})
   assert.equal(status,200,JSON.stringify(reply))
   assert.equal(model,'gpt-6.2-astra')
-  assert.deepEqual(calls.map(c=>c.name),['scene_evidence','memory_program','memory_program','scene_judgement'])
+  assert.deepEqual(calls.map(c=>c.name),['scene_evidence','memory_concepts','memory_program','memory_program','memory_program','memory_playtest','scene_judgement'])
   for(const call of calls)assert.equal(call.effort,'medium')
   assert.deepEqual(reply.plan,sample[1])
   assert(validStory(reply.plan,0))
-  assert.equal(calls[3].input.candidates.length,2)
-  assert(!JSON.stringify(calls[1].schema).includes('catalog'))
-  assert(!Object.hasOwn(calls[1].schema.properties,'id'))
+  assert.equal(calls.at(-1).input.candidates.length,3)
+  assert.equal(calls[1].schema.properties.concepts.minItems,6)
+  assert.equal(new Set(calls.slice(2,5).map(q=>q.input.concept.family)).size,3)
+  assert(!JSON.stringify(calls[2].schema).includes('catalog'))
+  assert(!Object.hasOwn(calls[2].schema.properties,'id'))
  }
 })
 test('all new schemas are closed records with all fields required',()=>{
@@ -195,11 +223,11 @@ test('one focused revision, judged independently, and no rejected draft on failu
  const verdict=(_,i)=>i?{choice:0,issues:[],correction:null}:{choice:-1,issues:['agency'],correction:'The recipient moves the plate.'}
  const fixed=await submit({override:{memory_program:(v,i)=>{
   const p=structuredClone(program)
-  if(i<2)p.score.beats[1].who='sender'
+  if(i<3)p.score.beats[1].who='sender'
   else assert(v.feedback.issues.includes('The recipient moves the plate.'))
   return p
  },scene_judgement:verdict}})
- assert.equal(fixed.calls.length,6)
+ assert.equal(fixed.calls.length,11)
  assert.deepEqual(fixed.reply.plan,samples[0][1])
  const declined=await submit({override:{scene_judgement:{choice:-1,issues:['ending'],correction:'Missing the dog.'}}})
  assert.equal(declined.status,503);assert(!declined.reply.plan)
@@ -208,7 +236,7 @@ test('one focused revision, judged independently, and no rejected draft on failu
 })
 test('the judge can prefer an independent alternative and admit a single valid candidate',async()=>{
  const {program}=script(samples[0])
- const one=await submit({override:{memory_program:(_,i)=>i?program:{id:10,mode:'catalog'}}})
+ const one=await submit({override:{memory_program:(_,i)=>i===2?program:{id:10,mode:'catalog'}}})
  assert.equal(one.calls.at(-1).input.candidates.length,1)
  assert.deepEqual(one.reply.plan,samples[0][1])
  const other=await submit({override:{memory_program:(_,i)=>i?{...program,title:'The blue plate'}:program,scene_judgement:{choice:1,issues:[],correction:null}}})
@@ -223,8 +251,9 @@ test('detail questions, invalid input and artist isolation',async()=>{
  }
  const picture=await submit({body:{action:'backdrop',play:'composed',setting:'garden',subjects:['chicken','blue plate','dog']}})
  assert.equal(picture.status,200)
- assert.equal(picture.calls[0].quality,'high')
- assert.match(picture.calls[0].prompt,/EXCLUSION/)
+ assert.equal(picture.calls[0].name,'illustrate_far')
+ assert.equal(picture.calls[1].quality,'high')
+ assert.match(picture.calls[1].prompt,/EXCLUSION/)
  const cast=await submit({body:{action:'cast',play:'composed',object:'chicken',subjects:['chicken','blue plate','dog'],setting:'garden'},override:{
   cast_memory:{main:{name:'chicken',look:'browned drumstick'},things:[{name:'blue plate',look:'blue ceramic rim'},{name:'fries',look:'thin'}],decor:[],parts:[],air:'none',bother:null}
  }})
@@ -246,6 +275,17 @@ test('initial provider capacity errors still produce sourced programs, with no c
   assert(memory.includes(p.ending))
   return p
  }
+ const coffee=await expect('我把咖啡洒在你的白衬衫上，你拿纸巾擦了擦，然后也打翻了自己的咖啡。')
+ assert.deepEqual(coffee.score.objects.map(o=>o.name),['咖啡','白衬衫','纸巾'])
+ const cocoa=await expect('I poured hot chocolate into your mug. You added two marshmallows and stirred it with a spoon.')
+ assert(cocoa.score.objects.some(o=>o.item==='cup'&&o.source==='hot chocolate'))
+ const contents=rehearse(cocoa.score,memoryPerformance(cocoa.score,'I poured hot chocolate into your mug. You added two marshmallows and stirred it with a spoon.',confirmedMention))
+ const inPlay=name=>contents.objects[cocoa.score.objects.findIndex(o=>o.name===name)]
+ assert.equal(inPlay('mug').portions,2)
+ assert.equal(inPlay('mug').mixed,1)
+ assert.equal(inPlay('mug').fill,1)
+ assert.equal(inPlay('spoon').fill,0)
+ assert.equal(inPlay('marshmallows').carrier,cocoa.score.objects.findIndex(o=>o.name==='mug'))
  const barbecue=await expect(samples[0][0])
  assert.deepEqual(barbecue.score.objects.map(o=>o.name),['chicken','blue plate','dog'])
  assert.deepEqual(barbecue.score.beats.map(b=>[b.control,b.effect,b.count,b.who,b.subject,b.target]),[
@@ -268,7 +308,11 @@ test('initial provider capacity errors still produce sourced programs, with no c
  const chinese=await expect('我把鸡肉翻了两次，你用蓝色盘子接住了它，小狗叼走了盘子。')
  assert.deepEqual(chinese.score.beats.map(b=>b.count),[2,1,1])
  assert.equal(chinese.score.objects.length,3)
- assert.equal(chinese.score.beats[2].target,chinese.score.beats[1].target)
+ assert.equal(chinese.score.objects[chinese.score.beats[2].target].name,'蓝色盘子')
+ assert.equal(chinese.score.beats[2].target,chinese.score.beats[1].subject)
+ const escape=rehearse(chinese.score,memoryPerformance(chinese.score,chinese.ending,confirmedMention))
+ assert.equal(escape.objects[1].carrier,2)
+ assert.equal(escape.objects[0].carrier,1)
  const crown=await expect('I put a paper crown on your cactus. It slipped sideways and you fixed it with a yellow clothespin.')
  assert.equal(crown.score.objects.filter(o=>o.rows?.length===12).length,2)
  assert.deepEqual(crown.score.beats.map(b=>b.effect),['meet','spill','meet'])
@@ -301,7 +345,7 @@ test('initial provider capacity errors still produce sourced programs, with no c
  const note=await local(samples[0][0],{note:'You missed my cat.'})
  assert(!note.reply.plan)
  // Never allow a failed review or a site quota to change providers.
- for(const phase of ['memory_program','scene_judgement']){
+ for(const phase of ['memory_concepts','memory_program','memory_playtest','scene_judgement']){
   const result=await submit({override:{[phase]:unavailable}})
   assert.equal(result.status,429);assert(!result.reply.plan)
  }
@@ -432,7 +476,7 @@ test('single pronouns and fragments of other words cannot prove an unrelated eve
 })
 test('a later actual recovery supersedes an unsuccessful search',async()=>{
  const memory='I lost my key. We never found it that day. You found it the next morning.'
- const sample=moment(memory,'key','key','Trace its path','Find the key')
+ const sample=moment(memory,'key','key','Move the key','Find the key')
  const {facts,program}=script(sample)
  facts.pivot='I lost my key';facts.resolution='You found it the next morning'
  program.score.beats[0].source=facts.pivot
@@ -441,4 +485,225 @@ test('a later actual recovery supersedes an unsuccessful search',async()=>{
  const result=await submit({sample,override:{scene_evidence:facts,memory_program:program}})
  assert.equal(result.status,200,JSON.stringify(result.reply))
  assert.equal(result.reply.plan.score.beats[1].effect,'reveal')
+})
+
+test('three design approaches, one wordless reading, and a judged third choice',async()=>{
+ const {program}=script(samples[0])
+ const {reply,calls}=await submit({body:{note:'Check the plate',focus:'the chicken'},override:{
+  memory_program:(_,i)=>({...program,title:i===2?'The getaway':program.title}),
+  scene_judgement:{choice:2,issues:[],correction:null}
+ }})
+ assert.equal(reply.plan.title,'The getaway')
+ const initial=calls.filter(q=>q.name==='memory_program')
+ assert.equal(new Set(initial.map(q=>q.instructions)).size,3)
+ assert(initial[0].input.clues.nouns.includes('blue plate'))
+ const [reel]=calls.find(q=>q.name==='memory_playtest').input.reels
+ assert.deepEqual(reel.props[1].pixels,program.score.objects[1].rows)
+ assert.equal(reel.frames[0].animation.grill,true)
+ assert.equal(reel.frames[2].animation.snatch,true)
+ assert.match(reel.frames[1].input,/drag the receiver/)
+ assert.match(reel.frames[2].input,/automatic reaction/)
+ assert.equal(reel.frames[0].count,2)
+ assert.equal(reel.frames[1].who,'recipient')
+ assert.equal(reel.frames[1].target,0)
+ assert.equal(reel.frames[2].target,1)
+ assert.equal(reel.frames[2].effect,'leave')
+ assert(!/"(?:title|name|action|source|ending|place|intro|note|focus|memory|clues|evidence)":/.test(JSON.stringify(reel)))
+ const verdict=calls.at(-1).input
+ assert.equal(verdict.reports.length,3)
+ assert.equal(verdict.reports[0].silentReading.event,'movement')
+ assert(verdict.reports[0].transitions.every(x=>x.sharedObject))
+ assert(!reply.plan.reports)
+})
+test('review is complete for every candidate, including repairs. A refusal stands',async()=>{
+ for(const fault of [{readings:[]},{readings:[{event:'cat'}]},null]){
+  const {reply,status,calls}=await submit({override:{memory_playtest:fault}})
+  assert.equal(status,503)
+  assert(!reply.plan)
+  assert(!calls.some(c=>c.name==='scene_judgement'))
+ }
+ const {program}=script(samples[0])
+ const refused=await submit({override:{memory_program:(_,i)=>i===1?
+  Response.json({error:{code:'moderation_blocked'}},{status:400}):program}})
+ assert.equal(refused.status,422)
+ assert(!refused.reply.plan)
+ const vague=await submit({override:{scene_judgement:{choice:0,issues:[],correction:'No visible ending.'}}})
+ assert.equal(vague.status,503)
+ assert.equal(vague.calls.filter(c=>c.name==='memory_playtest').length,2)
+ assert.equal(vague.calls.at(-1).input.candidates.length,2)
+ assert(!vague.reply.plan)
+})
+test('staging clues respect time and affirmative actions, and flag a flat design',()=>{
+ const brief=directionClues('At 3:00 AM in the airport, we tried so hard not to laugh over the red suitcase.',confirmedMention)
+ assert.equal(brief.light,'night')
+ assert.equal(brief.scene,'airport')
+ assert.equal(brief.backdrop,'transit')
+ assert(!directionClues('We never went to the airport. I opened my book in the library.',confirmedMention).nouns.includes('airport'))
+ assert.equal(directionClues('We never went to the airport. I opened my book in the library.',confirmedMention).scene,'library')
+ for(const words of ['tried so hard not to laugh','couldn’t help laughing','couldn’t keep a straight face','tried not to wake']){
+  assert(confirmedMention('I '+words+'.',words,'action'),words)
+ }
+ assert(!confirmedMention('I tried so hard not to laugh.','laugh','action'))
+ assert(!confirmedMention('We could not help laughing.','help laughing','action'))
+ assert(!confirmedMention('We didn’t laugh.','laugh','action'))
+ const p=structuredClone(samples[0][1])
+ p.score.beats=p.score.beats.map(()=>p.score.beats[0])
+ const {risks}=continuity(p,brief)
+ for(const risk of ['repeated outcome','same path anchors','verify lighting','verify location'])assert(risks.includes(risk))
+})
+test('two high-detail views are compared, the game receives only the selected image',async()=>{
+ const p=samples[0][1],framing={scene:p.scene,light:p.illustration.light,sky:p.illustration.sky,paths:p.score.beats.map(b=>[b.from,b.to])}
+ const body={action:'backdrop',play:'composed',setting:p.score.backdrop,subjects:p.score.objects.map(o=>o.name),framing}
+ const data=i=>'/9j/'+(i?'B':'A').repeat(400)
+ const pictures=i=>Response.json({data:[{b64_json:data(i)}]})
+ const render=check=>submit({body,pictures,override:{stage_comparison:check}})
+ const {calls,reply}=await render({choice:1,reason:'readability'})
+ assert.equal(calls.length,4)
+ assert.equal(calls[3].name,'stage_comparison')
+ assert.notEqual(calls[1].prompt,calls[2].prompt)
+ for(const [i,picture] of calls.slice(1,3).entries()){
+  assert.equal(picture.quality,'high')
+  assert.deepEqual(JSON.parse(picture.prompt.split('\n').at(-1)).framing,framing)
+  assert.equal(calls[3].content[i+1].image_url,'data:image/jpeg;base64,'+data(i))
+ }
+ assert.deepEqual(reply,{image:data(1)})
+ assert.equal((await render({choice:-1,reason:'neither'})).reply.reason,'unsuitable')
+ assert.equal((await render(new Response('{}',{status:503}))).reply.image,data(0))
+ const one=await submit({body,pictures,paintLimit:1})
+ assert.equal(one.calls.length,2)
+ assert.equal(one.status,200)
+ const blocked=await submit({body,pictures:i=>i?Response.json({error:{code:'content_policy_violation'}},{status:400}):pictures(i)})
+ assert.equal(blocked.status,422)
+ assert.equal(blocked.reply.image,undefined)
+ for(const invalid of [null,{...framing,note:'other memory'},{...framing,scene:'other'},{...framing,paths:[['left','invalid'],['right','left']]}]){
+  const res=await submit({body:{...body,framing:invalid}})
+  assert.equal(res.status,400)
+  assert.equal(res.calls.length,0)
+ }
+})
+
+test('scenery artists have independent briefs, shared blocking and no unsourced customer data',async()=>{
+ const p=samples[0][1]
+ const framing={scene:p.scene,light:p.illustration.light,sky:p.illustration.sky,paths:p.score.beats.map(b=>[b.from,b.to])}
+ const body={action:'layer',play:'composed',subjects:p.score.objects.map(o=>o.name),setting:p.score.backdrop,framing}
+ const jobs=new Set()
+ for(const plane of ['middle','near']){
+  const art='iVBOR'+'A'.repeat(500)
+  const {reply,calls}=await submit({body:{...body,plane},pictures:()=>Response.json({data:[{b64_json:art}]})})
+  assert.deepEqual(reply,{image:art})
+  const [job,painting]=calls
+  assert.equal(calls.length,2)
+  assert.equal(job.name,'illustrate_'+plane)
+  assert.deepEqual(job.input,{memory:samples[0][0],subjects:body.subjects,framing,setting:body.setting})
+  assert.equal(job.effort,'medium')
+  jobs.add(job.instructions)
+  assert.equal(painting.quality,'high')
+  assert.equal(painting.output_format,'png')
+  assert.match(painting.prompt,/magenta gap/)
+  assert(!painting.prompt.includes(samples[0][0]))
+ }
+ assert.equal(jobs.size,2)
+ for(const change of [{plane:'far'},{plane:'near',play:'guard'},{plane:'near',letter:'private'},{plane:'near',subjects:null},{plane:'middle',framing:null}]){
+  const bad=await submit({body:{...body,...change}})
+  assert.equal(bad.status,400)
+  assert.equal(bad.calls.length,0)
+ }
+ const refused=await submit({body:{...body,plane:'near'},override:{illustrate_near:Response.json({error:{code:'moderation_blocked'}},{status:400})}})
+ assert.equal(refused.status,422)
+ assert.equal(refused.calls.length,1)
+ assert(!refused.reply.image)
+})
+
+test('52 legal release timings change what the catcher must do and where the animal runs',()=>{
+ const [words,p]=samples[0],acts=memoryPerformance(p.score,words,confirmedMention)
+ const all=new Set(),flight=new Set(),routes=new Set(),caught={stationary:0,follow:0,imprecise:0}
+ for(let n=0;n<52;n++)for(const strategy of Object.keys(caught)){
+  const sim=rehearse(p.score,acts,(n-25.5)/26,strategy)
+  if(!sim.completed){
+   assert.equal(sim.fail,'catch')
+   assert.equal(strategy,'stationary')
+   continue
+  }
+  caught[strategy]+=sim.caught
+  const [first,last,plate,dog]=sim.results
+  assert.equal(first.kind,'heat');assert(last.heat>=first.heat)
+  assert.equal(plate.kind,'catch');assert.equal(dog.kind,'snatch')
+  assert.deepEqual(plate.from,last.to)
+  assert.deepEqual(dog.from,plate.to)
+  assert.equal(sim.objects[0].carrier,2)
+  if(strategy==='follow'){
+   all.add(last.landing)
+   flight.add(JSON.stringify(plate))
+   routes.add(JSON.stringify(dog))
+  }
+ }
+ assert(all.size>36&&flight.size>36&&routes.size>36)
+ assert.equal(caught.follow,52);assert.equal(caught.imprecise,52)
+ assert(caught.stationary>0&&caught.stationary<26)
+ console.log('World trials',JSON.stringify({landings:all.size,catches:flight.size,escapes:routes.size,caught}))
+})
+test('simulation estimates, weighted cutoff and a justified recurring central interaction',async()=>{
+ assert.equal(quality(goodRatings),90)
+ assert.equal(quality({...goodRatings,memory:7}),85)
+ assert.equal(quality({...goodRatings,memory:11}),0)
+ assert.equal(quality({}),0)
+ const proposed={choice:0,issues:[],correction:null}
+ const {program}=script(samples[0])
+ program.score.physics={mass:'light',response:'springy',surface:'smooth',centralBeat:1}
+ const generated=await submit({override:{memory_program:program}})
+ assert.equal(generated.estimate,'90')
+ assert.equal(generated.reply.plan.score.physics.centralBeat,1)
+ assert(generated.calls.at(-1).input.reports.every(r=>r.simulation.core==='catch'&&r.simulation.variedStates>0))
+ const body={avoid:[{id:0,mode:'composed',controls:['steady','carry'],core:'catch'}]}
+ const prior=await submit({body,override:{memory_program:program}})
+ assert.equal(prior.status,503)
+ const warranted=await submit({body,override:{memory_program:program,scene_judgement:{...proposed,repeatReason:'Catching the second flip is the defining action.'}}})
+ assert.equal(warranted.status,200)
+ for(const ratings of [null,{...goodRatings,memory:5},{...goodRatings,physics:1},Object.fromEntries(Object.keys(weights).map(k=>[k,8]))]){
+  const declined=await submit({override:{scene_judgement:{...proposed,ratings}}})
+  assert(!declined.reply.plan)
+  assert.equal(declined.status,503)
+ }
+ const repaired=await submit({override:{scene_judgement:(_,n)=>({...proposed,ratings:n?goodRatings:{...goodRatings,decisions:3}})}})
+ assert.equal(repaired.status,200)
+ const invalid=structuredClone(generated.reply.plan)
+ invalid.score.physics.centralBeat=4
+ assert(!validStory(invalid,0))
+ invalid.score.physics.centralBeat=1;invalid.score.physics.source='hidden'
+ assert(!validStory(invalid,0))
+})
+test('a concept without a real anchor or a distinct decision cannot displace a stronger design',async()=>{
+ const [memory,p]=samples[0],{concepts}=pitches('chicken')
+ concepts[0].anchor='purple monkey'
+ concepts[1].decision=concepts[2].decision
+ concepts[3].family=concepts[4].family
+ const chosen=shortlist(concepts,memory)
+ assert.equal(chosen.length,3)
+ assert(!chosen.includes(concepts[0]))
+ const impossible=await submit({override:{memory_concepts:pitches('unrelated words')}})
+ assert.equal(impossible.status,503)
+ assert(!impossible.calls.some(c=>c.name==='memory_program'))
+ const failed=structuredClone(p)
+ failed.score.physics={mass:'regular',surface:'normal',response:'natural',centralBeat:2}
+ assert.match(audition(failed,memory,confirmedMention).reject,/automatic/)
+})
+
+test('public touch handlers must win exactly once and refuse a repeated tap strategy',async()=>{
+ for(const [memory,p] of samples){
+  const trial=tryControls(p,memory,confirmedMention)
+  assert(trial.passed,memory+' '+JSON.stringify(trial))
+  assert(trial.presses>0&&trial.frames>0)
+  assert(!tryControls(p,memory,confirmedMention,'tap').passed,memory)
+ }
+ const [memory,p]=structuredClone(samples[0])
+ const data=audition(p,memory,confirmedMention)
+ assert(data.touch.passed&&data.touch.moves>0)
+ assert.equal(data.tapsStoppedAt,0)
+ const wrong=structuredClone(p)
+ wrong.score.beats[1].action='Tap the plate'
+ assert.match(audition(wrong,memory,confirmedMention).reject,/explicit instruction/)
+ const mismatch=script([memory,wrong])
+ const result=await submit({override:{memory_program:mismatch.program}})
+ assert.equal(result.status,503)
+ assert(!result.calls.some(c=>c.name==='scene_judgement'))
 })
