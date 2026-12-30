@@ -60,7 +60,99 @@ export function actionOf(answer) {
   if (p.mode === 'journey' && !p.journey?.pursuer && ['road','bike'].includes(p.journey?.travel)) return 'drive'
   return p.mode
 }
+// Project generated data onto the original contrast axes. This adapter runs
+// only in the offline benchmark. It never selects controls for the player.
+// Each match requires an actual control or effect. Quoting a sport in a title,
+// or naming an object in scenery, cannot turn a search into a rally.
+function composedFields(p) {
+  const {objects,beats,tone}=p.score
+  const result={item:p.item,color:p.color,scene:p.scene}
+  const actions=new Set()
+  const mark=(name,ok)=>{if(ok)actions.add(name)}
+  const prop=(b,i)=>objects[b[i]]
+  const touches=(b,...types)=>['subject','target'].some(key=>types.includes(prop(b,key)?.item))
+  const quoted = b => [b.source,prop(b,'subject').source,prop(b,'target')?.source].filter(Boolean).join(' ').toLowerCase()
+  const find=(controls,re)=>beats.find(b=>controls.includes(b.control)&&re.test(quoted(b)))
+  const text=beats.map(quoted).join(' ')
+  const moving=['carry','trace','steady']
+  const aiming=['release','intercept']
+  const manipulating=[...moving,...aiming]
+  const sport=find(aiming,/squash|table tennis|tennis|ping.pong|badminton|网球|羽毛球|乒乓球|壁球/u)
+  if(sport&&touches(sport,'ball','racket','memento')){
+    // Historical sport IDs describe different court surfaces. The generated
+    // program has a fixed wire ID, so inspect which sport its action quotes.
+    const words=quoted(sport)
+    result.id=/table tennis|乒乓球|ping.pong/u.test(words)?108:/squash|壁球/u.test(words)?114:4
+    actions.add('rally')
+  }
+  mark('aim',find(aiming,/bounc|trick shot|toss|launch/i))
+  mark('vigil',tone==='tender'&&beats.some(b=>b.control==='stay'))
+  mark('echo',beats.some(b=>b.control==='echo'))
+  mark('dance',beats.some(b=>b.effect==='spin'&&/danc|spun/.test(quoted(b))))
+  mark('claw',find(manipulating,/claw|娃娃机|夹到/u))
+  mark('find',beats.some(b=>b.control==='uncover'))
+  mark('maze',find(moving,/maze|labyrinthe|perdus|lost|sortie/))
+  mark('journey',find(moving,/ran after|chas|around|run|rode|train|bike|追|绕|圈|车|remamos/u))
+  mark('fish',find(manipulating,/fish|pier/))
+  mark('sneak',beats.some(b=>b.effect==='hide'||b.control==='stay'&&/躲|等/u.test(b.source)))
+  mark('herd',find(moving,/rounding|lamb|gate/))
+  mark('tend',find(manipulating,/arro[s]|regar|versais|water/))
+  mark('row',find(moving,/remo|remamos/))
+  mark('dive',find(moving,/nadamos/))
+  mark('snap',find([...aiming,'steady'],/camera|frame|shutter|photo|photograph/))
+  mark('repair',find(moving,/repair|fitted|pieces|clasp|put .*together|修好/u))
+  mark('stack',find(manipulating,/stack/))
+  mark('mishap',beats.some(b=>b.effect==='spill'||b.effect==='scatter'))
+  mark('catch',beats.some(b=>b.control==='intercept'&&/catch|atrap/.test(quoted(b))))
+  const trip=beats.find(b=>moving.includes(b.control)&&touches(b,'train','bike'))
+  if(trip)result['journey.travel']=touches(trip,'train')?'train':'bike'
+  const guard=beats.findLast(b=>touches(b,'dog','cat')&&
+    (b.effect==='leave'||b.control==='intercept'||b.effect==='hide')&&/stole|snatch|steal|rob|llevó|偷/u.test(text))
+  if(guard){
+    result.actor=touches(guard,'dog')?'dog':'cat'
+    result['illustration.culprit.outcome']=guard.effect==='leave'?'stole':'missed'
+    actions.add('guard')
+  }
+  const helper=beats.findLast(b=>['give','lift','reveal'].includes(b.effect)&&touches(b,p.item)&&
+    /picked|slipped|return|found|找回|捡|拾|limpia/u.test(b.source.toLowerCase()))
+  if(helper){
+    result['recovery.helper']=helper.who
+    if(beats.some(b=>touches(b,p.item)&&/drop|掉/u.test(b.source)))result['recovery.cause']='drop'
+    actions.add('recover')
+  }
+  const share=beats.findLast(b=>['give','meet'].includes(b.effect)&&touches(b,p.item))
+  if(share&&/sav|hid|split|croissant|bigger|larger|part|grosse|留|份|块/u.test(text)){
+    result['sharing.kind']=/bigger|larger|grosse|大块|大小不一/u.test(text)?'larger':
+      /equal|iguales|一样大|一人一份/u.test(text)?'equal':'save'
+    result['sharing.who']=share.who==='sender'?'recipient':share.who==='recipient'?'sender':share.who==='together'?'both':undefined
+    actions.add('share')
+  }
+  mark('grill',find(manipulating,/grill|burnt|烧烤|烤虾|翻面/u))
+  mark('simmer',find(manipulating,/hotpot|cook|bubbl/))
+  mark('pour',find(manipulating,/pour|mezcl|倒/u))
+  mark('kitchen',find(manipulating,/bak|pan|mix|mezcl|flipp|cook|icing|厨房|奶茶|煎饼|摊/u))
+  if(beats.some(b=>b.effect==='spin'&&touches(b,'pancake')))result['kitchen.method']='flip'
+  if(/wonky|folded over/.test(text))result['kitchen.decoration.texture']='wonky'
+  else if(/burnt/.test(text))result['kitchen.decoration.texture']='burnt'
+  const decoration=beats.find(b=>touches(b,'cake')&&touches(b,'moon','star'))
+  if(decoration)result['kitchen.decoration.motif']=touches(decoration,'moon')?'moon':'star'
+  const ingredients={flour:/flour/,milk:/milk|牛奶/u,tea:/\btea\b|^茶$/u,pearl:/pearl|珍珠/u,honey:/honey|蜂蜜/u,strawberry:/strawberr|草莓/u}
+  result.ingredients=objects.map(o=>Object.keys(ingredients).find(key=>ingredients[key].test(o.source.toLowerCase()))||o.item).sort()
+  // Two-step contrasts check both physical order and the object being moved.
+  result.steps=beats.map(b=>{
+    const q=prop(b,'subject')
+    const gesture=b.control==='uncover'?'collect':moving.includes(b.control)?
+      (/修|mend|repair/u.test(b.source)?'mend':'guide'):b.control
+    return [q.item,q.color,gesture].join(':')
+  })
+  if(new Set(beats.map(b=>b.subject)).size>1)actions.add('sequence')
+  result.action=[...actions].sort()
+  return result
+}
 function field(answer, key) {
+  if (answer.plan?.mode==='composed') {
+    try { return composedFields(answer.plan)[key] } catch { return undefined }
+  }
   if (key === 'action') return actionOf(answer)
   if (key === 'ingredients') {
     const values = answer.plan?.kitchen?.ingredients
@@ -73,6 +165,7 @@ function field(answer, key) {
   return get(answer.plan,key)
 }
 function matches(key, value, target) {
+  if (key==='action' && Array.isArray(value)) return value.some(x=>asList(target).includes(x))
   if (key === 'ingredients') {
     return Array.isArray(value) && target.include.every(x=>value.includes(x)) &&
       !(target.exclude || []).some(x=>value.includes(x))
@@ -88,6 +181,11 @@ function planResult(row, answer, validator) {
   if (answer.plan) {
     let valid=false
     try { valid = validator(answer.plan, answer.plan.id) === true } catch {}
+    if (valid && answer.plan.mode==='composed') {
+      const {objects,beats,tone}=answer.plan.score
+      valid=[...objects,...beats].every(x=>row.memory.includes(x.source)) && row.memory.includes(answer.plan.ending)
+        && (tone==='tender'||new Set(beats.map(b=>b.control)).size>1)
+    }
     if (!valid) misses.push('invalid-plan')
   }
   if (answer.question && row.locale === 'zh' && !/\p{Script=Han}/u.test(answer.question)) misses.push('wrong-script')
