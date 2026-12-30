@@ -335,6 +335,20 @@ test('initial provider capacity errors still produce sourced programs, with no c
  const alone=await expect('We hugged.')
  assert.equal(alone.score.tone,'tender')
  assert(alone.score.objects[0].rows)
+ for(const [memory,answer] of [
+  ['You never stole my chicken. You saved it for me.','You saved me the last piece of chicken.'],
+  ['My dog Cookie and my cat Milo both stole food.','My dog stole a chicken wing. My cat stole a fish.']
+ ]){
+  const question=await local(memory)
+  assert.equal(question.status,200,memory)
+  assert(question.reply.question&&!question.reply.plan)
+  assert.deepEqual(question.reply.ideas,[])
+  const updated=await expect(memory+' '+answer,{asked:true})
+  assert(updated.score.objects.some(q=>q.item==='chicken'))
+  if(answer.includes('dog'))assert(updated.score.objects.some(q=>q.item==='fish'))
+  else assert(!updated.score.beats.some(b=>b.source.includes('stole')))
+  assert(!(await local(memory,{asked:true})).reply.question)
+ }
  const vague=await local('That day.')
  assert.equal(vague.status,200)
  assert(vague.reply.question&&!vague.reply.plan)
