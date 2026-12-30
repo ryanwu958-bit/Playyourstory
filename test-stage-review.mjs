@@ -28,7 +28,7 @@ function canvas(){
   getImageData:()=>({data:pixels}),createImageData:undefined,
   drawImage(im,...coords){
    if(im.src===stage){assert(im.complete);records.imageReads++}
-   if(tile.width===500&&tile.height===900)records.sheets.push(coords)
+   if([500,450,400,370].includes(tile.width)&&tile.height>=900)records.sheets.push(coords)
   }
  },{get:(obj,k)=>k in obj?obj[k]:noop})
  tile.getContext=()=>ink
@@ -153,10 +153,12 @@ for(const count of [2,3,4,5]){
  assert.equal(game.frames.length,0)
  game.work.generatedStage=stage
  const before=records.sheets.length
- assert(await game.reviewGame(plan,words,cast,stage))
- assert.deepEqual(game.frames.map(a=>a[3]),count===2?[0,1]:[0,Math.floor(count/2),count-1])
+ const page=await game.reviewGame(plan,words,cast,stage)
+ assert(page)
+ assert.equal(page.height,page.width*3/5*(count+1))
+ assert.deepEqual(game.frames.map(a=>a[3]),Array.from({length:count},(_,i)=>i))
  assert(game.frames.every(([t,dt,checking])=>t===5.1&&dt===.05&&checking===true))
- assert.equal(records.sheets.length,before+3)
+ assert.equal(records.sheets.length,before+count+1)
  assert(game.unchanged())
 }
 for(const [d,route] of records.pilots){assert.deepEqual(d,game.blank());assert.deepEqual(route,{n:0,solo:true})}
