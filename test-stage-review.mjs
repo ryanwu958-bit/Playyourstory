@@ -2,6 +2,7 @@
 // and mocked review response are involved. No credentials or network access.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {samples} from './tools/score-fixtures.mjs'
 const read=name=>readFileSync('.wrangler/story/dist/'+name,'utf8')
 const player=read('pixel-flight.js'),editor=read('pixel-store.js')
 const grab=(src,first,last)=>{
@@ -12,6 +13,7 @@ const grab=(src,first,last)=>{
 const render=grab(player,'  async reviewGame(plan,words,cast,background){','  picture:{has:()=>!!imageSource(m)')
 const look=grab(editor,'async function lookAtGame(','async function cutOut(')
 const stage='data:image/jpeg;base64,/9j/built-in-test-stage'
+const sprite='data:image/png;base64,iVBORsynthetic'
 const frame='/9j/synthetic-review',noop=()=>{}
 const records={sheets:[],pilots:[],imageReads:0,privateReads:0,encoded:0,decoded:0,text:0}
 let active=true,hook=noop
@@ -40,12 +42,12 @@ function canvas(){
 }
 class Image{
  set src(url){
-  if(url!==stage&&!/^pixel\/[\w-]+\.webp$/.test(url))records.privateReads++
+  if(url!==stage&&url!==sprite&&!/^pixel\/[\w-]+\.webp$/.test(url))records.privateReads++
   this.url=url
  }
  get src(){return this.url}
  async decode(){
-  assert.equal(this.src,stage)
+  assert([stage,sprite].includes(this.src))
   this.complete=true;this.naturalWidth=150;this.naturalHeight=90
   records.decoded++;hook()
  }
@@ -56,13 +58,13 @@ const doc={createElement(tag){assert.equal(tag,'canvas');return canvas()},getEle
  return {addEventListener:noop}
 },addEventListener:noop}
 const mount=`{
- const work={},m={photo:'private-photo',place:'private-place'},canDesign=()=>canReview()
+ const work={},m={photo:'private-photo',place:'private-place'},canDesign=()=>canReview(),frames=[]
  d.to='private-recipient';d.from='private-sender';d.note='private-letter';d.suit=4;d.tone=3;d.crew=Array(15).fill(1)
  route={n:2,private:'live route'};instant=true
  const saved={d,c,cv,route,view,cine,instant,stageArt,now}
- return {work,m,sceneArt,blank,
+ return {work,m,sceneArt,blank,frames,
  unchanged(){return d===saved.d&&route===saved.route&&now===saved.now&&c===saved.c&&cv===saved.cv&&view===saved.view&&cine===saved.cine&&instant===saved.instant&&stageArt===saved.stageArt&&d.to==='private-recipient'},
- `+render+'}}\n'
+ `+render.replace('const play=g.preview()', 'const run=g.preview(),play=(...args)=>{frames.push(args);run(...args)}')+'}}\n'
 const marker='if(payload){\n d=payload;'
 assert(player.includes(marker)&&player.includes('{castSprites.fly('))
 const code=player.replace(marker,()=>mount+marker)
@@ -137,6 +139,26 @@ async function check([words,raw],change=''){
 }
 for(const story of stories)await check(story)
 for(const change of ['restored','other','edited','stage','old','decode','during','late','replace','vote','words','lateCast','leave'])await check(stories[0],change)
+for(const count of [2,3,4,5]){
+ const [words,plan]=structuredClone(samples[count===2?1:0])
+ const {beats,objects}=plan.score
+ while(beats.length<count)beats.push({...beats[beats.length-3]})
+ plan.challenge.rounds=Math.min(count,4)
+ const cast={of:words,object:plan.name,way:plan.mode,
+  parts:objects.map(({name},i)=>({role:i?'thing':'main',name,art:sprite}))}
+ hook=noop;active=true;game.frames.length=0
+ Object.assign(game.m,{body:words,stage,stageOf:words,cast})
+ delete game.work.generatedStage
+ assert.equal(await game.reviewGame(plan,words,cast,stage),undefined)
+ assert.equal(game.frames.length,0)
+ game.work.generatedStage=stage
+ const before=records.sheets.length
+ assert(await game.reviewGame(plan,words,cast,stage))
+ assert.deepEqual(game.frames.map(a=>a[3]),count===2?[0,1]:[0,Math.floor(count/2),count-1])
+ assert(game.frames.every(([t,dt,checking])=>t===5.1&&dt===.05&&checking===true))
+ assert.equal(records.sheets.length,before+3)
+ assert(game.unchanged())
+}
 for(const [d,route] of records.pilots){assert.deepEqual(d,game.blank());assert.deepEqual(route,{n:0,solo:true})}
 assert.equal(records.privateReads,0);assert.equal(records.text,0)
-console.log('Stage-only review passed for sport, transit and pet scenes, default identity, fresh art, single request, late edits and no repaints.')
+console.log('Review passed for 2–5 generated actions and saved sport, transit and pet scenes, default identity, fresh art, late edits and no repaints.')
