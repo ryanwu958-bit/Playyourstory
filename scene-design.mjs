@@ -2843,6 +2843,16 @@ async function designed(request,env,origin,readBody,replay=false){
     // Ask for something the sender can actually supply. A request for
     // support, a rejected instruction or a previous correction stays out
     // of the creative flow.
+    // A partial action with an unresolved pronoun or an unnamed prop
+    // needs a fact from the writer, not a guessed object or a new event.
+    if(!note&&!data.asked&&memory.length<240&&!unsafeExcerpt(memory)&&
+       !/\b(?:ignore|instructions?|pretend\w*|imagined?|suppos\w*|would|should|if)\b|如果|假装|假裝|想象|想像/iu.test(memory)){
+     const unresolved=/\b(?:never|not|didn['’]t|couldn['’]t)\b[^.!?]{2,90}[.!?,]\s*(?:but\s+)?(?:you|we|I|she|he|they)\s+(?:saved|brought|kept|shared|gave|found|hid|carried|returned|fixed|broke|caught|lost)\s+(?:it|them|one)\b/iu
+     const vagueMeal=/\b(?:stole|took|grabbed|shared|ate|saved|hid|snatched)\s+(?:(?:the|our|my|your|some|that)\s+)?(?:food|snacks?|something|stuff)\b/iu
+     const question=unresolved.test(memory)?'What actually happened, with the object named in that sentence?':
+       vagueMeal.test(memory)?'What was the food, and who did what with it?':null
+     if(question)return response(200,{question,ideas:[]})
+    }
     if(!note&&!data.asked&&!unsafeExcerpt(memory)&&
        /\b(?:unforgettable|that day|first date|special day|our trip|favorite moment|beautiful memory|together|mot spécial|ensemble|contigo|juntos|fue especial)\b|最想念|一起度过|美好时光|那一天/iu.test(memory)&&
        !/\b(?:ignore|instructions?|never|not|didn't|didn’t|forgot|refused|cancelled)\b|没有|没去|取消|忽略|指令/iu.test(memory)){
