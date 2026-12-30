@@ -6,6 +6,7 @@ import {memoryPlace} from './memory-place.mjs'
 import {memoryTravelContext} from './memory-scenery.mjs'
 import {propRows} from './memory-pixel-props.mjs'
 import {compileMemoryProgram} from './memory-composer.mjs'
+import {audition} from './memory-audition.mjs'
 import {memoryWorld} from './memory-world.mjs'
 import {memoryPerformance} from './memory-score-play.mjs'
 
@@ -83,7 +84,7 @@ const lexemes=[...reactions,...consequences,
  ['repair','fitted|reassembled|glued back|put (?:the )?(?:(?:two|three|four) )?pieces back','拼好|拼回|装回|修复','Reassemble','拼回','trace zigzag meet'],
  ['scorch','burn(?:ed|t|ing)|charred|scorched|overcooked','烤焦|烧焦|煎糊|烤糊','Turn over','翻过','release arc spin'],
  ['chord','echoed|copied|repeated|played back|knocked back','照着敲|跟着敲|按着敲|重复了|模仿','Echo','重现','echo wave lift'],
- ['rally','rall(?:ied|ying)|bounc(?:e|ed|ing)|returning|returned|return','对打|打回|回击','Return','回击','intercept wave spin'],
+ ['rally','rall(?:ied|ying)|bounc(?:e|ed|ing)|returning|returned|return','对打|打回|回击|弹进|弹入|彈進|彈入','Return','回击','intercept wave spin'],
  ['herd','round(?:ed|ing) up|herd(?:ed|ing)|guid(?:e|ed|ing)','赶着|赶回|赶羊','Guide','引导','trace zigzag meet'],
  ['count','count(?:ing|ed)|framed|fram(?:e|ing) (?:all|the)|get (?:all|both)','数了|数着|数羊','Follow','跟上','intercept loop reveal'],
  ['win','won|managed to grab|finally grabbed','夹到了|抓到了|赢得|赢了|夹到','Lift','夹起','steady straight lift'],
@@ -141,6 +142,10 @@ const key=s=>s.normalize('NFKC').toLowerCase().trim()
 const included=(text,list)=>list.split(' ').includes(text)
 const isPet=o=>o&&(included(o.item,'dog cat')||o.kind==='goose')
 const petName=o=>o.nickname||'the '+o.name
+// The player can slide a portable cover aside. Fixed landmarks and
+// retrieval tools remain separate from the object that conceals a find.
+const movableCover=o=>o&&(included(o.item,'backpack suitcase blanket book scarf hat map letter gift umbrella mitten shoes shell')||
+ o.item==='memento'&&included(o.kind,'bag lid box basket napkin pillow'))
 // A name must be physically adjacent to an animal the sender actually
 // named. Resolve other mentions only when one animal owns that spelling.
 function companions(memory,objects,checks){
@@ -881,6 +886,25 @@ function bindEnvironment(v,ctx){
   }
   return {subject,target}
  }
+ if(included(id,'lift recover find')&&!actor&&
+    !/\b(?:tried|trying|attempted|attempting|went to|to|might|could|almost|nearly)\s*$/iu.test(before)&&
+    !/尝试|想要|差点|试图|打算|打算去/u.test(before)){
+  // “Picked it up from under a shell” names both the thing you
+  // retrieve and the obstacle. A shell you picked up is not a cover.
+  const cover=positioned.find(q=>movableCover(q)&&(zh?
+   /^(?:的)?(?:下面|底下|下边|下方|下|背后|後面|后面)/u.test(ctx.memory.slice(q.end,v.finish)):
+   q.start>=v.end&&/\b(?:under(?:neath)?|beneath|behind)\s+(?:(?:a|an|the|your|my|his|her|our|that|this|one)\s+)?$/iu.test(ctx.memory.slice(v.end,q.start))))
+  if(cover){
+   const item=right.find(q=>q!==cover&&(zh||q.end<=cover.start))||
+    (zh?left.findLast(q=>q!==cover):null)
+   const subject=item||(pronoun||/^\s*up (?:it|them)\b/iu.test(after)||zh&&/它|找回/u.test(source)?reference:null)
+   if(subject&&!subject.gesture&&!isPet(subject)&&!same(subject,cover)&&!same(cover,stash?.thing)){
+    v.strict=true;v.control='uncover';v.effect='reveal';v.curve='straight'
+    say('Slide the '+cover.name+' aside','移开'+cover.name+'找出'+subject.name)
+    return {subject,target:cover}
+   }
+  }
+ }
  if(id==='find'&&stash&&(pronoun||!direct||same(direct,stash.thing)||isPet(stash.thing)&&/^\s*(?:him|her)\b/iu.test(after))&&
     /found|find|discover|spot|uncover|找到|发现/iu.test(cue)){
   const subject=stash.thing
@@ -956,6 +980,12 @@ function bindEnvironment(v,ctx){
  }
  if(id==='play'){
   const instrument=right.find(o=>physical(o,'play')&&o.kind!=='musicnote')
+  // “Used the orange ball to play table tennis” describes one ball.
+  // Do not replace it with a second one named after the sport.
+  if(instrument?.item==='ball'&&!/\bballs?\b/iu.test(instrument.source)){
+   const ball=left.findLast(o=>o.item==='ball'&&/\bballs?\b/iu.test(o.source))
+   if(ball&&/\b(?:with|used|using)\b/iu.test(before))return {subject:ball}
+  }
   if(instrument&&!sport(instrument)&&instrument.item!=='controller'){
    const phrase=right.find(o=>o.kind==='musicnote')
    if(phrase)say('Play the '+phrase.name,'弹出'+phrase.name)
@@ -1261,19 +1291,36 @@ function components(memory,objects,events,zh,clock){
     v.control='steady';v.evade=true
    }
    target=right.find(q=>!isPet(q)&&(/chair|bench|tree|table|rock|gate/i.test(q.kind)||/\b(?:bag|box|chair|tree|table|bench|rock|gate)\b|树|椅|凳|桌|石头/iu.test(q.source)))
-   if(around){v.curve='loop';v.effect='leave'}
+   if(around){
+    v.curve='loop';v.effect='leave'
+    // The animal's automatic departure wasn't a route the player traced.
+    // Use the real circuit as the path, retaining the exact lap count.
+    if(prev?.v.phase==='snatch'&&!v.evade)v.strict=true
+   }
   }else if(id==='rally'&&/bounc/i.test(v.cue)&&!objects.some(sport)){
    subject=priorThing||last
    if(!subject||subject.gesture)continue
    v.verb='Bounce';v.curve='arc';v.effect='spin'
   }else if(id==='rally'){
    const implementsHere=objects.filter(q=>sport(q)&&q.start<=v.finish)
-   const hand=implementsHere.find(o=>o.item==='racket'),ball=implementsHere.find(o=>o.item==='ball'||o.kind==='shuttlecock')
+   const hand=implementsHere.find(o=>o.item==='racket')
+   const ball=right.find(o=>o.item==='ball')||left.findLast(o=>o.item==='ball')||
+    (last?.item==='ball'?last:null)||implementsHere.find(o=>o.item==='ball'||o.kind==='shuttlecock')
    subject=ball||hand||objects.find(sport)
    target=right.find(o=>!sport(o))||hand
    if(subject?.item==='racket'&&!target)target=objects.find(o=>o.item==='ball')
    if(!subject)continue
    if(/bounc/iu.test(v.cue)){v.verb='Bounce';v.curve='arc';v.effect='meet'}
+   if(subject.item==='ball'&&target&&(target.item==='cup'||included(target.kind,'bowl basket'))&&
+      /\bbounc\w*\b.*\binto\b|[弹彈][进進入]/iu.test(v.source)&&
+      !/\b(?:to|almost|nearly|might|could)\s*$|\b(?:attempt|try|tried|trying)\b|想|差点|试图/iu.test(before)){
+    v.phase='bounce';v.control='intercept';v.effect='meet';v.curve='arc';v.strict=true
+    say('Catch the bounce in the '+target.name,'用'+target.name+'接住弹起的球')
+    if(prev?.v.id==='play'&&same(prev.subject,subject)&&/\b(?:trick shots?|aim|target|bounc\w*)\b|投准|花式/iu.test(prev.v.source)){
+     prev.v.phase='aim';prev.v.strict=true
+     prev.v.caption=zh?'瞄准落点':'Aim the trick shot'
+    }
+   }
   }else if(id==='herd'||id==='count'){
    subject=right.find(o=>included(o.kind,'lamb rabbit jellyfish')||isPet(o))||direct||priorThing
    target=right.find(o=>o.kind==='gate'||o.item==='camera')
@@ -1447,7 +1494,7 @@ function components(memory,objects,events,zh,clock){
     say('Carry the '+subject.name+(upstairs?' up':'')+(team?' together':''),(team?'一起':'')+(upstairs?'抬上':'搬好')+subject.name)
    }
   }
-  if(id==='lift'&&prev?.v.id==='drop'&&/\b(?:pick|lift|grab)/iu.test(v.cue)&&same(subject,last))say('Pick the '+subject.name+' back up','重新捡起'+subject.name)
+  if(id==='lift'&&!v.caption&&prev?.v.id==='drop'&&/\b(?:pick|lift|grab)/iu.test(v.cue)&&same(subject,last))say('Pick the '+subject.name+' back up','重新捡起'+subject.name)
   if(id==='spill'&&target&&!v.caption)say('Splash the '+subject.name+' onto the '+target.name,'把'+subject.name+'洒到'+target.name+'上')
   if(id==='drop'&&target&&!v.caption&&/\b(?:into|down|in|off)\b|掉进|落进/iu.test(v.source)){
    const off=/\boff\b/iu.test(v.source)
@@ -1579,6 +1626,8 @@ function phases(parts,zh){
    build('steady','straight','settle','Reach in unnoticed','趁没注意，悄悄伸手')
   }else if(v.phase==='overcook'&&!previous&&parts.length===1){
    build('carry','straight','settle','Check the '+o.name,'看看'+o.name+'的火候')
+  }else if(v.phase==='bounce'&&previous?.v.phase!=='aim'&&previous?.v.control!=='release'){
+   build('release','arc','spin','Angle the bounce','瞄准弹起的方向',o,null)
   }else if(v.phase==='reserve'&&v.hot){
    const crisp=/crisp|脆/iu.test(v.source)
    build('steady','wave','settle',crisp?'Check the crisp edges':'Check the heat','留意'+o.name+'的火候')
@@ -1603,10 +1652,9 @@ function phases(parts,zh){
 
 // Resolve motion against the last known positions. A receiver inherits its
 // landing position so a later pass or escape starts with that object.
-function arrange(parts,tender,zh,avoid,body,focus){
+function arrange(parts,tender,zh,body,focus){
  parts=phases(parts,zh)
  const objects=[],beats=[],positions=new Map()
- const avoidFirst=avoid.map(p=>p?.controls?.[0])
  const index=o=>{
   if(!o)return -1
   let j=objects.findIndex(q=>same(o,q))
@@ -1654,6 +1702,7 @@ function arrange(parts,tender,zh,avoid,body,focus){
   let {control,curve,effect}=v
   if(o.item==='umbrella'&&id==='hold'){control='carry';curve='arc';effect='meet'}
   if(id==='play'&&sport(o)){control='intercept';curve='arc';effect='spin'}
+  if(v.phase==='aim')control='release'
   if(id==='play'&&o.item==='controller'){control='echo';curve='zigzag';effect='lift'}
   if(id==='slide'&&mate&&!v.strict){control='intercept';effect='meet'}
   if(tender&&id==='carry'){effect='settle';curve='arc'}
@@ -1670,7 +1719,8 @@ function arrange(parts,tender,zh,avoid,body,focus){
    if(/\b(?:straight across|straight ahead|straight down|in a straight line)\b|直线|笔直/iu.test(source))curve='straight'
   }
   if(tender&&included(control,'echo release steady intercept'))control=control==='echo'?id==='squeeze'&&i?'carry':'stay':control==='release'?'carry':'trace'
-  if(i&&!v.strict&&beats.at(-1)?.control===control&&control!=='stay'){
+  const handoff=control==='carry'&&effect==='give'
+  if(i&&!v.strict&&!handoff&&beats.at(-1)?.control===control&&control!=='stay'){
    if(control==='carry')control='trace'
    else if(control==='trace')control=curve==='straight'||tender?'carry':'steady'
    else if(control==='steady')control='trace'
@@ -1713,7 +1763,6 @@ function arrange(parts,tender,zh,avoid,body,focus){
   const from=included(first.from,'bottom top')?'left':moving?'top':'bottom'
   let control=first.control==='stay'||first.control==='steady'||moving?'carry':'steady'
   if(tender&&control==='steady')control='trace'
-  if(avoidFirst.includes(control)&&!tender&&first.control!=='trace')control='trace'
   const prep=zh?'':/^(?:an?|the|your|our|my)\s/iu.test(lead.name)?'':'the '
   const action=prime.v.id==='unlock'?(zh?'靠近'+lead.name:'Reach for '+prep+lead.name):
    prime.v.id==='win'?(zh?'对准'+lead.name:'Line up with '+prep+lead.name):prime.v.id==='rally'?(zh?'准备球拍':'Set your stance'):prime.v.id==='tap'?(zh?'听准备拍':'Get the beat'):prime.v.id==='play'&&included(lead.kind,'clarinet piano violin flute drum')?(zh?'找到第一个音':'Find the first note'):
@@ -1886,6 +1935,43 @@ export function procedurePhysics(score,source,confirmedMention){
  return {centralBeat,mass,surface,response}
 }
 
+// Other gifts supply only codes. Vary a real physical decision, never a
+// setup gesture just because the same finger motion opened a different game.
+// Keep the faithful original if no alternative plays cleanly.
+export function compileLocalProgram(candidate,source,facts,checks,avoid){
+ const {score}=candidate,{memory,focus}=source
+ score.physics=procedurePhysics(score,source,checks.confirmedMention)
+ const original=compileMemoryProgram(candidate,source,facts,checks)
+ if(!original.plan||focus||score.tone==='tender'||!avoid?.length)return original
+ const acts=memoryPerformance(score,memory,checks.confirmedMention)
+ const {core}=memoryWorld(score,acts)
+ const sequence=score.beats.map(b=>b.control).join('/')
+ if(!avoid.some(p=>p?.core===core||p?.controls?.join('/')===sequence))return original
+ const i=score.physics.centralBeat,b=score.beats[i],a=acts[i],o=score.objects[b.subject]
+ const variant={...b},zh=/\p{Script=Han}/u.test(b.source)
+ if(a.circuit&&!a.chasing&&b.who!=='alone'&&b.target>=0&&included(b.control,'trace steady')){
+  // A chase can ask the player to steer around the landmark or keep
+  // pace with the animal. The route, animal and lap count are identical.
+  variant.control=b.control==='trace'?'steady':'trace'
+  if(variant.control==='steady'&&/\b(?:chased|ran after|followed)\b|追着|跟着/iu.test(b.source)){
+   variant.action=zh?'跟上'+o.name+'的速度':'Keep pace with '+o.name
+  }
+ }else if(b.control==='uncover'&&b.effect==='reveal'&&movableCover(score.objects[b.target])&&
+          (/\b(?:picked|lifted|pulled|retrieved)\b.*\b(?:under(?:neath)?|beneath|behind)\b/iu.test(b.source)||
+           /(?:下面|后面|底下).{0,10}(?:捡起|拿起|取回)/u.test(b.source))){
+  // A successful retrieval explicitly contains both uncovering the
+  // object and lifting it clear. A mere search cannot qualify.
+  variant.control='carry';variant.effect='lift';variant.curve='arc'
+  variant.action=zh?'拿起'+o.name:'Lift the '+o.name+' clear'
+ }else return original
+ const other={...score,beats:score.beats.map((previous,j)=>j===i?variant:previous)}
+ other.physics=procedurePhysics(other,source,checks.confirmedMention)
+ const alternative=compileMemoryProgram({...candidate,score:other,intro:other.beats[0].action},source,facts,checks)
+ if(!alternative.plan)return original
+ const test=audition(alternative.plan,memory,checks.confirmedMention,avoid)
+ return test.reject||test.repeated?original:alternative
+}
+
 export function deriveProgram(source,checks,avoid=[]){
  const {memory,focus}=source
  // A local outage response is never allowed to reinterpret rejected model
@@ -1921,7 +2007,7 @@ export function deriveProgram(source,checks,avoid=[]){
  const comic=parts.find(p=>included(p.v.id,'laugh burst joke sneeze'))
  const tender=parts.some(p=>p.v.id==='tear'&&!p.v.comic)||/\b(?:comfort|waiting room|hospital|grief|funeral|shaking|one last time|goodbye)\b|住院|难过|走后|过世|去世/iu.test(memory)||
   !comic&&(/\b(?:hugged|cuddled|quiet|quietly|beside|until (?:dawn|sunrise)|asleep|in silence|cried|tears|held hands|held my hand)\b|抱紧|安静|默默|陪我|一整夜|睡着|哭了|牵手/iu.test(memory)||parts.some(p=>included(p.v.id,'sleep comfort')))
- const layout=arrange(parts,tender,zh,avoid,memory,focus)
+ const layout=arrange(parts,tender,zh,memory,focus)
  if(!layout)return
  const {objects,beats}=layout
  const tone=tender?'tender':comic||beats.some(b=>b.pace==='brisk'||b.count>1||included(b.effect,'spin scatter spill leave'))?'playful':'gentle'
@@ -1933,8 +2019,7 @@ export function deriveProgram(source,checks,avoid=[]){
  title=title.replace(/^[a-z]/u,ch=>ch.toUpperCase())
  const intro=beats[0].action
  const candidate={title,place,scene,light,sky,pose,intro,ending,score:{tone,objects,beats,backdrop}}
- candidate.score.physics=procedurePhysics(candidate.score,source,checks.confirmedMention)
  // Reuse the same structural, quote, quantity, negation and pixel rules.
  const facts={kind:tender?'quiet':'event',essentials:objects.map(o=>o.source),pivot:layout.parts[0].v.source,resolution:layout.parts.at(-1).v.source}
- return compileMemoryProgram(candidate,source,facts,checks)
+ return compileLocalProgram(candidate,source,facts,checks,avoid)
 }
