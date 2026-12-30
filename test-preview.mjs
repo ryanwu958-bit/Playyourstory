@@ -48,11 +48,16 @@ let native
 if(!process.argv.includes('--mock'))try{native=createRequire(import.meta.url)('@napi-rs/canvas')}catch{}
 let jpeg=read('test-recovery.cjs').match(/const photo='data:image\/jpeg;base64,([^']+)'/)[1]
 let flat='/9j/flat'
+let stripes='/9j/stripes'
 let png='iVBORsynthetic'
 if(native){
  const scene=native.createCanvas(240,144),bg=scene.getContext('2d')
  bg.fillStyle='#654882';bg.fillRect(0,0,240,144)
  flat=scene.toDataURL('image/jpeg',.8).split(',')[1]
+ bg.fillStyle='#ffae43'
+ for(let x=0;x<240;x+=30)bg.fillRect(x,0,15,144)
+ stripes=scene.toDataURL('image/jpeg',.95).split(',')[1]
+ bg.fillStyle='#654882';bg.fillRect(0,0,240,144)
  bg.fillStyle='#ffae43';bg.fillRect(0,92,240,52)
  for(let x=15;x<225;x+=30)bg.fillRect(x,20+x%13,15,74)
  jpeg=scene.toDataURL('image/jpeg',.8).split(',')[1]
@@ -73,7 +78,15 @@ function canvas(){
    const data=new Uint8ClampedArray(4*w*h)
    if(w===16&&h===10){
     const blank=this.source==='data:image/jpeg;base64,'+flat
-    for(let i=0;i<w*h;i++)data.set([blank||i%2?24:191,80,126,255],i*4)
+    const bars=this.source==='data:image/jpeg;base64,'+stripes
+    // A plain band and a full-height striped frame both lack spatial
+    // detail. The accepted thumbnail has columns, a sill and a floor.
+    for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+     const color=blank?[24,80,126]:bars?[col%2?24:191,80,126]:
+      row>=7?[202,151,105]:row===6?[112,73,66]:
+      row>0&&col%3===1?[234,176,82]:[74,75,124]
+     data.set([...color,255],(row*w+col)*4)
+    }
     return {data}
    }
    for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(i>w*.2&&i<w*.8&&j>h*.2&&j<h*.8)data.set([200,137,81,255],(j*w+i)*4)
@@ -130,7 +143,7 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
    return new Response('<html>Service unavailable</html>',{headers:{'Content-Type':'text/html'}})
   const result={
    plan:{plan:story[1]},
-   backdrop:{image:fail==='badStage'?'broken':fail==='flatStage'?flat:jpeg},
+   backdrop:{image:fail==='badStage'?'broken':fail==='flatStage'?flat:fail==='stripes'?stripes:jpeg},
    cast:{cast:{main:{name:story[1].name,look:'A left-facing test object'},air:'sparkles'}},
    sprite:{image:fail==='badSprite'?'broken':png},
    check:fail==='noVerdict'?{}:{redo:fail==='reject'?[{n:1,why:'cut'}]:[]}
@@ -235,6 +248,7 @@ for(const [fail,stage,cast] of [['backdrop',false,true],['badStage',false,true],
  assert.equal(new Set(test.kinds()).size,test.calls.length,'no paid retries')
 }
 checkArt(await run({fail:'reject'}),true,true,[0])
+checkArt(await run({fail:'stripes'}),false,true)
 checkArt(await run({failAll:true}),false,false)
 checkArt(await run({fail:'invalidImages'}),false,false)
 const off=await run({paintOff:true});checkArt(off,false,false);assert.deepEqual(off.kinds(),['plan'])
