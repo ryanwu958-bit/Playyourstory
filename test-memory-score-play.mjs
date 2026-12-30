@@ -169,6 +169,121 @@ assert.equal(trial.state.done,1)
 assert.equal(trial.state.repeat,1)
 assert.equal(trial.state.beat,0)
 assert(trial.state.score<100)
+
+// A carry asks for a destination. A phone may deliver the whole drag in
+// one pointerup, with no intermediate samples of the suggested curve.
+function carryScene(from,to,curve){
+ const m=structuredClone(games[3])
+ Object.assign(m.plan.score.beats[0],{control:'carry',from,to,curve,action:'Move the cup'})
+ assert(app.validStory(m.plan,m.id))
+ const test=session(m)
+ test.run.begin()
+ return test
+}
+for(const [from,to] of [['center','bottom'],['bottom','center'],['top','center'],['center','top'],['left','right']]){
+ for(const curve of ['arc','zigzag','loop','wave','straight']){
+  const {run,get,state}=carryScene(from,to,curve)
+  const {subject:a,destination:b}=get()
+  const label=curve+' '+from+' to '+to
+  run.tap(a.x,a.y)
+  run.up(b.x,b.y)
+  assert.equal(state.phase,'resolve','direct drag to the destination, '+label)
+  assert.equal(state.done,1)
+
+  // Crossing the target and then releasing back at the start must fail,
+  // even with the short gap between the center and bottom anchors.
+  const miss=carryScene(from,to,curve)
+  miss.run.tap(a.x,a.y)
+  miss.run.move(b.x,b.y)
+  miss.run.up(a.x,a.y)
+  assert.equal(miss.state.phase,'play','released back at the start, '+label)
+  assert.equal(miss.state.done,0)
+  assert.equal(miss.get().held,false)
+ }
+}
+for(const method of ['keyboard','pad']){
+ const short=carryScene('center','bottom','arc')
+ short.play(method)
+ assert.equal(short.state.done,1,method+' completes the short carry')
+}
+{
+ const closed=carryScene('left','left','loop')
+ const {subject:a}=closed.get()
+ closed.run.tap(a.x,a.y)
+ closed.run.move(a.x+70,a.y)
+ closed.run.up(a.x,a.y)
+ assert.equal(closed.state.done,0,'a short out-and-back cannot complete a closed carry')
+ closed.play('touch')
+ assert.equal(closed.state.done,1)
+}
+
+// A drawn outline starts and finishes on the same tip, even when the
+// ordinary movement anchors differ. Include the receiving object so the
+// whole drawing interaction, including its preview, is exercised.
+function drawing(shape){
+ const m=structuredClone(games[3])
+ const source='I drew a '+shape+' on your cup'
+ m.body=source+'. You lifted the cup.'
+ const picture={item:shape,name:shape,color:'yellow',source:shape,rows:null}
+ Object.assign(m.plan,{item:shape,name:shape,color:picture.color,title:'On your cup',intro:'Draw the '+shape,ending:'You lifted the cup.'})
+ const {objects,beats}=m.plan.score
+ objects.splice(0,objects.length,picture,objects[0])
+ Object.assign(beats[0],{source,action:m.plan.intro,control:'trace',subject:0,target:1,who:'sender',
+  from:'left',to:'center',curve:shape==='star'?'zigzag':'loop',effect:'reveal'})
+ Object.assign(beats[1],{source:'You lifted the cup',action:'Lift the cup',control:'carry',subject:1,target:-1,
+  who:'recipient',from:'center',to:'top',curve:'straight',effect:'lift'})
+ beats.length=2
+ Object.assign(m.plan.challenge,{rounds:2,setup:beats[0].action,payoff:beats[1].action})
+ assert(app.validStory(m.plan,m.id))
+ return m
+}
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const outlines=new Map()
+for(const [shape,steps] of [['star',10],['moon',12],['heart',12]]){
+ const m=drawing(shape)
+ for(const method of ['touch','keyboard','pad']){
+  const trial=session(m,method==='pad',16)
+  const {run,get,state}=trial
+  if(method==='touch'){
+   trial.g.cameo(1)
+   trial.g.preview()(5.1,.05,true,0)
+   assert.equal(depth,0)
+  }
+  run.begin()
+  const {points,subject,destination}=get()
+  assert.equal(points.length,steps+1,shape+' waypoint count')
+  assert.ok(distance(points[0],subject)<.01&&distance(points.at(-1),destination)<.01)
+  assert.ok(distance(subject,destination)<.01,shape+' should close at its first tip')
+  for(const [i,p] of points.slice(0,-1).entries()){
+   assert.ok(p.x>0&&p.x<600&&p.y>50&&p.y<310,shape+' point in playfield')
+   assert.ok(points.slice(0,i).every(q=>distance(p,q)>1),shape+' distinct waypoints')
+  }
+  if(method==='touch'){
+   outlines.set(shape,points)
+   run.tap(subject.x,subject.y)
+   run.up(destination.x,destination.y)
+   assert.equal(state.done,0,'touching the shared endpoint cannot draw a '+shape)
+   run.tap(subject.x,subject.y)
+   for(const p of points.slice(1,-1))run.move(p.x,p.y)
+   assert.equal(state.phase,'play',shape+' still needs the closing stroke')
+   run.up(destination.x,destination.y)
+   assert.equal(state.phase,'resolve',shape+' closes on release')
+   trial.until(()=>state.phase==='play')
+  }else trial.play(method)
+  assert.equal(state.beat,1)
+  assert.equal(state.done,1)
+  trial.play(method)
+  assert.equal(trial.wins.length,1,shape+' / '+method)
+ }
+}
+assert.notDeepEqual(outlines.get('moon'),outlines.get('heart'),'the two 12-step drawings have different contours')
+{
+ const m=drawing('star')
+ m.body='I followed a star to your cup. You lifted the cup.'
+ Object.assign(m.plan.score.beats[0],{source:'I followed a star to your cup',action:'Follow the star'})
+ const {subject,destination}=session(m).get()
+ assert.ok(distance(subject,destination)>80,'a star without a drawing verb follows the ordinary open route')
+}
 console.log('Generated controls passed on pointer, keyboard and gamepad, with normal and reduced motion. Offline links, retries, counts and tender endings verified.')
 
 // Optional broader sweep for changing the route geometry or timing rules.
@@ -255,4 +370,17 @@ if(process.argv.includes('--matrix')){
  }
  console.log({bad,completed,gestures,seconds:(Date.now()-start)/1000})
  if(bad||bad+completed!==end-begin)process.exitCode=1
+}
+
+// Tapping the same button after an interception must work even if the
+// previous release happened during its landing animation.
+{
+ const m=structuredClone(games[2])
+ m.plan.score.tone='gentle'
+ Object.assign(m.plan.score.beats[0],{control:'intercept',pace:'steady',count:3})
+ Object.assign(m.plan.score.beats[1],{control:'stay',from:'center',to:'center'})
+ const live=session(m,false,24)
+ live.run.begin()
+ for(let j=0;j<4;j++)live.play('pad')
+ assert.equal(live.wins.length,1)
 }
