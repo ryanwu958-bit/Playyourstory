@@ -417,10 +417,14 @@ export function createDesigner(){
    if(plan.sequence||composed){
     const path=add('ol',editor,'','scene-journey')
     for(const [j,step] of (composed?plan.score.beats:plan.sequence.steps).entries()){
-     const row=add('li',path,step.action),cue=card.chapterTips?.[j],prefix=step.action+' · '
+     // A physical event can play itself, e.g. the dog runs from the
+     // catch point. Show only the player's actual cue for that action.
+     const cue=card.chapterTips?.[j],prefix=step.action+' · '
+     const standalone=composed&&cue&&!cue.startsWith(prefix)
+     const row=add('li',path,standalone?cue:step.action)
      const tip=composed&&cue?.startsWith(prefix)?cue.slice(prefix.length):cue
      row.dir='auto'
-     if(tip&&tip!==step.action)add('small',row,tip).dir='auto'
+     if(!standalone&&tip&&tip!==step.action)add('small',row,tip).dir='auto'
     }
    }
    // Their own sentences, in the order the player will meet them.
