@@ -17,6 +17,7 @@ const host={
     document.title=({flight:'A game made for you',library:'Preview games',choose:'Choose a memory'}[mode]||'Create your gift')+' · PlayYourStory'
   },
   editing(step){
+    if(step>=1&&step<=3)queueMicrotask(supportWriting)
     const hash=step?'#create/'+step:'#create'
     if(location.hash!==hash)history.replaceState(null,'',hash)
   },
@@ -40,7 +41,7 @@ const host={
     }catch{return busy}
   },
   pricing:GiftCheckout.pricing,
-  share:GiftCheckout.review
+  share:reviewGift
 }
 const studio=lantern(null,host)
 function demo(){studio.wake();host.go('demo')}
@@ -77,6 +78,8 @@ function showPrints(){
   if(entries.some(e=>e.isIntersecting)){observer.disconnect();apply()}
  },{rootMargin:'480px'})
  observer.observe(guide)
+ const sampler=$('sampler')
+ if(sampler)observer.observe(sampler)
  const pairsBox=document.querySelector('.lookalike-pairs')
  if(pairsBox)observer.observe(pairsBox)
  const stop=stopWinter
@@ -96,24 +99,85 @@ function example(n) {
   return {from:'Leo',to:'Mia',place:[1,2,3,0][world],pet,...casts[n],
     item:[6,1,3,0,1][n],joke:'',note,stops:ids.map((id,i)=>({place:'',body:stories[i],id,fixed:true,feel:-1}))}
 }
+// One path from the writer's words to the player's screen. Only the chosen
+// game draws a preview. A sample never imports its characters or memories.
+let sampleView=null, returnSample=null
 function showcase(){
-  const tabs=$('occasions')
-  tabs.innerHTML=albums.map(a=>'<button>'+a[0]+'</button>').join('')
-  function open(n){
-    const gift=example(n), place=studio.places[gift.place]
-    for(const [j,el] of [...tabs.children].entries())el.setAttribute('aria-pressed',j===n)
-    $('sampler').innerHTML='<div class="miniWorld"><img alt="'+place+'" src="pixel/'+art[gift.place]+'.webp" loading="lazy"><canvas width=310 height=95 aria-hidden=true></canvas><span>'+place+'</span><img class="sample-print" hidden data-print="'+n+'-1" alt="A photo from '+albums[n][1]+'"></div><div class="sampleCopy"><small>FOR MIA &nbsp; · &nbsp; FROM LEO</small><h3>'+albums[n][1]+'</h3><p>“'+gift.stops[0].body+'”</p><div class="sampleRoute">'+gift.stops.map(({id})=>{
-      const g=studio.games[id]
-      return '<button onclick="tryGame('+id+')" title="Play '+g.title+'"><canvas aria-hidden="true" width="38" height="38" data-badge="'+id+'"></canvas>'+g.title+'</button>'
-    }).join('')+'</div><div class="buttons"><button class="btn" id="playSample">Play gift</button><button class="link" id="startSample">Use this story</button></div></div>'
-    studio.cameo($('sampler').querySelector('canvas'),gift)
+  const tabs=$('occasions'),box=$('sampler')
+  const season=document.documentElement.dataset.season
+  sampleView??={album:({christmas:4,valentine:2})[season]??0,page:0}
+  tabs.setAttribute('role','group')
+  tabs.setAttribute('aria-label','Sample gifts')
+  tabs.innerHTML=albums.map(a=>'<button type="button">'+a[0]+'</button>').join('')
+  function go(hash){
+    // Retain an unfinished trial locally while making this one detour.
+    returnSample={hash,words:$('try-memory').value}
+    studio.wake();host.go(hash)
+  }
+  function drawPage(page,refresh){
+    sampleView.page=page
+    const n=sampleView.album,gift=example(n),m=gift.stops[page],game=m&&studio.games[m.id]
+    const sheet=$('sample-sheet'),screen=$('sample-view')
+    for(const [i,b] of [...$('sample-pages').children].entries())b.setAttribute('aria-pressed',String(i===page))
+    sheet.innerHTML='<small></small><blockquote></blockquote>'
+    sheet.querySelector('small').textContent=m?'Memory '+(page+1)+' of 3':'The letter · For Mia'
+    sheet.querySelector('blockquote').textContent=m?'“'+m.body+'”':gift.note
+    screen.replaceChildren()
+    if(game){
+      const play=document.createElement('button')
+      play.type='button';play.className='sample-screen'
+      play.innerHTML=studio.cover(game)+'<span><i class="tri" aria-hidden="true"></i><b></b></span>'
+      play.querySelector('b').textContent='Play '+game.title
+      play.onclick=()=>go('game/'+m.id)
+      const goal=document.createElement('p')
+      goal.textContent=game.goal
+      screen.append(play,goal)
+    }else{
+      const place=studio.places[gift.place]
+      screen.innerHTML='<div class="miniWorld"><img alt=""><canvas width="310" height="95" aria-hidden="true"></canvas><span></span></div>'
+      const img=screen.querySelector('img')
+      img.src='pixel/'+art[gift.place]+'.webp';img.alt=place
+      screen.querySelector('span').textContent=place
+      studio.cameo(screen.querySelector('canvas'),gift)
+      const sign=document.createElement('strong');sign.textContent='Love, Leo'
+      sheet.append(sign)
+    }
+    const photo=$('sample-photo')
+    photo.hidden=true;photo.dataset.print=n+'-'+(page+1)
+    photo.alt='Sample '+(m?'memory '+(page+1):'letter')+' from '+albums[n][1]
     if(samplePrints)showPrints()
-    for(let el of $('sampler').querySelectorAll('canvas[data-badge]'))studio.decorate(el,+el.dataset.badge)
-    $('playSample').onclick=()=>{studio.wake();host.go('sample/'+n)}
+    if(refresh)studio.previews(app)
+  }
+  function open(n,initial=false){
+    sampleView.album=n
+    const gift=example(n)
+    for(const [j,el] of [...tabs.children].entries())el.setAttribute('aria-pressed',String(j===n))
+    box.innerHTML='<div class="sampleCopy"><div class="sample-heading"><div><small>FOR MIA · FROM LEO</small><h3></h3></div><img hidden id="sample-photo" alt=""></div>'+
+      '<div id="sample-pages" role="group" aria-label="Inside this gift"></div><div id="sample-sheet" aria-live="polite" aria-atomic="true"></div></div>'+
+      '<div id="sample-view"></div><div class="buttons"><button class="btn" id="playSample">Play full gift</button><button class="link" id="startSample">Use this story</button></div>'
+    box.querySelector('h3').textContent=albums[n][1]
+    for(const [i,m] of [...gift.stops,null].entries()){
+      const b=document.createElement('button')
+      b.type='button'
+      if(m){
+        b.innerHTML='<canvas aria-hidden="true" width="38" height="38"></canvas>'+(i+1)
+        studio.decorate(b.firstElementChild,m.id)
+        b.setAttribute('aria-label','Memory '+(i+1)+' · '+studio.games[m.id].title)
+      }else b.textContent='Letter'
+      b.onclick=()=>drawPage(i,true)
+      $('sample-pages').append(b)
+    }
+    $('playSample').onclick=()=>go('sample/'+n)
     $('startSample').onclick=()=>studio.adopt(gift)
+    const make=box.querySelector('a[href="#create"]')
+    if(make&&studio.resumeStep()>=0){
+      make.href='#create/'+studio.resumeStep()
+      make.textContent='Continue gift'
+    }
+    drawPage(initial?sampleView.page:0,!initial)
   }
   ;[...tabs.children].forEach((el,i)=>el.onclick=()=>open(i))
-  open({christmas:4,valentine:2}[document.documentElement.dataset.season]||0)
+  open(sampleView.album,true)
 }
 function tryGame(i){studio.wake();host.go('game/'+i)}
 // Keep the trial in this view only. Never put the memory into a URL or storage.
@@ -162,6 +226,42 @@ function lookalikes(){
     studio.duo(document.querySelector('.end-pair'),{...pairs[0][2],pet:1},true)
   }
 }
+// This help stays on the device. It has no effect on saved wording or plans.
+function writingGuide(input){
+  const guide=document.createElement('details')
+  guide.className='writing-guide'
+  guide.innerHTML='<summary>What makes a good memory?</summary><div><p>Start with something you did. Add the detail that still makes you smile.</p><del>We had a barbecue.</del><blockquote>“I flipped the chicken twice. You slid the blue plate under it. The dog got there first.”</blockquote><p>Want the game to focus on the blue plate? Select those words in your memory, then choose <b>Focus the game</b>.</p><button type="button">Back to my memory</button></div>'
+  guide.querySelector('button').onclick=()=>{guide.open=false;input.focus()}
+  return guide
+}
+function supportWriting(){
+  const page=root.querySelector('.enter:not(.departed) .edit-page')
+  const area=page?.querySelector('#lf-body')
+  if(!area||page.querySelector('.writing-guide'))return
+  const loc=page.querySelector('#lf-loc')
+  const label=loc?.closest('label')
+  if(label?.firstChild?.nodeType===3)label.firstChild.textContent='Place on their card (optional)'
+  const help=document.createElement('small')
+  help.id='place-tip';help.textContent='For a place to appear in the game, include it in the memory too.'
+  if(label){label.after(help);loc.setAttribute('aria-describedby',help.id)}
+  const openers=page.querySelector('#lf-openers')
+  if(openers)openers.after(writingGuide(area))
+}
+function reviewGift(panel,gift,preview){
+  const heading=panel.closest('.itinerary-check')?.querySelector('.review-intro')
+  if(heading){
+    const row=document.createElement('div')
+    row.className='try-delivery'
+    row.innerHTML='<button type="button" class="green">Play as the recipient</button><button type="button" class="bare">Delivery options ↓</button>'
+    row.firstElementChild.onclick=()=>{studio.wake();preview()}
+    row.lastElementChild.onclick=()=>{
+      panel.tabIndex=-1;panel.focus({preventScroll:true})
+      panel.scrollIntoView({block:'start'})
+    }
+    heading.after(row)
+  }
+  return GiftCheckout.review(panel,gift,preview)
+}
 function landing(){
   app.replaceChildren($('landing').content.cloneNode(true))
   const step=studio.resumeStep()
@@ -170,6 +270,7 @@ function landing(){
     link.lastChild.textContent=link.classList.contains('navbtn')?'Continue':'Continue gift'
   }
   memoryWindow()
+  $('try-one').append(writingGuide($('try-memory')))
   $('worlds').innerHTML=art.map((file,i)=>'<button class="place" onclick="studio.choose('+i+')" aria-label="Choose '+studio.places[i]+'"><img src="pixel/'+file+'.webp" loading="lazy" alt=""><div class="line"><h3>'+studio.places[i]+'</h3></div></button>').join('')
   $('picks').innerHTML=[0,51,103].map(i=>{
     const g=studio.games[i]
@@ -184,19 +285,34 @@ function resetStartLink(){
   link.href='#create'
   link.textContent='Create a gift'
 }
+const sections=['how','faq','worldsSection','characters','examples']
 function render(){
+  const path=location.hash.slice(1)
+  const onHome=!path||path==='home'||sections.includes(path)
+  // Anchor changes must not interrupt writing or a pending design.
+  if(onHome&&root.hidden&&$('try-one')){
+    $('menu').classList.remove('open');$('toggle').setAttribute('aria-expanded','false')
+    if(sections.includes(path))$(path).scrollIntoView()
+    else window.scrollTo(0,0)
+    return
+  }
   resetStartLink()
   stopWinter();studio.clear();app.replaceChildren()
   document.body.classList.remove('in-studio','flying')
   document.title='PlayYourStory — Personalized game gifts'
   $('menu').classList.remove('open');$('toggle').setAttribute('aria-expanded','false')
   window.scrollTo(0,0)
-  const path=location.hash.slice(1)
+  const resume=returnSample&&onHome?returnSample:null
+  if(returnSample?.hash!==path)returnSample=null
   if(/^create(\/[0-5])?$/.test(path))studio.edit(+path.split('/')[1]||0)
   else if(path==='games')studio.browse()
   else if(path==='demo')previewAlbum('demo',demoGift())
   else if(/^sample\/[0-4]$/.test(path))previewAlbum(path.at(-1),example(+path.at(-1)))
-  else if(/^game\/\d{1,3}$/.test(path)&&studio.games[+path.split('/')[1]])studio.featured(+path.split('/')[1])
+  else if(/^game\/\d{1,3}$/.test(path)&&studio.games[+path.split('/')[1]]){
+    const id=+path.split('/')[1]
+    const stop=returnSample&&example(sampleView.album).stops[sampleView.page]
+    studio.featured(id,stop?.id===id?stop.body:undefined)
+  }
   else if(/^(gifts|return|cancel)(\/[a-f0-9]{32})?$/.test(path)){
     const panel=studio.gifts()
     document.title='My gifts · PlayYourStory'
@@ -224,7 +340,12 @@ function render(){
     $('clear').onclick=()=>host.reset()
   }else{
     landing()
-    if(['how','faq','worldsSection','characters'].includes(path))$(path).scrollIntoView()
+    if(resume){
+      $('try-memory').value=resume.words
+      const selected=$('sample-pages').querySelector('[aria-pressed=true]')
+      selected.focus({preventScroll:true})
+      $('examples').scrollIntoView()
+    }else if(sections.includes(path))$(path).scrollIntoView()
   }
 }
 $('toggle').onclick=()=>$('toggle').setAttribute('aria-expanded',$('menu').classList.toggle('open'))

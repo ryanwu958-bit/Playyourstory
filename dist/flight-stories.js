@@ -1,8 +1,28 @@
-// Sample stories double as editable starting points. Existing drafts require confirmation before replacement.
+// Fictional gifts. The shop uses the same words, games and order as the full samples.
 const albums=[
- ['Birthday','One last game',2,1,[0,73,51],['You let me take one more shot after the court lights went out. It went in. You still owe me a rematch.','We had a birthday cake and no candles, so everyone held up their phone flashlights.','You sang the wrong name on purpose. It took me three tries to blow out the candles because I was laughing.'],'I hope we’re still playing first to eleven on your eightieth birthday. I’ll bring the cake this time.'],
- ['Best friends','The scenic route',0,2,[10,72,102],['We got lost on our bikes and decided to call it a tour.','You asked for the tallest gelato they could make. We used the whole stack of napkins.','The cat followed us down three streets. You named her Map because at least one of us knew the way.'],'Nobody else could turn a wrong turn into my favorite day of the summer.'],
- ['Anniversary','Our table for two',1,0,[70,86,51],['Our coffee went cold. You kept drawing little faces in the foam.','I pressed the flowers from our first date in a book. They’re still on page 42.','You played four notes on the piano and I knew exactly what song it was.'],'I’m saving us a table by the window. Let’s stay until they put the chairs up again.'],
- ['Long distance','Same night sky',3,2,[27,104,93],['The train pulled away. You ran alongside my window until you ran out of platform.','I called you just so you could hear the rain hitting our old roof.','We pointed at the same stars from different cities and argued about which one was brightest.'],'One more sleep and I get to see your face without a screen around it.'],
- ['Christmas','Midnight in the village',3,0,[68,57,39],['We forgot the sugar in the cookies. You called them crackers and found some cheese.','You left one mitten in the snow and I lent you mine. We spent the walk home with one hand each in the same pocket.','The lights got tangled in the Christmas tree. We played the same song until the last knot came out.'],'I’d make those terrible cookies every December if I could hear you laugh like that again.']
+ ['Birthday','One last game',2,1,[0,73,51],[
+  'You let me take one more shot after the court lights went out. It went in. You still owe me a rematch.',
+  'We piped one long spiral of icing on your cake. You put on six cherries and ate the seventh.',
+  'You played your own birthday song on the piano because you said none of us could keep time.'
+ ],'I hope we’re still playing first to eleven on your eightieth birthday. I’ll bring the cake this time.'],
+ ['Best friends','The scenic route',0,2,[10,72,102],[
+  'We got lost on our bikes and decided to call it a tour.',
+  'You ordered a sundae with one scoop of every flavor. I was in charge of napkins.',
+  'You tied yarn to your shoelace for the stray cat. We spent twenty minutes getting down one street.'
+ ],'Nobody else could turn a wrong turn into my favorite day of the summer.'],
+ ['Anniversary','Our table for two',1,0,[70,86,51],[
+  'Our coffee went cold. You kept drawing little faces in the foam.',
+  'We grew three flowers on the windowsill from the seeds you put in my anniversary card.',
+  'You played four notes on the piano and I knew exactly what song it was.'
+ ],'I’m saving us a table by the window. Let’s stay until they put the chairs up again.'],
+ ['Long distance','Same night sky',3,2,[27,104,93],[
+  'The train pulled away. You ran alongside my window until you ran out of platform.',
+  'Your midnight was my morning. You called three times so I could hear the rain on our roof.',
+  'You drew a fox between eight stars and sent me the picture. I found it from my window too.'
+ ],'One more sleep and I get to see your face without a screen around it.'],
+ ['Christmas','Midnight in the village',3,0,[68,57,39],[
+  'We forgot the sugar in the cookies. You called them crackers and found some cheese.',
+  'You sorted the mittens by their little stitched stars. Mine were the only pair that didn’t match.',
+  'You spent the whole evening untangling the ribbons. The cat put them back the way she liked them.'
+ ],'I’d make those terrible cookies every December if I could hear you laugh like that again.']
 ]
