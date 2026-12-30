@@ -4,7 +4,19 @@ window.GiftArchive = (() => {
  'use strict'
  const orderKey='lantern.order.1.',bookKey='pys.bookmark.1.',favKey='pys.favorite.1.'
  const valid=({id,key})=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)&&typeof key==='string'&&/^[\w-]{43}$/.test(key)
- const has=id=>localStorage.getItem(orderKey+id)!==null||localStorage.getItem(bookKey+id)!==null
+ // Never overwrite a checkout record or quietly skip a mismatched backup.
+ function has(id,key){
+   for(const prefix of [orderKey,bookKey]){
+     const raw=localStorage.getItem(prefix+id)
+     if(raw===null)continue
+     const e=JSON.parse(raw)
+     if(!e||e.id!==id||e.key!==key||!Number.isFinite(e.time)||
+       (prefix===orderKey?typeof e.box!=='string'||!['test','live'].includes(e.mode):!e.gift||typeof e.gift!=='object'))
+       throw Error('Conflicting saved gift')
+     return true
+   }
+   return false
+ }
  const favorite=id=>{try{return localStorage.getItem(favKey+id)==='1'}catch{return false}}
  function lookOf({place,pet,suit,tone,item,crew}){
    const num=(v,max)=>Number.isInteger(v)&&v>=0&&v<max?v:0
@@ -16,7 +28,7 @@ window.GiftArchive = (() => {
  const short=s=>typeof s==='string'?s.slice(0,36):''
  function summary(g){return {...lookOf(g),from:short(g.from),to:short(g.to)}}
  function bookmark({id,key,time},gift){
-   if(!valid({id,key})||has(id))throw Error('Already saved or invalid')
+   if(!valid({id,key})||has(id,key))throw Error('Already saved or invalid')
    const saved=JSON.stringify({id,key,time:Number.isSafeInteger(time)&&time>0&&time<=Date.now()?time:Date.now(),gift:summary(gift)})
    localStorage.setItem(bookKey+id,saved)
    if(localStorage.getItem(bookKey+id)!==saved)throw Error('Storage unavailable')
@@ -59,7 +71,7 @@ window.GiftArchive = (() => {
    const saved=()=>{row.replaceChildren(message,link);message.textContent='Saved in this browser.'}
    action(row,'Save to My gifts',()=>{
      try{
-       if(!has(id)){
+       if(!has(id,key)){
          if(!confirm('Save the private link, names and characters on this device? Anyone using this browser profile will be able to open the gift.'))return
          bookmark({id,key},gift)
        }
@@ -67,7 +79,7 @@ window.GiftArchive = (() => {
      }catch{message.textContent='Couldn’t save here. Keep your original link.'}
    })
    row.append(message)
-   try{if(has(id))saved()}catch{}
+   try{if(has(id,key))saved()}catch{message.textContent='Can’t confirm a saved copy. Keep your original link.'}
    box.append(row)
  }
  function social(parent,gift,portrait,sample=false){
@@ -83,7 +95,7 @@ window.GiftArchive = (() => {
      <div class="pp-image"></div><div class="pp-actions"></div><p role="status"></p>`
    const q=s=>modal.querySelector(s),status=q('[role=status]'),frame=q('.pp-image'),row=q('.pp-actions')
    let turn=0
-   const close=()=>{turn++;modal.remove()}
+   const close=()=>{turn++;window.removeEventListener('hashchange',close);modal.remove()}
    modal.onclose=close
    q('button').onclick=()=>modal.close()
    const base=el('canvas');base.width=1800;base.height=1080
@@ -130,7 +142,6 @@ window.GiftArchive = (() => {
    if(typeof modal.showModal==='function')modal.showModal()
    else{modal.setAttribute('open','');q('button').onclick=close}
    window.addEventListener('hashchange',close,{once:true})
-   modal.addEventListener('close',()=>window.removeEventListener('hashchange',close),{once:true})
    show('story')
  }
  function recipient(box,gift,portrait,finished){
@@ -295,7 +306,7 @@ function transferTools(parent,entries,api){
     if(!box.isConnected)return
     if(!valid(e)){failed++;continue}
     try{
-     if(api.has(e.id)){skipped++;continue}
+     if(api.has(e.id,e.key)){skipped++;continue}
      msg.textContent='Checking gift '+(added+skipped+failed+1)+' of '+links.length+'…'
      if(await api.restore(clean(e))===false)failed++
      else added++
