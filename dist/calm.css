@@ -116,3 +116,76 @@ body #lantern .scene-draft>details{order:3}
 body #lantern .scene-draft:not(:has(>details[open]))>:is(.scene-goal,.scene-cues,.scene-drawn,.scene-pixels,label,.scene-fit:not(.scene-picture)){display:none}
 body #lantern .scene-draft>details:not([open])>summary::after{content:"words, drawing, place and time";margin-left:10px;font-weight:400;font-size:13px;color:#8d7480}
 body #lantern .memory-tools button,body #lantern .scene-offer .scene-start{text-decoration:none!important}
+
+/* Let the person making the gift read a whole thought, even on a phone. */
+#try-memory{min-width:0;min-height:70px;resize:vertical;border:1px solid #c69c90;font:16px/1.42 DM,sans-serif;padding:11px 15px}
+#try-memory[aria-invalid]{border-color:#ad2039}
+#try-one .memory-field{align-items:center}
+#try-one .writing-guide{grid-column:3}
+body .writing-guide,body #lantern .writing-guide{margin:0;font:14px/1.48 DM,system-ui,sans-serif;color:#694357}
+body .writing-guide summary,body #lantern .writing-guide summary{font:700 14px/1.35 DM,system-ui,sans-serif;cursor:pointer;color:#85405a;padding:9px 0;min-height:38px}
+body .writing-guide>div{max-width:40rem;padding:16px 19px 10px;border-radius:5px 17px 17px 5px;border-left:3px solid #c94d58;background:#fff0e6}
+body .writing-guide p,body #lantern .writing-guide p{font:15px/1.45 DM,system-ui,sans-serif;color:#573045;margin:0 0 10px}
+body .writing-guide blockquote{font:700 18px/1.32 Story,Georgia,serif;color:#361f31;margin:4px 0 14px}
+body .writing-guide button,body #lantern .writing-guide button{background:none;min-height:40px;color:#155348;border:0;padding:6px 0;box-shadow:none;font:700 14px DM,system-ui,sans-serif}
+body #lantern .edit-page #place-tip{display:block;margin-top:5px;font-size:13px;color:#71495c;line-height:1.5}
+body #lantern .try-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+body #lantern .try-delivery button{min-height:46px}
+#lf-sharing{scroll-margin-top:16px}
+#examples :focus-visible,#try-one :focus-visible,#lantern .try-delivery button:focus-visible{outline:3px solid #166054;outline-offset:4px}
+body #lantern .edit-page :is(.muted,small),body #lantern .scene-eta,body #lantern .openers span{color:#765462}
+body #lantern .ticket-route button:not(.selected){color:#775562}
+body #lantern textarea.linepaper::placeholder{color:#826674}
+body #lantern .memory-tools button{min-height:40px}
+
+/* Each example has one writer's page and one live game cover. */
+#examples{max-width:1090px;padding-top:25px}
+#examples .kicker{margin-bottom:0;gap:14px}
+#examples h2{font-size:clamp(32px,4vw,52px);text-wrap:balance}
+#examples #occasions{margin:17px auto 22px}
+#examples #occasions button{min-height:44px;color:#71475a}
+#examples #occasions [aria-pressed=true]{color:#a21030}
+#examples #sampler{display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);grid-template-rows:1fr auto;align-items:center;gap:16px 6%;padding:clamp(24px,3.7vw,46px);border-radius:32px 12px 32px 12px;border:1px solid #e7c7b5;background:linear-gradient(118deg,#fff2dd 0%,#fee7dc 60%,#f9d9db 100%);box-shadow:0 5px #f4e2ce}
+#sample-view{grid-column:2;grid-row:1/3;min-width:0;text-align:center}
+#sample-view p{font-size:15px;line-height:1.45;color:#673846;margin:16px auto 0;text-wrap:pretty;max-width:48ch}
+#sample-view .miniWorld{width:94%;margin:auto}
+#sample-view .miniWorld img{aspect-ratio:5/3}
+#sampler .sampleCopy{min-width:0;align-self:start;animation:none;padding:0}
+.sample-heading{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#sampler .sample-heading h3{font-size:clamp(25px,2.55vw,36px);text-wrap:balance;margin:6px 0 0}
+#sample-photo,#sample-photo[hidden]{width:clamp(66px,7vw,90px);aspect-ratio:1;object-fit:cover;border:5px solid #fff;border-bottom-width:12px;transform:rotate(6deg);box-shadow:1px 3px 6px #6b243531;display:block!important}
+#sample-photo[hidden]{visibility:hidden}
+#sample-pages{display:flex;align-items:stretch;gap:6px;margin:22px 0 19px;border-bottom:1px dashed #d8ad99;padding-bottom:14px}
+#sample-pages button{display:flex;gap:5px;align-items:center;justify-content:center;border-radius:11px;min-height:44px;flex:1;background:#fff9ef;border:1px solid #d8b3a2;color:#683548;font-size:15px;font-weight:700;padding:7px 3px}
+#sample-pages button:last-child{flex:1.2}
+#sample-pages button[aria-pressed=true]{color:#fffaf2;background:#62263f;border-color:#62263f;box-shadow:0 2px 0 #46132e}
+#sample-pages canvas{width:24px;height:24px;image-rendering:pixelated}
+#sample-sheet blockquote{font:700 clamp(19px,1.7vw,24px)/1.35 Story,Georgia,serif;margin:6px 0;text-wrap:pretty;letter-spacing:-.01em}
+#sample-sheet strong{font:italic 700 19px Story,serif;color:#982b41}
+#sampler .buttons{justify-content:start;gap:10px 18px;flex-wrap:wrap}
+#sampler .buttons>*{min-height:44px}
+#sampler .buttons .btn{font-size:16px;padding:12px 20px}
+#sampler .buttons .link{display:inline-flex;align-items:center;font-weight:700;color:#822937}
+#sampler .sample-screen{position:relative;display:block;width:100%;background:#311c34;border:7px solid #371d33;border-radius:18px;box-shadow:0 5px #672e49,0 10px 22px #68334829;overflow:hidden;text-align:center}
+#sampler .sample-screen canvas{width:100%;height:auto;aspect-ratio:5/3;display:block}
+#sampler .sample-screen span{display:flex;align-items:center;justify-content:center;min-height:45px;padding:7px 6px 4px;color:#fff4da;line-height:1.25;gap:10px;font-size:16px}
+#sampler .sample-screen .tri{border-left-color:#ffca68}
+@media(hover:hover){#sample-pages button:hover{border-color:#62263f}#sampler .sample-screen:hover span{color:#ffca68}}
+@media(min-width:801px) and (max-width:1150px){#menu{gap:clamp(10px,1.55vw,19px)}}
+@media(min-width:801px) and (max-width:940px){nav .brand{font-size:19px}#menu{font-size:13px;gap:10px}nav .navbtn{padding-inline:12px;font-size:14px}}
+@media(max-width:850px){#try-one .writing-guide{grid-column:2}}
+@media(max-width:740px){
+ #examples{max-width:540px}
+ #examples #sampler{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:16px;padding:clamp(15px,4.4vw,24px)}
+ #sample-view{grid-column:1;grid-row:2}
+ #sample-view p{font-size:14px;margin-top:14px}
+ #sample-pages{margin:14px 0 12px;padding-bottom:12px}
+ #sampler .sample-heading h3{font-size:25px}
+ #sampler .buttons{justify-content:center;gap:3px 8px}
+ #sampler .buttons .btn,#sampler .buttons .link{font-size:15px;padding:10px 12px}
+ #sample-sheet blockquote{margin-bottom:0;font-size:18px}
+ #sample-view .miniWorld{width:88%;margin-block:10px}
+ #examples #occasions{margin:10px auto 15px;gap:0 16px}
+}
+@media(max-width:680px){#try-one .writing-guide{grid-column:1/-1}#try-one .memory-field textarea{flex:1 1 100%;width:100%}#try-one .memory-field{flex-wrap:wrap}#try-one .memory-field .btn{width:100%}}
+@media(max-width:380px){#sample-pages canvas{width:20px;height:20px}#sample-pages button{font-size:14px}#sampler .buttons>*{flex:1 1 100%;justify-content:center}}
