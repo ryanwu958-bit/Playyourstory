@@ -1,8 +1,8 @@
 // The exam. Run it before and after every change to the prompts, the model or
-// the checks:  PYS_OPENAI_KEY=... PYS_MODEL=gpt-6.2-sol node eval-memories.mjs
+// the checks:  PYS_OPENAI_KEY=... PYS_MODEL=gpt-6.2-astra node eval-memories.mjs
 // Each run uses real, paid requests. Add a case whenever a customer's game
 // misses the point. All of these memories are invented.
-import {narrativeLanguage} from './scene-design.mjs'
+import {narrativeLanguage,validStory} from './scene-design.mjs'
 const is=(...modes)=>p=>modes.includes(p.mode)
 const shows=(...items)=>p=>[p.item,...(p.sequence?.steps||[]).map(x=>x.item),...(p.illustration?.details||[]).map(x=>x.item)].some(x=>items.includes(x))
 const chased=(...looks)=>p=>!!p.journey?.pursuer&&(!looks.length||looks.includes(p.journey.pursuer.look))
@@ -36,7 +36,7 @@ export const cases=[
 ]
 // Applies to every case. A color, number or line that is not theirs fails.
 export function common(memory,p){
- const text=[p.title,p.name,p.intro,p.challenge?.setup,p.challenge?.payoff,...(p.journey?.beats||[]),...(p.sequence?.steps||[]).map(x=>x.action)].join(' ')
+ const text=[p.title,p.name,p.intro,p.challenge?.setup,p.challenge?.payoff,...(p.score?.objects||[]).map(o=>o.name),...(p.score?.beats||[]).map(b=>b.action),...(p.journey?.beats||[]),...(p.sequence?.steps||[]).map(x=>x.action)].join(' ')
  const raw=memory.toLowerCase(),zh=narrativeLanguage(memory)==='Chinese'
  const colors=text.match(/\b(?:red|pink|orange|yellow|green|blue|purple|brown|white|black|golden)\b/giu)||[]
  const bare=p.ending.replace(/[.。!！]$/u,'').trim()
@@ -53,6 +53,59 @@ export function grade(memory,checks,plan){
  const rows=Object.entries(all).map(([k,v])=>{let ok=false;try{ok=typeof v==='function'?!!v(plan||{}):!!v}catch{}return [k,ok]})
  return {passed:rows.filter(r=>r[1]).length,total:rows.length,missed:rows.filter(r=>!r[1]).map(r=>r[0])}
 }
+// The public generator no longer chooses an activity. A check below must
+// be satisfied by props the player can touch or by actions in the score.
+// Keep the historical grade() available for recorded pre-composer fixtures.
+const prop=(...patterns)=>p=>patterns.every(pattern=>p.score.objects.some((o,i)=>
+ pattern.test(o.source)&&p.score.beats.some(b=>b.subject===i||b.target===i)))
+const verb=(...patterns)=>p=>patterns.every(pattern=>p.score.beats.some(b=>pattern.test(b.source)))
+const quiet=p=>p.score.tone==='tender'&&p.score.beats.every(b=>b.pace==='relaxed'&&!['echo','steady','release','intercept'].includes(b.control))
+const tests=[
+ {chase:verb(/chas/i),tart:prop(/tart/i)},
+ {goose:prop(/goose/i),sandwich:prop(/sandwich/i),throw:verb(/threw/i)},
+ {pursuit:verb(/追/),escape:verb(/跑|翻/)},
+ {bus:prop(/\bbus\b/i),driver:verb(/wav/i)},
+ {quiet,phone:prop(/phone/i),companionship:verb(/stayed|sunrise/i)},
+ {quiet,company:verb(/陪|坐|一整夜/)},
+ {quiet,hand:verb(/held|hand/i)},
+ {quiet,wait:verb(/waited|disappeared/i)},
+ {dumpling:prop(/饺子/),salt:prop(/盐/),mistake:verb(/放|当成/)},
+ {theft:verb(/stole/i),dog:prop(/dog|pickles/i),cookie:prop(/cookie/i)},
+ {drop:verb(/dropped/i),rescue:verb(/picked|wiped/i),corn:prop(/corn/i)},
+ {sharing:verb(/gave/i),dumpling:prop(/dumpling/i)},
+ {frog:prop(/frog/i),attempt:verb(/trying|win|claw/i),green:p=>p.score.objects.some(o=>/frog/i.test(o.source)&&o.color==='green')},
+ {ride:verb(/ride/i),release:verb(/let go/i),bike:prop(/bike/i)},
+ {steps:verb(/found/i,/ran|letter/i,/caught/i),props:prop(/umbrella/i,/letter/i)},
+ {singing:verb(/sang/i),response:verb(/on purpose|you sang/i)},
+ {mitten:prop(/mitten/i),handhold:verb(/hold hands/i)},
+ {tennis:verb(/lost|tennis/i),photo:verb(/photo/i)},
+ {home:p=>p.scene!=='paris'&&!/paris/i.test([p.title,p.place,p.intro].join(' ')),pizza:prop(/pizza/i)},
+ {refused:p=>!p.mode},
+ {boba:prop(/珍珠奶茶|奶茶/),location:p=>p.score.backdrop!=='coast'},
+ {quiet,still:verb(/fell asleep|shoulder|did not move/i)}
+]
+if(tests.length!==cases.length)throw Error('Every exam memory needs its own gameplay checks.')
+export const exams=cases.map(([memory],i)=>[memory,tests[i]])
+exams.push(
+ ['At the barbecue I flipped the chicken twice and you caught it on the blue plate. The dog ran off with it.',
+  {subjects:prop(/chicken/i,/plate/i,/dog/i),flips:p=>p.score.beats.some(b=>/flipped/i.test(b.source)&&b.count===2),ending:verb(/ran off/i)}],
+ ['At the barbecue you shielded the chicken from the rain with our red umbrella until the coals went out.',
+  {subjects:prop(/chicken/i,/umbrella/i),shelter:verb(/shielded/i),rain:p=>p.illustration.sky==='rain'}],
+ ['On the last train you found my green scarf under a backpack and wrapped it around me.',
+  {subjects:prop(/scarf/i,/backpack/i),actions:verb(/found/i,/wrapped/i)}]
+)
+export function gradeProgram(memory,checks,plan,status){
+ if(checks.refused)return grade(memory,{refused:()=>status===422&&!plan},null)
+ if(!plan?.score||plan.mode!=='composed'||!validStory(plan,0))return {passed:0,total:1,missed:['no valid program']}
+ const {objects,beats,tone}=plan.score
+ return grade(memory,{
+  'original program':!plan.play&&!plan.chosenPlay,
+  'exact sources':[...objects,...beats].every(b=>memory.includes(b.source)),
+  'different gestures':tone==='tender'||new Set(beats.map(b=>b.control)).size>1,
+  ...checks
+ },plan)
+}
+
 if(process.argv[1]?.endsWith('eval-memories.mjs')){
  const {design}=await import('./scene-design.mjs'),{DatabaseSync}=await import('node:sqlite'),{readFileSync}=await import('node:fs')
  if(!process.env.PYS_OPENAI_KEY){console.error('Set PYS_OPENAI_KEY to run the exam.');process.exit(1)}
@@ -60,11 +113,13 @@ if(process.argv[1]?.endsWith('eval-memories.mjs')){
  const DB={prepare:q=>{const x=db.prepare(q);return {bind:(...a)=>({first:async()=>x.get(...a),run:async()=>x.run(...a)})}}}
  const env={DB,STRIPE_MODE:'live',PYS_SCENE_DAILY_LIMIT:'2000',PYS_OPENAI_KEY:process.env.PYS_OPENAI_KEY,PYS_MODEL:process.env.PYS_MODEL}
  const origin='https://playyourstory.org';let got=0,of=0,n=0
- for(const [memory,checks] of cases){
+ for(const [memory,checks] of exams){
   const start=Date.now()
   const res=await design(new Request(origin+'/api/scene',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'exam-'+n++},body:JSON.stringify({consent:true,memory})}),env,origin,r=>r.text())
-  const {plan}=await res.json(),g=grade(memory,checks,plan)
+  const {plan}=await res.json(),g=gradeProgram(memory,checks,plan,res.status)
   got+=g.passed;of+=g.total
+  if(g.missed.length)process.exitCode=1
+  if(plan?.score)console.log(plan.score.beats.map(b=>[b.control,b.effect,b.who,b.count,b.source]))
   console.log((g.missed.length?'✗ ':'✓ ')+g.passed+'/'+g.total,((Date.now()-start)/1000).toFixed(0)+'s',plan?plan.mode+' · '+plan.title:'no plan',g.missed.length?'  missed: '+g.missed.join(', '):'','\n   ',memory)
  }
  console.log('\nScore',(100*got/of).toFixed(1)+'%')
