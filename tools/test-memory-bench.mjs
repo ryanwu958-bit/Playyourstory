@@ -193,6 +193,84 @@ test('generating is a dry run unless explicit paid options, valid range, and a r
   assert.deepEqual(dry.selected,['19b','20a','20b'])
 })
 
+function squashProgram(){
+  return {title:'The tin',scene:'court',place:'Squash court',intro:'Return the ball.',
+    ending:'the ball hit the tin',light:'natural',sky:'clear',pose:'rally',
+    score:{tone:'playful',backdrop:'court',
+      objects:[{name:'Orange racket',item:'racket',source:'orange rackets',color:'orange',rows:null},
+        {name:'Ball',item:'ball',source:'ball',color:'white',rows:null}],
+      beats:[
+        {source:'we rallied with two orange rackets on the squash court',action:'Return the ball',control:'intercept',
+          subject:0,target:1,who:'together',from:'right',to:'center',curve:'straight',effect:'meet',pace:'steady',count:1},
+        {source:'the ball hit the tin',action:'Aim at the tin',control:'release',subject:1,target:-1,who:'together',
+          from:'center',to:'bottom',curve:'arc',effect:'settle',pace:'brisk',count:1}
+      ]}}
+}
+function scoredSquash(){
+  const {score,light,sky,pose,...words}=squashProgram()
+  return {...basic,...reviewed,...words,score,mode:'composed',id:0,edition:2,item:'racket',name:'Orange racket',color:'orange',
+    illustration:{...reviewed.illustration,pose,sky,light}}
+}
+
+test('composed plans are graded by the sourced event and real controls, without granting visual credit',()=>{
+  const plan=scoredSquash()
+  assert(validStory(plan,0))
+  const result=one({id:'13a',plan})
+  assert.equal(result.plan.status,'pass')
+  assert.equal(result.seen.status,'unknown')
+  assert.equal(result.complete.status,'unknown')
+  const wrong=scoredSquash()
+  wrong.score.beats[0].control='uncover'
+  wrong.score.beats[1].control='stay'
+  assert(one({id:'13a',plan:wrong}).plan.misses.includes('action'))
+  const invented=scoredSquash()
+  invented.score.beats[1].source='the ball cleared the net'
+  assert(one({id:'13a',plan:invented}).plan.misses.includes('invalid-plan'))
+  const tennis=scoredSquash()
+  tennis.score.beats[0].source='we rallied with two orange rackets on the tennis court'
+  tennis.score.beats[1].source='the ball hit the net'
+  tennis.ending=tennis.score.beats[1].source
+  assert(one({id:'13b',plan:tennis}).plan.status==='pass')
+  assert.equal(grade([{id:'13a',plan},{id:'13b',plan:tennis}]).pairs[12].status,'pass')
+  assert.equal(one({id:'13b',plan}).plan.status,'fail')
+})
+
+test('the helper is the actor in the recovery gesture, independent from who drops the key',()=>{
+  function key(id,helper){
+    const p=scoredSquash(),a=id==='08a'
+    p.scene='platform';p.item='key';p.color='green';p.name='Green key'
+    p.ending='just before the doors closed.'
+    p.score.backdrop='transit'
+    p.score.objects=[{item:'key',name:p.name,color:p.color,source:'green key',rows:null}]
+    const [drop,recover]=p.score.beats
+    Object.assign(drop,{control:'release',effect:'settle',subject:0,target:-1,source:'dropped my green key'.replace('my',a?'my':'your'),who:a?'sender':'recipient'})
+    Object.assign(recover,{control:'carry',effect:'give',subject:0,target:-1,source:a?'You picked it up':'I picked it up',who:helper})
+    return {id,plan:p}
+  }
+  const a=key('08a','recipient'),b=key('08b','sender')
+  assert.equal(grade([a,b]).pairs[7].status,'pass')
+  assert.deepEqual(one(key('08a','sender')).plan.misses,['recovery.helper'])
+  b.plan.score.beats[1].effect='hide'
+  assert.equal(one(b).plan.status,'fail')
+})
+
+test('a quoted sequence still needs the correct active objects and gestures in order',()=>{
+  const p=scoredSquash()
+  Object.assign(p,{item:'umbrella',name:'Umbrella',color:'blue',ending:'carry the yellow letter to the clock tower.'})
+  p.score.objects=[
+    {item:'umbrella',name:p.name,color:'blue',source:'blue umbrella',rows:null},
+    {item:'letter',name:'Letter',color:'yellow',source:'yellow letter',rows:null}]
+  const [find,carry]=p.score.beats
+  Object.assign(find,{control:'uncover',source:'find the blue umbrella first',target:-1,effect:'reveal'})
+  Object.assign(carry,{control:'carry',source:'carry the yellow letter to the clock tower',effect:'give'})
+  assert.equal(one({id:'39a',plan:p}).plan.status,'pass')
+  carry.control='echo'
+  assert.deepEqual(one({id:'39a',plan:p}).plan.misses,['steps'])
+  carry.control='carry'
+  p.score.objects.reverse()
+  assert(one({id:'39a',plan:p}).plan.misses.includes('steps'))
+})
+
 test('local Worker, SQLite, redacted checkpoints, resume and an actual per-request stop, with no network', async()=>{
   const dir=mkdtempSync(join(tmpdir(),'pys-benchmark-'))
   const file=join(dir,'report.json')
@@ -204,11 +282,12 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
       hits++
       const request=JSON.parse(opts.body)
       assert.equal(request.store,false)
-      assert.equal(request.text.format.name,'game_brief')
+      assert.equal(request.text.format.name,'scene_evidence')
       const memoryText=JSON.parse(request.input).memory
-      const gap={needed:memoryText===memory('47a')?'yes':'no',question:'Which PRIVATE_FIXTURE mattered most?',ideas:[]}
+      const facts={kind:memoryText===memory('47a')?'detail':'event',pivot:null,resolution:null,
+        essentials:[],setting:null,contrast:null,question:'Which PRIVATE_FIXTURE mattered most?'}
       return Response.json({status:'completed',output:[{type:'message',role:'assistant',
-        content:[{type:'output_text',text:JSON.stringify({gap})}]}]})
+        content:[{type:'output_text',text:JSON.stringify(facts)}]}]})
     }
     const args=['--range','47a-47b','--limit','1','--allow-paid','--max-calls','1','--out',file]
     const first=await generate(args)
@@ -230,13 +309,10 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
     // should survive in the run file, even on a successful generation.
     const calls=[]
     const fixtures={
-      game_brief:{},
-      memory_scene:{...basic,id:114,title:'The tin',mode:'catalog',play:'rally',scene:'court',item:'racket',
-        color:'orange',place:'Squash court',name:'Orange racket',intro:'Remember our orange rackets?',
-        ending:'the ball hit the tin',evidence:'orange rackets'},
-      game_challenger:{replacement:null},
-      playtest:{...reviewed,stageNotes:{place:'Squash court',targetColor:'orange',objective:'rally'}},
-      scene_finish:{}
+      scene_evidence:{kind:'event',pivot:'we rallied with two orange rackets on the squash court',
+        resolution:'the ball hit the tin',essentials:['orange rackets','ball'],setting:'squash court',contrast:null,question:null},
+      memory_program:squashProgram(),
+      scene_judgement:{choice:0,issues:[],correction:null}
     }
     globalThis.fetch=async(url,opts)=>{
       const name=JSON.parse(opts.body).text.format.name
@@ -246,7 +322,12 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
     }
     const run=await generate(['--resume','--range','13a','--allow-paid','--max-calls','10','--out',file])
     assert.equal(run.totals.plan.pass,2)
-    assert.deepEqual(calls,Object.keys(fixtures))
+    assert.deepEqual(calls,['scene_evidence','memory_program','memory_program','scene_judgement'])
+    const saved=JSON.parse(readFileSync(file,'utf8'))
+    assert.equal(saved.generation.requests,6)
+    assert.equal(saved.cases.find(x=>x.id==='13a').plan.status,'pass')
+    assert.equal(saved.cases.find(x=>x.id==='13a').complete.status,'unknown')
+    assert.equal(saved.cases.find(x=>x.id==='13a').seen.status,'unknown')
     assert.ok(!readFileSync(file,'utf8').includes('Orange racket'))
   } finally {
     globalThis.fetch=original
