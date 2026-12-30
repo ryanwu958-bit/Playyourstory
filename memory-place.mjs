@@ -5,8 +5,9 @@ const venues={
  transit:[
   ['busstop',/\b(?:bus|tram|trolley) (?:stop|shelter|station|terminal)\b|(?:公交[车車]?|公[车車]|巴士|大巴)站(?:台|臺|牌)?/giu,9],
   ['platform',/\b(?:(?:train|subway|railway) )?platform(?: \d{1,3})?\b|(?:火[车車]|地[铁鐵])?[站月][台臺]/giu,8],
+  ['trainhall',/\b(?:(?:train|railway) )?station (?:waiting room|hall|concourse)\b|\bticket hall\b|候[车車][厅廳室]/giu,10],
   ['station',/\b(?:(?:train|railway|railroad|rail|metro|subway|tram) )?station\b|(?:火[车車]|高[铁鐵]|地[铁鐵]|[车車])站/giu,6],
-  ['trainhall',/\b(?:station waiting room|ticket hall|train carriage|(?:last |first |night |express |local )?(?:train|metro|subway|tram))\b|候[车車][厅廳室]|[车車][厢廂]|(?:末班|最后一班|最後一班)?(?:火[车車]|列[车車]|地[铁鐵]|高[铁鐵]|[动動][车車])|末班[车車]/giu,2],
+  ['trainhall',/\b(?:train carriage|(?:last |first |night |express |local )?(?:train|metro|subway|tram))\b|[车車][厢廂]|(?:末班|最后一班|最後一班)?(?:火[车車]|列[车車]|地[铁鐵]|高[铁鐵]|[动動][车車])|末班[车車]/giu,2],
   ['busstop',/\b(?:last |first |night |school )?bus\b|(?:末班|最后一班|最後一班)?(?:公交[车車]|公車|巴士|大巴|校[车車])/giu,2]
  ],
  coast:[
@@ -98,7 +99,7 @@ const weather=[
 const lights=[
  ['dawn',/\b(?:sunrise|dawn|daybreak|first light)\b|[黎天]明|天亮|清晨|日出|破[晓曉]/giu],
  ['dusk',/\b(?:sunset|dusk|twilight|evening|sundown)\b|傍晚|黄昏|黃昏|夕阳|夕陽|晚霞|日落/giu],
- ['night',/\b(?:night|nighttime|midnight|tonight|moonlight|after dark|late at night)\b|晚上|夜[里裡间間晚市空]|深夜|午夜|半夜|凌晨|那晚|昨晚/giu],
+ ['night',/\b(?:night|nighttime|midnight|tonight|moonlight|after dark|late at night)\b|晚上|夜[里裡间間晚市空]|深夜|午夜|半夜|凌晨|那晚|昨晚|整夜|一夜/giu],
  ['noon',/\b(?:noon|midday|high noon)\b|中午|正午/giu]
 ]
 
@@ -160,7 +161,10 @@ export function memoryPlace(memory,confirmedMention){
    for(const [value,rx] of table)for(const m of clause.matchAll(rx)){
     const after=clause.slice(m.index+m[0].length)
     if(m.index>=at||!present(clause,m,confirmedMention,table===weather?'weather':'light'))continue
-    if(/^ (?:check|boots?|coat|globe|cone|machine|daydream|forecast|shift|gown|stand)\b|^(?:伞|傘|衣|糕|碧|梨)/iu.test(after))continue
+    if(/^ (?:check|boots?|coats?|jackets?|globe|cone|machine|daydream|forecast|shift|gown|stand)\b|^(?:伞|傘|衣|糕|碧|梨)/iu.test(after))continue
+    if(value==='rain'&&(/\b(?:after|once) (?:the |it (?:finally )?stopped )?$/iu.test(clause.slice(0,m.index))&&
+      (/^ (?:had |finally )?(?:stopped|ended|cleared|let up)\b/iu.test(after)||/stopped $/iu.test(clause.slice(0,m.index)))||
+      /^(?:停了?|停歇)(?:以?后|以?後)/u.test(m[0].slice(-1)+after)))continue
     at=m.index
     if(table===weather)sky=value
     else light=value
