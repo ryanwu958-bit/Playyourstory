@@ -1,10 +1,9 @@
 // Offline Spanish and French evidence extraction. The vocabulary describes
 // individual words and physical gestures, never complete games. Keep offsets
 // into the original string through every step, including elisions and accents.
-import {compileMemoryProgram} from './memory-composer.mjs'
 import {propRows} from './memory-pixel-props.mjs'
 import {memoryBackdropFor} from './memory-scenery.mjs'
-import {procedurePhysics} from './memory-procedure.mjs'
+import {compileLocalProgram} from './memory-procedure.mjs'
 
 const words=s=>Array.from(s.matchAll(/[\p{L}\p{M}]+|\d+/gu),m=>({
  text:m[0],key:m[0].normalize('NFC').toLowerCase(),start:m.index,end:m.index+m[0].length
@@ -703,6 +702,11 @@ function interpret(data,fr){
    target=direct
    if(actor)who='alone'
    if(has('autour alrededor tours vueltas')){
+    const animal=after.find(o=>is(o,'dog cat'))
+    const landmark=after.find(o=>is(o,'tree chair table rock gate bench'))
+    if(!actor&&animal&&landmark){
+     subject=animal;target=landmark;control='trace'
+    }
     from='left';to='left';curve='loop';effect='leave'
     if(target)action=(fr?'Tourne autour de ':'Da la vuelta a ')+textOf(target)
    }else {
@@ -773,6 +777,14 @@ function interpret(data,fr){
    pace='relaxed'
   }
   if(!subject)continue
+  if(id==='find'||id==='lift'){
+   const prep=terms.findIndex((word,i)=>i>e.i&&contains('sous derrière bajo debajo detrás',word))
+   const cover=prep>=0&&after.find(o=>o.i>prep&&is(o,'bag backpack suitcase book hat scarf shell blanket pillow map mitten shoes'))
+   if(cover&&!same(subject,cover)){
+    target=cover;control='uncover';curve='straight';effect='reveal'
+    action=(fr?'Écarte ':'Aparta ')+textOf(cover)
+   }
+  }
   if(same(subject,target))target=undefined
   const name=textOf(subject)
   let caption=contractions(action.replace('#',name),fr)
@@ -787,7 +799,7 @@ function interpret(data,fr){
 // Single gestures have a wind-up: frame the subject before the shutter,
 // make the division before the hand-off, follow the flight before a catch.
 // Only the actual gesture inherits a repeated action count.
-function setup(m,fr,tender,avoid){
+function setup(m,fr,tender){
  const name=textOf(m.subject)
  let control='trace',curve='arc',effect='lift',action=fr?'Suis le mouvement de ':'Sigue el movimiento de '
  if(contains('laugh burst hush whisper',m.id)){
@@ -804,6 +816,9 @@ function setup(m,fr,tender,avoid){
   control='carry';effect='settle';action=fr?'Approche-toi de ':'Acércate a '
  }else if(m.id==='photo'){
   control='steady';effect='settle';curve='straight';action=fr?'Cadre ':'Encuadra '
+ }else if(m.id==='chase'&&m.control==='trace'){
+  control='carry';curve='straight';effect='settle'
+  action=fr?'Rejoins ':'Acércate a '
  }else if(m.id==='catch'||m.id==='chase'){
   action=fr?'Suis la trajectoire de ':'Sigue la trayectoria de '
  }else if(m.id==='row'){
@@ -815,14 +830,13 @@ function setup(m,fr,tender,avoid){
  }else if(m.control==='trace'||m.control==='carry'){
   control='stay';effect='settle';action=fr?'Garde les yeux sur ':'No pierdas de vista '
  }
- if(!tender&&avoid.some(a=>a?.controls?.[0]===control)&&control==='trace'&&m.control!=='steady'&&m.id!=='share')control='steady'
  if(tender&&control==='steady')control='trace'
  const caption=contractions(action.endsWith(' ')?action+name:action,fr)
  return {...m,action:caption,control,curve,effect,source:m.word,count:1,target:undefined,
   from:m.from==='top'?'left':'top',to:m.from||'center',pace:tender?'relaxed':'steady'}
 }
 
-function arrange(motions,fr,tender,avoid){
+function arrange(motions,fr,tender){
  // Use the objects that actually play. Extra scenery and incidental nouns
  // must never push the last action or its recipient out of the score.
  const objects=[],beats=[],places=new Map()
@@ -838,7 +852,7 @@ function arrange(motions,fr,tender,avoid){
   selected[0]={...selected[0],control:'carry',effect:'meet'}
  }else if(selected.length===1||selected[0].id==='water'||!tender&&selected.every(m=>m.control===selected[0].control)){
   if(selected.length>=5)return
-  selected.unshift(setup(selected[0],fr,tender,avoid))
+  selected.unshift(setup(selected[0],fr,tender))
  }
  for(const m of selected){
   const {action,curve,effect,who,count,source}=m
@@ -871,7 +885,7 @@ export function deriveLocalized(source,checks,avoid=[]){
  const comic=motions.some(m=>contains('laugh burst',m.id))
  const tender=!comic&&motions.some(m=>contains('hug stay sit sleep',m.id)||m.id==='hold'&&is(m.subject,'hands'))||
   /(?:hôpital|hospital|clínica|opération|operación|larmes|lágrimas|silence|silencio|sommeil|dormid[oa]|jusqu['’]à l['’]aube|hasta el amanecer)/iu.test(memory)
- const layout=arrange(motions,fr,tender,avoid)
+ const layout=arrange(motions,fr,tender)
  if(!layout)return
  const {objects,beats}=layout
  const tone=tender?'tender':comic||beats.some(b=>b.count>1||contains('spin scatter leave spill',b.effect))?'playful':'gentle'
@@ -879,8 +893,7 @@ export function deriveLocalized(source,checks,avoid=[]){
  const titleCue=motions.find(m=>focus&&m.source.includes(focus))||motions[0]
  const title=upper(titleCue.source.length>48||titleCue.source.length<5?objects[0].name:titleCue.source)
  const candidate={title,place,scene,light,sky,pose,intro:beats[0].action,ending,score:{tone,objects,beats,backdrop}}
- candidate.score.physics=procedurePhysics(candidate.score,source,checks.confirmedMention)
  const facts={kind:tender?'quiet':'event',essentials:objects.map(o=>o.source),pivot:motions[0].source,resolution:motions.at(-1).source}
- const result=compileMemoryProgram(candidate,source,facts,checks)
+ const result=compileLocalProgram(candidate,source,facts,checks,avoid)
  if(result.plan)return result
 }
