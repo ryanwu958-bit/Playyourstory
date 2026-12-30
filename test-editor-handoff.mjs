@@ -5,10 +5,11 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 const {storySchema}=await import(resolve('scene-design.mjs'))
 const code=readFileSync('.wrangler/story/dist/pixel-store.js','utf8')
-const first=code.indexOf('function playAs('),end=code.indexOf('const quietPlan=',first)
+const first=code.indexOf('function playAs('),end=code.indexOf('// One studio session serves',first)
 assert(first>=0&&end>first)
 const next=()=>new Promise(done=>setImmediate(done)),noop=()=>{}
-const [words,plan]=JSON.parse(readFileSync('example-stories.json','utf8'))[1]
+const {samples}=await import(resolve('tools/score-fixtures.mjs'))
+const [words,plan]=samples[0]
 const pending=()=>{let release;const wait=new Promise(done=>release=done);return {wait,release}}
 function node(){
  const fields=new Map(),listeners=new Map()
@@ -24,10 +25,11 @@ function node(){
 function setup({decoding=false,object=plan.name,way=plan.mode,reply=plan}={}){
  const captions=[],calls=[],kept=[],watchers=new Set(),timers=new Set(),gate=pending()
  const tray=node(),dom={body:node(),createElement:node,querySelector:()=>tray,dispatchEvent:e=>captions.push(e.detail)}
- const cast={object,way,parts:[{role:'main',name:'kept selection',art:'local'}]},stage='old stage'
+ const requests=[]
+ let cast={object,way,parts:[{role:'main',name:'kept selection',art:'local'}]},stage='old stage'
  const mock=async(url,init)=>{
   const body=JSON.parse(init.body)
-  calls.push(body.action||'plan')
+  calls.push(body.action||'plan');requests.push(body)
   if(body.action)return Response.json({reason:'visitor'},{status:429})
   if(!decoding)await gate.wait
   if(reply==='offline')throw Error('offline')
@@ -45,14 +47,14 @@ function setup({decoding=false,object=plan.name,way=plan.mode,reply=plan}={}){
   const input=node(),anchor=node()
   input.value=words
   const form=designer.mount({input,anchor,existing:plan,current:()=>true,work,slot,
-   stage:{get:()=>stage,set:()=>rejected.push('stage')},cast:{get:()=>cast,set:()=>rejected.push('cast')},
+   stage:{get:()=>stage,set:value=>{stage=value;rejected.push('stage')}},cast:{get:()=>cast,set:value=>{cast=value;rejected.push('cast')}},
    show:p=>({goal:p.title,limits:storySchema().properties}),
    keep:(p,w)=>{kept.push({slot,p,w});return true}})
   const panel=anchor.panel
   return {input,form,button:panel.querySelector('.scene-start'),editor:panel.querySelector('.scene-draft'),status:panel.querySelector('.scene-status'),
    leave(){panel.isConnected=false;for(const watcher of watchers)watcher.cb()}}
  }
- return {open,calls,gate,kept,captions,rejected,tick(){for(const fn of timers)fn()}}
+ return {open,calls,requests,gate,kept,captions,rejected,tick(){for(const fn of timers)fn()}}
 }
 for(const options of [{},{decoding:true},{object:'different'},{way:'different'}]){
  const t=setup(options),form=t.open({})
@@ -62,6 +64,27 @@ for(const options of [{},{decoding:true},{object:'different'},{way:'different'}]
  assert.deepEqual(t.kept,[{slot:0,p:plan,w:words}])
  assert.deepEqual(t.calls,options.object||options.way?['plan','cast']:['plan'])
  assert(t.captions.includes('scene_kept_away'));assert.deepEqual(t.rejected,[])
+}
+for(const away of [true,false]){
+ // Changing only a supporting object must also repaint the location and
+ // subjects. No personal detail from another stop travels with the request.
+ const reply=structuredClone(plan)
+ reply.score.objects[1].name='plate'
+ const t=setup({reply}),page=t.open({})
+ await next()
+ const job=page.form.request()
+ await next()
+ if(away)page.leave()
+ t.gate.release();await job;await next()
+ assert.deepEqual(t.calls,['plan','backdrop','cast'])
+ assert.deepEqual(t.rejected,['stage','cast'])
+ for(const request of t.requests.slice(1)){
+  assert.equal(request.play,'composed')
+  assert.equal(request.memory,words)
+  assert.equal(request.setting,reply.score.backdrop)
+  assert.deepEqual(request.subjects,reply.score.objects.map(o=>o.name))
+  assert(!request.score&&!request.plan)
+ }
 }
 {
  // A prior game may already have been kept before requesting another
