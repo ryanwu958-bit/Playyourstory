@@ -194,3 +194,65 @@ if(process.argv.includes('--stress')){
  assert.equal(cases,240)
  console.log('Stress passed',cases,'gestures')
 }
+
+// A slow, full-width loop formerly needed over eight seconds of continuous
+// contact. Exercise it on every CI run at the frame rate that exposed it.
+for(const reduced of [false,true]){
+ const m=structuredClone(games[2])
+ m.plan.score.tone='gentle'
+ Object.assign(m.plan.score.beats[0],{control:'steady',curve:'loop',from:'left',to:'left',pace:'relaxed'})
+ const live=session(m,reduced,60)
+ live.run.begin()
+ live.play('touch')
+ assert(live.state.done===1&&live.state.elapsed<7.5)
+}
+
+// Optional extended test. FIRST and LAST split the matrix into [first,last)
+// shards. The default suite above stays small enough to run on every edit.
+if(process.argv.includes('--matrix')){
+ // Cross control, curve, start, end, pace, repeats, input, reduced motion and refresh rate.
+ // Each new shuffled block visits every valid geometry exactly once per control.
+ const controls8='carry trace steady release uncover intercept echo stay'.split(' ')
+ const curves='loop arc wave straight zigzag'.split(' '),points='top center bottom left right'.split(' ')
+ const effects='meet scatter spill reveal hide give leave settle lift spin'.split(' ')
+ const speeds='brisk steady relaxed'.split(' ')
+ const poses='alone sender recipient together'.split(' ')
+ const methods=['touch','keyboard','pad'],fps=[15,24,30,60]
+ const geometries=controls8.flatMap(control=>curves.flatMap(curve=>points.flatMap(from=>points.filter(to=>from!==to||curve==='loop'||control==='stay').map(to=>({control,curve,from,to})))))
+ const total=geometries.length*speeds.length*5*methods.length*2*fps.length
+ let bad=0,completed=0,gestures=0,start=Date.now()
+ const range=(name,d)=>+(process.env[name]||d)
+ const begin=range('FIRST',0),end=Math.min(range('LAST',total),total)
+ console.log({total,begin,end})
+ for(let i=begin;i<end;i++){
+  let code=(i*2179+34)%total
+  const one=n=>{let v=code%n;code=Math.floor(code/n);return v}
+  const geo=geometries[one(geometries.length)],pace=speeds[one(3)],count=one(5)+1,method=methods[one(3)],still=!!one(2),rate=fps[one(fps.length)]
+  const effect=effects[(i+Math.floor(i/11))%10],who=poses[(i+Math.floor(i/17))%4]
+  const [body,p]=structuredClone(samples[i%4])
+  p.score.tone=i%3===0?'gentle':'playful'
+  p.score.beats[0]={...p.score.beats[0],...geo,pace,effect,who,count}
+  p.count=count
+  let sim
+  try{
+   assert(app.validStory(p,p.id))
+   sim=session({body,id:p.id,place:'',plan:p},still,rate)
+   sim.run.begin()
+   for(let j=0;j<(geo.control==='echo'?1:count);j++){
+    assert.equal(sim.state.beat,0)
+    sim.play(method)
+    gestures+=geo.control==='echo'?count:1
+   }
+   assert.equal(sim.state.beat,1)
+   assert.equal(sim.state.done,count)
+   completed++
+  }catch(e){
+   keys=[];bad++
+   if(bad<=25||bad%100===0)console.log(JSON.stringify({i,geo,pace,effect,who,count,method,still,rate,message:e.message.slice(0,250),line:e.stack.match(/at Object.play .{0,90}/)?.[0],bad}))
+   if(bad>100&&bad/(i-begin+1)>.05)break
+  }
+  if((i+1)%250===0)console.log(JSON.stringify({i,completed,bad,gestures,seconds:Math.round((Date.now()-start)/1000)}))
+ }
+ console.log({bad,completed,gestures,seconds:(Date.now()-start)/1000})
+ if(bad||bad+completed!==end-begin)process.exitCode=1
+}
