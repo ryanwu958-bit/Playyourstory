@@ -721,3 +721,28 @@ test('public touch handlers must win exactly once and refuse a repeated tap stra
  assert.equal(result.status,503)
  assert(!result.calls.some(c=>c.name==='scene_judgement'))
 })
+test('an independently generated physics candidate needs its own silent review and passing grade',async()=>{
+ const cases=[samples[0][0],samples[1][0],'At our little café, I drew a star on your red cup. The ink is still there.','At the backyard barbecue, you kept stealing my chicken wings whenever I looked away.']
+ for(const memory of cases){
+  const sample=[memory,samples[0][1]]
+  const facts={kind:'event',central:memory.slice(0,48),emotion:'A surprise',essentials:[],characters:[],relationships:[],details:[]}
+  const override={scene_evidence:facts,memory_concepts:pitches(facts.central),memory_program:{},scene_judgement:({candidate,simulation,silentReading})=>{
+   assert.equal(candidate.mode,'composed')
+   assert(simulation.touch.passed&&silentReading.event)
+   return {choice:0,issues:[],correction:null}
+  }}
+  const result=await submit({sample,override})
+  assert.equal(result.status,200,memory)
+  assert.equal(result.source,'reviewed-physics')
+  assert.equal(result.estimate,'90')
+  const plans=result.calls.filter(q=>q.name==='memory_program')
+  assert(plans[0].input.prototype&&!plans[1].input.prototype)
+  assert.equal(result.calls.at(-2).input.reels.length,1)
+  const weak=await submit({sample,override:{...override,scene_judgement:{choice:0,issues:[],correction:null,ratings:{...goodRatings,decisions:7}}}})
+  assert.equal(weak.status,503)
+  assert(!weak.reply.plan)
+  const refused=await submit({sample,override:{...override,memory_program:()=>Response.json({error:{code:'moderation_blocked'}},{status:400})}})
+  assert.equal(refused.status,422)
+  assert(!refused.reply.plan)
+ }
+})
