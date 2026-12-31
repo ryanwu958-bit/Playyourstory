@@ -2415,6 +2415,25 @@ const failed=(reason='unavailable',status=503)=>{
  if(status>=500||status===429)console.log('scene failed '+reason+' '+status)
  return response(status,{reason})
 }
+// One sanitized interpretation of upstream 429s for gameplay and art.
+// Account-wide limits cannot be cured by sending more requests to other
+// models. Never forward provider bodies or identifiers to the browser.
+export function providerLimit(reply,error){
+ const limits=['insufficient_quota','billing_hard_limit_reached','billing_not_active',
+  'credit_balance_exhausted','organization_spend_limit_exceeded','project_spend_limit_exceeded',
+  'api_key_spend_limit_exceeded','organization_usage_limit_exceeded']
+ const blocked=limits.find(code=>error?.code===code||error?.type===code)
+ const busy=failed('provider_busy',429)
+ if(blocked){
+  console.log('scene quota '+blocked)
+  busy.headers.set('X-Scene-Availability','provider-quota')
+ }else{
+  const value=reply.headers?.get('Retry-After')
+  const seconds=/^\d{1,6}$/.test(value)?Number(value):Math.ceil((Date.parse(value)-Date.now())/1000)
+  busy.headers.set('Retry-After',String(seconds>0&&seconds<=999999?seconds:60))
+ }
+ return busy
+}
 // Best first. PYS_MODEL in the Worker settings puts another one in front for
 // designing a game, where the model matters most and there is time for it.
 // The quick helpers (a line of writing, a redrawn icon, the cast) keep the
@@ -2548,9 +2567,9 @@ async function composedBackground(env,memory,subjects,setting,framing,study){
     instructions:compareRules,input:[{role:'user',content}],text:{format:artComparison}})
   })
   if(!reply.ok){
-   const code=(await reply.json().catch(()=>null))?.error?.code
-   if(['moderation_blocked','content_policy_violation','safety_violation'].includes(code))return failed('declined',422)
-   return reply.status===429?failed('provider_busy',429):failed('provider')
+   const error=(await reply.json().catch(()=>null))?.error
+   if(['moderation_blocked','content_policy_violation','safety_violation'].includes(error?.code))return failed('declined',422)
+   return reply.status===429?providerLimit(reply,error):failed('provider')
   }
   const result=await reply.json()
   const parts=result.output?.find(row=>row.type==='message'&&row.role==='assistant')?.content
@@ -2584,9 +2603,10 @@ async function paint(env,prompt,square=false,highDetail=false){
    // The picture was declined. Asking another model would not be right.
    if(['moderation_blocked','content_policy_violation','safety_violation'].includes(why?.code))return failed('declined',422)
    if([400,403,404].includes(reply.status))retired.set(model,Date.now()+600000)
-   else if([401,429].includes(reply.status))break
+   else if(reply.status===429)return providerLimit(reply,why)
+   else if(reply.status===401)break
   }
-  if(!reply?.ok)return failed(reply?.status===429?'provider_busy':'provider',reply?.status===429?429:503)
+  if(!reply?.ok)return failed('provider')
   const image=(await reply.json())?.data?.[0]?.b64_json
   if(typeof image!=='string'||image.length<200||image.length>6000000||!image.startsWith(square?'iVBOR':'/9j/')||!/^[A-Za-z0-9+/]+=*$/.test(image))return failed('provider')
   return response(200,{image})
@@ -2725,13 +2745,10 @@ async function designed(request,env,origin,readBody,replay=false){
      continue
     }
     if(reply.status===429){
-     const code=(await reply.json().catch(()=>null))?.error?.code
-     if(['insufficient_quota','billing_hard_limit_reached','billing_not_active'].includes(code)){
-      const unavailable=failed('provider_busy',429)
-      unavailable.headers.set('X-Scene-Availability','provider-quota')
-      return unavailable
-     }
-     capacity=true
+     const error=(await reply.json().catch(()=>null))?.error
+     capacity=providerLimit(reply,error)
+     if(capacity.headers.has('X-Scene-Availability')||reply.headers.has('Retry-After')||
+        reply.headers.get('x-should-retry')==='false'||error?.code==='slow_down')return capacity
     }
     else if(reply.status!==404)otherFailure=true
     if(reply.status===404)retired.set(model,Date.now()+600000)
@@ -2741,9 +2758,7 @@ async function designed(request,env,origin,readBody,replay=false){
    // provider. Refusals, permission and configuration errors still stand.
    if(!reply.ok){
     if(!capacity||otherFailure||signal.aborted)return failed('provider')
-    const busy=failed('provider_busy',429)
-    busy.headers.set('Retry-After','60')
-    return busy
+    return capacity
    }
    const result=await reply.json()
    if(result.status==='incomplete'&&result.incomplete_details?.reason==='max_output_tokens'&&effort!=='none'&&(signal===abort.signal||!replay)&&!signal.aborted){

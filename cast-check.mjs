@@ -3,7 +3,7 @@
 // of the cut-out, so one more pair of eyes sees all of them together on one
 // sheet and says which ones to paint again. The sheet is never stored, logged
 // or returned, and the answer is a short list of numbers and reasons.
-import {reserve,response,visitor} from './scene-design.mjs'
+import {reserve,response,visitor,providerLimit} from './scene-design.mjs'
 
 export const checkWhys=['wrong','cut','text','person','scene']
 const format={type:'json_schema',name:'cast_check',strict:true,schema:{type:'object',additionalProperties:false,required:['tiles'],
@@ -70,15 +70,12 @@ async function inspectArt(env,data,image,instructions,schema,maxTokens,effort='l
    continue
   }
   if(!reply.ok){
-   const code=(await reply.json().catch(()=>null))?.error?.code
+   const error=(await reply.json().catch(()=>null))?.error,code=error?.code
    if(['moderation_blocked','content_policy_violation','safety_violation'].includes(code))return failed('declined',422)
    if(reply.status===429){
-    if(['insufficient_quota','billing_hard_limit_reached','billing_not_active'].includes(code)){
-     const quota=failed('provider_busy',429)
-     quota.headers.set('X-Scene-Availability','provider-quota')
-     return quota
-    }
-    busy=true
+    busy=providerLimit(reply,error)
+    if(busy.headers.has('X-Scene-Availability')||reply.headers.has('Retry-After')||
+       reply.headers.get('x-should-retry')==='false'||code==='slow_down')return busy
    }else if(reply.status===404||[400,403].includes(reply.status)&&['model_not_found','model_not_available'].includes(code)){
     resting.set(model,Date.now()+600000)
    }else if(reply.status<500)return failed('provider')
@@ -94,9 +91,7 @@ async function inspectArt(env,data,image,instructions,schema,maxTokens,effort='l
   try{return {model,judgement:JSON.parse(piece.text)}}catch{return failed('detail',422)}
  }
  if(!busy||unavailable)return failed('provider')
- const paused=failed('provider_busy',429)
- paused.headers.set('Retry-After','60')
- return paused
+ return busy
 }
 export async function check(request,env,origin,readBody){
  if(request.method!=='POST')return failed('method',405)
