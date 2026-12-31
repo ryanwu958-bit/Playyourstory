@@ -402,7 +402,9 @@ test('provider billing blocks stop immediately, transient 429s allow a later ret
  const production=(await import('./.wrangler/story/scene-design.mjs')).design
  const busy=code=>()=>Response.json({error:{code,message:'internal account details'}},{status:429})
  for(const phase of ['scene_evidence','scene_judgement']){
-  for(const code of ['insufficient_quota','billing_hard_limit_reached','billing_not_active','rate_limit_exceeded',undefined]){
+  for(const code of ['insufficient_quota','billing_hard_limit_reached','billing_not_active','credit_balance_exhausted',
+    'organization_spend_limit_exceeded','project_spend_limit_exceeded','api_key_spend_limit_exceeded',
+    'organization_usage_limit_exceeded','rate_limit_exceeded',undefined]){
    const result=await submit({production,override:{[phase]:busy(code)}})
    assert.equal(result.status,429)
    assert.deepEqual(result.reply,{reason:'provider_busy'})
@@ -418,6 +420,14 @@ test('provider billing blocks stop immediately, transient 429s allow a later ret
    }
   }
  }
+ const delayed=await submit({production,override:{scene_evidence:()=>Response.json(
+  {error:{code:'slow_down'}},{status:429,headers:{'Retry-After':'130'}})}})
+ assert.equal(delayed.retryAfter,'130')
+ assert.equal(delayed.calls.length,1)
+ const blocked=await submit({production,override:{scene_evidence:()=>Response.json(
+  {error:{type:'insufficient_quota'}},{status:429})}})
+ assert.equal(blocked.availability,'provider-quota')
+ assert.equal(blocked.calls.length,1)
  const daily=await submit({production,limit:1})
  assert.equal(daily.reply.reason,'daily')
  assert.equal(daily.availability,null)
