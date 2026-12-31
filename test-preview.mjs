@@ -13,7 +13,9 @@ const built=file=>read('.wrangler/story/dist/'+file)
 const editor=built('pixel-store.js'),player=built('pixel-flight.js')
 const links=new Function(built('flight-links.js')+'\nreturn FlightLinks')()
 const [journey,guard,vigil]=JSON.parse(read('example-stories.json'))
-const {samples}=await import(resolve(root,'tools/score-fixtures.mjs'))
+const {samples:recorded}=await import(resolve(root,'tools/score-fixtures.mjs'))
+const physics={centralBeat:0,mass:'regular',surface:'normal',response:'natural'}
+const samples=recorded.map(([body,p])=>[body,{...p,score:{...p.score,physics},review:92,visualReview:true}])
 const [words,plan]=samples[0],noop=()=>{},next=()=>new Promise(r=>setImmediate(r))
 const key='lantern.flight.3'
 const ready=()=>{let send;const wait=new Promise(resolve=>{send=resolve});return {send,wait}}
@@ -29,8 +31,12 @@ const editorStart=editor.indexOf('function createDesigner('),editorEnd=editor.in
 const formStart=editor.indexOf('function memoryWindow('),formEnd=editor.indexOf('\n}',formStart)+2
 assert(editorStart>=0&&editorEnd>editorStart&&formStart>editorEnd&&formEnd>formStart)
 const functions=editor.slice(editorStart,editorEnd)+'\n'+editor.slice(formStart,formEnd)
-const mount=new Function('FlightLinks','document','MutationObserver','fetch','setTimeout','clearTimeout','Image','localStorage','location','studio','$','render',functions+`
-const host={scenes:createDesigner()}
+const mount=new Function('FlightLinks','document','MutationObserver','fetch','setTimeout','clearTimeout','Image','localStorage','location','studio','$','render','native','mockStage',functions+`
+if(!native){
+ memoryAtlas=async()=>mockStage
+ memoryPlanes=()=>({middle:true,near:true})
+}
+const host={scenes:createDesigner({requireReview:true})}
 const mount=host.scenes.mount
 let request
 host.scenes.mount=options=>{
@@ -138,9 +144,9 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
  }
  const load=()=>loadPlayer(document,noop,localStorage,Plate,links,n=>edited.push(n))
  const app=load()
- const studio={wake:noop,cameo:noop,isScene:app.api.isScene,sceneArt:app.api.sceneArt,tryMemory(...args){accepted.push(args);return app.api.tryMemory(...args)}}
+ const studio={wake:noop,cameo:noop,reviewGenerated:async()=>({toDataURL:()=> 'data:image/jpeg;base64,'+jpeg}),isScene:app.api.isScene,sceneArt:app.api.sceneArt,tryMemory(...args){accepted.push(args);return app.api.tryMemory(...args)}}
  const mockFetch=async(url,init)=>{
-  const body=JSON.parse(init.body),kind=url==='/api/check'?'check':body.action==='layer'?body.plane:body.action||'plan'
+  const body=JSON.parse(init.body),kind=url==='/api/check'?'check':url==='/api/review'?'review':body.action==='layer'?body.plane:body.action||'plan'
   calls.push({url,body,init,kind})
   if(waiting.has(kind))waiting.get(kind).send()
   if(hold.includes(kind))await gate.wait // Deliberately complete even on abort.
@@ -149,16 +155,17 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
   if(fail==='invalidPlan'&&kind==='plan'||fail==='invalidImages'&&kind!=='plan')
    return new Response('<html>Service unavailable</html>',{headers:{'Content-Type':'text/html'}})
   const result={
-   plan:{plan:story[1]},middle:{image:!fail&&groups||png},near:{image:!fail&&groups||png},
+   review:{status:'pass',repairs:[],reasons:[],score:90,contradiction:false},
+   plan:{plan:story[1]?{...story[1],visualReview:undefined}:null},middle:{image:groups||png},near:{image:groups||png},
    backdrop:{image:fail==='badStage'?'broken':fail==='flatStage'?flat:fail==='stripes'?stripes:jpeg},
    cast:{cast:{main:{name:story[1].name,look:'A left-facing test object'},air:'sparkles'}},
    sprite:{image:fail==='badSprite'?'broken':png},
    check:fail==='noVerdict'?{}:{redo:fail==='reject'?[{n:1,why:'cut'}]:[]}
   }
-  return Response.json(result[kind]||{}, {status:result[kind]?200:500})
+  return Response.json(result[kind]||{}, {headers:{'X-Scene-Source':'ai-reviewed','X-Scene-Estimate':'92'},status:result[kind]?200:500})
  }
  const schedule=(fn,ms)=>{timers.set(fn,ms);return fn}
- const request=mount(links,document,Observer,mockFetch,schedule,fn=>timers.delete(fn),native?.Image||TestImage,localStorage,{search:''},studio,$,noop)
+ const request=mount(links,document,Observer,mockFetch,schedule,fn=>timers.delete(fn),native?.Image||TestImage,localStorage,{search:''},studio,$,noop,native,'data:image/jpeg;base64,'+jpeg)
  const click=()=>{form.onsubmit({preventDefault:noop});return request()}
  const until=async kind=>{
   if(calls.some(c=>c.kind===kind))return
@@ -169,18 +176,19 @@ function setup({story=samples[0],fail='',hold=[],failAll=false,paintOff=false}={
  }
  const skip=()=>{
   const b=note.panel.querySelector('.memory-output').children.flatMap(c=>c.children).find(q=>q.textContent==='Play now')
-  assert.equal(typeof b?.onclick,'function');b.onclick()
+  assert(!b,'no early play option is available')
  }
- const expire=(deadline=165000)=>{const timer=[...timers].find(([fn,ms])=>ms===deadline);assert(timer);timer[0]()}
+ const expire=(deadline=360000)=>{const timer=[...timers].find(([fn,ms])=>ms===deadline);assert(timer);timer[0]()}
  const leave=()=>{form.isConnected=note.panel.isConnected=false;for(const obs of observers)obs.cb()}
  const settled=()=>{
   assert(!timers.size&&!observers.size,'cleans up timers and observers')
   assert.equal(note.panel.querySelector('.memory-output').childElementCount,0)
   for(const {url,body,init} of calls){
-   assert(['/api/scene','/api/check'].includes(url))
+   assert(['/api/scene','/api/check','/api/review'].includes(url))
    assert.equal(body.consent,true);assert.equal(init.credentials,'omit');assert.equal(init.referrerPolicy,'no-referrer')
    assert.equal(body.memory,story[0])
-   for(const k of ['letter','photo','note','to','from','crew','stage','frame'])assert(!Object.hasOwn(body,k),k)
+   assert.equal(Object.hasOwn(body,'frame'),url==='/api/review')
+   for(const k of ['letter','photo','note','to','from','crew','stage'])assert(!Object.hasOwn(body,k),k)
   }
  }
  return {button:form.querySelector('button[type=submit]'),click,until,skip,expire,leave,field,settled,release:gate.send,calls,accepted,events,writes,edited,store,app,load,kinds:()=>calls.map(c=>c.kind)}
@@ -208,7 +216,7 @@ function checkArt(test,hasStage=true,hasCast=true,missing=[]){
 {
  const test=await run()
  checkArt(test)
- assert.deepEqual(test.kinds(),['plan','backdrop','middle','near','cast','sprite','sprite','sprite','check'])
+ assert.deepEqual(test.kinds(),['plan','backdrop','middle','near','cast','sprite','sprite','sprite','check','review'])
  const names=plan.score.objects.map(o=>o.name)
  for(const {body} of test.calls.slice(1,5)){
   assert.equal(body.play,'composed')
@@ -218,9 +226,9 @@ function checkArt(test,hasStage=true,hasCast=true,missing=[]){
   assert(!body.score&&!body.plan)
  }
  assert.deepEqual(test.calls.filter(q=>q.kind==='sprite').map(q=>q.body.name),names)
- assert.deepEqual(test.events,['scene_request','scene_ready'])
+ assert.deepEqual(test.events,['scene_request','game_review_good','scene_ready'])
  assert.deepEqual(test.calls.at(-1).body.names,names)
- assert.match(test.calls.at(-1).body.sheet,/^\/9j\//)
+ assert.match(test.calls.at(-2).body.sheet,/^\/9j\//)
  assert.equal(test.app.route.preview.kit.stage.src,test.app.stop.stage)
  assert.equal(test.app.route.useLabel,'Use this memory')
  const {stage,cast}=test.app.stop
@@ -254,23 +262,21 @@ function checkArt(test,hasStage=true,hasCast=true,missing=[]){
  stop.body='The sender rewrote this memory.'
  const changed=await roundTrip();assert(!changed.stage&&!changed.cast)
 }
-for(const [fail,stage,cast] of [['backdrop',false,true],['badStage',false,true],['flatStage',false,true],['cast',true,false],['sprite',true,false],['badSprite',true,false],['check',true,false],['noVerdict',true,false],['reject',true,false]]){
+for(const fail of ['backdrop','badStage','flatStage','cast','sprite','badSprite','check','noVerdict','reject','stripes','invalidImages','middle','near','review']){
  const test=await run({story:samples[2],fail})
- checkArt(test,stage,cast)
- assert.equal(new Set(test.kinds()).size,test.calls.length,'no paid retries')
+ assert.equal(test.accepted.length,0,fail)
+ assert.deepEqual(test.writes,[])
+ assert.equal(test.button.textContent,'Try again')
 }
-checkArt(await run({fail:'reject'}),true,true,[0])
-checkArt(await run({fail:'stripes'}),false,true)
-checkArt(await run({failAll:true}),false,false)
-checkArt(await run({fail:'invalidImages'}),false,false)
-const off=await run({paintOff:true});checkArt(off,false,false);assert.deepEqual(off.kinds(),['plan'])
+assert.equal((await run({failAll:true})).accepted.length,0)
+const off=await run({paintOff:true});checkArt(off);assert(off.kinds().includes('review'))
 // The storefront can replay old games, but a stale response, service
 // failure or unrelated score cannot put one in a trial or a new gift.
-for(const options of [{fail:'plan'},{fail:'invalidPlan'},{story:[words,null]},{story:[words,{...plan,score:null}]},
+for(const options of [{fail:'plan'},{fail:'invalidPlan'},{story:recorded[0]},{story:[words,null]},{story:[words,{...plan,score:null}]},
  {story:['This is a different memory.',plan]},{story:[words.replace('blue plate','fork'),plan]}]){
  const test=await run(options)
  assert.equal(test.accepted.length,0)
- assert.deepEqual(test.kinds(),['plan'])
+ assert.equal(test.kinds()[0],'plan')
  assert.equal(test.button.textContent,'Try again')
  assert.deepEqual(test.writes,[]);assert(test.events.includes('scene_fallback'))
  assert.equal(test.app.api.tryMemory(test.field.value,noop,options.story?.[1]),false)
@@ -280,8 +286,20 @@ for(const options of [{fail:'plan'},{fail:'invalidPlan'},{story:[words,null]},{s
  Object.assign(draft,{to:'First',from:'Second',note:'A note.'})
  for(const [j,m] of draft.stops.entries()){
   const [body,p]=samples[j]
-  Object.assign(m,{body,plan:p,id:p.id,fixed:true})
+  const cast={of:body,parts:p.score.objects.map(({name},i)=>({name,role:i?'thing':'main',art:'data:image/png;base64,'+png}))}
+  Object.assign(m,{body,plan:p,id:p.id,fixed:true,stageOf:body,stage:'data:image/jpeg;base64,'+jpeg,cast})
  }
+ assert.equal(api.resumeStep(),5)
+ const m=draft.stops[1],approved=m.plan
+ for(const stale of [recorded[1][1],{...approved,review:84},{...approved,visualReview:undefined},{...approved,visualReview:false}]){
+  m.plan=stale
+  assert.equal(api.resumeStep(),2)
+ }
+ m.plan=approved
+ const parts=m.cast.parts
+ m.cast.parts=parts.slice(1)
+ assert.equal(api.resumeStep(),2)
+ m.cast.parts=parts
  assert.equal(api.resumeStep(),5)
  draft.stops[1].body='Rewritten after the design.'
  assert.equal(api.resumeStep(),2)
@@ -406,20 +424,20 @@ if(player.includes('function petCircuit(')){
  const sharing={...plain,edition:2,id:85,mode:'share',item:'cake',name:'Cake',sharing:{kind:'larger',who:'recipient'},challenge:{...plain.challenge,twist:'portion'}}
  await replaySaved(['I gave you the bigger slice of cake.',sharing])
 }
-for(const action of ['skip','expire','cancel','edit','leave']){
+for(const action of ['expire','cancel','edit','leave']){
  const test=setup({hold:['cast','backdrop']})
  const playing=test.click()
  await test.until('cast')
  if(action==='edit'){test.field.value='Other words';test.field.dispatchEvent(new Event('input'))}
  else if(action==='cancel')await test.click()
  else test[action]()
+ test.release()
  await playing;test.settled()
- if(action==='skip'||action==='expire')checkArt(test,false,false)
- else assert.equal(test.accepted.length,0)
+ assert.equal(test.accepted.length,0)
  assert(test.calls.slice(1).every(r=>r.init.signal.aborted))
  test.release();await next();await next()
  assert.deepEqual(test.kinds(),['plan','backdrop','middle','near','cast'])
- assert.equal(test.accepted.length,['skip','expire'].includes(action)?1:0)
+ assert.equal(test.accepted.length,0)
  assert.deepEqual(test.writes,[])
 }
 {
@@ -439,19 +457,17 @@ for(const action of ['skip','expire','cancel','edit','leave']){
 {
  const test=setup({hold:['check']})
  const running=test.click()
- await test.until('check');await next();test.skip();await running;test.settled()
- const before=JSON.stringify(test.app.stop)
- assert(test.app.stop.stage,'keep the stage that was ready when the sender skipped')
- assert(!test.app.stop.cast)
- test.release();await next();await next()
- assert.equal(JSON.stringify(test.app.stop),before,'late check did not modify the running trial')
+ await test.until('check');await next();test.skip()
+ assert.equal(test.accepted.length,0)
+ test.release();await running;test.settled()
+ checkArt(test)
 }
 {
  const test=setup({hold:['check']})
  const running=test.click()
  await test.until('check')
  test.field.value='A corrected note';test.field.dispatchEvent(new Event('input'))
- await running;test.release();await next()
+ test.release();await running;await next()
  assert.equal(test.accepted.length,0);assert.equal(test.writes.length,0);test.settled()
 }
 {

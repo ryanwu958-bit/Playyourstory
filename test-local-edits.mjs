@@ -62,7 +62,13 @@ async function open(plan,words='I drew the lantern.',{reply,painted=false,pendin
  const current=()=>images.at(-1)
  assert.deepEqual(current(),plan)
  return {app,draft,get,label,change,current,game:()=>app.game(current()),requests,log,
-  save(){get('button','Use this game').onclick();return app.accepted()}}
+  save(){
+   // These hand-edited historical fixtures can still be previewed locally.
+   // They cannot be accepted as a newly reviewed storefront memory.
+   get('button','Use this game').onclick()
+   assert.equal(app.accepted(),undefined)
+   return current()
+  }}
 }
 const rows=['............','....1111....','...133331...','..13333331..','..13322331..','..13333331..','..13333331..','...133331...','....1111....','.....11.....','....1111....','............']
 const lantern={...base,item:'memento',name:'Lantern',illustration:{...base.illustration,icon:{source:'lantern',rows}}}

@@ -267,6 +267,7 @@ export async function composeMemory({source,avoid=[],asked,storyRule,variety,lan
   if(needed)return response(200,needed)
  }
  const facts=evidenceFor(factsRaw,memory,checks.confirmedMention)
+ if(!facts.emotion||!(facts.central||facts.pivot)||factsRaw.kind==='detail')return failed('detail',422)
  const clues=directionClues(memory,checks.confirmedMention)
  const briefing={...source,evidence:facts,clues}
  const pitches=await run([system,brainstorm,variety].join('\n'),briefing,formats.concepts,'medium',4900)
@@ -288,8 +289,15 @@ export async function composeMemory({source,avoid=[],asked,storyRule,variety,lan
   const usable=[],issues=[]
   const refusal=round.find(p=>p instanceof Response&&p.status===422)
   if(refusal)return refusal
+  // Transport errors are missing proposals, not votes against a design.
+  // Never approve an abbreviated competition during a provider outage.
+  const unavailable=checkFailure(round)
+  if(unavailable)return unavailable
   for(const proposal of round){
-   if(proposal instanceof Response)continue
+   if(!proposal?.score?.physics){
+    issues.push('Provide the physical response and central beat of this game.')
+    continue
+   }
    const result=compileMemoryProgram(proposal,source,facts,checks)
    if(result.plan){
     const simulation=audition(result.plan,memory,checks.confirmedMention,avoid)
@@ -298,7 +306,6 @@ export async function composeMemory({source,avoid=[],asked,storyRule,variety,lan
    }
    else issues.push(result.reason)
   }
-  if(!usable.length&&!issues.length)return checkFailure(round)||failed('provider')
   const feedback={issues}
   if(usable.length){
    const candidates=usable.map(({proposal,plan})=>({...proposal,score:plan.score}))
@@ -318,8 +325,11 @@ export async function composeMemory({source,avoid=[],asked,storyRule,variety,lan
     const repeated=simulation.repeated&&(!safeText(verdict.repeatReason)||verdict.repeatReason.trim().length<8)
     const weak=Object.keys(weights).filter(k=>!(verdict.ratings?.[k]>=(['memory','decisions'].includes(k)?8:6)))
     if(score>=85&&!weak.length&&!repeated){
-     const result=response(200,{plan})
-     result.headers.set('X-Scene-Estimate',String(score))
+     const reviewed={...plan,review:Math.floor(score)}
+     if(!checks.validStory(reviewed,0))return failed('invalid')
+     const result=response(200,{plan:reviewed})
+     result.headers.set('X-Scene-Source','ai-reviewed')
+     result.headers.set('X-Scene-Estimate',String(reviewed.review))
      return result
     }
     if(repeated)issues.push('This gift already uses this central mechanic. Change the player decision while preserving the event.')

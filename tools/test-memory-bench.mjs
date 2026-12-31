@@ -284,7 +284,7 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
       assert.equal(request.store,false)
       assert.equal(request.text.format.name,'scene_evidence')
       const memoryText=JSON.parse(request.input).memory
-      const facts={kind:memoryText===memory('47a')?'detail':'event',pivot:null,resolution:null,
+      const facts={kind:memoryText===memory('47a')?'detail':'event',pivot:memoryText.slice(0,50),emotion:'Anticipation',resolution:null,
         essentials:[],setting:null,contrast:null,question:'Which PRIVATE_FIXTURE mattered most?'}
       return Response.json({status:'completed',output:[{type:'message',role:'assistant',
         content:[{type:'output_text',text:JSON.stringify(facts)}]}]})
@@ -309,11 +309,11 @@ test('local Worker, SQLite, redacted checkpoints, resume and an actual per-reque
     // should survive in the run file, even on a successful generation.
     const calls=[]
     const fixtures={
-      scene_evidence:{kind:'event',pivot:'we rallied with two orange rackets on the squash court',
+      scene_evidence:{kind:'event',emotion:'Shared surprise',pivot:'we rallied with two orange rackets on the squash court',
         resolution:'the ball hit the tin',essentials:['orange rackets','ball'],setting:'squash court',contrast:null,question:null},
       memory_concepts:{concepts:['aim','timing','pursuit','balance','movement','coordination'].map(family=>({
        family,anchor:'orange rackets',decision:'Use '+family,consequence:'Return',fidelity:9,agency:9}))},
-      memory_program:squashProgram(),
+      memory_program:{...squashProgram(),score:{...squashProgram().score,physics:{centralBeat:0,mass:'light',surface:'normal',response:'natural'}}},
       memory_playtest:{readings:Array(3).fill({event:'racket return',challenge:'make contact',lastImage:'ball at tin',confusion:null})},
       scene_judgement:{choice:0,issues:[],correction:null,repeatReason:null,ratings:{memory:10,decisions:9,art:9,emotion:9,originality:9,physics:9,clarity:9}}
     }
