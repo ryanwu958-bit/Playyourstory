@@ -19,7 +19,15 @@ export function playAs(plan,kind){
  return next
 }
 // Storefront-only adapter. No processor calls or associated UI in a gift.
-export function createDesigner(){
+export function createDesigner({requireReview=false}={}){
+ // Only the recorded editor fixtures use the old adapter. Both storefront
+ // entry points receive the same strict policy from the host.
+ const graded=p=>p?.mode==='composed'&&!!p.score?.physics&&Number.isInteger(p.review)&&p.review>=85&&p.review<=100
+ const reviewed=p=>graded(p)&&p.visualReview===true
+ const approvedResponse=(response,p)=>graded(p)&&!Object.hasOwn(p,'visualReview')&&
+  response.headers?.get('X-Scene-Source')==='ai-reviewed'&&response.headers.get('X-Scene-Estimate')===String(p.review)
+ const retry='We couldn’t verify this version. Your words are unchanged. Try again to make a new one.'
+
  // The games that play on an open floor or around a board. Their stage can
  // be painted for the memory. Slopes, water and climbs still draw their own.
  // Keep this list in step with the one in composeScene in scene-art.mjs.
@@ -67,8 +75,9 @@ export function createDesigner(){
  const endpoint='/api/scene',checkpoint='/api/check',reviewpoint='/api/review'
  const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'}
  const event=stage=>document.dispatchEvent(new CustomEvent('story-milestone',{detail:stage}))
- function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],mood=null,picture=null,stage=null,cast=null,slot=0,keep=null,reviewGame=null,artScope=()=>'all',work={}}){
+ function mount({input,anchor,trial=false,current,show,existing,peek=()=>{},progress=()=>{},submitButton,avoid=()=>[],mood=null,picture=null,stage=null,cast=null,slot=0,keep=null,reviewGame=null,reviewGenerated=null,artScope=()=>'all',work={}}){
   if(!input||!anchor)return
+  if(requireReview&&!reviewed(existing))existing=null
   // Different memories can have exactly the same words, including on the
   // trial form. Rejoining a stop reuses only that stop's pending requests.
   const jobs=work.jobs??={stageJobs:new Map(),castJobs:new Map(),designJobs:new Map()}
@@ -88,7 +97,7 @@ export function createDesigner(){
    stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
   }
   function approveArt(plan){
-   if(!proposal)return
+   if(!proposal)return true
    const {words,images}=proposal
    proposal.accepted=true
    for(const jobs of [stageJobs,castJobs]){
@@ -98,8 +107,9 @@ export function createDesigner(){
    stage=saved.stage;cast=saved.cast;proposal=null;delete work.preview
    work.artKey=artKey(plan)
    // The immediately following game acceptance saves all three together.
-   stage?.set(images.stage,words,images.stageWay,true)
-   cast?.set(images.cast,words,true)
+   const placed=stage?.set(images.stage,words,images.stageWay,true)
+   const painted=cast?.set(images.cast,words,true)
+   return !requireReview||!!(placed&&painted)
   }
   function beginArt(plan,words,kept=false){
    const key=artKey(plan)
@@ -327,14 +337,25 @@ export function createDesigner(){
   // A game that was just designed is painted for, even when nothing was typed
   // since the page opened. One that was only brought back is left as it was.
   let designed=false
-  function drawPlan(plan,token,source){
+  function drawPlan(plan,token,source,artwork=null){
+   if(requireReview){
+    if(!reviewed(plan))return
+    if(artwork){
+     // Keep a pending version separate even when the words are unchanged.
+     // No draft gets a new design paired with an older version’s images.
+     discardArt()
+     const words=source.trim(),images=work.preview={stage:artwork.stage,stageOf:words,stageWay:plan.mode,cast:artwork.cast}
+     proposal={key:artKey(plan),words,images,accepted:false}
+     stage={get:()=>images.stage};cast={get:()=>images.cast}
+    }
+   }
    const fresh=designed||!!token;designed=false
    const isCurrent=()=>token===version&&eligibility()&&input.value===source
    if(!isCurrent())return
    const card=show(plan)
    if(!card){status.textContent='This preview couldn’t load. Please try again. Your memory is unchanged.';event('scene_fallback');return}
    if(trial){card.accept();return}
-   if(fresh)beginArt(plan,source.trim())
+   if(fresh&&!requireReview)beginArt(plan,source.trim())
    peek(plan)
    editor.replaceChildren()
    const copy={...plan}
@@ -392,11 +413,24 @@ export function createDesigner(){
     updateControls()
     if(artScope(copy,source.trim())==='local'){painted.replaceChildren();painted.hidden=true;return}
     const words=source.trim(),place=stage&&usesStage(copy,way(copy),view.artScope,true)&&stage.get()||'',placing=!!stageJobs.get(words)?.busy,job=castJobs.get(words),busy=!!job?.busy
-    const things=busy?job.parts.filter(Boolean):cast&&castOn()?cast.get()?.parts||[]:[]
+    const things=busy?job.parts.filter(Boolean):cast&&(requireReview||castOn())?cast.get()?.parts||[]:[]
     painted.replaceChildren()
     painted.hidden=!place&&!placing&&!things.length&&!busy
     if(painted.hidden)return
-    if(place){const im=add('img',painted,'','scene-painted-place');im.alt='';im.src=place}
+    if(place){
+     const im=add('img',painted,'','scene-painted-place');im.alt=''
+     if(requireReview){
+      // A packed stage contains two opacity masks and three drawings.
+      // Show the sender the composite, never the storage layout.
+      im.hidden=true
+      const photo=new Image();photo.src=place
+      photo.decode().then(()=>{
+       if(!im.isConnected)return
+       const poster=memoryPoster(photo)
+       if(poster){im.src=poster;im.hidden=false}
+      }).catch(()=>{})
+     }else im.src=place
+    }
     for(const part of things.slice(0,15)){const im=add('img',painted);im.alt=part.name;im.title=part.name;im.src=part.art}
     add('span',painted,busy?job.checking?'Checking the pictures…':job.total?'Painting '+job.done+' of '+job.total+' things'+(placing?' and the place':'')+'…':'Choosing what to paint…':placing?'Painting the place of this memory…':'Painted for this memory')
    }
@@ -438,7 +472,7 @@ export function createDesigner(){
    // design starts one by itself. It is kept with the memory, so it can
    // finish after the sender has moved on to the next one.
    const canPaintStage=p=>usesStage(p,way(p),artScope(p,source.trim()))
-   if(stage&&canPaintStage(plan)){
+   if(!requireReview&&stage&&canPaintStage(plan)){
     const words=source.trim()
     const box=controls.backdrop=add('div',editor,'','scene-drawn scene-stage')
     const shot=add('img',box);shot.alt='';shot.hidden=true
@@ -492,7 +526,7 @@ export function createDesigner(){
    // things for the place around them. Every one gets its own painter, all
    // at once, while the place is painted. Like the place, they are kept with
    // the memory and can finish after the sender has moved on.
-   if(cast&&castWays.includes(way(plan))&&castOn()&&!['local','stage'].includes(artScope(plan,source.trim()))){
+   if(!requireReview&&cast&&castWays.includes(way(plan))&&castOn()&&!['local','stage'].includes(artScope(plan,source.trim()))){
     const words=source.trim()
     const box=controls.casts=add('div',editor,'','scene-drawn scene-cast')
     const strip=add('div',box,'','scene-cast-strip')
@@ -570,7 +604,7 @@ export function createDesigner(){
    const blank=Array(12).fill('............')
    const mine=p=>({...p,item:'memento',illustration:{...p.illustration,icon:{source:String(p.name).slice(0,32),rows:blank}}})
    const art=plan.illustration?.icon
-   if(card.inks&&plan.illustration&&(art||composed||show(mine(plan)))){
+   if(!requireReview&&card.inks&&plan.illustration&&(art||composed||show(mine(plan)))){
     const original={item:plan.item,illustration:plan.illustration}
     const box=add('div',editor,'','scene-drawn')
     controls.drawing=box
@@ -770,6 +804,7 @@ export function createDesigner(){
    const labels={title:'Title',place:'Place name',name:'Object name',intro:'Before they play',ending:'Highlighted after they win'}
    const fields={}
    for(const key of ['title','place','name','intro','ending']){
+    if(requireReview&&key==='name')continue
     const line=key==='intro'||key==='ending'
     const label=add('label',line?editor:details,labels[key])
     const el=add(line?'textarea':'input',label)
@@ -785,6 +820,10 @@ export function createDesigner(){
      status.textContent=''
     }
    }
+   // Editing gift text never changes the approved actions and pictures.
+   // Visual edits use “Fix it” so the new version goes through both reviews.
+   if(requireReview)showPainted()
+   else{
    const color=add('select',controls['Object color']=add('label',details,'Object color'))
    for(const value of card.limits.color.enum){
     const opt=add('option',color,value[0].toUpperCase()+value.slice(1))
@@ -880,6 +919,7 @@ export function createDesigner(){
     change('pace','Pace',[['relaxed','Gentle'],['steady','Steady'],['brisk','Lively']])
     if(legacy)change('rounds','Rounds',[[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']])
    }
+   }
    updateControls()
    const row=add('div',editor,'','scene-actions')
    const use=add('button',row,'Use this game','green')
@@ -898,7 +938,9 @@ export function createDesigner(){
      return
     }
     use.disabled=true
-    approveArt(copy)
+    if(requireReview&&!reviewed(copy)||!approveArt(copy)){
+     status.textContent=retry;return
+    }
     approved.accept()
     event('scene_accepted')
    }
@@ -1353,7 +1395,7 @@ export function createDesigner(){
   }
   // The painter returns a large picture. The gift keeps it at the size the
   // game is drawn, as a JPEG small enough to travel like a photo.
-  async function fitStage(image,composed=false,layers=null,plan=null){
+  async function fitStage(image,composed=false,layers=null,plan=null,allPlanes=false){
    if(typeof image!=='string'||!image.startsWith('/9j/'))return ''
    const im=new Image();im.src='data:image/jpeg;base64,'+image
    try{await im.decode()}catch{return ''}
@@ -1376,6 +1418,7 @@ export function createDesigner(){
      if(atlas)return atlas
     }catch{} // Keep the approved distant view if a layer cannot be decoded.
    }
+   if(allPlanes)return ''
    for(const q of [.91,.86,.8,.72,.64,.55,.45]){const url=page.toDataURL('image/jpeg',q);if(url.length<=146691&&(typeof FlightLinks==='undefined'||FlightLinks.validPhoto?.(url)))return url}
    return ''
   }
@@ -1438,6 +1481,103 @@ export function createDesigner(){
    }
    looks.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!flight)go.click()}}
    return box
+  }
+  // All three customer paths use the same fresh artwork and the same
+  // caption-free review. Never reuse the saved draft, a personal image or
+  // the previous version's check. Repainting requires another check.
+  async function verifiedArt(plan,words,controller,active,inform){
+   const stop=reason=>{throw Object.assign(Error('review'),{reason})}
+   if(!reviewGenerated)stop('quality')
+   const ask=async(url,body)=>{
+    if(!active())stop('canceled')
+    const response=await fetch(url,{...options,method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+     body:JSON.stringify({consent:true,memory:words,...body})})
+    const result=await response.json().catch(()=>null)
+    if(!active())stop('canceled')
+    if(!response.ok||!result)stop(result?.reason||'provider')
+    return result
+   }
+   const brief={play:plan.mode,...artBrief(plan)}
+   const draw=async body=>(await ask(endpoint,body)).image
+   async function scenery(){
+    const plane=name=>draw({action:'layer',plane:name,...brief})
+    const [base,middle,near]=await Promise.all([draw({action:'backdrop',...brief}),plane('middle'),plane('near')])
+    const layers={middle,near}
+    for(let pass=0;pass<2;pass++){
+     const src=await fitStage(base,true,layers,plan,true)
+     if(src){
+      const image=new Image();image.src=src
+      try{await image.decode()}catch{stop('quality')}
+      const parsed=memoryPlanes(image)
+      if(parsed?.middle&&parsed.near)return src
+      if(!pass)await Promise.all(['middle','near'].map(async name=>{if(!parsed?.[name])layers[name]=await plane(name)}))
+     }else if(!pass)[layers.middle,layers.near]=await Promise.all([plane('middle'),plane('near')])
+    }
+    stop('quality')
+   }
+   const names=plan.score.objects.map(o=>o.name)
+   const sprite=async part=>{
+    const image=await draw({action:'sprite',name:part.name,look:part.look})
+    const art=await cutOut(image,part.role==='main')
+    return {...part,art}
+   }
+   async function checked(parts){
+    if(parts.some(p=>!p.art))stop('quality')
+    const sheet=await sheetOf(parts)
+    if(!sheet)stop('quality')
+    const {redo}=await ask(checkpoint,{names,sheet})
+    if(!Array.isArray(redo)||redo.some(row=>!Number.isInteger(row?.n)||row.n<1||row.n>parts.length))stop('quality')
+    return redo
+   }
+   async function objects(){
+    const {cast}=await ask(endpoint,{action:'cast',object:plan.name,...brief})
+    if(!cast?.main?.name||!cast.main.look)stop('quality')
+    let parts=await Promise.all(subjects(plan,cast).map(sprite))
+    // Reject incomplete cut-outs. Give each missing object a second draw.
+    if(parts.some(p=>!p.art))parts=await Promise.all(parts.map(p=>p.art?p:sprite(p)))
+    const redo=await checked(parts)
+    if(redo.length){
+     event('cast_redo')
+     parts=await Promise.all(parts.map((part,i)=>redo.some(r=>r.n===i+1)?sprite(part):part))
+     if((await checked(parts)).length)stop('quality')
+    }
+    return {of:words,way:plan.mode,object:plan.name,air:cast.air||'',parts}
+   }
+   inform('Painting the background, middle distance, foreground and objects…')
+   const [stage,cast]=await Promise.all([scenery(),objects()])
+   const fixes={shape:'Clear silhouette.',contrast:'Bold rim and contrast.',cutout:'Clean unbroken edge.',style:'Chunky pixel shading.'}
+   for(let pass=0;pass<2;pass++){
+    if(!active())stop('canceled')
+    inform('Checking every action and the ending with the captions hidden…')
+    const sheet=await reviewGenerated(plan,words,cast,stage)
+    if(!sheet)stop('quality')
+    let frame=''
+    for(const q of [.83,.71,.56,.42]){
+     const url=sheet.toDataURL('image/jpeg',q)
+     if(url.startsWith('data:image/jpeg;base64,/9j/')&&url.length-23<=160000){frame=url.slice(23);break}
+    }
+    if(!frame)stop('quality')
+    const verdict=await ask(reviewpoint,{names,frame,layout:'actions'+plan.score.beats.length})
+    const {status,repairs,score,contradiction,reasons}=verdict
+    if(!Array.isArray(repairs)||!Array.isArray(reasons)||!Number.isFinite(score)||score<0||score>100)stop('quality')
+    if(status==='pass'&&score>=85&&contradiction===false&&!repairs.length&&!reasons.length){
+     event('game_review_good')
+     return {stage,cast}
+    }
+    event('game_review_weak')
+    if(pass||status!=='fail'||!repairs.length||contradiction&&reasons[0]!=='item'||repairs.some(row=>
+     !Number.isInteger(row?.n)||!cast.parts[row.n-1]||!Object.hasOwn(fixes,row.why)))stop('quality')
+    inform('Repainting the objects that need more detail…')
+    cast.parts=await Promise.all(cast.parts.map((part,i)=>{
+     const redo=repairs.find(r=>r.n===i+1)
+     if(!redo)return part
+     const cue=fixes[redo.why]
+     return sprite({...part,look:part.look.slice(0,119-cue.length).trimEnd()+' '+cue})
+    }))
+    if((await checked(cast.parts)).length)stop('quality')
+    event('game_repainted')
+   }
+   stop('quality')
   }
   // A first try has no draft. Paint the stage and each interactive object in
   // parallel. "Play now" always starts the same game with the art ready so far.
@@ -1538,7 +1678,7 @@ export function createDesigner(){
    const timers=[]
    let stuck=false
    function later(ms,message){timers.push(setTimeout(()=>{if(live())status.textContent=message},ms))}
-   const deadline=setTimeout(()=>controller.abort(),design?225000:27000)
+   let deadline=setTimeout(()=>controller.abort(),design?225000:27000)
    // A game being designed is finished after the sender has gone on to the
    // next memory, and kept for this one. Everything else stops with the page.
    const away=design&&keep&&!extra?{busy:true,note:'',slot}:null
@@ -1570,11 +1710,12 @@ export function createDesigner(){
     add('button',row,'Cancel','memory-dismiss').onclick=()=>{if(live()){cancel();recover()}}
     status.textContent=''
    }
-   const keepAway=data=>{
+   const keepAway=(data,art)=>{
     if(!gone())return
-    if(data?.plan&&keep(data.plan,memory)){
+    if(data?.plan&&(!requireReview||reviewed(data.plan)&&art)&&keep(data.plan,memory,art)){
      away.accepted=data.plan
-     event('scene_ready');event('scene_kept_away');paintAfter(memory,data.plan)
+     event('scene_ready');event('scene_kept_away')
+     if(!requireReview)paintAfter(memory,data.plan)
     }
     else away.note=data?.question?'needs one more detail':'could not be made'
    }
@@ -1582,11 +1723,11 @@ export function createDesigner(){
    try{
     const response=await fetch(endpoint,{...options,method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify(payload),signal:controller.signal})
-    if(gone()){
+    if(gone()&&(!requireReview||!response.ok)){
      keepAway(response.ok?await response.json().catch(()=>null):null)
      return
     }
-    if(!live())return
+    if(!live()&&!gone())return
     if(response.status===429){
      const info=await response.json().catch(()=>null)
      if(!live())return
@@ -1608,11 +1749,31 @@ export function createDesigner(){
     if(!response.ok){
      // Say which kind of failure it was, so the funnel can tell them apart.
      const why=design?(await response.json().catch(()=>null))?.reason:''
-     if(design&&live()){named=true;event(why==='timeout'?'fall_timeout':why==='provider'?'fall_provider':'fall_error')}
+     if(design&&live()){
+      named=true;event(why==='timeout'?'fall_timeout':why==='provider'?'fall_provider':'fall_error')
+      if(requireReview&&['quality','invalid','provider_busy'].includes(why))throw Object.assign(Error('review'),{reason:why})
+     }
      throw Error()
     }
     const data=await response.json()
     if(controller.signal.aborted)throw Error('aborted')
+    if(design&&requireReview&&!data?.question){
+     const active=()=>!controller.signal.aborted&&(live()||gone())
+     if(!active())return
+     if(!approvedResponse(response,data?.plan))throw Object.assign(Error('review'),{reason:'quality'})
+     clearTimeout(deadline);timers.forEach(clearTimeout)
+     deadline=setTimeout(()=>controller.abort(),360000)
+     const art=await verifiedArt(data.plan,memory,controller,active,note=>{if(live())status.textContent=note})
+     if(!active())return
+     const plan={...data.plan,visualReview:true}
+     if(gone()){keepAway({plan},art);return}
+     const card=show(plan)
+     if(!card)throw Object.assign(Error('review'),{reason:'quality'})
+     event('scene_ready')
+     if(trial){status.textContent='';card.accept(art)}
+     else{designed=true;drawPlan(plan,token,source,art)}
+     return
+    }
     // The writer may have gone on between the headers and the final byte.
     if(gone()){keepAway(data);return}
     if(!live())return
@@ -1622,9 +1783,10 @@ export function createDesigner(){
      writing(action,data,source)
      return
     }
-    if(typeof data.question==='string'&&data.question.length<=120&&!/[<>]/.test(data.question)){
+    if(typeof data?.question==='string'&&data.question.trim()&&data.question.length<=120&&!/[<>]/.test(data.question)){
      askFirst(data.question,data.ideas,source);event('scene_detail');return
     }
+    if(requireReview)throw Object.assign(Error('review'),{reason:'quality'})
     const received=data.plan&&show(data.plan)
     if(!received){
      status.textContent='This preview couldn’t load. Please try again. Your words are unchanged.'
@@ -1638,11 +1800,18 @@ export function createDesigner(){
      return
     }
     designed=true;drawPlan(data.plan,token,source)
-   }catch{
+   }catch(error){
     if(live()){
-     if(design){event('scene_fallback');if(!named)event(controller.signal.aborted?'fall_timeout':'fall_network');stuck=true}
-     status.textContent=design?'We couldn’t finish the game. Your words are still here.':'Writing help is unavailable right now. Keep editing or try again.'
-    }
+     const why=error?.reason
+     if(design){event('scene_fallback');if(!named)event(controller.signal.aborted?'fall_timeout':why?'fall_invalid':'fall_network');stuck=true}
+     status.textContent=!design?'Writing help is unavailable right now. Keep editing or try again.':
+      why==='daily'?'Today’s limit has been reached. Your memory is unchanged. Try again after midnight UTC.':
+      why==='visitor'?'Please try again in 10 minutes. Your words are still here.':
+      why==='provider_busy'?'The workshop is busy. Your words are still here. Try again in a few minutes.':
+      ['quality','invalid','unsuitable'].includes(why)?retry:
+      'We couldn’t finish the game. Your words are still here. Please try again.'
+    }else if(gone())away.note='could not be made'
+    controller.abort()
    }finally{
     if(away){
      away.busy=false
@@ -1717,11 +1886,15 @@ export function createDesigner(){
      if(panel.isConnected&&token===version&&!flight){
       button.disabled=editor.inert=false
       if(current()&&(making.accepted||existing))drawPlan(making.accepted||existing,token,input.value)
-      status.textContent=making.note?'This game '+making.note+'. Your words are still here.':''
+      if(making.note){
+       status.textContent='This game '+making.note+'. Your words are still here.'
+       button.textContent='Try again'
+      }
      }
     }
    },400)
   }else if(existing&&current())queueMicrotask(()=>{if(version===0&&current())drawPlan(existing,0,input.value)})
+  else if(making?.note){status.textContent='This game '+making.note+'. Your words are still here.';button.textContent='Try again'}
   return reset
  }
  return {mount}
